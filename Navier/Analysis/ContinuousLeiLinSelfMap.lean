@@ -678,7 +678,7 @@ theorem integral_normX1_continuousDuhamel_self_le_source
     u ν T i hν hD0 hDξae hW1 hW hb0 hg hJ
 
 /-- A single complex coordinate is bounded by the Hermitian Euclidean norm. -/
-private theorem norm_coord_le_complexEuclideanNorm (z : ComplexSpace) (i : Fin 3) :
+theorem norm_coord_le_complexEuclideanNorm (z : ComplexSpace) (i : Fin 3) :
     ‖z i‖ ≤ complexEuclideanNorm z := by
   calc ‖z i‖ = ‖complexEuclideanPoint z i‖ :=
       congrArg (fun w : ℂ => ‖w‖) (complexEuclideanPoint_apply z i).symm

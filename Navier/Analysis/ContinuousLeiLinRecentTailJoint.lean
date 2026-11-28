@@ -1,4 +1,5 @@
 import Navier.Analysis.ContinuousLeiLinRecentTailMoment
+import Navier.Analysis.ContinuousLeiLinSelfMap
 
 set_option autoImplicit false
 
@@ -131,14 +132,6 @@ theorem integrable_joint_pow_norm_continuousNavierSource
     exact integral_pow_norm_continuousNavierSource_le n u v s
       (hu s) (hv s) (hu0 s) (hv0 s) (huN s) (hvN s)
 
-/-- Every Fourier coordinate is controlled by the Euclidean vector norm. -/
-theorem norm_coord_le_complexEuclideanNorm (z : ComplexSpace) (i : Fin 3) :
-    ‖z i‖ ≤ complexEuclideanNorm z := by
-  calc
-    ‖z i‖ = ‖complexEuclideanPoint z i‖ :=
-      congrArg (fun w : ℂ => ‖w‖) (complexEuclideanPoint_apply z i).symm
-    _ ≤ ‖complexEuclideanPoint z‖ := PiLp.norm_apply_le (complexEuclideanPoint z) i
-
 /-- Joint measurability of the Euclidean realization supplies every source
 coordinate, so coordinate moment propagation needs no duplicate measurability
 premise. -/
@@ -184,7 +177,7 @@ theorem integrable_joint_pow_norm_continuousNavierSource_coord
     rw [Real.norm_eq_abs, abs_of_nonneg
       (mul_nonneg (pow_nonneg (norm_nonneg p.1) n) (norm_nonneg _))]
     exact mul_le_mul_of_nonneg_left
-      (norm_coord_le_complexEuclideanNorm (continuousNavierSource u v p.2 p.1) i)
+      (ContinuousLeiLinSelfMap.norm_coord_le_complexEuclideanNorm (continuousNavierSource u v p.2 p.1) i)
       (pow_nonneg (norm_nonneg p.1) n)
 
 /-- The joint coordinate-moment bridge feeds the literal recent Duhamel
@@ -216,7 +209,6 @@ end Navier.Analysis.ContinuousLeiLinRecentTailJoint
 #print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.sourceMomentMajorant
 #print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.integral_pow_norm_continuousNavierSource_le
 #print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.integrable_joint_pow_norm_continuousNavierSource
-#print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.norm_coord_le_complexEuclideanNorm
 #print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.continuousNavierSource_coord_aestronglyMeasurable
 #print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.integrable_joint_pow_norm_continuousNavierSource_coord
 #print axioms Navier.Analysis.ContinuousLeiLinRecentTailJoint.integrable_pow_norm_continuousDuhamelRecent_of_coordinateMoments

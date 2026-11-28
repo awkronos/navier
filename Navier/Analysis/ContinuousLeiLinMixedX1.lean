@@ -82,13 +82,6 @@ private theorem kernel_budget (ξ : ES) (s T ν : ℝ) (hν : 0 < ν) :
       rw [hz]
       positivity
 
-/-- A single complex coordinate is bounded by the Hermitian Euclidean norm. -/
-private theorem norm_coord_le_complexEuclideanNorm (z : ComplexSpace) (i : Fin 3) :
-    ‖z i‖ ≤ complexEuclideanNorm z := by
-  calc ‖z i‖ = ‖complexEuclideanPoint z i‖ :=
-      congrArg (fun w : ℂ => ‖w‖) (complexEuclideanPoint_apply z i).symm
-    _ ≤ ‖complexEuclideanPoint z‖ := PiLp.norm_apply_le (complexEuclideanPoint z) i
-
 /-- The MIXED Tonelli kernel of the Duhamel `X¹` budget: the mixed source
 `X⁻¹` weight as a `t`-constant factor, the heat weight killed off the causal
 half-space by the `ite`. -/
@@ -395,7 +388,7 @@ theorem integral_coordinateX1Mass_continuousDuhamel_le_integral_X0_product_ae
       ∫ ξ : ES, ‖ξ‖⁻¹ * complexEuclideanNorm (continuousNavierSource a b s ξ)
     exact MeasureTheory.integral_mono (hb0 i s hs) (hs1 s hs) fun ξ =>
       mul_le_mul_of_nonneg_left
-        (norm_coord_le_complexEuclideanNorm (continuousNavierSource a b s ξ) i) (hw1 ξ)
+        (ContinuousLeiLinSelfMap.norm_coord_le_complexEuclideanNorm (continuousNavierSource a b s ξ) i) (hw1 ξ)
   have hL : ∫ t in Icc (0 : ℝ) T, coordinateX1Mass (continuousDuhamel ν a b t)
       = ∑ i : Fin 3, ∫ t in Icc (0 : ℝ) T,
           normX1 (fun ξ : ES => continuousDuhamel ν a b t ξ i) := by
