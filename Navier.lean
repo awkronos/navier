@@ -285,6 +285,7 @@ import Navier.Analysis.DampedThresholdGronwall
 import Navier.Analysis.SobolevInterpolation
 import Navier.Analysis.RegularRestart
 import Navier.Analysis.RegularUniqueness
+import Navier.Analysis.ExternalNonuniquenessBoundary
 import Navier.Analysis.RestartUniqueness
 import Navier.Analysis.WienerGevrey
 import Navier.Analysis.WienerRestartShift

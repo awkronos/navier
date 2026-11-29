@@ -1,13 +1,15 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-07-14",
+  "checked_at": "2026-11-28",
   "scope": "Primary and official sources supporting the Navier-Stokes attack blueprint, its known bridges, and its barrier tests.",
   "sources": [
     {
       "id": "OPENAI2026_FORCED_BREAKDOWN",
       "registry_id": "ref.forced_breakdown.openai2026",
       "title": "Finite time blowup for Navier–Stokes",
-      "authors": ["OpenAI"],
+      "authors": [
+        "OpenAI"
+      ],
       "year": 2026,
       "venue": "OpenAI research release",
       "type": "preprint",
@@ -347,6 +349,125 @@
       ],
       "primary": true,
       "checked_at": "2026-07-14"
+    },
+    {
+      "id": "HOU_WANG_YANG2025_LH_NONUNIQUENESS",
+      "registry_id": "ref.hou.wang.yang2025.lh",
+      "title": "Nonuniqueness of Leray-Hopf solutions to the unforced incompressible 3D Navier-Stokes Equation",
+      "authors": [
+        "Thomas Hou",
+        "Yixuan Wang",
+        "Changhe Yang"
+      ],
+      "year": 2025,
+      "venue": "arXiv preprint (v1 2025-09-29, v3 2026-11-20); computer-assisted proof as stated by its authors; no journal reference listed",
+      "type": "preprint",
+      "url": "https://arxiv.org/abs/2509.25116",
+      "doi": null,
+      "roles": [
+        "unforced Leray-Hopf nonuniqueness from a self-similar non-Schwartz datum; not encoded in Lean (datum outside SchwartzVelocity)",
+        "boundary: does not touch RegularOnCompacts, see ExternalNonuniquenessBoundary"
+      ],
+      "primary": true,
+      "checked_at": "2026-11-28"
+    },
+    {
+      "id": "CHEN_HOU2023_RIGOROUS_NUMERICS",
+      "registry_id": "ref.chen.hou2023.numerics",
+      "title": "Stable nearly self-similar blowup of the 2D Boussinesq and 3D Euler equations with smooth data II: Rigorous Numerics",
+      "authors": [
+        "Jiajie Chen",
+        "Thomas Y. Hou"
+      ],
+      "year": 2023,
+      "venue": "arXiv:2305.05660 (v3 2026-08-16); computer-assisted; journal status not verified from the arXiv page",
+      "type": "preprint",
+      "url": "https://arxiv.org/abs/2305.05660",
+      "doi": null,
+      "roles": [
+        "Euler/Boussinesq (axisymmetric, with boundary) blowup; irrelevant to the whole-space NS crown; context only"
+      ],
+      "primary": true,
+      "checked_at": "2026-11-28"
+    },
+    {
+      "id": "WANG_LAI_GOMEZSERRANO_BUCKMASTER2025_UNSTABLE",
+      "registry_id": "ref.wang.lai.gs.buck2025",
+      "title": "Discovery of Unstable Singularities",
+      "authors": [
+        "Yongji Wang",
+        "Ching-Yao Lai",
+        "Javier Gomez-Serrano",
+        "Tristan Buckmaster",
+        "et al."
+      ],
+      "year": 2025,
+      "venue": "arXiv preprint 2025-09-17; PINN numerics, not a proof; models CCF, IPM, Boussinesq, not 3D NS",
+      "type": "preprint",
+      "url": "https://arxiv.org/abs/2509.14185",
+      "doi": null,
+      "roles": [
+        "numerical blow-up candidates for model equations; irrelevant to the NS crown"
+      ],
+      "primary": true,
+      "checked_at": "2026-11-28"
+    },
+    {
+      "id": "BARKER2025_QUANTITATIVE_CLASSIFICATION",
+      "registry_id": "ref.barker2025.qclass",
+      "title": "Quantitative classification of potential Navier-Stokes singularities beyond the blow-up time",
+      "authors": [
+        "Tobias Barker"
+      ],
+      "year": 2025,
+      "venue": "arXiv preprint (v3 2026-08-11); no journal reference listed",
+      "type": "preprint",
+      "url": "https://arxiv.org/abs/2510.20757",
+      "doi": null,
+      "roles": [
+        "quantitative regularity near a potential blow-up time for approximately axisymmetric data; conditional-on-blow-up statements, not a crown producer"
+      ],
+      "primary": true,
+      "checked_at": "2026-11-28"
+    },
+    {
+      "id": "BARKER_PRANGE2021",
+      "registry_id": "ref.barker.prange2021",
+      "title": "Quantitative regularity for the Navier-Stokes equations via spatial concentration",
+      "authors": [
+        "Tobias Barker",
+        "Christophe Prange"
+      ],
+      "year": 2021,
+      "venue": "Communications in Mathematical Physics 385, 717-792; arXiv:2003.06717",
+      "type": "journal_article",
+      "url": "https://arxiv.org/abs/2003.06717",
+      "doi": null,
+      "roles": [
+        "quantitative critical-norm regularity lineage after TAO2019"
+      ],
+      "primary": true,
+      "checked_at": "2026-11-28"
+    },
+    {
+      "id": "GANESHRAM_DURUISSEAUX_ANANDKUMAR2026_EULER_R3",
+      "registry_id": "ref.ganeshram.2026.euler",
+      "title": "Self-Similar Singularity of the Euler Equations on R^3",
+      "authors": [
+        "Adarsh Ganeshram",
+        "Valentin Duruisseaux",
+        "Anima Anandkumar"
+      ],
+      "year": 2026,
+      "venue": "arXiv preprint 2026-09-09; the page says evidence of a singularity via a neural-network approximate profile; stability is a framework, not a proof",
+      "type": "preprint",
+      "url": "https://arxiv.org/abs/2609.10867",
+      "doi": null,
+      "roles": [
+        "numerical evidence only; never a premise"
+      ],
+      "primary": true,
+      "checked_at": "2026-11-28"
     }
   ]
 }
