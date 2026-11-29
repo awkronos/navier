@@ -21,7 +21,7 @@ that the repository's own `references/manifest.json` is what carries them.
 blob or tree (`/blob/<40-hex>/…`, `/tree/<40-hex>/…`), a DOI (`https://doi.org/…`), or an
 arXiv abstract page (`https://arxiv.org/abs/…`). Branch-anchored URLs are not used: a
 branch moves. Every internal link in this file is pinned to
-`a4b066c6d26742a36e4f914b1ea56e2a6c88f12b` — the `origin/main` tip this document was
+`51164ccbf0613cd2afbcc380274a83f45c2b31e7` — the `origin/main` tip this document was
 written against. Re-pin on fold; a rename adds an alias row rather than silently moving an id.
 
 **Verbatim marks.** A straight double quote in this file means *repository text, verbatim*, with
@@ -145,7 +145,7 @@ how_to_cite:
     CITATION.cff at the default branch, cff-version 1.2.0, is the machine-readable mirror of this block;
     per-result citations are the entries in docs/CITATIONS.md, and the prior-work bibliography is references/manifest.json.
   structured-list: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/docs/CITATIONS.md
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/docs/CITATIONS.md
 citations:
 - id: navier.candidate.r3-compact-candidate-exists
   title: A compact Euclidean candidate exists
@@ -171,7 +171,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Construction/R3ActualCandidate.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Construction/R3ActualCandidate.lean
   cites:
   - navier.manifest.openai2026_forced_breakdown
   cited_by:
@@ -203,7 +203,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Construction/R3FiniteEnergyComparison.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Construction/R3FiniteEnergyComparison.lean
   cites:
   - navier.candidate.r3-compact-candidate-exists
   cited_by: []
@@ -230,7 +230,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Breakdown/NativeConstructionEndpoint.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Breakdown/NativeConstructionEndpoint.lean
   cites:
   - navier.candidate.r3-compact-candidate-exists
   cited_by: []
@@ -270,7 +270,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Breakdown/ConstructedBreakdown.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Breakdown/ConstructedBreakdown.lean
   cites:
   - navier.manifest.fefferman2000
   - navier.manifest.openai2026_forced_breakdown
@@ -311,7 +311,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ConstructedForceExtension.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ConstructedForceExtension.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by:
@@ -343,7 +343,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Breakdown/ConstructedBreakdown.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Breakdown/ConstructedBreakdown.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by: []
@@ -374,7 +374,7 @@ citations:
     not measured. Per-result entries therefore carry the organization, and the mapping is the repository
     owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ForceCoordinateEquivalence.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ForceCoordinateEquivalence.lean
   cites:
   - navier.manifest.openai2026_forced_breakdown
   cited_by:
@@ -408,7 +408,7 @@ citations:
     not measured. Per-result entries therefore carry the organization, and the mapping is the repository
     owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by: []
@@ -436,7 +436,7 @@ citations:
     not measured. Per-result entries therefore carry the organization, and the mapping is the repository
     owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by: []
@@ -464,7 +464,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Breakdown/ConstructedBreakdown.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Breakdown/ConstructedBreakdown.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by: []
@@ -495,7 +495,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
   cites:
   - navier.force.globally-smooth-extension
   - navier.obstruction.speed-blowup-in-every-competitor
@@ -529,7 +529,7 @@ citations:
     therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Construction/R3FiniteEnergyComparison.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Construction/R3FiniteEnergyComparison.lean
   cites:
   - navier.candidate.r3-compact-candidate-exists
   cited_by: []
@@ -560,7 +560,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by:
@@ -594,7 +594,7 @@ citations:
     not measured. Per-result entries therefore carry the organization, and the mapping is the repository
     owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ConstructedFiniteTimeObstruction.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by: []
@@ -622,7 +622,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/BKMForcedBreakdownNecessity.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/BKMForcedBreakdownNecessity.lean
   cites:
   - navier.bkm.sharp-pair
   - navier.obstruction.speed-blowup-in-every-competitor
@@ -664,7 +664,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/BKMForcedBreakdownNecessity.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/BKMForcedBreakdownNecessity.lean
   cites:
   - navier.bkm.sharp-pair
   - navier.bkm.selected-candidate-admits-no-control
@@ -699,7 +699,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/ScaledConstructedBreakdown.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/ScaledConstructedBreakdown.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by:
@@ -737,7 +737,7 @@ citations:
     not measured. Per-result entries therefore carry the organization, and the mapping is the repository
     owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Breakdown/DeadlineParameterizedWholeSpaceBreakdown.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Breakdown/DeadlineParameterizedWholeSpaceBreakdown.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   - navier.forced.scaled-deadline-t-profile
@@ -771,7 +771,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/PeriodicConstructedBreakdown.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/PeriodicConstructedBreakdown.lean
   cites:
   - navier.manifest.openai2026_forced_breakdown
   - navier.manifest.fefferman2000
@@ -812,7 +812,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/MadelungDecoderCurlObstruction.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/MadelungDecoderCurlObstruction.lean
   cites: []
   cited_by:
   - navier.madelung.regularity-comparison
@@ -846,7 +846,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/docs/OPEN_FRONTIER_MAP.md
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/docs/OPEN_FRONTIER_MAP.md
   cites:
   - navier.manifest.openai2026_euler
   cited_by: []
@@ -882,7 +882,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/BealeKatoMajda.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/BealeKatoMajda.lean
   cites:
   - navier.forced.whole-space-breakdown-c
   cited_by:
@@ -919,7 +919,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/BKMVorticityIntegralDivergence.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/BKMVorticityIntegralDivergence.lean
   cites:
   - navier.bkm.no-control-in-every-competitor
   cited_by: []
@@ -957,7 +957,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/PeriodicClassicalUniqueness.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/PeriodicClassicalUniqueness.lean
   cites:
   - navier.problem.periodic-global-regularity-b
   cited_by: []
@@ -987,7 +987,7 @@ citations:
     not measured. Per-result entries therefore carry the organization, and the mapping is the repository
     owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/QuantumVortexRegularity.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/QuantumVortexRegularity.lean
   cites:
   - arxiv:1111.4670
   - doi:10.1103/physreva.49.1613
@@ -1024,7 +1024,7 @@ citations:
     therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/QuantumVortexWinding.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/QuantumVortexWinding.lean
   cites:
   - arxiv:1711.00321
   - arxiv:2607.01024
@@ -1055,7 +1055,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/WickRotationModes.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/WickRotationModes.lean
   cites:
   - navier.manifest.foias_temam1989
   cited_by: []
@@ -1085,7 +1085,7 @@ citations:
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Analysis/GlobalRegularityCrownCore.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Analysis/GlobalRegularityCrownCore.lean
   cites:
   - navier.problem.whole-space-global-regularity-a
   cited_by: []
@@ -1119,7 +1119,7 @@ citations:
     is a quoted prefix and not the whole cell. Authors: Fefferman states the problem (references/manifest.json
     id FEFFERMAN2000); Awkronos carries the formalisation.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/Problem.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/Problem.lean
   cites:
   - navier.manifest.fefferman2000
   - navier.manifest.tao2016
@@ -1149,7 +1149,7 @@ citations:
     IS proved and is its own unit, navier.periodic.classical-uniqueness; existence is not. Authors: Fefferman
     states the problem (references/manifest.json id FEFFERMAN2000); Awkronos carries the formalisation.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/OfficialProblem.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/OfficialProblem.lean
   cites:
   - navier.manifest.fefferman2000
   cited_by:
@@ -1186,7 +1186,7 @@ citations:
     authors), and owner ruling R-H on that person list is still open — so naming an individual for this
     result would be invented, not measured. Per-result entries therefore carry the organization, and the
     mapping is the repository owner's act, not the citation lane's.
-  stable_link: https://github.com/awkronos/navier/tree/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/solver
+  stable_link: https://github.com/awkronos/navier/tree/51164ccbf0613cd2afbcc380274a83f45c2b31e7/solver
   cites:
   - navier.manifest.leray1934
   cited_by: []
@@ -1216,7 +1216,7 @@ citations:
     Per-result entries therefore carry the organization, and the mapping is the repository owner's act,
     not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/docs/COMPUTED_AXIS_CONSTRUCTION.md
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/docs/COMPUTED_AXIS_CONSTRUCTION.md
   cites:
   - navier.manifest.openai2026_forced_breakdown
   cited_by: []
@@ -1242,7 +1242,7 @@ citations:
     claim of independence under the carrier, so the claim here is scoped: this repository records no dependency
     edge for this entry — it does not assert that the work stood on nothing.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/references/manifest.json
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/references/manifest.json
   cites: []
   cited_by: []
 - id: navier.artifact.falsification-ledger
@@ -1272,7 +1272,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/docs/FALSIFICATION_LEDGER.md
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/docs/FALSIFICATION_LEDGER.md
   cites:
   - navier.manifest.tao2016
   cited_by: []
@@ -1295,7 +1295,7 @@ citations:
     TRUE here in the narrow sense: the pin is a measured build input, not a result standing on this document's
     other entries.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/lake-manifest.json
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/lake-manifest.json
   cites: []
   cited_by: []
 - id: navier.artifact.audit-axioms
@@ -1324,7 +1324,7 @@ citations:
     be invented, not measured. Per-result entries therefore carry the organization, and the mapping is
     the repository owner's act, not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/AxiomAudit.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/AxiomAudit.lean
   cites: []
   cited_by: []
 - id: navier.artifact.audit-conditional
@@ -1347,7 +1347,7 @@ citations:
     entries therefore carry the organization, and the mapping is the repository owner's act, not the citation
     lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/Navier/ConditionalAudit.lean
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/Navier/ConditionalAudit.lean
   cites: []
   cited_by: []
 - id: navier.artifact.open-frontier-map
@@ -1380,7 +1380,7 @@ citations:
     claim of independence under the carrier, so the claim here is scoped: this repository records no dependency
     edge for this entry — it does not assert that the work stood on nothing.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/docs/OPEN_FRONTIER_MAP.md
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/docs/OPEN_FRONTIER_MAP.md
   cites: []
   cited_by:
   - navier.artifact.formalization-yaml
@@ -1403,7 +1403,7 @@ citations:
     Per-result entries therefore carry the organization, and the mapping is the repository owner's act,
     not the citation lane's.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/formalization.yaml
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/formalization.yaml
   cites:
   - navier.artifact.open-frontier-map
   cited_by: []
@@ -1434,7 +1434,7 @@ citations:
     the carrier, so the claim here is scoped: this repository records no dependency edge for this entry
     — it does not assert that the work stood on nothing.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/references/manifest.json
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/references/manifest.json
   cites: []
   cited_by:
   - navier.algorithm.analytic-axis-stage
@@ -1470,7 +1470,7 @@ citations:
     the carrier, so the claim here is scoped: this repository records no dependency edge for this entry
     — it does not assert that the work stood on nothing.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/references/manifest.json
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/references/manifest.json
   cites: []
   cited_by:
   - navier.upstream.euler-breakdown
@@ -1498,7 +1498,7 @@ citations:
     scoped: this repository records no dependency edge for this entry — it does not assert that the work
     stood on nothing.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/references/manifest.json
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/references/manifest.json
   cites: []
   cited_by:
   - navier.forced.periodic-breakdown-d
@@ -1660,7 +1660,7 @@ citations:
     here is scoped: this repository records no dependency edge for this entry — it does not assert that
     the work stood on nothing.
   stable_link: >-
-    https://github.com/awkronos/navier/blob/a4b066c6d26742a36e4f914b1ea56e2a6c88f12b/references/manifest.json
+    https://github.com/awkronos/navier/blob/51164ccbf0613cd2afbcc380274a83f45c2b31e7/references/manifest.json
   cites: []
   cited_by: []
 - id: navier.manifest.koch_tataru2001
@@ -1880,6 +1880,189 @@ citations:
   stable_link: https://doi.org/10.4007/annals.2022.196.1.3
   cites: []
   cited_by: []
+- id: navier.manifest.hou_wang_yang2025_lh_nonuniqueness
+  title: Nonuniqueness of Leray-Hopf solutions to the unforced incompressible 3D Navier-Stokes Equation
+  kind: theorem
+  authors:
+  - name: Thomas Hou
+    role: person
+  - name: Yixuan Wang
+    role: person
+  - name: Changhe Yang
+    role: person
+  year: 2025
+  venue_or_status: >-
+    Prior work, read field by field from this repository's verified register (no web resolution).
+    Fields read from the pinned blob references/manifest.json (parsed, not transcribed): id
+    HOU_WANG_YANG2025_LH_NONUNIQUENESS; registry_id ref.hou.wang.yang2025.lh; title Nonuniqueness of
+    Leray-Hopf solutions to the unforced incompressible 3D Navier-Stokes Equation; authors Thomas
+    Hou; Yixuan Wang; Changhe Yang; year 2025; venue arXiv preprint (v1 2025-09-29, v3 2026-11-20);
+    computer-assisted proof as stated by its authors; no journal reference listed; type preprint;
+    primary True; checked_at 2026-11-28; doi null in source; url https://arxiv.org/abs/2509.25116;
+    roles unforced Leray-Hopf nonuniqueness from a self-similar non-Schwartz datum; not encoded in
+    Lean (datum outside SchwartzVelocity) || boundary: does not touch RegularOnCompacts, see
+    ExternalNonuniquenessBoundary. Carrier kind theorem mapped from the register's own type field by
+    the rule *journal_article → theorem, preprint → theorem, official_problem_statement → artifact*,
+    stated in the Conventions section. stable_link is the arXiv abstract page parsed out of the URL
+    in this repository's own register row. No identifier in this document was resolved on the web by
+    the citation lane: this repository's own register and its own markdown links are the only
+    literature authority used here. An empty cites array is a claim of independence under the
+    carrier, so the claim here is scoped: this repository records no dependency edge for this entry
+    — it does not assert that the work stood on nothing.
+  stable_link: https://arxiv.org/abs/2509.25116
+  cites: []
+  cited_by: []
+- id: navier.manifest.chen_hou2023_rigorous_numerics
+  title: 'Stable nearly self-similar blowup of the 2D Boussinesq and 3D Euler equations with smooth data II: Rigorous Numerics'
+  kind: theorem
+  authors:
+  - name: Jiajie Chen
+    role: person
+  - name: Thomas Y. Hou
+    role: person
+  year: 2023
+  venue_or_status: >-
+    Prior work, read field by field from this repository's verified register (no web resolution).
+    Fields read from the pinned blob references/manifest.json (parsed, not transcribed): id
+    CHEN_HOU2023_RIGOROUS_NUMERICS; registry_id ref.chen.hou2023.numerics; title Stable nearly self-
+    similar blowup of the 2D Boussinesq and 3D Euler equations with smooth data II: Rigorous
+    Numerics; authors Jiajie Chen; Thomas Y. Hou; year 2023; venue arXiv:2305.05660 (v3 2026-08-16);
+    computer-assisted; journal status not verified from the arXiv page; type preprint; primary True;
+    checked_at 2026-11-28; doi null in source; url https://arxiv.org/abs/2305.05660; roles
+    Euler/Boussinesq (axisymmetric, with boundary) blowup; irrelevant to the whole-space NS crown;
+    context only. Carrier kind theorem mapped from the register's own type field by the rule
+    *journal_article → theorem, preprint → theorem, official_problem_statement → artifact*, stated
+    in the Conventions section. stable_link is the arXiv abstract page parsed out of the URL in this
+    repository's own register row. No identifier in this document was resolved on the web by the
+    citation lane: this repository's own register and its own markdown links are the only literature
+    authority used here. An empty cites array is a claim of independence under the carrier, so the
+    claim here is scoped: this repository records no dependency edge for this entry — it does not
+    assert that the work stood on nothing.
+  stable_link: https://arxiv.org/abs/2305.05660
+  cites: []
+  cited_by: []
+- id: navier.manifest.wang_lai_gomezserrano_buckmaster2025_unstable
+  title: Discovery of Unstable Singularities
+  kind: theorem
+  authors:
+  - name: Yongji Wang
+    role: person
+  - name: Ching-Yao Lai
+    role: person
+  - name: Javier Gomez-Serrano
+    role: person
+  - name: Tristan Buckmaster
+    role: person
+  - name: et al.
+    role: person
+  year: 2025
+  venue_or_status: >-
+    Prior work, read field by field from this repository's verified register (no web resolution).
+    Fields read from the pinned blob references/manifest.json (parsed, not transcribed): id
+    WANG_LAI_GOMEZSERRANO_BUCKMASTER2025_UNSTABLE; registry_id ref.wang.lai.gs.buck2025; title
+    Discovery of Unstable Singularities; authors Yongji Wang; Ching-Yao Lai; Javier Gomez-Serrano;
+    Tristan Buckmaster; et al. (the register's fifth author token is the literal et al., recorded
+    verbatim here rather than resolved into an invented person); year 2025; venue arXiv preprint 2025-09-17; PINN numerics, not a
+    proof; models CCF, IPM, Boussinesq, not 3D NS; type preprint; primary True; checked_at
+    2026-11-28; doi null in source; url https://arxiv.org/abs/2509.14185; roles numerical blow-up
+    candidates for model equations; irrelevant to the NS crown. Carrier kind theorem mapped from the
+    register's own type field by the rule *journal_article → theorem, preprint → theorem,
+    official_problem_statement → artifact*, stated in the Conventions section. stable_link is the
+    arXiv abstract page parsed out of the URL in this repository's own register row. No identifier
+    in this document was resolved on the web by the citation lane: this repository's own register
+    and its own markdown links are the only literature authority used here. An empty cites array is
+    a claim of independence under the carrier, so the claim here is scoped: this repository records
+    no dependency edge for this entry — it does not assert that the work stood on nothing.
+  stable_link: https://arxiv.org/abs/2509.14185
+  cites: []
+  cited_by: []
+- id: navier.manifest.barker2025_quantitative_classification
+  title: Quantitative classification of potential Navier-Stokes singularities beyond the blow-up time
+  kind: theorem
+  authors:
+  - name: Tobias Barker
+    role: person
+  year: 2025
+  venue_or_status: >-
+    Prior work, read field by field from this repository's verified register (no web resolution).
+    Fields read from the pinned blob references/manifest.json (parsed, not transcribed): id
+    BARKER2025_QUANTITATIVE_CLASSIFICATION; registry_id ref.barker2025.qclass; title Quantitative
+    classification of potential Navier-Stokes singularities beyond the blow-up time; authors Tobias
+    Barker; year 2025; venue arXiv preprint (v3 2026-08-11); no journal reference listed; type
+    preprint; primary True; checked_at 2026-11-28; doi null in source; url
+    https://arxiv.org/abs/2510.20757; roles quantitative regularity near a potential blow-up time
+    for approximately axisymmetric data; conditional-on-blow-up statements, not a crown producer.
+    Carrier kind theorem mapped from the register's own type field by the rule *journal_article →
+    theorem, preprint → theorem, official_problem_statement → artifact*, stated in the Conventions
+    section. stable_link is the arXiv abstract page parsed out of the URL in this repository's own
+    register row. No identifier in this document was resolved on the web by the citation lane: this
+    repository's own register and its own markdown links are the only literature authority used
+    here. An empty cites array is a claim of independence under the carrier, so the claim here is
+    scoped: this repository records no dependency edge for this entry — it does not assert that the
+    work stood on nothing.
+  stable_link: https://arxiv.org/abs/2510.20757
+  cites: []
+  cited_by: []
+- id: navier.manifest.barker_prange2021
+  title: Quantitative regularity for the Navier-Stokes equations via spatial concentration
+  kind: theorem
+  authors:
+  - name: Tobias Barker
+    role: person
+  - name: Christophe Prange
+    role: person
+  year: 2021
+  venue_or_status: >-
+    Prior work, read field by field from this repository's verified register (no web resolution).
+    Fields read from the pinned blob references/manifest.json (parsed, not transcribed): id
+    BARKER_PRANGE2021; registry_id ref.barker.prange2021; title Quantitative regularity for the
+    Navier-Stokes equations via spatial concentration; authors Tobias Barker; Christophe Prange;
+    year 2021; venue Communications in Mathematical Physics 385, 717-792; arXiv:2003.06717; type
+    journal_article; primary True; checked_at 2026-11-28; doi null in source; url
+    https://arxiv.org/abs/2003.06717; roles quantitative critical-norm regularity lineage after
+    TAO2019. Carrier kind theorem mapped from the register's own type field by the rule
+    *journal_article → theorem, preprint → theorem, official_problem_statement → artifact*, stated
+    in the Conventions section. stable_link is the arXiv abstract page parsed out of the URL in this
+    repository's own register row. No identifier in this document was resolved on the web by the
+    citation lane: this repository's own register and its own markdown links are the only literature
+    authority used here. An empty cites array is a claim of independence under the carrier, so the
+    claim here is scoped: this repository records no dependency edge for this entry — it does not
+    assert that the work stood on nothing.
+  stable_link: https://arxiv.org/abs/2003.06717
+  cites: []
+  cited_by: []
+- id: navier.manifest.ganeshram_duruisseaux_anandkumar2026_euler_r3
+  title: Self-Similar Singularity of the Euler Equations on R^3
+  kind: theorem
+  authors:
+  - name: Adarsh Ganeshram
+    role: person
+  - name: Valentin Duruisseaux
+    role: person
+  - name: Anima Anandkumar
+    role: person
+  year: 2026
+  venue_or_status: >-
+    Prior work, read field by field from this repository's verified register (no web resolution).
+    Fields read from the pinned blob references/manifest.json (parsed, not transcribed): id
+    GANESHRAM_DURUISSEAUX_ANANDKUMAR2026_EULER_R3; registry_id ref.ganeshram.2026.euler; title Self-
+    Similar Singularity of the Euler Equations on R^3; authors Adarsh Ganeshram; Valentin
+    Duruisseaux; Anima Anandkumar; year 2026; venue arXiv preprint 2026-09-09; the page says
+    evidence of a singularity via a neural-network approximate profile; stability is a framework,
+    not a proof; type preprint; primary True; checked_at 2026-11-28; doi null in source; url
+    https://arxiv.org/abs/2609.10867; roles numerical evidence only; never a premise. Carrier kind
+    theorem mapped from the register's own type field by the rule *journal_article → theorem,
+    preprint → theorem, official_problem_statement → artifact*, stated in the Conventions section.
+    stable_link is the arXiv abstract page parsed out of the URL in this repository's own register
+    row. No identifier in this document was resolved on the web by the citation lane: this
+    repository's own register and its own markdown links are the only literature authority used
+    here. An empty cites array is a claim of independence under the carrier, so the claim here is
+    scoped: this repository records no dependency edge for this entry — it does not assert that the
+    work stood on nothing.
+  stable_link: https://arxiv.org/abs/2609.10867
+  cites: []
+  cited_by: []
+
 - id: arxiv:1711.00321
   title: '[title not recorded in repo text] — and their hypotheses'
   kind: theorem
@@ -2233,7 +2416,7 @@ row the repository never measured.
 
 ## What a fold must re-check
 
-This document pins `a4b066c6d26742a36e4f914b1ea56e2a6c88f12b`. On fold to a newer tip,
+This document pins `51164ccbf0613cd2afbcc380274a83f45c2b31e7`. On fold to a newer tip,
 re-pin every internal `stable_link` to the new commit sha, re-run the three validators named
 in the `How this block was checked` receipt above, re-run `verify_claims.py` over this file,
 and re-check the declaration names against
