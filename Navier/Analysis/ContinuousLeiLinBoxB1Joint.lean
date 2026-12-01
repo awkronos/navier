@@ -1,5 +1,6 @@
 import Navier.Analysis.ContinuousLeiLinBoxInterpolation
 import Navier.Analysis.ContinuousLeiLinRecentTailJoint
+import Navier.Analysis.WienerL1Carrier
 
 /-!
 # Joint-source input for the actual Lei--Lin `B₁` estimate
@@ -112,7 +113,7 @@ theorem integrable_weightedContinuousNavierSource_coord_of_actualBox
   rw [Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg p.1))
     (norm_nonneg _))]
   exact mul_le_mul_of_nonneg_left
-    (norm_coord_le_complexEuclideanNorm (continuousNavierSource
+    (WienerL1Carrier.norm_coord_le_complexEuclideanNorm (continuousNavierSource
       (everywhereRawRepresentative ν T x.1)
       (everywhereRawRepresentative ν T x.1) p.2 p.1) i)
     (inv_nonneg.mpr (norm_nonneg p.1))

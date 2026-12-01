@@ -1,5 +1,6 @@
 import Navier.Analysis.ContinuousLeiLinActualMixedSource
 import Navier.Analysis.ContinuousLeiLinBoxB1Joint
+import Navier.Analysis.WienerL1Carrier
 
 /-!
 # Joint mixed source input on the actual quotient carrier
@@ -138,7 +139,7 @@ theorem integrable_weightedContinuousNavierSource_sub_left_coord_of_actualBox
   rw [Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg p.1))
     (norm_nonneg _))]
   exact mul_le_mul_of_nonneg_left
-    (norm_coord_le_complexEuclideanNorm (continuousNavierSource
+    (WienerL1Carrier.norm_coord_le_complexEuclideanNorm (continuousNavierSource
       (commonRepresentativeDifference ν T x y)
       (everywhereRawRepresentative ν T z.1) p.2 p.1) i)
     (inv_nonneg.mpr (norm_nonneg p.1))
