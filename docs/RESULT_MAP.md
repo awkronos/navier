@@ -11,6 +11,39 @@ with singular decoded velocity, integer circulation and phase-lift obstruction,
 smooth zero-set fold events, and loss of heat damping under imaginary time.
 These comparisons do not inhabit A or B.
 
+## External frontier: unforced breakdown (claimed, conditional evidence)
+
+Alpöge and Buckmaster's [20 November 2026 paper and Lean package][ab-release]
+claim finite-time blow-up of the **unforced** 3D incompressible equations,
+both from smooth compactly supported data on \(\mathbb R^3\) and from
+smooth periodic data on the three-torus. If validated at those exact
+statements, the result would refute the unforced global-regularity
+alternatives A and B. It is distinct from the forced constructions C and D
+already listed below.
+
+The [authors' formalization guide][ab-lean] separates three steps:
+candidate data satisfying Appendix B's `CellSystemCondition`, a
+nonzero periodic similarity profile, and the transfer to whole-space
+and periodic breakdown. In particular,
+`breakdownOnSpaceAndTorus_of_cell_system_condition` assumes those cell
+conditions hold. The public package does not supply the certificate data
+or the interval-arithmetic verification that discharges the conditions.
+The authors also state that the patched package was not rebuilt at
+assembly. As checked on 22 November 2026, this is **an external claim with a
+conditional proof chain, not a verified unforced endpoint**. See the
+[provenance comparison](POSITION.md#position-relative-to-external-formalizations)
+and the [Polya strategy map](POLYA_MAP.md#5-external-certificate-to-existence-pattern).
+
+Promotion requires the exact certificate bytes matching the authors' published
+hash, an independently reproducible check of the patched Appendix B
+inequalities, and a pinned replay and statement comparison for the exact
+zero-force conclusions. Rebuilding the implications alone does not discharge
+the certificate premise. Until then, the native A/B statuses and
+`formalization.yaml` are unchanged.
+
+[ab-release]: https://github.com/tristanbuckmaster/navier-stokes
+[ab-lean]: https://github.com/tristanbuckmaster/navier-stokes/blob/main/lean/README.md
+
 ## Existence and breakdown endpoints
 
 The active global-regularity construction targets are the exact A and B propositions.

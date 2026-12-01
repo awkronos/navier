@@ -86,3 +86,23 @@ A Polya invocation enters the formal roadmap only when:
 
 Until those conditions hold, this document is a strategy-selection map, not a
 formal dependency or closure claim.
+
+## 5. External certificate-to-existence pattern
+
+The [Alpöge–Buckmaster route](RESULT_MAP.md#external-frontier-unforced-breakdown-claimed-conditional-evidence)
+suggests a reusable proof-search pattern independent of this particular
+Navier claim: **find an approximate object, certify the correction, then
+transport the exact result**. Record residual bounds, the verified inverse
+or contraction estimate, and a region mapped into itself. Check the
+symmetries and boundary conditions again after correction and transfer.
+Track the numerical witness separately from the theorem that consumes it.
+
+Reuse `Polya.Strategies.FixedPointBanach.apply` only when there is a
+nonempty complete domain, a self-map, and a checked contraction bound
+strictly less than one. The external Lean guide describes both an
+inner contraction and a separate outer fixed point; one must not pass as
+evidence for the other. A held-out test should accept a checked bounded
+nonlinear solve and reject a tiny residual with no valid inverse/bound,
+a contraction leaving its certified domain, or a certificate that fails
+the required conditions. This note is a strategy candidate, not a new
+registered tactic, an import of the external package, or a Navier theorem.
