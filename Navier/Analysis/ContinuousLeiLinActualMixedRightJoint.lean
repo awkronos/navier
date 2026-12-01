@@ -132,7 +132,7 @@ theorem integrable_weightedContinuousNavierSource_right_sub_coord_of_actualBox
   rw [Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg p.1))
     (norm_nonneg _))]
   exact mul_le_mul_of_nonneg_left
-    (norm_coord_le_complexEuclideanNorm (continuousNavierSource
+    (Navier.Analysis.WienerL1Carrier.norm_coord_le_complexEuclideanNorm (continuousNavierSource
       (everywhereRawRepresentative ν T z.1)
       (commonRepresentativeDifference ν T x y) p.2 p.1) i)
     (inv_nonneg.mpr (norm_nonneg p.1))
