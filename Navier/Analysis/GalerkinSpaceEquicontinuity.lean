@@ -347,31 +347,23 @@ theorem continuous_fderiv_translate (f : SchwartzVelocity) (y : Space) :
     (f.smooth 1).continuous_fderiv (by norm_num)
   exact hf.comp (continuous_fst.add (continuous_snd.smul continuous_const))
 
+private theorem fderiv_norm_le_sum_lineDeriv (f : SchwartzVelocity) (z : Space) :
+    ‖fderiv ℝ (⇑f) z‖ ≤ ∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ := by
+  refine (opNorm_le_sum (fderiv ℝ (⇑f) z)).trans (le_of_eq ?_)
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [SchwartzMap.lineDerivOp_apply_eq_fderiv]
+
 /-- The squared Fréchet operator norm is bounded by `3` times the sum of the
 squared coordinate line-derivative norms. -/
 theorem fderiv_norm_sq_le_three_sum_lineDeriv (f : SchwartzVelocity) (z : Space) :
     ‖fderiv ℝ f z‖ ^ 2 ≤ 3 * ∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ ^ 2 := by
-  have h1 : ‖fderiv ℝ (⇑f) z‖ ≤ ∑ j : Fin 3, ‖fderiv ℝ (⇑f) z (basisVector j)‖ :=
-    opNorm_le_sum _
-  have hcs : (∑ j : Fin 3, ‖fderiv ℝ (⇑f) z (basisVector j)‖) ^ 2
-      ≤ (∑ j : Fin 3, ‖fderiv ℝ (⇑f) z (basisVector j)‖ ^ 2) * 3 := by
-    have h := Finset.sum_mul_sq_le_sq_mul_sq (Finset.univ : Finset (Fin 3))
-      (fun j => ‖fderiv ℝ (⇑f) z (basisVector j)‖) (fun _ => 1)
-    simpa using h
-  have h2 : ∀ j : Fin 3,
-      fderiv ℝ (⇑f) z (basisVector j) = (∂_{basisVector j} f) z :=
-    fun j => (SchwartzMap.lineDerivOp_apply_eq_fderiv _ _ _).symm
-  have hsum : (∑ j : Fin 3, ‖fderiv ℝ (⇑f) z (basisVector j)‖ ^ 2)
-      = ∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ ^ 2 :=
-    Finset.sum_congr rfl fun j _ => by
-      show ‖(fderiv ℝ (⇑f) z) (basisVector j)‖ ^ 2 = ‖(∂_{basisVector j} f) z‖ ^ 2
-      rw [h2 j]
-  have hlast : (∑ j : Fin 3, ‖fderiv ℝ (⇑f) z (basisVector j)‖ ^ 2) * 3
-      = 3 * ∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ ^ 2 := by
-    rw [hsum]; ring
-  exact (pow_le_pow_left₀ (norm_nonneg _) h1 2).trans (hcs.trans (le_of_eq hlast))
+  have h1 := fderiv_norm_le_sum_lineDeriv f z
+  have hcs : (∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖) ^ 2
+      ≤ (∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ ^ 2) * 3 := by
+    simpa using Finset.sum_mul_sq_le_sq_mul_sq (Finset.univ : Finset (Fin 3))
+      (fun j => ‖(∂_{basisVector j} f) z‖) (fun _ => (1 : ℝ))
+  exact (pow_le_pow_left₀ (norm_nonneg _) h1 2).trans (hcs.trans (le_of_eq (mul_comm _ _)))
 
-set_option maxHeartbeats 1600000 in
 /-- The segment derivative bound in product form: the squared Fréchet norm at
 `x + s • y` is dominated by a product envelope built from the per-direction
 translate envelopes. -/
@@ -381,19 +373,13 @@ theorem fderiv_translate_sq_le_prod (f : SchwartzVelocity) (y : Space) (D : Fin 
     (s : ℝ) (x : Space) :
     ‖fderiv ℝ f (x + s • y)‖ ^ 2 ≤
       3 * (∑ j : Fin 3, D j) * ((1 + ‖s • y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := by
-  have hbase := fderiv_norm_sq_le_three_sum_lineDeriv f (x + s • y)
-  calc ‖fderiv ℝ f (x + s • y)‖ ^ 2
-      ≤ 3 * ∑ j : Fin 3, ‖(∂_{basisVector j} f) (x + s • y)‖ ^ 2 :=
-        hbase
-    _ ≤ 3 * ∑ j : Fin 3, D j * (1 + ‖s • y‖ ^ 4) / (1 + ‖x‖ ^ 4) := by
-        apply mul_le_mul_of_nonneg_left _ (by norm_num)
-        exact Finset.sum_le_sum fun j _ => hD j s x
-    _ = 3 * (∑ j : Fin 3, D j) * ((1 + ‖s • y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := by
-        have hstep : ∀ j : Fin 3, D j * (1 + ‖s • y‖ ^ 4) / (1 + ‖x‖ ^ 4)
-            = D j * ((1 + ‖s • y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := fun j => by
-          rw [div_eq_mul_inv, mul_assoc]
-        rw [Finset.sum_congr rfl fun j _ => hstep j, ← Finset.sum_mul]
-        ring
+  have hsum : (∑ j : Fin 3, ‖(∂_{basisVector j} f) (x + s • y)‖ ^ 2)
+      ≤ (∑ j : Fin 3, D j) * ((1 + ‖s • y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := by
+    rw [Finset.sum_mul]
+    exact Finset.sum_le_sum fun j _ => by
+      simpa only [div_eq_mul_inv, mul_assoc] using hD j s x
+  exact (fderiv_norm_sq_le_three_sum_lineDeriv f (x + s • y)).trans
+    (by rw [mul_assoc]; exact mul_le_mul_of_nonneg_left hsum (by norm_num))
 
 /-- **Brezis Prop. 9.3 for a single Schwartz field** — all six integrability
 side conditions of the repo's segment-estimate theorem discharged by rapid
@@ -439,12 +425,23 @@ theorem brezis_schwartz (f : SchwartzVelocity) (y : Space) :
   -- hmid: the segment-integrated derivative energy
   have hmid : Integrable
       (fun x : Space => ∫ s in Set.Ioc (0:ℝ) 1, ‖fderiv ℝ f (x + s • y)‖ ^ 2) := by
-    have hFcont : Continuous (fun p : Space × ℝ => ‖fderiv ℝ f (p.1 + p.2 • y)‖ ^ 2) :=
-      (((f.smooth 1).continuous_fderiv (by norm_num)).comp
-        (continuous_fst.add (continuous_snd.smul continuous_const))).norm.pow 2
+    have hsy : ∀ s ∈ Set.Icc (0 : ℝ) 1, (1 : ℝ) + ‖s • y‖ ^ 4 ≤ 1 + ‖y‖ ^ 4 := by
+      intro s hs01
+      have hle : ‖s • y‖ ≤ ‖y‖ := by
+        rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hs01.1]
+        exact mul_le_of_le_one_left (norm_nonneg y) hs01.2
+      linarith [pow_le_pow_left₀ (norm_nonneg _) hle 4]
+    have hseg_bound : ∀ (x : Space) {s : ℝ}, s ∈ Set.Ioc (0 : ℝ) 1 →
+        ‖fderiv ℝ f (x + s • y)‖ ^ 2 ≤
+          3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := by
+      intro x s hs
+      exact (fderiv_translate_sq_le_prod f y D hD s x).trans <|
+        mul_le_mul_of_nonneg_left
+          (mul_le_mul_of_nonneg_right (hsy s (Set.Ioc_subset_Icc_self hs)) (by positivity))
+          (mul_nonneg (by norm_num) (Finset.sum_nonneg fun j _ => (hDpos j).le))
     -- the segment-integral is continuous in `x` by domination: for `s ∈ [0,1]`
     -- the integrand is uniformly bounded by the constant `3(ΣDⱼ)(1+‖y‖⁴)`.
-    haveI : IsFiniteMeasure (volume.restrict (Set.Ioc (0:ℝ) 1)) :=
+    have : IsFiniteMeasure (volume.restrict (Set.Ioc (0:ℝ) 1)) :=
       ⟨by rw [Measure.restrict_apply_univ]; exact measure_Ioc_lt_top⟩
     have hGcont : Continuous
         (fun x : Space => ∫ s, ‖fderiv ℝ f (x + s • y)‖ ^ 2
@@ -456,24 +453,14 @@ theorem brezis_schwartz (f : SchwartzVelocity) (y : Space) :
       · intro x
         refine Filter.Eventually.mono (ae_restrict_mem measurableSet_Ioc) fun s hs => ?_
         rw [Real.norm_of_nonneg (sq_nonneg _)]
-        have hs01 : s ∈ Set.Icc 0 1 := Set.Ioc_subset_Icc_self hs
-        have hsy : (1 : ℝ) + ‖s • y‖ ^ 4 ≤ 1 + ‖y‖ ^ 4 := by
-          have hle : ‖s • y‖ ≤ ‖y‖ := by
-            rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hs01.1]
-            exact mul_le_of_le_one_left (norm_nonneg y) hs01.2
-          have h4 : ‖s • y‖ ^ 4 ≤ ‖y‖ ^ 4 := pow_le_pow_left₀ (norm_nonneg _) hle 4
-          linarith [h4]
         calc ‖fderiv ℝ f (x + s • y)‖ ^ 2
-            ≤ 3 * (∑ j : Fin 3, D j) * ((1 + ‖s • y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) :=
-              fderiv_translate_sq_le_prod f y D hD s x
+            ≤ 3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := hseg_bound x hs
           _ ≤ 3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * 1) := by
               apply mul_le_mul_of_nonneg_left _
                 (mul_nonneg (by norm_num) (Finset.sum_nonneg fun j _ => (hDpos j).le))
-              exact mul_le_mul hsy
-                (inv_le_one_of_one_le₀ (a := 1 + ‖x‖ ^ 4)
-                  (le_add_of_nonneg_right (b := ‖x‖ ^ 4) (by positivity)))
-                (inv_nonneg.mpr (show (0 : ℝ) ≤ 1 + ‖x‖ ^ 4 by positivity))
-                (show (0 : ℝ) ≤ 1 + ‖y‖ ^ 4 by positivity)
+              exact mul_le_mul_of_nonneg_left
+                (inv_le_one_of_one_le₀ (le_add_of_nonneg_right (by positivity)))
+                (by positivity)
           _ = 3 * (∑ j : Fin 3, D j) * (1 + ‖y‖ ^ 4) := by ring
       · exact integrable_const _
       · exact Filter.Eventually.of_forall fun s => by
@@ -493,22 +480,10 @@ theorem brezis_schwartz (f : SchwartzVelocity) (y : Space) :
     rw [Real.norm_of_nonneg (setIntegral_nonneg measurableSet_Ioc fun s _ => by positivity)]
     have hmono : (∫ s in Set.Ioc (0:ℝ) 1, ‖fderiv ℝ f (x + s • y)‖ ^ 2)
         ≤ ∫ _ in Set.Ioc (0:ℝ) 1,
-            (3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹)) := by
-      refine setIntegral_mono_on (hop x).1
-        (integrableOn_const (hs := measure_Ioc_lt_top.ne)) measurableSet_Ioc fun s hs => ?_
-      have hs01 : s ∈ Set.Icc 0 1 := Set.Ioc_subset_Icc_self hs
-      have hsy : (1 : ℝ) + ‖s • y‖ ^ 4 ≤ 1 + ‖y‖ ^ 4 := by
-        have hle : ‖s • y‖ ≤ ‖y‖ := by
-          rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg hs01.1]
-          exact mul_le_of_le_one_left (norm_nonneg y) hs01.2
-        have h4 : ‖s • y‖ ^ 4 ≤ ‖y‖ ^ 4 := pow_le_pow_left₀ (norm_nonneg _) hle 4
-        linarith [h4]
-      exact (fderiv_translate_sq_le_prod f y D hD s x).trans (by
-        apply mul_le_mul_of_nonneg_left _
-          (mul_nonneg (by norm_num) (Finset.sum_nonneg fun j _ => (hDpos j).le))
-        apply mul_le_mul_of_nonneg_right _
-          (inv_nonneg.mpr (by positivity : (0 : ℝ) ≤ 1 + ‖x‖ ^ 4))
-        exact hsy)
+            (3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹)) :=
+      setIntegral_mono_on (hop x).1
+        (integrableOn_const (hs := measure_Ioc_lt_top.ne)) measurableSet_Ioc
+        fun s hs => hseg_bound x hs
     have hconst : (∫ _ in Set.Ioc (0:ℝ) 1,
         (3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹)))
         = 3 * (∑ j : Fin 3, D j) * ((1 + ‖y‖ ^ 4) * (1 + ‖x‖ ^ 4)⁻¹) := by
@@ -710,7 +685,62 @@ theorem integrableOn_translation_energy
             exact mul_le_mul (hKbound t ht i) (norm_sub_le _ _) (norm_nonneg _) (hKnn i)
     exact pow_le_pow_left₀ (norm_nonneg _) h1 2
 
-set_option maxHeartbeats 0 in
+private theorem continuous_uncurry_fderiv_modalField_norm_sq
+    (modes : ∀ m : ℕ, Fin m → SchwartzVelocity)
+    (coef : ∀ m : ℕ, ℝ → EuclideanSpace ℝ (Fin m))
+    (hcoef : ∀ m, Continuous (coef m)) (m : ℕ) :
+    Continuous (Function.uncurry fun (t : ℝ) (x : Space) =>
+      ‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2) := by
+  have hsum : (Function.uncurry fun (t : ℝ) (x : Space) =>
+      ‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2)
+      = fun p : ℝ × Space =>
+        ‖∑ i : Fin m, coef m p.1 i • fderiv ℝ (⇑(modes m i)) p.2‖ ^ 2 := by
+    funext ⟨t, x⟩
+    simp only [Function.uncurry_apply_pair, fderiv_modalField]
+  rw [hsum]
+  refine (continuous_finsetSum _ fun i _ => ?_).norm.pow 2
+  exact Continuous.smul
+    ((EuclideanSpace.proj i).continuous.comp ((hcoef m).comp continuous_fst))
+    ((((modes m i).smooth 1).continuous_fderiv (by norm_num)).comp continuous_snd)
+
+private def lineDerivNormSum (f : SchwartzVelocity) (x : Space) : ℝ :=
+  ∑ j : Fin 3, ‖(∂_{basisVector j} f) x‖
+
+private theorem lineDerivNormSum_nonneg (f : SchwartzVelocity) (x : Space) :
+    0 ≤ lineDerivNormSum f x :=
+  Finset.sum_nonneg fun _ _ => norm_nonneg _
+
+private theorem abs_fderiv_modalField_norm_sq_le
+    (modes : ∀ m : ℕ, Fin m → SchwartzVelocity)
+    (coef : ∀ m : ℕ, ℝ → EuclideanSpace ℝ (Fin m)) (m : ℕ) {T : ℝ}
+    (K : Fin m → ℝ) (hKnn : ∀ i, 0 ≤ K i)
+    (hKbound : ∀ t ∈ Set.Icc 0 T, ∀ i, |coef m t i| ≤ K i)
+    {t : ℝ} (ht : t ∈ Set.Icc 0 T) (x : Space) :
+    |‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2| ≤
+      (∑ i : Fin m, K i * lineDerivNormSum (modes m i) x) ^ 2 := by
+  rw [abs_of_nonneg (sq_nonneg _), fderiv_modalField]
+  have h1 : ‖∑ i : Fin m, coef m t i • fderiv ℝ (⇑(modes m i)) x‖
+      ≤ ∑ i : Fin m, K i * lineDerivNormSum (modes m i) x := by
+    refine (norm_sum_le _ _).trans (Finset.sum_le_sum fun i _ => ?_)
+    rw [norm_smul, Real.norm_eq_abs]
+    exact mul_le_mul (hKbound t ht i)
+      (fderiv_norm_le_sum_lineDeriv (modes m i) x) (norm_nonneg _) (hKnn i)
+  exact pow_le_pow_left₀ (norm_nonneg _) h1 2
+
+private theorem integrable_lineDerivNormSum_sq (f : SchwartzVelocity) :
+    Integrable (fun x : Space => (lineDerivNormSum f x) ^ 2) := by
+  have h := integrable_sq_sum
+    (g := fun j : Fin 3 => fun x : Space => ‖(∂_{basisVector j} f) x‖)
+    (fun j => schwartz_integrable_norm_sq (∂_{basisVector j} f))
+    (fun j => ((∂_{basisVector j} f).continuous.norm).aestronglyMeasurable)
+    (fun _ _ => norm_nonneg _) (fun _ => (1 : ℝ))
+  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
+  simp only [one_mul, lineDerivNormSum]
+
+private theorem aestronglyMeasurable_lineDerivNormSum (f : SchwartzVelocity) :
+    AEStronglyMeasurable (fun x : Space => lineDerivNormSum f x) volume :=
+  (continuous_finsetSum _ fun j _ => (∂_{basisVector j} f).continuous.norm).aestronglyMeasurable
+
 /-- The derivative energy `t ↦ ∫ ‖D u_m(t)‖²` is integrable on `(0, T]`. -/
 theorem integrableOn_fderiv_energy
     (modes : ∀ m : ℕ, Fin m → SchwartzVelocity)
@@ -718,67 +748,16 @@ theorem integrableOn_fderiv_energy
     (hcoef : ∀ m, Continuous (coef m)) (m : ℕ) {T : ℝ} (hT : 0 ≤ T) :
     IntegrableOn (fun t => ∫ x : Space,
       ‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2)
-      (Set.Ioc 0 T) volume := by
-  have hV : ∀ i : Fin m, Integrable (fun x : Space =>
-      (∑ j : Fin 3, ‖(∂_{basisVector j} (modes m i)) x‖) ^ 2) := by
-    intro i
-    have h := integrable_sq_sum
-      (g := fun j : Fin 3 => fun x : Space => ‖(∂_{basisVector j} (modes m i)) x‖)
-      (fun j => schwartz_integrable_norm_sq _)
-      (fun j => ((∂_{basisVector j} (modes m i)).continuous.norm).aestronglyMeasurable)
-      (fun j x => norm_nonneg _) (fun _ => (1 : ℝ))
-    refine h.congr (Filter.Eventually.of_forall fun x => ?_)
-    simp [one_mul]
-  refine integrableOn_tIntegral_modal coef hcoef m hT
-    (V := fun i : Fin m => fun x : Space => ∑ j : Fin 3, ‖(∂_{basisVector j} (modes m i)) x‖)
-    hV ?_ ?_
-    (F := fun t x => ‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2) ?_ ?_
-  · intro i
-    exact (continuous_finsetSum _ fun j _ =>
-      (∂_{basisVector j} (modes m i)).continuous.norm).aestronglyMeasurable
-  · intro i x
-    positivity
-  · -- joint continuity of the derivative integrand
-    have hsum : (Function.uncurry fun (t : ℝ) (x : Space) =>
-        ‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2)
-        = fun p : ℝ × Space =>
-          ‖∑ i : Fin m, coef m p.1 i • fderiv ℝ (⇑(modes m i)) p.2‖ ^ 2 := by
-      funext p
-      obtain ⟨t, x⟩ := p
-      simp only [Function.uncurry_apply_pair]
-      rw [fderiv_modalField]
-    rw [hsum]
-    refine (continuous_finsetSum _ fun i _ => ?_).norm.pow 2
-    have hci : Continuous fun p : ℝ × Space => coef m p.1 i :=
-      (EuclideanSpace.proj i).continuous.comp ((hcoef m).comp continuous_fst)
-    exact Continuous.smul hci
-      ((((modes m i).smooth 1).continuous_fderiv (by norm_num)).comp continuous_snd)
-  · -- the pointwise coefficient bound
-    intro K hKnn hKbound t ht x
-    rw [abs_of_nonneg (by positivity)]
-    rw [fderiv_modalField]
-    have hmode : ∀ i : Fin m, ∀ x : Space, ‖fderiv ℝ (⇑(modes m i)) x‖
-        ≤ ∑ j : Fin 3, ‖(∂_{basisVector j} (modes m i)) x‖ := by
-      intro i x
-      have h := opNorm_le_sum (fderiv ℝ (⇑(modes m i)) x)
-      have h_eq : (∑ j : Fin 3, ‖fderiv ℝ (⇑(modes m i)) x (basisVector j)‖)
-          = (∑ j : Fin 3, ‖(∂_{basisVector j} (modes m i)) x‖) := by
-        refine Finset.sum_congr rfl fun j _ => ?_
-        rw [SchwartzMap.lineDerivOp_apply_eq_fderiv]
-      exact h.trans (le_of_eq h_eq)
-    have h1 : ‖∑ i : Fin m, coef m t i • fderiv ℝ (⇑(modes m i)) x‖
-        ≤ ∑ i : Fin m, K i * (∑ j : Fin 3, ‖(∂_{basisVector j} (modes m i)) x‖) := by
-      have h_sum_norm : ‖∑ i : Fin m, coef m t i • fderiv ℝ (⇑(modes m i)) x‖
-          ≤ ∑ i : Fin m, ‖coef m t i • fderiv ℝ (⇑(modes m i)) x‖ := norm_sum_le _ _
-      have h_norm_abs : (∑ i : Fin m, ‖coef m t i • fderiv ℝ (⇑(modes m i)) x‖)
-          = (∑ i : Fin m, |coef m t i| * ‖fderiv ℝ (⇑(modes m i)) x‖) := by
-        refine Finset.sum_congr rfl fun i _ => ?_
-        rw [norm_smul, Real.norm_eq_abs]
-      have h_abs_k : (∑ i : Fin m, |coef m t i| * ‖fderiv ℝ (⇑(modes m i)) x‖)
-          ≤ ∑ i : Fin m, K i * (∑ j : Fin 3, ‖(∂_{basisVector j} (modes m i)) x‖) :=
-        Finset.sum_le_sum fun i _ => mul_le_mul (hKbound t ht i) (hmode i x) (norm_nonneg _) (hKnn i)
-      exact (h_sum_norm.trans (le_of_eq h_norm_abs)).trans h_abs_k
-    exact pow_le_pow_left₀ (norm_nonneg _) h1 2
+      (Set.Ioc 0 T) volume :=
+  integrableOn_tIntegral_modal coef hcoef m hT
+    (fun i x => lineDerivNormSum (modes m i) x)
+    (fun i => integrable_lineDerivNormSum_sq (modes m i))
+    (fun i => aestronglyMeasurable_lineDerivNormSum (modes m i))
+    (fun i x => lineDerivNormSum_nonneg (modes m i) x)
+    (fun t x => ‖fderiv ℝ (⇑(modalField modes coef m t)) x‖ ^ 2)
+    (continuous_uncurry_fderiv_modalField_norm_sq modes coef hcoef m)
+    (fun K hKnn hKbound _ ht x =>
+      abs_fderiv_modalField_norm_sq_le modes coef m K hKnn hKbound ht x)
 
 /-- The curl (enstrophy) energy `t ↦ ∫ ‖curl u_m(t)‖²` is integrable on
 `(0, T]`. -/

@@ -10,7 +10,6 @@ uses.  No claim is made about exceptional time sections.
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 3000000
 noncomputable section
 
 open MeasureTheory Set Filter Topology BigOperators
@@ -32,6 +31,36 @@ open Navier.Analysis.ContinuousLeiLinBoxInterpolation
 open Navier.Analysis.ContinuousLeiLinBoxB1Joint
 
 namespace Navier.Analysis.ContinuousLeiLinBoxD3AE
+
+private theorem mixedKernelFun_aemeasurable_prod
+    (u : ℝ → ES → ComplexSpace) (ν : ℝ) (T : ℝ) (i : Fin 3)
+    (hcoord : AEStronglyMeasurable (fun p : ES × ℝ =>
+      continuousNavierSource u u p.2 p.1 i)
+      (volume.prod (volume.restrict (Icc (0 : ℝ) T)))) (r : ℝ) :
+    AEMeasurable (fun p : ES × ℝ => mixedKernelFun u u i ν p.1 r p.2)
+      (volume.prod (volume.restrict (Icc (0 : ℝ) T))) :=
+  (ENNReal.measurable_ofReal.comp_aemeasurable hcoord.norm.aemeasurable).mul
+    ((Measurable.ite (measurableSet_le measurable_snd measurable_const)
+      (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
+
+private theorem mixedKernelFun_aemeasurable_triple
+    (u : ℝ → ES → ComplexSpace) (ν : ℝ) (T : ℝ) (i : Fin 3)
+    (hcoord : AEStronglyMeasurable (fun p : ES × ℝ =>
+      continuousNavierSource u u p.2 p.1 i)
+      (volume.prod (volume.restrict (Icc (0 : ℝ) T)))) :
+    AEMeasurable
+      (fun z : ℝ × (ES × ℝ) => mixedKernelFun u u i ν z.2.1 z.1 z.2.2)
+      ((volume.restrict (Icc (0 : ℝ) T)).prod
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T)))) := by
+  have hcoord3 : AEStronglyMeasurable (fun z : ℝ × (ES × ℝ) =>
+      continuousNavierSource u u z.2.2 z.2.1 i)
+      ((volume.restrict (Icc (0 : ℝ) T)).prod
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T)))) :=
+    hcoord.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd
+  exact (ENNReal.measurable_ofReal.comp_aemeasurable hcoord3.norm.aemeasurable).mul
+    ((Measurable.ite
+      (measurableSet_le (measurable_snd.comp measurable_snd) measurable_fst)
+      (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
 
 /-- The actual-box `D₃` estimate from datum measurability and one joint
 nonlinear-source measurability fact.  The Duhamel `L¹_t X¹` bound and its
@@ -74,22 +103,15 @@ theorem integral_coordinateX1Mass_continuousMildImage_le_of_actualBox_joint_ae
       ν hν T xm1Radius x1WeightedRadius x T ⟨hT, le_rfl⟩ hjoint i
   have hi : Integrable (fun s : ℝ => ∫ ξ : ES, ‖ξ‖⁻¹ *
       complexEuclideanNorm (continuousNavierSource u u s ξ)) μ := by
-    apply hsource.integral_norm_prod_right.congr
-    filter_upwards with s
-    apply integral_congr_ae
-    filter_upwards with ξ
-    exact Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (by
-      unfold complexEuclideanNorm
-      exact norm_nonneg _))
+    refine hsource.integral_norm_prod_right.congr (Eventually.of_forall fun s =>
+      integral_congr_ae (Eventually.of_forall fun ξ =>
+        Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ))
+          (norm_nonneg (complexEuclideanPoint _)))))
   have hg (i : Fin 3) : Integrable (fun s : ℝ =>
       normXm1 (fun ξ : ES => continuousNavierSource u u s ξ i)) μ := by
-    apply (hsourceCoord i).integral_norm_prod_right.congr
-    filter_upwards with s
-    unfold normXm1
-    apply integral_congr_ae
-    filter_upwards with ξ
-    exact Real.norm_of_nonneg (mul_nonneg
-      (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))
+    refine (hsourceCoord i).integral_norm_prod_right.congr (Eventually.of_forall fun s =>
+      integral_congr_ae (Eventually.of_forall fun ξ =>
+        Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))))
   have hJ (i : Fin 3) : AEMeasurable (fun p : ES × ℝ =>
       ENNReal.ofReal (‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖))
       (volume.prod μ) :=
@@ -100,46 +122,14 @@ theorem integral_coordinateX1Mass_continuousMildImage_le_of_actualBox_joint_ae
     ν hν T xm1Radius x1WeightedRadius x
   obtain ⟨hu, hu0⟩ := everywhereRawRepresentative_fixedTime_inputs
     ν hν T xm1Radius x1WeightedRadius x
-  have hW1 (i : Fin 3) (r : ℝ) (hr : r ∈ Icc (0 : ℝ) T) : AEMeasurable
-      (fun p : ES × ℝ => mixedKernelFun u u i (ν : ℝ) p.1 r p.2)
-      (volume.prod μ) := by
-    change AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal ‖continuousNavierSource u u p.2 p.1 i‖ *
-        (if p.2 ≤ r then ENNReal.ofReal
-          (‖p.1‖ * Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (r - p.2)))) else 0))
-      (volume.prod μ)
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      (hcoord i).norm.aemeasurable).mul
-        ((Measurable.ite (measurableSet_le measurable_snd measurable_const)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hW (i : Fin 3) : AEMeasurable
-      (fun z : ℝ × (ES × ℝ) => mixedKernelFun u u i (ν : ℝ) z.2.1 z.1 z.2.2)
-      (μ.prod (volume.prod μ)) := by
-    have hcoord3 : AEStronglyMeasurable (fun z : ℝ × (ES × ℝ) =>
-        continuousNavierSource u u z.2.2 z.2.1 i)
-        (μ.prod (volume.prod μ)) :=
-      (hcoord i).comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd
-    change AEMeasurable (fun z : ℝ × (ES × ℝ) =>
-      ENNReal.ofReal ‖continuousNavierSource u u z.2.2 z.2.1 i‖ *
-        (if z.2.2 ≤ z.1 then ENNReal.ofReal
-          (‖z.2.1‖ * Real.exp (-((ν : ℝ) * ‖z.2.1‖ ^ 2 *
-            (z.1 - z.2.2)))) else 0))
-      (μ.prod (volume.prod μ))
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      hcoord3.norm.aemeasurable).mul
-        ((Measurable.ite
-          (measurableSet_le (measurable_snd.comp measurable_snd) measurable_fst)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
+  have hW1 (i : Fin 3) (r : ℝ) (_hr : r ∈ Icc (0 : ℝ) T) :=
+    mixedKernelFun_aemeasurable_prod u (ν : ℝ) T i (hcoord i) r
+  have hW (i : Fin 3) := mixedKernelFun_aemeasurable_triple u (ν : ℝ) T i (hcoord i)
   have hDfacts (i : Fin 3) := continuousDuhamel_X1_integrability
     u u (ν : ℝ) T i hνR (hDjoint i) (hW1 i) (hW i)
       (fun s _ => hb0 s i) (hg i) (hJ i)
-  have hD0 (i : Fin 3) : Integrable (fun t : ℝ =>
-      normX1 (fun ξ : ES => continuousDuhamel (ν : ℝ) u u t ξ i)) μ :=
-    (hDfacts i).1
-  have hDξ (i : Fin 3) : ∀ᵐ t ∂μ,
-      Integrable (fun ξ : ES =>
-        ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) u u t ξ i‖) :=
-    (hDfacts i).2
+  have hD0 (i : Fin 3) := (hDfacts i).1
+  have hDξ (i : Fin 3) := (hDfacts i).2
   have hImeas : AEStronglyMeasurable (fun t : ℝ => coordinateX1Mass
       (continuousMildImage (ν : ℝ) hνR a u t)) μ :=
     coordinateX1Mass_continuousMildImage_aestronglyMeasurable
@@ -148,30 +138,23 @@ theorem integral_coordinateX1Mass_continuousMildImage_le_of_actualBox_joint_ae
       (heatVec (ν : ℝ) t a)) μ :=
     integrable_coordinateX1Mass_heatVec_on_Icc a ha1 (ν : ℝ) T hνR
   have hDt : Integrable (fun t : ℝ => coordinateX1Mass
-      (continuousDuhamel (ν : ℝ) u u t)) μ := by
-    unfold coordinateX1Mass
-    exact integrable_finsetSum (f := fun i (t : ℝ) =>
+      (continuousDuhamel (ν : ℝ) u u t)) μ :=
+    integrable_finsetSum (f := fun i (t : ℝ) =>
       normX1 (fun ξ : ES => continuousDuhamel (ν : ℝ) u u t ξ i))
       Finset.univ (fun i _ => hD0 i)
-  have hDξall : ∀ᵐ t ∂μ, ∀ i : Fin 3,
-      Integrable (fun ξ : ES =>
-        ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) u u t ξ i‖) :=
-    Filter.eventually_all.mpr hDξ
   have hIt : Integrable (fun t : ℝ => coordinateX1Mass
       (continuousMildImage (ν : ℝ) hνR a u t)) μ := by
     apply (hHt.add hDt).mono' hImeas
-    filter_upwards [ae_restrict_mem isClosed_Icc.measurableSet, hDξall] with t ht hDξt
-    have hle := coordinateX1Mass_add_le (heatVec (ν : ℝ) t a)
+    filter_upwards [ae_restrict_mem isClosed_Icc.measurableSet,
+      Filter.eventually_all.mpr hDξ] with t ht hDξt
+    rw [Real.norm_of_nonneg (coordinateX1Mass_nonneg _)]
+    exact coordinateX1Mass_add_le (heatVec (ν : ℝ) t a)
       (continuousDuhamel (ν : ℝ) u u t)
       (fun i => integrable_weighted_heatMode_of_X1
         (fun ξ : ES => a ξ i) (ha1 i) (ν : ℝ) t hνR ht.1)
       hDξt
-    rw [Real.norm_of_nonneg (coordinateX1Mass_nonneg _)]
-    change coordinateX1Mass (fun ξ => heatVec (ν : ℝ) t a ξ +
-      continuousDuhamel (ν : ℝ) u u t ξ) ≤ _
-    exact hle
-  refine integral_coordinateX1Mass_continuousMildImage_le_ae
-    (ν : ℝ) hνR a ha ha1 u T hT hIt hHt hD0 hDξ ?_ ?_
+  exact integral_coordinateX1Mass_continuousMildImage_le_ae
+    (ν : ℝ) hνR a ha ha1 u T hT hIt hHt hD0 hDξ hW1 hW
       (fun i s _ => hb0 s i) hg hJ (fun s _ => hs1 s) hi hu hu0
       (everywhereRawRepresentative_xm1_integrable ν T x.1)
       (everywhereRawRepresentative_x1_integrable ν T x.1)
@@ -179,8 +162,6 @@ theorem integral_coordinateX1Mass_continuousMildImage_le_of_actualBox_joint_ae
         ν hν T xm1Radius x1WeightedRadius x T ⟨hT, le_rfl⟩)
       (integrable_coordinateXm1_mul_X1_everywhere_of_mem_box
         ν hν T xm1Radius x1WeightedRadius x)
-  · exact hW1
-  · exact hW
 
 end Navier.Analysis.ContinuousLeiLinBoxD3AE
 

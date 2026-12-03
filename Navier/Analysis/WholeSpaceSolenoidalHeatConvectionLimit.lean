@@ -10,7 +10,6 @@ is integrable using only the `SolvesBefore` finite-energy bound.
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 0
 
 noncomputable section
 
@@ -219,80 +218,40 @@ theorem tendsto_integral_mixedDirectional_scaledCutoff_mul
       rw [abs_of_nonneg (scaledCutoff_nonneg R y)]
       exact scaledCutoff_le_one R y
     rw [mixedDirectional_mul (scaledCutoff_contDiff R) hf first second y]
-    change ‖
-      (fderiv ℝ
-          (fun z : Space => fderiv ℝ (scaledCutoff R) z (basisVector first))
-          y (basisVector second) * f y +
-        fderiv ℝ (scaledCutoff R) y (basisVector first) *
-          fderiv ℝ f y (basisVector second) +
-        fderiv ℝ (scaledCutoff R) y (basisVector second) *
-          fderiv ℝ f y (basisVector first) +
-        scaledCutoff R y *
-          fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
-            (basisVector second)) * g y‖ ≤ H y
-    rw [show
-      (fderiv ℝ
-          (fun z : Space => fderiv ℝ (scaledCutoff R) z (basisVector first))
-          y (basisVector second) * f y +
-        fderiv ℝ (scaledCutoff R) y (basisVector first) *
-          fderiv ℝ f y (basisVector second) +
-        fderiv ℝ (scaledCutoff R) y (basisVector second) *
-          fderiv ℝ f y (basisVector first) +
-        scaledCutoff R y *
-          fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
-            (basisVector second)) * g y =
-      fderiv ℝ
-          (fun z : Space => fderiv ℝ (scaledCutoff R) z (basisVector first))
-          y (basisVector second) * (f y * g y) +
-        fderiv ℝ (scaledCutoff R) y (basisVector first) *
-          (fderiv ℝ f y (basisVector second) * g y) +
-        fderiv ℝ (scaledCutoff R) y (basisVector second) *
-          (fderiv ℝ f y (basisVector first) * g y) +
-        scaledCutoff R y *
-          (fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
-            (basisVector second) * g y) by ring]
+    let d2chi := fderiv ℝ
+      (fun z : Space => fderiv ℝ (scaledCutoff R) z (basisVector first))
+      y (basisVector second)
+    let d1chi := fderiv ℝ (scaledCutoff R) y (basisVector first)
+    let d2'chi := fderiv ℝ (scaledCutoff R) y (basisVector second)
+    let chi := scaledCutoff R y
+    let df1 := fderiv ℝ f y (basisVector first)
+    let df2 := fderiv ℝ f y (basisVector second)
+    let d2f := fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
+      (basisVector second)
+    change ‖(d2chi * f y + d1chi * df2 + d2'chi * df1 + chi * d2f) * g y‖ ≤ H y
+    rw [show (d2chi * f y + d1chi * df2 + d2'chi * df1 + chi * d2f) * g y =
+        d2chi * (f y * g y) + d1chi * (df2 * g y) +
+          d2'chi * (df1 * g y) + chi * (d2f * g y) by ring]
     calc
-      ‖fderiv ℝ
-          (fun z : Space => fderiv ℝ (scaledCutoff R) z (basisVector first))
-          y (basisVector second) * (f y * g y) +
-        fderiv ℝ (scaledCutoff R) y (basisVector first) *
-          (fderiv ℝ f y (basisVector second) * g y) +
-        fderiv ℝ (scaledCutoff R) y (basisVector second) *
-          (fderiv ℝ f y (basisVector first) * g y) +
-        scaledCutoff R y *
-          (fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
-            (basisVector second) * g y)‖ ≤
-        ‖fderiv ℝ
-          (fun z : Space => fderiv ℝ (scaledCutoff R) z (basisVector first))
-          y (basisVector second) * (f y * g y)‖ +
-        ‖fderiv ℝ (scaledCutoff R) y (basisVector first) *
-          (fderiv ℝ f y (basisVector second) * g y)‖ +
-        ‖fderiv ℝ (scaledCutoff R) y (basisVector second) *
-          (fderiv ℝ f y (basisVector first) * g y)‖ +
-        ‖scaledCutoff R y *
-          (fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
-            (basisVector second) * g y)‖ := by
-          exact (norm_add_le _ _).trans
-            (add_le_add ((norm_add_le _ _).trans
-              (add_le_add (norm_add_le _ _) le_rfl)) le_rfl)
+      ‖d2chi * (f y * g y) + d1chi * (df2 * g y) +
+          d2'chi * (df1 * g y) + chi * (d2f * g y)‖ ≤
+        ‖d2chi * (f y * g y)‖ + ‖d1chi * (df2 * g y)‖ +
+          ‖d2'chi * (df1 * g y)‖ + ‖chi * (d2f * g y)‖ :=
+        (norm_add_le _ _).trans
+          (add_le_add ((norm_add_le _ _).trans
+            (add_le_add (norm_add_le _ _) le_rfl)) le_rfl)
       _ ≤ H y := by
         simp only [norm_mul, Real.norm_eq_abs, H]
         have hterm2 := mul_le_mul_of_nonneg_right hD2chi
           (mul_nonneg (abs_nonneg (f y)) (abs_nonneg (g y)))
         have htermFirst := mul_le_mul_of_nonneg_right (hDchi first)
-          (mul_nonneg (abs_nonneg (fderiv ℝ f y (basisVector second)))
-            (abs_nonneg (g y)))
+          (mul_nonneg (abs_nonneg df2) (abs_nonneg (g y)))
         have htermSecond := mul_le_mul_of_nonneg_right (hDchi second)
-          (mul_nonneg (abs_nonneg (fderiv ℝ f y (basisVector first)))
-            (abs_nonneg (g y)))
+          (mul_nonneg (abs_nonneg df1) (abs_nonneg (g y)))
         have hterm0 := mul_le_mul_of_nonneg_right hchi
-          (mul_nonneg
-            (abs_nonneg
-              (fderiv ℝ (fun z : Space => fderiv ℝ f z (basisVector first)) y
-                (basisVector second))) (abs_nonneg (g y)))
+          (mul_nonneg (abs_nonneg d2f) (abs_nonneg (g y)))
         exact add_le_add
-          (add_le_add
-            (add_le_add hterm2 htermFirst) htermSecond)
+          (add_le_add (add_le_add hterm2 htermFirst) htermSecond)
           (by simpa only [one_mul] using hterm0)
   · exact hH
   · filter_upwards with y
@@ -441,6 +400,27 @@ theorem SolvesBefore.tendsto_integral_mixedDirectional_scaledCutoff_heatKernel_v
     firstDerivative secondDerivative hzero hfirst hsecond hmixed
   simpa only [G, g, mul_assoc] using hlim
 
+private theorem atTopCompactBackwardHeatCurlTest_field_eq
+    (R κ τ : ℝ) (x₀ a : Space) (y : Space) :
+    (atTopCompactBackwardHeatCurlTest R κ τ x₀ a).field y =
+      staticGradient (fun z : Space =>
+        scaledCutoff (max 1 R) z * heatKernel κ τ (x₀ - z)) y ⨯₃ a := by
+  change staticCurl (fun z : Space =>
+    scaledCutoff (max 1 R) z •
+      (heatKernel κ τ (x₀ - z) • a)) y = _
+  rw [show (fun z : Space =>
+      scaledCutoff (max 1 R) z • (heatKernel κ τ (x₀ - z) • a)) =
+      (fun z : Space =>
+        (scaledCutoff (max 1 R) z * heatKernel κ τ (x₀ - z)) • a) by
+        funext z
+        rw [smul_smul]]
+  rw [staticCurl_smul]
+  · simp [staticCurl]
+  · exact (((scaledCutoff_contDiff (max 1 R)).mul
+      (heatKernel_translate_contDiff κ τ x₀)).differentiable
+        (by norm_num)).differentiableAt
+  · exact differentiableAt_const a
+
 private theorem atTopCompactBackwardHeatCurlTest_component_zero
     (R κ τ : ℝ) (x₀ a : Space) :
     (fun y : Space =>
@@ -453,21 +433,8 @@ private theorem atTopCompactBackwardHeatCurlTest_component_zero
         scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) y
           (basisVector 2) * a 1 := by
   funext y
-  change staticCurl (fun z : Space =>
-    scaledCutoff (max 1 R) z •
-      (heatKernel κ τ (x₀ - z) • a)) y 0 = _
-  rw [show (fun z : Space =>
-      scaledCutoff (max 1 R) z • (heatKernel κ τ (x₀ - z) • a)) =
-      (fun z : Space =>
-        (scaledCutoff (max 1 R) z * heatKernel κ τ (x₀ - z)) • a) by
-        funext z
-        rw [smul_smul]]
-  rw [staticCurl_smul]
-  · simp [staticGradient, staticCurl, cross_apply, basisVector]
-  · exact (((scaledCutoff_contDiff (max 1 R)).mul
-      (heatKernel_translate_contDiff κ τ x₀)).differentiable
-        (by norm_num)).differentiableAt
-  · exact differentiableAt_const a
+  rw [atTopCompactBackwardHeatCurlTest_field_eq]
+  simp [staticGradient, cross_apply, basisVector]
 
 private theorem atTopCompactBackwardHeatCurlTest_component_one
     (R κ τ : ℝ) (x₀ a : Space) :
@@ -481,21 +448,8 @@ private theorem atTopCompactBackwardHeatCurlTest_component_one
         scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) y
           (basisVector 0) * a 2 := by
   funext y
-  change staticCurl (fun z : Space =>
-    scaledCutoff (max 1 R) z •
-      (heatKernel κ τ (x₀ - z) • a)) y 1 = _
-  rw [show (fun z : Space =>
-      scaledCutoff (max 1 R) z • (heatKernel κ τ (x₀ - z) • a)) =
-      (fun z : Space =>
-        (scaledCutoff (max 1 R) z * heatKernel κ τ (x₀ - z)) • a) by
-        funext z
-        rw [smul_smul]]
-  rw [staticCurl_smul]
-  · simp [staticGradient, staticCurl, cross_apply, basisVector]
-  · exact (((scaledCutoff_contDiff (max 1 R)).mul
-      (heatKernel_translate_contDiff κ τ x₀)).differentiable
-        (by norm_num)).differentiableAt
-  · exact differentiableAt_const a
+  rw [atTopCompactBackwardHeatCurlTest_field_eq]
+  simp [staticGradient, cross_apply, basisVector]
 
 private theorem atTopCompactBackwardHeatCurlTest_component_two
     (R κ τ : ℝ) (x₀ a : Space) :
@@ -509,21 +463,8 @@ private theorem atTopCompactBackwardHeatCurlTest_component_two
         scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) y
           (basisVector 1) * a 0 := by
   funext y
-  change staticCurl (fun z : Space =>
-    scaledCutoff (max 1 R) z •
-      (heatKernel κ τ (x₀ - z) • a)) y 2 = _
-  rw [show (fun z : Space =>
-      scaledCutoff (max 1 R) z • (heatKernel κ τ (x₀ - z) • a)) =
-      (fun z : Space =>
-        (scaledCutoff (max 1 R) z * heatKernel κ τ (x₀ - z)) • a) by
-        funext z
-        rw [smul_smul]]
-  rw [staticCurl_smul]
-  · simp [staticGradient, staticCurl, cross_apply, basisVector]
-  · exact (((scaledCutoff_contDiff (max 1 R)).mul
-      (heatKernel_translate_contDiff κ τ x₀)).differentiable
-        (by norm_num)).differentiableAt
-  · exact differentiableAt_const a
+  rw [atTopCompactBackwardHeatCurlTest_field_eq]
+  simp [staticGradient, cross_apply, basisVector]
 
 private theorem SolvesBefore.integrable_cutoffHeat_mixed_velocityPair
     {μ T : ℝ} {u : VelocityEvolution} {p : PressureEvolution}
@@ -564,6 +505,18 @@ private theorem SolvesBefore.integrable_cutoffHeat_mixed_velocityPair
       ((continuous_apply velocityTwo).comp hu.continuous)).integrable_of_hasCompactSupport
         hsupp)
 
+private theorem integral_linearComb_mul_velocityPair
+    {A B u₁ u₂ : Space → ℝ} (c d : ℝ)
+    (hA : Integrable (fun y : Space => A y * u₁ y * u₂ y))
+    (hB : Integrable (fun y : Space => B y * u₁ y * u₂ y)) :
+    (∫ y : Space, (A y * c - B y * d) * u₁ y * u₂ y) =
+      c * (∫ y : Space, A y * u₁ y * u₂ y) -
+        d * (∫ y : Space, B y * u₁ y * u₂ y) := by
+  rw [show (fun y : Space => (A y * c - B y * d) * u₁ y * u₂ y) =
+      fun y : Space => c * (A y * u₁ y * u₂ y) - d * (B y * u₁ y * u₂ y) by
+        funext y; ring,
+    integral_sub (hA.const_mul c) (hB.const_mul d), integral_const_mul, integral_const_mul]
+
 private theorem SolvesBefore.tendsto_integral_cutoffHeatCurlPair_velocityPair
     {μ T : ℝ} {u : VelocityEvolution} {p : PressureEvolution}
     (hsol : SolvesBefore μ T u p) {s : ℝ} (hs0 : 0 ≤ s) (hsT : s < T)
@@ -595,133 +548,36 @@ private theorem SolvesBefore.tendsto_integral_cutoffHeatCurlPair_velocityPair
                 (basisVector firstB))
             y (basisVector direction) * d) *
               u s y velocityOne * u s y velocityTwo)) := by
-  have hA0 :=
-    SolvesBefore.tendsto_integral_mixedDirectional_scaledCutoff_heatKernel_velocityPair
-      hsol hs0 hsT hκ hτ x₀ firstA direction velocityOne velocityTwo
-  have hB0 :=
-    SolvesBefore.tendsto_integral_mixedDirectional_scaledCutoff_heatKernel_velocityPair
-      hsol hs0 hsT hκ hτ x₀ firstB direction velocityOne velocityTwo
-  have hA : Tendsto (fun R : ℝ => ∫ y : Space,
+  have hmax (first : Fin 3) : Tendsto (fun R : ℝ => ∫ y : Space,
       fderiv ℝ
         (fun z : Space =>
           fderiv ℝ (fun w : Space =>
             scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) z
-              (basisVector firstA))
+              (basisVector first))
         y (basisVector direction) * u s y velocityOne * u s y velocityTwo)
       atTop (nhds (∫ y : Space,
         fderiv ℝ
           (fun z : Space =>
             fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstA))
+              (basisVector first))
           y (basisVector direction) * u s y velocityOne * u s y velocityTwo)) := by
-    apply hA0.congr'
+    apply (SolvesBefore.tendsto_integral_mixedDirectional_scaledCutoff_heatKernel_velocityPair
+      hsol hs0 hsT hκ hτ x₀ first direction velocityOne velocityTwo).congr'
     filter_upwards [eventually_ge_atTop (1 : ℝ)] with R hR
     rw [max_eq_right hR]
-  have hB : Tendsto (fun R : ℝ => ∫ y : Space,
-      fderiv ℝ
-        (fun z : Space =>
-          fderiv ℝ (fun w : Space =>
-            scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) z
-              (basisVector firstB))
-        y (basisVector direction) * u s y velocityOne * u s y velocityTwo)
-      atTop (nhds (∫ y : Space,
-        fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstB))
-          y (basisVector direction) * u s y velocityOne * u s y velocityTwo)) := by
-    apply hB0.congr'
-    filter_upwards [eventually_ge_atTop (1 : ℝ)] with R hR
-    rw [max_eq_right hR]
-  have hcomb := (hA.const_mul c).sub (hB.const_mul d)
-  have htarget :
-      (∫ y : Space,
-        (fderiv ℝ
-            (fun z : Space =>
-              fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-                (basisVector firstA))
-            y (basisVector direction) * c -
-          fderiv ℝ
-            (fun z : Space =>
-              fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-                (basisVector firstB))
-            y (basisVector direction) * d) *
-              u s y velocityOne * u s y velocityTwo) =
-      c * (∫ y : Space,
-        fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstA))
-          y (basisVector direction) * u s y velocityOne * u s y velocityTwo) -
-      d * (∫ y : Space,
-        fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstB))
-          y (basisVector direction) * u s y velocityOne * u s y velocityTwo) := by
-    have hi := (SolvesBefore.integrable_secondHeatKernel_translate_mul_velocityPair
-      hsol hs0 hsT hκ hτ x₀ firstA direction velocityOne velocityTwo).const_mul c
-    have hj := (SolvesBefore.integrable_secondHeatKernel_translate_mul_velocityPair
-      hsol hs0 hsT hκ hτ x₀ firstB direction velocityOne velocityTwo).const_mul d
-    rw [show (fun y : Space =>
-      (fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstA)) y (basisVector direction) * c -
-        fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstB)) y (basisVector direction) * d) *
-          u s y velocityOne * u s y velocityTwo) =
-      (fun y : Space => c *
-        (fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstA)) y (basisVector direction) *
-                u s y velocityOne * u s y velocityTwo) - d *
-        (fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space => heatKernel κ τ (x₀ - w)) z
-              (basisVector firstB)) y (basisVector direction) *
-                u s y velocityOne * u s y velocityTwo)) by funext y; ring,
-      integral_sub hi hj, integral_const_mul, integral_const_mul]
-
-  rw [htarget]
-  apply hcomb.congr'
-  filter_upwards with R
+  have hcomb := ((hmax firstA).const_mul c).sub ((hmax firstB).const_mul d)
+  rw [integral_linearComb_mul_velocityPair c d
+    (SolvesBefore.integrable_secondHeatKernel_translate_mul_velocityPair
+      hsol hs0 hsT hκ hτ x₀ firstA direction velocityOne velocityTwo)
+    (SolvesBefore.integrable_secondHeatKernel_translate_mul_velocityPair
+      hsol hs0 hsT hκ hτ x₀ firstB direction velocityOne velocityTwo)]
+  refine hcomb.congr' (Eventually.of_forall fun R => ?_)
   have hRpos : 0 < max 1 R := lt_of_lt_of_le zero_lt_one (le_max_left 1 R)
-  have hi := (SolvesBefore.integrable_cutoffHeat_mixed_velocityPair hsol
-    hs0 hsT hRpos (κ := κ) (τ := τ) x₀ firstA direction
-      velocityOne velocityTwo).const_mul c
-  have hj := (SolvesBefore.integrable_cutoffHeat_mixed_velocityPair hsol
-    hs0 hsT hRpos (κ := κ) (τ := τ) x₀ firstB direction
-      velocityOne velocityTwo).const_mul d
-  rw [show (fun y : Space =>
-      (fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space =>
-              scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) z
-                (basisVector firstA)) y (basisVector direction) * c -
-        fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space =>
-              scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) z
-                (basisVector firstB)) y (basisVector direction) * d) *
-          u s y velocityOne * u s y velocityTwo) =
-      (fun y : Space => c *
-        (fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space =>
-              scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) z
-                (basisVector firstA)) y (basisVector direction) *
-                  u s y velocityOne * u s y velocityTwo) - d *
-        (fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ (fun w : Space =>
-              scaledCutoff (max 1 R) w * heatKernel κ τ (x₀ - w)) z
-                (basisVector firstB)) y (basisVector direction) *
-                  u s y velocityOne * u s y velocityTwo)) by funext y; ring,
-      integral_sub hi hj, integral_const_mul, integral_const_mul]
+  exact (integral_linearComb_mul_velocityPair c d
+    (SolvesBefore.integrable_cutoffHeat_mixed_velocityPair hsol
+      hs0 hsT hRpos (κ := κ) (τ := τ) x₀ firstA direction velocityOne velocityTwo)
+    (SolvesBefore.integrable_cutoffHeat_mixed_velocityPair hsol
+      hs0 hsT hRpos (κ := κ) (τ := τ) x₀ firstB direction velocityOne velocityTwo)).symm
 
 private theorem SolvesBefore.tendsto_integral_directional_cutoffHeatCurlPair_velocityPair
     {μ T : ℝ} {u : VelocityEvolution} {p : PressureEvolution}
@@ -882,6 +738,22 @@ private theorem SolvesBefore.integrable_compactTest_directional_velocityPair
       ((continuous_apply velocityTwo).comp hu.continuous)).integrable_of_hasCompactSupport
         hsupp.mul_right.mul_right)
 
+private theorem integral_fderiv_velocity_eq_sum_basis
+    (φ : Space → ℝ) (v : Space → Space) (w : Space → ℝ)
+    (hint : ∀ direction : Fin 3, Integrable (fun y : Space =>
+      fderiv ℝ φ y (basisVector direction) * v y direction * w y)) :
+    (∫ y : Space, fderiv ℝ φ y (v y) * w y) =
+      ∑ direction : Fin 3, ∫ y : Space,
+        fderiv ℝ φ y (basisVector direction) * v y direction * w y := by
+  rw [show (fun y : Space => fderiv ℝ φ y (v y) * w y) =
+      fun y : Space => ∑ direction : Fin 3,
+        fderiv ℝ φ y (basisVector direction) * v y direction * w y by
+    funext y
+    rw [Navier.Analysis.CutoffIntegrationByParts.fderiv_apply_eq_sum_basis]
+    simp_rw [Finset.sum_mul]
+    exact Finset.sum_congr rfl fun _ _ => by ring]
+  exact integral_finsetSum Finset.univ fun direction _ => hint direction
+
 /-- The actual convection integral for one field component converges: the
 derivative direction is `u(s,y)`, exactly as in `lerayWeakRhs`. -/
 theorem SolvesBefore.tendsto_integral_compactBackwardHeatCurlTest_convectionComponent
@@ -898,74 +770,21 @@ theorem SolvesBefore.tendsto_integral_compactBackwardHeatCurlTest_convectionComp
         fderiv ℝ
           (fun z : Space => backwardHeatCurlField κ τ x₀ a z fieldComponent)
           y (u s y) * u s y fieldComponent)) := by
-  have hdirs : ∀ direction : Fin 3, Tendsto (fun R : ℝ => ∫ y : Space,
-      fderiv ℝ
-        (fun z : Space =>
-          (atTopCompactBackwardHeatCurlTest R κ τ x₀ a).field z fieldComponent)
-        y (basisVector direction) * u s y direction * u s y fieldComponent)
-      atTop (nhds (∫ y : Space,
-        fderiv ℝ
-          (fun z : Space => backwardHeatCurlField κ τ x₀ a z fieldComponent)
-          y (basisVector direction) * u s y direction * u s y fieldComponent)) :=
-    fun direction =>
-      SolvesBefore.tendsto_integral_directional_compactBackwardHeatCurlTest_velocityPair
-        hsol hs0 hsT hκ hτ x₀ a direction fieldComponent direction fieldComponent
-  have hsum := tendsto_finsetSum Finset.univ (fun direction _ => hdirs direction)
-  have htarget :
-      (∫ y : Space,
-        fderiv ℝ
-          (fun z : Space => backwardHeatCurlField κ τ x₀ a z fieldComponent)
-          y (u s y) * u s y fieldComponent) =
-      ∑ direction : Fin 3, ∫ y : Space,
-        fderiv ℝ
-          (fun z : Space => backwardHeatCurlField κ τ x₀ a z fieldComponent)
-          y (basisVector direction) * u s y direction * u s y fieldComponent := by
-    rw [show (fun y : Space =>
-      fderiv ℝ
-        (fun z : Space => backwardHeatCurlField κ τ x₀ a z fieldComponent)
-        y (u s y) * u s y fieldComponent) =
-      (fun y : Space => ∑ direction : Fin 3,
-        fderiv ℝ
-          (fun z : Space => backwardHeatCurlField κ τ x₀ a z fieldComponent)
-          y (basisVector direction) * u s y direction * u s y fieldComponent) by
-        funext y
-        rw [Navier.Analysis.CutoffIntegrationByParts.fderiv_apply_eq_sum_basis]
-        simp_rw [Finset.sum_mul]
-        apply Finset.sum_congr rfl
-        intro direction _
-        ring]
-    apply integral_finsetSum
-    intro direction _
-    exact SolvesBefore.integrable_directional_backwardHeatCurlField_mul_velocityPair
+  have hsum := tendsto_finsetSum Finset.univ fun direction _ =>
+    SolvesBefore.tendsto_integral_directional_compactBackwardHeatCurlTest_velocityPair
       hsol hs0 hsT hκ hτ x₀ a direction fieldComponent direction fieldComponent
-  rw [htarget]
-  apply hsum.congr'
-  filter_upwards with R
-  let φ := atTopCompactBackwardHeatCurlTest R κ τ x₀ a
-  have hsource :
-      (∫ y : Space,
-        fderiv ℝ (fun z : Space => φ.field z fieldComponent) y (u s y) *
-          u s y fieldComponent) =
-      ∑ direction : Fin 3, ∫ y : Space,
-        fderiv ℝ (fun z : Space => φ.field z fieldComponent) y
-          (basisVector direction) * u s y direction * u s y fieldComponent := by
-    rw [show (fun y : Space =>
-      fderiv ℝ (fun z : Space => φ.field z fieldComponent) y (u s y) *
-        u s y fieldComponent) =
-      (fun y : Space => ∑ direction : Fin 3,
-        fderiv ℝ (fun z : Space => φ.field z fieldComponent) y
-          (basisVector direction) * u s y direction * u s y fieldComponent) by
-        funext y
-        rw [Navier.Analysis.CutoffIntegrationByParts.fderiv_apply_eq_sum_basis]
-        simp_rw [Finset.sum_mul]
-        apply Finset.sum_congr rfl
-        intro direction _
-        ring]
-    apply integral_finsetSum
-    intro direction _
-    exact SolvesBefore.integrable_compactTest_directional_velocityPair hsol
-      hs0 hsT φ direction fieldComponent direction fieldComponent
-  exact hsource.symm
+  rw [integral_fderiv_velocity_eq_sum_basis
+    (fun z => backwardHeatCurlField κ τ x₀ a z fieldComponent)
+    (u s) (fun y => u s y fieldComponent) fun direction =>
+      SolvesBefore.integrable_directional_backwardHeatCurlField_mul_velocityPair
+        hsol hs0 hsT hκ hτ x₀ a direction fieldComponent direction fieldComponent]
+  refine hsum.congr' (Eventually.of_forall fun R => ?_)
+  exact (integral_fderiv_velocity_eq_sum_basis
+    (fun z => (atTopCompactBackwardHeatCurlTest R κ τ x₀ a).field z fieldComponent)
+    (u s) (fun y => u s y fieldComponent) fun direction =>
+      SolvesBefore.integrable_compactTest_directional_velocityPair hsol hs0 hsT
+        (atTopCompactBackwardHeatCurlTest R κ τ x₀ a)
+        direction fieldComponent direction fieldComponent).symm
 
 /-- The cutoff-free convection slot associated with the backward-heat curl. -/
 def backwardHeatCurlConvectionRhs

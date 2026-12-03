@@ -659,7 +659,55 @@ theorem integral_partitionLowWeight_dyadic_sq (q : ℤ) :
   simp only [inv_pow, inv_inv, abs_pow, abs_of_pos hr, smul_eq_mul]
   ring
 
-set_option maxHeartbeats 800000 in
+private theorem partitionDyadicCutoff_hasCompactSupport (q : ℤ) :
+    HasCompactSupport (partitionDyadicCutoff q) :=
+  partitionUnitCutoff_hasCompactSupport.comp_homeomorph
+    (Homeomorph.smulOfNeZero ((2 : ℝ) ^ q)⁻¹
+      (inv_ne_zero (zpow_ne_zero q (by norm_num))))
+
+private theorem norm_partitionMomentBlock_le_of_cauchySchwarz
+    (a : ES → Navier.Analysis.ContinuousLeiLinSpace.ComplexSpace)
+    (ha : Measurable a) (i k : Fin 3) (q : ℤ) (x : ES)
+    (w g : ES → ℝ)
+    (hw_nn : ∀ ξ, 0 ≤ w ξ) (hg_nn : ∀ ξ, 0 ≤ g ξ)
+    (hw_meas : AEStronglyMeasurable w volume) (hg_meas : AEStronglyMeasurable g volume)
+    (hw2 : Integrable (fun ξ : ES => w ξ ^ 2))
+    (hg2 : Integrable (fun ξ : ES => g ξ ^ 2))
+    (hpoint : ∀ ξ : ES,
+      ‖𝐞 (inner ℝ ξ x) •
+        ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖ ≤
+        w ξ * g ξ) :
+    ‖partitionMomentBlock a i k q x‖ ≤
+      Real.sqrt (∫ ξ : ES, w ξ ^ 2) * Real.sqrt (∫ ξ : ES, g ξ ^ 2) := by
+  have hprod : Integrable (fun ξ : ES => w ξ * g ξ) :=
+    ((memLp_two_iff_integrable_sq hw_meas).mpr hw2).integrable_mul
+      ((memLp_two_iff_integrable_sq hg_meas).mpr hg2)
+  have horig : Integrable (fun ξ : ES =>
+      ‖𝐞 (inner ℝ ξ x) •
+        ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖) := by
+    have hnormeq : (fun ξ : ES =>
+        ‖𝐞 (inner ℝ ξ x) •
+          ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖) =
+        fun ξ : ES => |partitionDyadicCutoff q ξ| * |ξ k| * ‖a ξ i‖ := by
+      funext ξ
+      simp only [Circle.norm_smul, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+      ring
+    refine hprod.mono' ?_ (Eventually.of_forall fun ξ => ?_)
+    · rw [hnormeq]
+      exact (((partitionDyadicCutoff_continuous q).measurable.abs.mul
+            (((PiLp.continuous_apply 2 _ k).comp continuous_id).measurable.abs)).mul
+            (((measurable_pi_apply i).comp ha).norm)).aestronglyMeasurable
+    · rw [Real.norm_of_nonneg (norm_nonneg _)]
+      exact hpoint ξ
+  have hcs := Navier.Analysis.Ladyzhenskaya.integral_mul_le_sqrt_mul_sqrt
+    (μ := volume) (f := w) (g := g) hw_nn hg_nn hw_meas hg_meas hw2 hg2
+  calc
+    ‖partitionMomentBlock a i k q x‖ ≤ ∫ ξ : ES, w ξ * g ξ := by
+      rw [partitionMomentBlock]
+      exact (norm_integral_le_integral_norm _).trans
+        (MeasureTheory.integral_mono_ae horig hprod (Eventually.of_forall hpoint))
+    _ ≤ Real.sqrt (∫ ξ : ES, w ξ ^ 2) * Real.sqrt (∫ ξ : ES, g ξ ^ 2) := hcs
+
 /-- General LP5 block estimate.  Its only analytic input is square
 integrability of the full profile; the downstream `Rep` consumer supplies that input
 directly through `Rep.integrable_profL2_integrand`. -/
@@ -672,101 +720,53 @@ theorem norm_partitionMomentBlock_le_L2
       Real.sqrt (((2 : ℝ) ^ q) ^ 5 *
         ∫ ξ : ES, partitionLowWeight ξ ^ 2) *
         Navier.Analysis.WienerGradLog.profL2 a := by
-  have hai : AEStronglyMeasurable (fun ξ : ES => ‖a ξ i‖) volume :=
+  let w : ES → ℝ := fun ξ => |partitionDyadicCutoff q ξ| * ‖ξ‖
+  let g : ES → ℝ := fun ξ => ‖a ξ i‖
+  have hai : AEStronglyMeasurable g volume :=
     (((measurable_pi_apply i).comp ha).norm).aestronglyMeasurable
-  have hai2 : Integrable (fun ξ : ES => ‖a ξ i‖ ^ 2) := by
+  have hai2 : Integrable (fun ξ : ES => g ξ ^ 2) := by
     refine hL2.mono' (hai.pow 2) (Eventually.of_forall fun ξ => ?_)
     rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
     exact Finset.single_le_sum (fun m _ => sq_nonneg ‖a ξ m‖) (Finset.mem_univ i)
-  have hwcont : Continuous (fun ξ : ES =>
-      |partitionDyadicCutoff q ξ| * ‖ξ‖) :=
+  have hwcont : Continuous w :=
     (partitionDyadicCutoff_continuous q).abs.mul continuous_norm
-  have hwcomp : HasCompactSupport (fun ξ : ES =>
-      |partitionDyadicCutoff q ξ| * ‖ξ‖) := by
-    have hs : HasCompactSupport (partitionDyadicCutoff q) := by
-      unfold partitionDyadicCutoff
-      exact partitionUnitCutoff_hasCompactSupport.comp_homeomorph
-        (Homeomorph.smulOfNeZero ((2 : ℝ) ^ q)⁻¹
-          (inv_ne_zero (zpow_ne_zero q (by norm_num))))
-    apply hs.mono
-    intro ξ hξ
+  have hwcomp : HasCompactSupport w := by
+    refine (partitionDyadicCutoff_hasCompactSupport q).mono fun ξ hξ => ?_
     simp only [Function.mem_support] at hξ ⊢
     intro hzero
-    exact hξ (by simp [hzero])
-  have hw2 : Integrable (fun ξ : ES =>
-      (|partitionDyadicCutoff q ξ| * ‖ξ‖) ^ 2) :=
+    exact hξ (by simp [w, hzero])
+  have hw2 : Integrable (fun ξ : ES => w ξ ^ 2) :=
     (hwcont.pow 2).integrable_of_hasCompactSupport (by
-      simpa [pow_two] using
-        (hwcomp.mul_right
-          (f' := fun ξ : ES => |partitionDyadicCutoff q ξ| * ‖ξ‖)))
-  have hwLp : MemLp (fun ξ : ES =>
-      |partitionDyadicCutoff q ξ| * ‖ξ‖) 2 volume :=
-    (memLp_two_iff_integrable_sq hwcont.aestronglyMeasurable).mpr hw2
-  have haiLp : MemLp (fun ξ : ES => ‖a ξ i‖) 2 volume :=
-    (memLp_two_iff_integrable_sq hai).mpr hai2
-  have hprod : Integrable (fun ξ : ES =>
-      (|partitionDyadicCutoff q ξ| * ‖ξ‖) * ‖a ξ i‖) := by
-    change Integrable ((fun ξ : ES => |partitionDyadicCutoff q ξ| * ‖ξ‖) *
-      (fun ξ : ES => ‖a ξ i‖))
-    exact hwLp.integrable_mul haiLp
-  have hcs := Navier.Analysis.Ladyzhenskaya.integral_mul_le_sqrt_mul_sqrt
-    (μ := volume)
-    (f := fun ξ : ES => |partitionDyadicCutoff q ξ| * ‖ξ‖)
-    (g := fun ξ : ES => ‖a ξ i‖)
-    (fun ξ => mul_nonneg (abs_nonneg _) (norm_nonneg _))
-    (fun ξ => norm_nonneg _)
-    hwcont.aestronglyMeasurable hai hw2 hai2
-  have hcoord : Real.sqrt (∫ ξ : ES, ‖a ξ i‖ ^ 2) ≤
+      simpa [pow_two] using (hwcomp.mul_right (f' := w)))
+  have hpoint (ξ : ES) :
+      ‖𝐞 (inner ℝ ξ x) •
+        ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖ ≤
+        w ξ * g ξ := by
+    simp only [Circle.norm_smul, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+    have hk : |ξ k| ≤ ‖ξ‖ := by
+      simpa [Real.norm_eq_abs] using
+        (PiLp.norm_apply_le (p := 2) (β := fun _ : Fin 3 => ℝ) ξ k)
+    simpa only [w, g, mul_assoc] using mul_le_mul_of_nonneg_right
+      (mul_le_mul_of_nonneg_left hk (abs_nonneg (partitionDyadicCutoff q ξ)))
+      (norm_nonneg (a ξ i))
+  have hcoord : Real.sqrt (∫ ξ : ES, g ξ ^ 2) ≤
       Navier.Analysis.WienerGradLog.profL2 a := by
     unfold Navier.Analysis.WienerGradLog.profL2
     exact Real.sqrt_le_sqrt (integral_mono_ae hai2 hL2
       (Eventually.of_forall fun ξ =>
         Finset.single_le_sum (fun m _ => sq_nonneg ‖a ξ m‖) (Finset.mem_univ i)))
-  have horig : Integrable (fun ξ : ES =>
-      ‖𝐞 (inner ℝ ξ x) •
-        ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖) := by
-    have hnormeq : (fun ξ : ES =>
-        ‖𝐞 (inner ℝ ξ x) •
-          ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖) =
-        fun ξ : ES => |partitionDyadicCutoff q ξ| * |ξ k| * ‖a ξ i‖ := by
-      funext ξ
-      simp only [Circle.norm_smul, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-      ring
-    rw [hnormeq]
-    refine hprod.mono' ?_ (Eventually.of_forall fun ξ => ?_)
-    · exact (((partitionDyadicCutoff_continuous q).measurable.abs.mul
-          (((PiLp.continuous_apply 2 _ k).comp continuous_id).measurable.abs)).mul
-          (((measurable_pi_apply i).comp ha).norm)).aestronglyMeasurable
-    · rw [Real.norm_eq_abs, abs_of_nonneg
-          (mul_nonneg (mul_nonneg (abs_nonneg _) (abs_nonneg _)) (norm_nonneg _))]
-      have hk : |ξ k| ≤ ‖ξ‖ := by
-        simpa [Real.norm_eq_abs] using
-          (PiLp.norm_apply_le (p := 2) (β := fun _ : Fin 3 => ℝ) ξ k)
-      simpa only [mul_assoc] using mul_le_mul_of_nonneg_right
-        (mul_le_mul_of_nonneg_left hk (abs_nonneg (partitionDyadicCutoff q ξ)))
-        (norm_nonneg (a ξ i))
   calc
     ‖partitionMomentBlock a i k q x‖
-        ≤ ∫ ξ : ES, |partitionDyadicCutoff q ξ| * ‖ξ‖ * ‖a ξ i‖ := by
-          rw [partitionMomentBlock]
-          refine (norm_integral_le_integral_norm _).trans
-            (MeasureTheory.integral_mono_ae horig hprod ?_)
-          · filter_upwards [] with ξ
-            simp only [Circle.norm_smul, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-            have hk : |ξ k| ≤ ‖ξ‖ := by
-              simpa [Real.norm_eq_abs] using
-                (PiLp.norm_apply_le (p := 2) (β := fun _ : Fin 3 => ℝ) ξ k)
-            simpa only [mul_assoc] using mul_le_mul_of_nonneg_right
-              (mul_le_mul_of_nonneg_left hk (abs_nonneg (partitionDyadicCutoff q ξ)))
-              (norm_nonneg (a ξ i))
-    _ ≤ Real.sqrt (∫ ξ : ES,
-          (|partitionDyadicCutoff q ξ| * ‖ξ‖) ^ 2) *
-          Real.sqrt (∫ ξ : ES, ‖a ξ i‖ ^ 2) := hcs
-    _ ≤ Real.sqrt (∫ ξ : ES,
-          (|partitionDyadicCutoff q ξ| * ‖ξ‖) ^ 2) *
-          Navier.Analysis.WienerGradLog.profL2 a := by
-            exact mul_le_mul_of_nonneg_left hcoord (Real.sqrt_nonneg _)
-    _ = _ := by rw [integral_partitionLowWeight_dyadic_sq]
+        ≤ Real.sqrt (∫ ξ : ES, w ξ ^ 2) * Real.sqrt (∫ ξ : ES, g ξ ^ 2) :=
+      norm_partitionMomentBlock_le_of_cauchySchwarz a ha i k q x w g
+        (fun _ => mul_nonneg (abs_nonneg _) (norm_nonneg _))
+        (fun _ => norm_nonneg _) hwcont.aestronglyMeasurable hai hw2 hai2 hpoint
+    _ ≤ Real.sqrt (∫ ξ : ES, w ξ ^ 2) *
+          Navier.Analysis.WienerGradLog.profL2 a :=
+      mul_le_mul_of_nonneg_left hcoord (Real.sqrt_nonneg _)
+    _ = _ := by
+      dsimp [w]
+      rw [integral_partitionLowWeight_dyadic_sq]
 
 private theorem sqrt_pow_five_le_sq {r A : ℝ} (hr0 : 0 ≤ r) (hr1 : r ≤ 1) :
     Real.sqrt (r ^ 5 * A) ≤ r ^ 2 * Real.sqrt A := by
@@ -911,7 +911,6 @@ theorem integral_partitionHighWeight_dyadic_sq (q : ℤ) :
     r * ∫ x : ES, partitionHighWeight x ^ 2
   ring
 
-set_option maxHeartbeats 1000000 in
 /-- General LP4 block estimate against the Fourier `Ḣ³` profile norm. -/
 theorem norm_partitionMomentBlock_le_H3
     (a : ES → Navier.Analysis.ContinuousLeiLinSpace.ComplexSpace)
@@ -930,52 +929,32 @@ theorem norm_partitionMomentBlock_le_H3
         partitionHighWeight (((2 : ℝ) ^ q)⁻¹ • ξ) by
       funext ξ
       exact partitionHighWeight_dyadic q ξ]
-    have hs : Continuous (fun ξ : ES => ((2 : ℝ) ^ q)⁻¹ • ξ) := by fun_prop
-    exact continuous_const.mul (partitionHighWeight_continuous.comp hs)
+    exact continuous_const.mul (partitionHighWeight_continuous.comp (by fun_prop))
   have hwcomp : HasCompactSupport w := by
-    apply (show HasCompactSupport (partitionDyadicCutoff q) by
-      unfold partitionDyadicCutoff
-      exact partitionUnitCutoff_hasCompactSupport.comp_homeomorph
-        (Homeomorph.smulOfNeZero ((2 : ℝ) ^ q)⁻¹
-          (inv_ne_zero (zpow_ne_zero q (by norm_num))))).mono
-    intro ξ hξ
+    refine (partitionDyadicCutoff_hasCompactSupport q).mono fun ξ hξ => ?_
     simp only [Function.mem_support] at hξ ⊢
     intro hzero
     exact hξ (by simp [w, hzero])
   have hw2 : Integrable (fun ξ : ES => w ξ ^ 2) :=
     (hwcont.pow 2).integrable_of_hasCompactSupport (by
       simpa [pow_two] using (hwcomp.mul_right (f' := w)))
-  have hgmeas : AEStronglyMeasurable g volume := by
-    exact ((continuous_norm.pow 3).measurable.mul
+  have hgmeas : AEStronglyMeasurable g volume :=
+    ((continuous_norm.pow 3).measurable.mul
       (((measurable_pi_apply i).comp ha).norm)).aestronglyMeasurable
-  have hg2 : Integrable (fun ξ : ES => g ξ ^ 2) := by
-    refine hH3.mono' (hgmeas.pow 2) (Eventually.of_forall fun ξ => ?_)
-    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+  have hg_le (ξ : ES) : g ξ ^ 2 ≤ ‖ξ‖ ^ 6 * ∑ m : Fin 3, ‖a ξ m‖ ^ 2 := by
     dsimp [g]
     have hi : ‖a ξ i‖ ^ 2 ≤ ∑ m : Fin 3, ‖a ξ m‖ ^ 2 :=
       Finset.single_le_sum (fun m _ => sq_nonneg ‖a ξ m‖) (Finset.mem_univ i)
     nlinarith [pow_nonneg (norm_nonneg ξ) 6]
-  have hwLp : MemLp w 2 volume :=
-    (memLp_two_iff_integrable_sq hwcont.aestronglyMeasurable).mpr hw2
-  have hgLp : MemLp g 2 volume :=
-    (memLp_two_iff_integrable_sq hgmeas).mpr hg2
-  have hprod : Integrable (fun ξ : ES => w ξ * g ξ) := by
-    change Integrable (w * g)
-    exact hwLp.integrable_mul hgLp
-  have hcs := Navier.Analysis.Ladyzhenskaya.integral_mul_le_sqrt_mul_sqrt
-    (μ := volume) (f := w) (g := g)
-    (fun ξ => mul_nonneg (abs_nonneg _) (sq_nonneg _))
-    (fun ξ => mul_nonneg (pow_nonneg (norm_nonneg _) 3) (norm_nonneg _))
-    hwcont.aestronglyMeasurable hgmeas hw2 hg2
+  have hg2 : Integrable (fun ξ : ES => g ξ ^ 2) := by
+    refine hH3.mono' (hgmeas.pow 2) (Eventually.of_forall fun ξ => ?_)
+    rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+    exact hg_le ξ
   have hcoord : Real.sqrt (∫ ξ : ES, g ξ ^ 2) ≤
       Navier.Analysis.WienerGradLog.profH3 a := by
     unfold Navier.Analysis.WienerGradLog.profH3
     exact Real.sqrt_le_sqrt (MeasureTheory.integral_mono_ae hg2 hH3
-      (Eventually.of_forall fun ξ => by
-        dsimp [g]
-        have hi : ‖a ξ i‖ ^ 2 ≤ ∑ m : Fin 3, ‖a ξ m‖ ^ 2 :=
-          Finset.single_le_sum (fun m _ => sq_nonneg ‖a ξ m‖) (Finset.mem_univ i)
-        nlinarith [pow_nonneg (norm_nonneg ξ) 6]))
+      (Eventually.of_forall hg_le))
   have hpoint (ξ : ES) :
       ‖𝐞 (inner ℝ ξ x) •
         ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖ ≤
@@ -991,32 +970,16 @@ theorem norm_partitionMomentBlock_le_H3
       have hn : 0 < ‖ξ‖ := norm_pos_iff.mpr hξ
       calc
         |partitionDyadicCutoff q ξ| * (|ξ k| * ‖a ξ i‖)
-            ≤ |partitionDyadicCutoff q ξ| * (‖ξ‖ * ‖a ξ i‖) := by
-              gcongr
+            ≤ |partitionDyadicCutoff q ξ| * (‖ξ‖ * ‖a ξ i‖) := by gcongr
         _ = (|partitionDyadicCutoff q ξ| * ‖ξ‖⁻¹ ^ 2) *
               (‖ξ‖ ^ 3 * ‖a ξ i‖) := by field_simp [hn.ne']
-  have horig : Integrable (fun ξ : ES =>
-      ‖𝐞 (inner ℝ ξ x) •
-        ((partitionDyadicCutoff q ξ : ℂ) * (((ξ k : ℝ) : ℂ) * a ξ i))‖) := by
-    refine hprod.mono' ?_ (Eventually.of_forall fun ξ => ?_)
-    have hphase : Measurable (fun ξ : ES => (𝐞 (inner ℝ ξ x) : ℂ)) := by
-      simp_rw [Real.fourierChar_apply]
-      fun_prop
-    · exact ((hphase.mul ((Complex.measurable_ofReal.comp
-      (partitionDyadicCutoff_continuous q).measurable).mul
-      ((Complex.measurable_ofReal.comp
-        ((PiLp.continuous_apply 2 _ k).comp continuous_id).measurable).mul
-        ((measurable_pi_apply i).comp ha)))).norm).aestronglyMeasurable
-    · rw [Real.norm_eq_abs, abs_of_nonneg]
-      · exact hpoint ξ
-      · exact norm_nonneg _
   calc
-    ‖partitionMomentBlock a i k q x‖ ≤ ∫ ξ : ES, w ξ * g ξ := by
-      rw [partitionMomentBlock]
-      exact (norm_integral_le_integral_norm _).trans
-        (MeasureTheory.integral_mono_ae horig hprod (Eventually.of_forall hpoint))
-    _ ≤ Real.sqrt (∫ ξ : ES, w ξ ^ 2) *
-          Real.sqrt (∫ ξ : ES, g ξ ^ 2) := hcs
+    ‖partitionMomentBlock a i k q x‖
+        ≤ Real.sqrt (∫ ξ : ES, w ξ ^ 2) * Real.sqrt (∫ ξ : ES, g ξ ^ 2) :=
+      norm_partitionMomentBlock_le_of_cauchySchwarz a ha i k q x w g
+        (fun _ => mul_nonneg (abs_nonneg _) (sq_nonneg _))
+        (fun _ => mul_nonneg (pow_nonneg (norm_nonneg _) 3) (norm_nonneg _))
+        hwcont.aestronglyMeasurable hgmeas hw2 hg2 hpoint
     _ ≤ Real.sqrt (∫ ξ : ES, w ξ ^ 2) *
           Navier.Analysis.WienerGradLog.profH3 a :=
       mul_le_mul_of_nonneg_left hcoord (Real.sqrt_nonneg _)

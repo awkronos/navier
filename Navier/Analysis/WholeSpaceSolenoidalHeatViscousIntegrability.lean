@@ -9,7 +9,6 @@ justify the cutoff-free viscous integrand attached to the actual field
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 1000000
 
 open scoped BigOperators ENNReal NNReal Topology ContDiff Matrix
 open MeasureTheory Filter
@@ -24,6 +23,27 @@ open Navier.Analysis.CriticalControlDecomposition
 open Navier.Analysis.WholeSpaceSolenoidalHeatApproximation
 open Navier.Analysis.WholeSpaceSolenoidalHeatMixedDomination
 open Navier.Analysis.WholeSpaceHeatThirdDerivative
+
+private theorem firstDirectional_constLinearCombination
+    {F H : Space → ℝ} (hF : ContDiff ℝ ∞ F) (hH : ContDiff ℝ ∞ H)
+    (c d : ℝ) (direction : Fin 3) (x : Space) :
+    fderiv ℝ (fun y : Space => F y * c - H y * d) x (basisVector direction) =
+      fderiv ℝ F x (basisVector direction) * c -
+        fderiv ℝ H x (basisVector direction) * d := by
+  rw [fderiv_fun_sub]
+  · change (fderiv ℝ (F * fun _ : Space => c) x -
+        fderiv ℝ (H * fun _ : Space => d) x) (basisVector direction) = _
+    rw [fderiv_mul
+        ((hF.differentiable (by norm_num)).differentiableAt)
+        (differentiableAt_const c),
+      fderiv_mul
+        ((hH.differentiable (by norm_num)).differentiableAt)
+        (differentiableAt_const d)]
+    simp only [sub_apply, add_apply, smul_apply, fderiv_const_apply,
+      zero_apply, mul_zero, smul_eq_mul]
+    ring
+  · exact ((hF.mul contDiff_const).differentiable (by norm_num)).differentiableAt
+  · exact ((hH.mul contDiff_const).differentiable (by norm_num)).differentiableAt
 
 /-- Two directional derivatives commute with a fixed scalar linear
 combination.  This is the exact product-free algebra left after expanding the
@@ -48,49 +68,13 @@ private theorem secondDirectional_constLinearCombination
             (basisVector direction)) =
         fun z : Space =>
           fderiv ℝ F z (basisVector direction) * c -
-            fderiv ℝ H z (basisVector direction) * d := by
-    funext z
-    rw [fderiv_fun_sub]
-    · change (fderiv ℝ (F * fun _ : Space => c) z -
-          fderiv ℝ (H * fun _ : Space => d) z) (basisVector direction) = _
-      rw [fderiv_mul
-          ((hF.differentiable (by norm_num)).differentiableAt)
-          (differentiableAt_const c),
-        fderiv_mul
-          ((hH.differentiable (by norm_num)).differentiableAt)
-          (differentiableAt_const d)]
-      simp only [sub_apply, add_apply, smul_apply, fderiv_const_apply,
-        zero_apply, mul_zero, smul_eq_mul]
-      ring
-    · exact ((hF.mul contDiff_const).differentiable (by norm_num)).differentiableAt
-    · exact ((hH.mul contDiff_const).differentiable (by norm_num)).differentiableAt
+            fderiv ℝ H z (basisVector direction) * d :=
+    funext fun z => firstDirectional_constLinearCombination hF hH c d direction z
   rw [hfirst]
-  have hDF : ContDiff ℝ ∞
-      (fun z : Space => fderiv ℝ F z (basisVector direction)) :=
-    Navier.Analysis.CutoffIntegrationByParts.contDiff_fderiv_apply
-      hF (basisVector direction)
-  have hDH : ContDiff ℝ ∞
-      (fun z : Space => fderiv ℝ H z (basisVector direction)) :=
-    Navier.Analysis.CutoffIntegrationByParts.contDiff_fderiv_apply
-      hH (basisVector direction)
-  rw [fderiv_fun_sub]
-  · change (fderiv ℝ
-        ((fun z : Space => fderiv ℝ F z (basisVector direction)) *
-          fun _ : Space => c) x -
-        fderiv ℝ
-        ((fun z : Space => fderiv ℝ H z (basisVector direction)) *
-          fun _ : Space => d) x) (basisVector direction) = _
-    rw [fderiv_mul
-        ((hDF.differentiable (by norm_num)).differentiableAt)
-        (differentiableAt_const c),
-      fderiv_mul
-        ((hDH.differentiable (by norm_num)).differentiableAt)
-        (differentiableAt_const d)]
-    simp only [sub_apply, add_apply, smul_apply, fderiv_const_apply,
-      zero_apply, mul_zero, smul_eq_mul]
-    ring
-  · exact ((hDF.mul contDiff_const).differentiable (by norm_num)).differentiableAt
-  · exact ((hDH.mul contDiff_const).differentiable (by norm_num)).differentiableAt
+  exact firstDirectional_constLinearCombination
+    (Navier.Analysis.CutoffIntegrationByParts.contDiff_fderiv_apply hF (basisVector direction))
+    (Navier.Analysis.CutoffIntegrationByParts.contDiff_fderiv_apply hH (basisVector direction))
+    c d direction x
 
 /-- **Actual cutoff-free viscous summand.**  Every diagonal second derivative
 of every component of `curl (G_t(x₀-·) a)`, paired with any component of a
@@ -110,8 +94,8 @@ theorem SolvesBefore.integrable_secondDirectional_backwardHeatCurlField_mul_velo
               z (basisVector direction))
           y (basisVector direction) * u s y velocityComponent) := by
   let K : Space → ℝ := fun y => heatKernel κ τ (x₀ - y)
-  have hK : ContDiff ℝ ∞ K := by
-    exact Navier.Analysis.WholeSpaceCutoffLimit.heatKernel_translate_contDiff κ τ x₀
+  have hK : ContDiff ℝ ∞ K :=
+    Navier.Analysis.WholeSpaceCutoffLimit.heatKernel_translate_contDiff κ τ x₀
   have hDK : ∀ q : Fin 3, ContDiff ℝ ∞
       (fun y : Space => fderiv ℝ K y (basisVector q)) := fun q =>
     Navier.Analysis.CutoffIntegrationByParts.contDiff_fderiv_apply
@@ -121,59 +105,26 @@ theorem SolvesBefore.integrable_secondDirectional_backwardHeatCurlField_mul_velo
           (fun y' : Space =>
             fderiv ℝ (fun z : Space => fderiv ℝ K z (basisVector q))
               y' (basisVector direction))
-          y (basisVector direction) * u s y velocityComponent) := fun q => by
-    exact Navier.Analysis.WholeSpaceHeatThirdDerivative.SolvesBefore.integrable_thirdHeatKernel_translate_mul_velocity
-      hsol hs0 hsT
-        hκ hτ x₀ q direction direction velocityComponent
+          y (basisVector direction) * u s y velocityComponent) := fun q =>
+    Navier.Analysis.WholeSpaceHeatThirdDerivative.SolvesBefore.integrable_thirdHeatKernel_translate_mul_velocity
+      hsol hs0 hsT hκ hτ x₀ q direction direction velocityComponent
+  have hcase : ∀ (f : Space → ℝ) (q₁ q₂ : Fin 3) (c₁ c₂ : ℝ),
+      f = (fun w => fderiv ℝ K w (basisVector q₁) * c₁ - fderiv ℝ K w (basisVector q₂) * c₂) →
+      Integrable (fun y : Space =>
+        fderiv ℝ
+            (fun z : Space => fderiv ℝ f z (basisVector direction))
+            y (basisVector direction) * u s y velocityComponent) := by
+    intro f q₁ q₂ c₁ c₂ hf
+    have hcomb := secondDirectional_constLinearCombination (hDK q₁) (hDK q₂) c₁ c₂ direction
+    apply (((hpair q₁).const_mul c₁).sub ((hpair q₂).const_mul c₂)).congr
+    filter_upwards with y
+    rw [hf, hcomb]
+    simp only [Pi.sub_apply]
+    ring
   fin_cases fieldComponent
-  · change Integrable (fun y : Space =>
-      fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ
-              (fun w : Space => backwardHeatCurlField κ τ x₀ a w 0)
-              z (basisVector direction))
-          y (basisVector direction) * u s y velocityComponent)
-    have hcomb := secondDirectional_constLinearCombination
-      (hDK 1) (hDK 2) (a 2) (a 1) direction
-    have hint := ((hpair 1).const_mul (a 2)).sub ((hpair 2).const_mul (a 1))
-    apply hint.congr
-    filter_upwards with y
-    rw [backwardHeatCurlField_component_zero]
-    rw [hcomb]
-    simp only [Pi.sub_apply]
-    ring
-  · change Integrable (fun y : Space =>
-      fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ
-              (fun w : Space => backwardHeatCurlField κ τ x₀ a w 1)
-              z (basisVector direction))
-          y (basisVector direction) * u s y velocityComponent)
-    have hcomb := secondDirectional_constLinearCombination
-      (hDK 2) (hDK 0) (a 0) (a 2) direction
-    have hint := ((hpair 2).const_mul (a 0)).sub ((hpair 0).const_mul (a 2))
-    apply hint.congr
-    filter_upwards with y
-    rw [backwardHeatCurlField_component_one]
-    rw [hcomb]
-    simp only [Pi.sub_apply]
-    ring
-  · change Integrable (fun y : Space =>
-      fderiv ℝ
-          (fun z : Space =>
-            fderiv ℝ
-              (fun w : Space => backwardHeatCurlField κ τ x₀ a w 2)
-              z (basisVector direction))
-          y (basisVector direction) * u s y velocityComponent)
-    have hcomb := secondDirectional_constLinearCombination
-      (hDK 0) (hDK 1) (a 1) (a 0) direction
-    have hint := ((hpair 0).const_mul (a 1)).sub ((hpair 1).const_mul (a 0))
-    apply hint.congr
-    filter_upwards with y
-    rw [backwardHeatCurlField_component_two]
-    rw [hcomb]
-    simp only [Pi.sub_apply]
-    ring
+  · exact hcase _ 1 2 (a 2) (a 1) (backwardHeatCurlField_component_zero κ τ x₀ a)
+  · exact hcase _ 2 0 (a 0) (a 2) (backwardHeatCurlField_component_one κ τ x₀ a)
+  · exact hcase _ 0 1 (a 1) (a 0) (backwardHeatCurlField_component_two κ τ x₀ a)
 
 end Navier.Analysis.WholeSpaceSolenoidalHeatViscousIntegrability
 
