@@ -2769,7 +2769,6 @@ private theorem mem_winCellFinset {n : ℕ} {h : ℝ} {hh : 0 < h} {p : ℤ × (
   rw [winCellFinset, Set.Finite.mem_toFinset]
   rfl
 
-set_option maxHeartbeats 800000 in
 /-- The cells meeting the window cover it. -/
 private theorem winQ_subset_biUnion {n : ℕ} {h : ℝ} (hh : 0 < h) :
     winQ n ⊆ ⋃ p ∈ winCellFinset n hh, prodGridCell h p.1 p.2 := by
@@ -5301,7 +5300,6 @@ theorem tendsto_setIntegral_compl_closedBall_norm_sq {b : Space → Space}
   have h2 := hlim.const_sub (∫ x : Space, ‖b x‖ ^ 2)
   simpa using h2
 
-set_option maxHeartbeats 1000000 in
 /-- **(a)+(b) of the limit passage, in fixed-time form.**  A sequence of
 velocity slices converging in `L²` on every ball, with a uniform global `L²`
 error bound, pairs convergently against any fixed `L²` field — the far-field
@@ -5321,37 +5319,30 @@ theorem tendsto_integral_officialInner_of_l2loc
     Filter.Tendsto (fun k => ∫ x : Space, officialInner (v k x) (b x)) Filter.atTop
       (nhds (∫ x : Space, officialInner (w x) (b x))) := by
   classical
-  set d : ℕ → Space → Space := fun k x => v k x - w x with hd
+  set d : ℕ → Space → Space := fun k x => v k x - w x
   have hdm : ∀ k, Measurable (d k) := fun k => (hvm k).sub hwm
   have hd2 : ∀ k, Integrable fun x : Space => ‖d k x‖ ^ 2 := fun k =>
     integrable_norm_sub_sq (v k) w ((hvm k).sub hwm) (hv2 k) hw2
   have hCnn : 0 ≤ C := le_trans (integral_nonneg fun x => by positivity) (hC 0)
-  have hPsi_nn : 0 ≤ ∫ x : Space, ‖b x‖ ^ 2 := integral_nonneg fun x => by positivity
-  set Psi : ℝ := ∫ x : Space, ‖b x‖ ^ 2 with hPsi
+  set Psi : ℝ := ∫ x : Space, ‖b x‖ ^ 2
+  have hPsi_nn : 0 ≤ Psi := integral_nonneg fun x => by positivity
   -- the difference of the two pairings is the pairing of the difference
   have hkey : ∀ k, (∫ x : Space, officialInner (v k x) (b x))
       - (∫ x : Space, officialInner (w x) (b x)) = ∫ x : Space, officialInner (d k x) (b x) := by
     intro k
     rw [← integral_sub (integrable_officialInner_pairing (hvm k) hbm (hv2 k) hb2)
       (integrable_officialInner_pairing hwm hbm hw2 hb2)]
-    congr 1
-    funext x
-    rw [← officialInner_sub_left]
+    congr 1; funext x; rw [← officialInner_sub_left]
   have hzero : Filter.Tendsto (fun k => ∫ x : Space, officialInner (d k x) (b x))
       Filter.atTop (nhds 0) := by
     rw [NormedAddGroup.tendsto_nhds_zero]
     intro ε hε
     -- far-field Young parameter
     set μ : ℝ := ε / (12 * (C + 1)) with hμdef
-    have hμ : 0 < μ := by
-      apply div_pos hε
-      linarith
-    have hCp : (0:ℝ) < C + 1 := by linarith
+    have hμ : 0 < μ := div_pos hε (by linarith)
     have hfar1 : 3 * (μ / 2 * C) < ε / 4 := by
       have heq : ε / 4 - 3 * (μ / 2 * C) = ε * (C + 2) / (8 * (C + 1)) := by
-        rw [hμdef]
-        field_simp
-        ring
+        rw [hμdef]; field_simp; ring
       have hpos : 0 < ε * (C + 2) / (8 * (C + 1)) :=
         div_pos (mul_pos hε (by linarith)) (by linarith)
       linarith
@@ -5360,35 +5351,23 @@ theorem tendsto_integral_officialInner_of_l2loc
     rw [NormedAddGroup.tendsto_nhds_zero] at htail
     obtain ⟨n₀, hn₀⟩ := (htail (ε * μ / 6) (by positivity)).exists_forall_of_atTop
     have hR : ∫ x in (Metric.closedBall (0:Space) (n₀:ℝ))ᶜ, ‖b x‖ ^ 2 < ε * μ / 6 := by
-      have := hn₀ n₀ le_rfl
-      rw [Real.norm_eq_abs] at this
-      exact lt_of_abs_lt this
+      have := hn₀ n₀ le_rfl; rw [Real.norm_eq_abs] at this; exact lt_of_abs_lt this
     -- near-field Young parameter
     set lam : ℝ := 6 * Psi / ε + 1 with hlamdef
-    have hlam : 0 < lam := by
-      have : 0 ≤ 6 * Psi / ε := by positivity
-      linarith
-    have hlne : lam ≠ 0 := ne_of_gt hlam
+    have hlam : 0 < lam := by positivity
     have hnear2 : 3 * (1 / (2 * lam) * Psi) < ε / 4 := by
-      have hcancel : (6 * Psi / ε) * ε = 6 * Psi := div_mul_cancel₀ _ (ne_of_gt hε)
       have h1 : 6 * Psi < lam * ε := by
-        rw [hlamdef]
-        nlinarith [hε, hcancel]
+        rw [hlamdef, add_mul, one_mul, div_mul_cancel₀ _ hε.ne']; linarith
       have heq : ε / 4 - 3 * (1 / (2 * lam) * Psi) = (lam * ε - 6 * Psi) / (4 * lam) := by
-        field_simp
-        ring
-      have hpos : 0 < (lam * ε - 6 * Psi) / (4 * lam) :=
-        div_pos (by linarith) (by linarith)
+        field_simp; ring
+      have hpos : 0 < (lam * ε - 6 * Psi) / (4 * lam) := div_pos (by linarith) (by linarith)
       linarith
     -- near-field convergence
     have hnear := hloc (n₀:ℝ)
     rw [NormedAddGroup.tendsto_nhds_zero] at hnear
     filter_upwards [hnear (ε / (6 * lam)) (by positivity)] with k hk
     have hAk : (∫ x in Metric.closedBall (0:Space) (n₀:ℝ), ‖d k x‖ ^ 2) < ε / (6 * lam) := by
-      rw [Real.norm_eq_abs] at hk
-      exact lt_of_abs_lt hk
-    have hAknn : 0 ≤ ∫ x in Metric.closedBall (0:Space) (n₀:ℝ), ‖d k x‖ ^ 2 :=
-      setIntegral_nonneg measurableSet_closedBall fun x _ => by positivity
+      rw [Real.norm_eq_abs] at hk; exact lt_of_abs_lt hk
     -- split
     have hsplit : (∫ x : Space, officialInner (d k x) (b x))
         = (∫ x in Metric.closedBall (0:Space) (n₀:ℝ), officialInner (d k x) (b x))
@@ -5403,15 +5382,10 @@ theorem tendsto_integral_officialInner_of_l2loc
       have hb_ball : (∫ x in Metric.closedBall (0:Space) (n₀:ℝ), ‖b x‖ ^ 2) ≤ Psi :=
         setIntegral_le_integral hb2 (Filter.Eventually.of_forall fun x => by positivity)
       have h1 : lam / 2 * (∫ x in Metric.closedBall (0:Space) (n₀:ℝ), ‖d k x‖ ^ 2)
-          < lam / 2 * (ε / (6 * lam)) :=
-        mul_lt_mul_of_pos_left hAk (by linarith)
-      have h2 : lam / 2 * (ε / (6 * lam)) = ε / 12 := by
-        field_simp
-        ring
+          < lam / 2 * (ε / (6 * lam)) := mul_lt_mul_of_pos_left hAk (by linarith)
+      have h2 : lam / 2 * (ε / (6 * lam)) = ε / 12 := by field_simp; ring
       have h3 : 1 / (2 * lam) * (∫ x in Metric.closedBall (0:Space) (n₀:ℝ), ‖b x‖ ^ 2)
-          ≤ 1 / (2 * lam) * Psi := by
-        exact mul_le_mul_of_nonneg_left hb_ball (by positivity)
-      have h4 : 3 * (1 / (2 * lam) * Psi) < ε / 4 := hnear2
+          ≤ 1 / (2 * lam) * Psi := mul_le_mul_of_nonneg_left hb_ball (by positivity)
       linarith
     -- far-field bound
     have hfarB : |∫ x in (Metric.closedBall (0:Space) (n₀:ℝ))ᶜ, officialInner (d k x) (b x)|
@@ -5425,23 +5399,13 @@ theorem tendsto_integral_officialInner_of_l2loc
           ≤ μ / 2 * C := mul_le_mul_of_nonneg_left hd_out (by positivity)
       have h2 : 1 / (2 * μ) * (∫ x in (Metric.closedBall (0:Space) (n₀:ℝ))ᶜ, ‖b x‖ ^ 2)
           < 1 / (2 * μ) * (ε * μ / 6) := mul_lt_mul_of_pos_left hR (by positivity)
-      have hmne : μ ≠ 0 := ne_of_gt hμ
-      have h3 : 1 / (2 * μ) * (ε * μ / 6) = ε / 12 := by
-        field_simp
-        ring
+      have h3 : 1 / (2 * μ) * (ε * μ / 6) = ε / 12 := by field_simp; ring
       linarith
     rw [Real.norm_eq_abs, hsplit]
-    calc |(∫ x in Metric.closedBall (0:Space) (n₀:ℝ), officialInner (d k x) (b x))
-            + ∫ x in (Metric.closedBall (0:Space) (n₀:ℝ))ᶜ, officialInner (d k x) (b x)|
-        ≤ |∫ x in Metric.closedBall (0:Space) (n₀:ℝ), officialInner (d k x) (b x)|
-          + |∫ x in (Metric.closedBall (0:Space) (n₀:ℝ))ᶜ, officialInner (d k x) (b x)| :=
-          abs_add_le _ _
-      _ < ε := by linarith
+    exact lt_of_le_of_lt (abs_add_le _ _) (by linarith)
   have hfin := hzero.add_const (∫ x : Space, officialInner (w x) (b x))
   simp only [zero_add] at hfin
-  refine hfin.congr fun k => ?_
-  rw [← hkey k]
-  ring
+  exact hfin.congr fun k => by rw [← hkey k]; ring
 
 /-!
 ### The convection leg and the full fixed-time limit passage (certified)
@@ -5470,7 +5434,6 @@ theorem officialInner_sub_right (x a b : Space) :
     officialInner x (a - b) = officialInner x a - officialInner x b := by
   simp only [officialInner_eq_sum, Pi.sub_apply, mul_sub, Finset.sum_sub_distrib]
 
-set_option maxHeartbeats 1000000 in
 /-- **The bilinear (convection-type) leg of the limit passage.**  A real
 integrand dominated by `3‖∇f(x)‖·‖g_k(x)‖·‖h_k(x)‖`, with `g_k → 0` in `L²` on
 every ball and both factors uniformly `L²`-bounded, has vanishing integral in the
@@ -5491,66 +5454,41 @@ theorem tendsto_integral_of_dominated_l2loc (f : SchwartzVelocity)
       Filter.atTop (nhds 0)) :
     Filter.Tendsto (fun k => ∫ x : Space, F k x) Filter.atTop (nhds 0) := by
   classical
-  set M : ℝ := (SchwartzMap.seminorm ℝ 0 1) f with hMdef
-  have hMbd : ∀ x : Space, ‖fderiv ℝ (⇑f) x‖ ≤ M := by
-    intro x
-    have h1 := f.norm_iteratedFDeriv_le_seminorm ℝ 1 x
-    rwa [norm_iteratedFDeriv_one] at h1
+  set M : ℝ := (SchwartzMap.seminorm ℝ 0 1) f
+  have hMbd : ∀ x : Space, ‖fderiv ℝ (⇑f) x‖ ≤ M := fun x => by
+    have h1 := f.norm_iteratedFDeriv_le_seminorm ℝ 1 x; rwa [norm_iteratedFDeriv_one] at h1
   have hMnn : 0 ≤ M := le_trans (norm_nonneg _) (hMbd 0)
-  set K : ℝ := (SchwartzMap.seminorm ℝ 1 1) f with hKdef
-  have hKbd : ∀ x : Space, ‖x‖ * ‖fderiv ℝ (⇑f) x‖ ≤ K := by
-    intro x
-    have h1 := SchwartzMap.le_seminorm ℝ 1 1 f x
-    rwa [norm_iteratedFDeriv_one, pow_one] at h1
-  have hKnn : 0 ≤ K := by
-    have := hKbd 0
-    simpa using this
+  set K : ℝ := (SchwartzMap.seminorm ℝ 1 1) f
+  have hKbd : ∀ x : Space, ‖x‖ * ‖fderiv ℝ (⇑f) x‖ ≤ K := fun x => by
+    have h1 := SchwartzMap.le_seminorm ℝ 1 1 f x; rwa [norm_iteratedFDeriv_one, pow_one] at h1
+  have hKnn : 0 ≤ K := by simpa using hKbd 0
   rw [NormedAddGroup.tendsto_nhds_zero]
   intro ε hε
   -- far-field radius
   set R : ℝ := 1 + 12 * K * C / ε with hRdef
-  have hR1 : (1:ℝ) ≤ R := by
-    have : 0 ≤ 12 * K * C / ε := by positivity
-    linarith
-  have hRpos : (0:ℝ) < R := by linarith
+  have hRpos : (0:ℝ) < R := by positivity
   have hRfar : 3 * (K / R) * C < ε / 2 := by
-    have hεR : ε * R = ε + 12 * K * C := by
-      rw [hRdef]
-      field_simp
-    have heq : ε / 2 - 3 * (K / R) * C = (ε * R - 6 * K * C) / (2 * R) := by
-      field_simp
-      ring
-    have hnum : 0 < ε * R - 6 * K * C := by
-      rw [hεR]
-      nlinarith
-    have hpos : 0 < (ε * R - 6 * K * C) / (2 * R) := div_pos hnum (by linarith)
+    have hεR : ε * R = ε + 12 * K * C := by rw [hRdef]; field_simp
+    have heq : ε / 2 - 3 * (K / R) * C = (ε * R - 6 * K * C) / (2 * R) := by field_simp; ring
+    have hpos : 0 < (ε * R - 6 * K * C) / (2 * R) :=
+      div_pos (by rw [hεR]; nlinarith) (by linarith)
     linarith
   -- near-field Young parameter
   set lam : ℝ := 1 + 12 * M * C / ε with hlamdef
-  have hlam : (0:ℝ) < lam := by
-    have : 0 ≤ 12 * M * C / ε := by positivity
-    linarith
+  have hlam : (0:ℝ) < lam := by positivity
   have hnearC : 3 * M * (1 / (2 * lam) * C) < ε / 4 := by
-    have hεl : ε * lam = ε + 12 * M * C := by
-      rw [hlamdef]
-      field_simp
+    have hεl : ε * lam = ε + 12 * M * C := by rw [hlamdef]; field_simp
     have heq : ε / 4 - 3 * M * (1 / (2 * lam) * C) = (ε * lam - 6 * M * C) / (4 * lam) := by
-      field_simp
-      ring
-    have hnum : 0 < ε * lam - 6 * M * C := by
-      rw [hεl]
-      nlinarith
-    have hpos : 0 < (ε * lam - 6 * M * C) / (4 * lam) := div_pos hnum (by linarith)
+      field_simp; ring
+    have hpos : 0 < (ε * lam - 6 * M * C) / (4 * lam) :=
+      div_pos (by rw [hεl]; nlinarith) (by linarith)
     linarith
   -- eventual near-field smallness
   have hnearlim := hgloc R
   rw [NormedAddGroup.tendsto_nhds_zero] at hnearlim
   filter_upwards [hnearlim (ε / (6 * M * lam + 1)) (by positivity)] with k hk
   have hAk : (∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2) < ε / (6 * M * lam + 1) := by
-    rw [Real.norm_eq_abs] at hk
-    exact lt_of_abs_lt hk
-  have hAknn : 0 ≤ ∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2 :=
-    setIntegral_nonneg measurableSet_closedBall fun x _ => by positivity
+    rw [Real.norm_eq_abs] at hk; exact lt_of_abs_lt hk
   -- majorants
   have hmajFar : Integrable fun x : Space =>
       3 * (K / R) * ((‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2) :=
@@ -5569,25 +5507,19 @@ theorem tendsto_integral_of_dominated_l2loc (f : SchwartzVelocity)
         simp only [Set.mem_compl_iff, Metric.mem_closedBall, dist_zero_right, not_le] at hx
         exact hx.le
       have hdecay : ‖fderiv ℝ (⇑f) x‖ ≤ K / R := by
-        have hxpos : (0:ℝ) < ‖x‖ := lt_of_lt_of_le hRpos hxR
-        have h1 : ‖x‖ * ‖fderiv ℝ (⇑f) x‖ ≤ K := hKbd x
         rw [le_div_iff₀ hRpos]
-        nlinarith [norm_nonneg (fderiv ℝ (⇑f) x)]
-      have h2 : |F k x| ≤ 3 * (K / R) * (‖g k x‖ * ‖h k x‖) := by
-        refine le_trans (hdom k x) ?_
-        have hnn : 0 ≤ ‖g k x‖ * ‖h k x‖ := by positivity
-        nlinarith [hnn, hdecay]
+        nlinarith [hKbd x, norm_nonneg (fderiv ℝ (⇑f) x)]
+      have h2 : |F k x| ≤ 3 * (K / R) * (‖g k x‖ * ‖h k x‖) :=
+        le_trans (hdom k x)
+          (by nlinarith [mul_nonneg (norm_nonneg (g k x)) (norm_nonneg (h k x)), hdecay])
       have h3 : ‖g k x‖ * ‖h k x‖ ≤ (‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2 := by
         nlinarith [sq_nonneg (‖g k x‖ - ‖h k x‖)]
       have hKR : 0 ≤ 3 * (K / R) := by positivity
-      nlinarith [h2, h3, hKR]
+      nlinarith
     have hstep2 : (∫ x in (Metric.closedBall (0:Space) R)ᶜ,
         3 * (K / R) * ((‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2))
-        ≤ ∫ x : Space, 3 * (K / R) * ((‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2) := by
-      refine setIntegral_le_integral hmajFar (Filter.Eventually.of_forall fun x => ?_)
-      have : 0 ≤ 3 * (K / R) := by positivity
-      have h2 : 0 ≤ (‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2 := by positivity
-      exact mul_nonneg this h2
+        ≤ ∫ x : Space, 3 * (K / R) * ((‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2) :=
+      setIntegral_le_integral hmajFar (Filter.Eventually.of_forall fun x => by positivity)
     have hval : (∫ x : Space, 3 * (K / R) * ((‖g k x‖ ^ 2 + ‖h k x‖ ^ 2) / 2))
         = 3 * (K / R) * (((∫ x : Space, ‖g k x‖ ^ 2) + ∫ x : Space, ‖h k x‖ ^ 2) / 2) := by
       rw [MeasureTheory.integral_const_mul, MeasureTheory.integral_div,
@@ -5595,9 +5527,7 @@ theorem tendsto_integral_of_dominated_l2loc (f : SchwartzVelocity)
     have hle : 3 * (K / R) * (((∫ x : Space, ‖g k x‖ ^ 2) + ∫ x : Space, ‖h k x‖ ^ 2) / 2)
         ≤ 3 * (K / R) * C := by
       have hKR : 0 ≤ 3 * (K / R) := by positivity
-      have := hgC k
-      have := hhC k
-      nlinarith [hgC k, hhC k, hKR]
+      nlinarith [hgC k, hhC k]
     linarith [hstep, hstep2, hval ▸ hle]
   -- the near-field estimate
   have hnear : (∫ x in Metric.closedBall (0:Space) R, |F k x|) < ε / 2 := by
@@ -5606,14 +5536,11 @@ theorem tendsto_integral_of_dominated_l2loc (f : SchwartzVelocity)
             3 * M * (lam / 2 * ‖g k x‖ ^ 2 + 1 / (2 * lam) * ‖h k x‖ ^ 2) := by
       refine setIntegral_mono_on (hFint k).abs.integrableOn hmajNear.integrableOn
         measurableSet_closedBall fun x _ => ?_
-      have h2 : |F k x| ≤ 3 * M * (‖g k x‖ * ‖h k x‖) := by
-        refine le_trans (hdom k x) ?_
-        have hnn : 0 ≤ ‖g k x‖ * ‖h k x‖ := by positivity
-        nlinarith [hnn, hMbd x]
-      have h3 : ‖g k x‖ * ‖h k x‖
-          ≤ lam / 2 * ‖g k x‖ ^ 2 + 1 / (2 * lam) * ‖h k x‖ ^ 2 :=
-        mul_le_young _ _ hlam
-      nlinarith [h2, h3, hMnn]
+      have h2 : |F k x| ≤ 3 * M * (‖g k x‖ * ‖h k x‖) :=
+        le_trans (hdom k x)
+          (by nlinarith [mul_nonneg (norm_nonneg (g k x)) (norm_nonneg (h k x)), hMbd x])
+      have h3 := mul_le_young ‖g k x‖ ‖h k x‖ hlam
+      nlinarith
     have hval : (∫ x in Metric.closedBall (0:Space) R,
         3 * M * (lam / 2 * ‖g k x‖ ^ 2 + 1 / (2 * lam) * ‖h k x‖ ^ 2))
         = 3 * M * (lam / 2 * (∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2)
@@ -5627,33 +5554,21 @@ theorem tendsto_integral_of_dominated_l2loc (f : SchwartzVelocity)
         (Filter.Eventually.of_forall fun x => by positivity)) (hhC k)
     have hb1 : 3 * M * (lam / 2 * (∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2))
         < ε / 4 := by
-      have hMl : 0 ≤ 3 * M * (lam / 2) := by positivity
       have hstep2 : 3 * M * (lam / 2) * (∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2)
           ≤ 3 * M * (lam / 2) * (ε / (6 * M * lam + 1)) :=
-        mul_le_mul_of_nonneg_left hAk.le hMl
+        mul_le_mul_of_nonneg_left hAk.le (by positivity)
       have hden : (0:ℝ) < 6 * M * lam + 1 := by positivity
       have hfinal : 3 * M * (lam / 2) * (ε / (6 * M * lam + 1)) < ε / 4 := by
         rw [mul_div_assoc'] at *
         have heq : ε / 4 - 3 * M * (lam / 2) * ε / (6 * M * lam + 1)
-            = (ε * (6 * M * lam + 1) - 6 * M * lam * ε) / (4 * (6 * M * lam + 1)) := by
-          field_simp
-          ring
-        have hnum : 0 < ε * (6 * M * lam + 1) - 6 * M * lam * ε := by nlinarith
-        have hpos : 0 < (ε * (6 * M * lam + 1) - 6 * M * lam * ε) / (4 * (6 * M * lam + 1)) :=
-          div_pos hnum (by linarith)
+            = ε / (4 * (6 * M * lam + 1)) := by field_simp; ring
+        have hpos : 0 < ε / (4 * (6 * M * lam + 1)) := by positivity
         linarith
-      nlinarith [hstep2, hfinal]
+      nlinarith
     have hb2 : 3 * M * (1 / (2 * lam) * (∫ x in Metric.closedBall (0:Space) R, ‖h k x‖ ^ 2))
-        ≤ 3 * M * (1 / (2 * lam) * C) := by
-      have h1 : 1 / (2 * lam) * (∫ x in Metric.closedBall (0:Space) R, ‖h k x‖ ^ 2)
-          ≤ 1 / (2 * lam) * C := mul_le_mul_of_nonneg_left hhball (by positivity)
-      exact mul_le_mul_of_nonneg_left h1 (by positivity)
-    have hdist : 3 * M * (lam / 2 * (∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2)
-          + 1 / (2 * lam) * ∫ x in Metric.closedBall (0:Space) R, ‖h k x‖ ^ 2)
-        = 3 * M * (lam / 2 * (∫ x in Metric.closedBall (0:Space) R, ‖g k x‖ ^ 2))
-          + 3 * M * (1 / (2 * lam) * ∫ x in Metric.closedBall (0:Space) R, ‖h k x‖ ^ 2) := by
-      ring
-    linarith [hstep, hb1, hb2, hnearC, hval.le, hval.ge, hdist.le, hdist.ge]
+        ≤ 3 * M * (1 / (2 * lam) * C) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hhball (by positivity)) (by positivity)
+    linarith [hstep, hb1, hb2, hnearC, hval]
   -- assemble
   have hsplit : (∫ x : Space, |F k x|)
       = (∫ x in Metric.closedBall (0:Space) R, |F k x|)
@@ -5665,7 +5580,6 @@ theorem tendsto_integral_of_dominated_l2loc (f : SchwartzVelocity)
         + ∫ x in (Metric.closedBall (0:Space) R)ᶜ, |F k x| := hsplit
     _ < ε := by linarith
 
-set_option maxHeartbeats 1000000 in
 /-- **The convection (quadratic) term passes to the limit.**  Step (c): split
 `⟨u,(u·∇)φ⟩ − ⟨u_m,(u_m·∇)φ⟩ = ⟨u−u_m,(u·∇)φ⟩ + ⟨u_m,((u−u_m)·∇)φ⟩` and drive
 each leg to zero by the dominated `L²_loc` estimate above. -/
@@ -5683,35 +5597,28 @@ theorem tendsto_integral_convection_of_l2loc (f : SchwartzVelocity)
     Filter.Tendsto (fun k => ∫ x : Space, officialInner (v k x) (fderiv ℝ (⇑f) x (v k x)))
       Filter.atTop (nhds (∫ x : Space, officialInner (w x) (fderiv ℝ (⇑f) x (w x)))) := by
   classical
-  set M : ℝ := (SchwartzMap.seminorm ℝ 0 1) f with hMdef
-  have hMbd : ∀ x : Space, ‖fderiv ℝ (⇑f) x‖ ≤ M := by
-    intro x
-    have h1 := f.norm_iteratedFDeriv_le_seminorm ℝ 1 x
-    rwa [norm_iteratedFDeriv_one] at h1
+  set M : ℝ := (SchwartzMap.seminorm ℝ 0 1) f
+  have hMbd : ∀ x : Space, ‖fderiv ℝ (⇑f) x‖ ≤ M := fun x => by
+    have h1 := f.norm_iteratedFDeriv_le_seminorm ℝ 1 x; rwa [norm_iteratedFDeriv_one] at h1
   have hMnn : 0 ≤ M := le_trans (norm_nonneg _) (hMbd 0)
-  have hfc : Continuous fun x : Space => fderiv ℝ (⇑f) x :=
-    (f.smooth ⊤).continuous_fderiv (by simp)
-  have happly : Continuous fun p : (Space →L[ℝ] Space) × Space => p.1 p.2 :=
-    isBoundedBilinearMap_apply.continuous
   have hcont2 : Continuous fun q : Space × Space => fderiv ℝ (⇑f) q.1 q.2 :=
-    happly.comp (hfc.prodMap continuous_id)
+    isBoundedBilinearMap_apply.continuous.comp
+      (((f.smooth ⊤).continuous_fderiv (by simp)).prodMap continuous_id)
   have hAmeas : ∀ u : Space → Space, Measurable u →
       Measurable fun x : Space => fderiv ℝ (⇑f) x (u x) :=
     fun u hu => hcont2.measurable.comp (measurable_id.prodMk hu)
-  have hAnorm : ∀ (u : Space → Space) (x : Space),
-      ‖fderiv ℝ (⇑f) x (u x)‖ ≤ M * ‖u x‖ := by
-    intro u x
-    exact le_trans (ContinuousLinearMap.le_opNorm _ _)
-      (mul_le_mul_of_nonneg_right (hMbd x) (norm_nonneg _))
   have hAsq : ∀ u : Space → Space, Measurable u → (Integrable fun x : Space => ‖u x‖ ^ 2) →
       Integrable fun x : Space => ‖fderiv ℝ (⇑f) x (u x)‖ ^ 2 := by
     intro u hu hu2
     refine (hu2.const_mul (M ^ 2)).mono'
       ((hAmeas u hu).norm.pow_const 2).aestronglyMeasurable
       (Filter.Eventually.of_forall fun x => ?_)
+    have hAnorm : ‖fderiv ℝ (⇑f) x (u x)‖ ≤ M * ‖u x‖ :=
+      le_trans (ContinuousLinearMap.le_opNorm _ _)
+        (mul_le_mul_of_nonneg_right (hMbd x) (norm_nonneg _))
     rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-    nlinarith [hAnorm u x, norm_nonneg (fderiv ℝ (⇑f) x (u x)), norm_nonneg (u x), hMnn]
-  set d : ℕ → Space → Space := fun k x => v k x - w x with hddef
+    nlinarith [norm_nonneg (fderiv ℝ (⇑f) x (u x)), norm_nonneg (u x)]
+  set d : ℕ → Space → Space := fun k x => v k x - w x
   have hdm : ∀ k, Measurable (d k) := fun k => (hvm k).sub hwm
   have hd2 : ∀ k, Integrable fun x : Space => ‖d k x‖ ^ 2 := fun k =>
     integrable_norm_sub_sq (v k) w ((hvm k).sub hwm) (hv2 k) hw2
@@ -5723,53 +5630,42 @@ theorem tendsto_integral_convection_of_l2loc (f : SchwartzVelocity)
       officialInner (w x) (fderiv ℝ (⇑f) x (d k x)) := fun k =>
     integrable_officialInner_pairing hwm (hAmeas _ (hdm k)) hw2
       (hAsq _ (hdm k) (hd2 k))
-  have hFvint : ∀ k, Integrable fun x : Space =>
-      officialInner (v k x) (fderiv ℝ (⇑f) x (v k x)) := fun k =>
-    integrable_convection_pairing f (hvm k) (hv2 k)
-  have hFwint : Integrable fun x : Space =>
-      officialInner (w x) (fderiv ℝ (⇑f) x (w x)) :=
-    integrable_convection_pairing f hwm hw2
   have hsplit : ∀ k, (∫ x : Space, officialInner (v k x) (fderiv ℝ (⇑f) x (v k x)))
       - (∫ x : Space, officialInner (w x) (fderiv ℝ (⇑f) x (w x)))
       = (∫ x : Space, officialInner (d k x) (fderiv ℝ (⇑f) x (v k x)))
         + ∫ x : Space, officialInner (w x) (fderiv ℝ (⇑f) x (d k x)) := by
     intro k
-    rw [← integral_sub (hFvint k) hFwint, ← integral_add (hF1int k) (hF2int k)]
-    congr 1
-    funext x
-    have hlin : fderiv ℝ (⇑f) x (d k x)
-        = fderiv ℝ (⇑f) x (v k x) - fderiv ℝ (⇑f) x (w x) := by
-      simp only [hddef]
-      exact map_sub _ _ _
-    rw [hlin, officialInner_sub_right, show d k x = v k x - w x from rfl,
-      officialInner_sub_left]
+    rw [← integral_sub (integrable_convection_pairing f (hvm k) (hv2 k))
+        (integrable_convection_pairing f hwm hw2),
+      ← integral_add (hF1int k) (hF2int k)]
+    congr 1; funext x
+    have hlin : fderiv ℝ (⇑f) x (d k x) = fderiv ℝ (⇑f) x (v k x) - fderiv ℝ (⇑f) x (w x) :=
+      map_sub _ _ _
+    rw [hlin, officialInner_sub_right, show d k x = v k x - w x from rfl, officialInner_sub_left]
     ring
   have hT1 : Filter.Tendsto
       (fun k => ∫ x : Space, officialInner (d k x) (fderiv ℝ (⇑f) x (v k x)))
-      Filter.atTop (nhds 0) := by
-    refine tendsto_integral_of_dominated_l2loc f
+      Filter.atTop (nhds 0) :=
+    tendsto_integral_of_dominated_l2loc f
       (fun k x => officialInner (d k x) (fderiv ℝ (⇑f) x (v k x))) d v C hCnn
-      hF1int hd2 hv2 hdC hvC (fun k x => ?_) hloc
-    have h1 := abs_officialInner_le_three (d k x) (fderiv ℝ (⇑f) x (v k x))
-    have h2 := (fderiv ℝ (⇑f) x).le_opNorm (v k x)
-    nlinarith [h1, h2, norm_nonneg (d k x), norm_nonneg (v k x),
-      norm_nonneg (fderiv ℝ (⇑f) x)]
+      hF1int hd2 hv2 hdC hvC (fun k x => by
+        have h1 := abs_officialInner_le_three (d k x) (fderiv ℝ (⇑f) x (v k x))
+        have h2 := (fderiv ℝ (⇑f) x).le_opNorm (v k x)
+        nlinarith [norm_nonneg (d k x), norm_nonneg (v k x), norm_nonneg (fderiv ℝ (⇑f) x)]) hloc
   have hT2 : Filter.Tendsto
       (fun k => ∫ x : Space, officialInner (w x) (fderiv ℝ (⇑f) x (d k x)))
-      Filter.atTop (nhds 0) := by
-    refine tendsto_integral_of_dominated_l2loc f
+      Filter.atTop (nhds 0) :=
+    tendsto_integral_of_dominated_l2loc f
       (fun k x => officialInner (w x) (fderiv ℝ (⇑f) x (d k x))) d (fun _ => w) C hCnn
-      hF2int hd2 (fun _ => hw2) hdC (fun _ => hwC) (fun k x => ?_) hloc
-    have h1 := abs_officialInner_le_three (w x) (fderiv ℝ (⇑f) x (d k x))
-    have h2 := (fderiv ℝ (⇑f) x).le_opNorm (d k x)
-    nlinarith [h1, h2, norm_nonneg (d k x), norm_nonneg (w x),
-      norm_nonneg (fderiv ℝ (⇑f) x)]
+      hF2int hd2 (fun _ => hw2) hdC (fun _ => hwC) (fun k x => by
+        have h1 := abs_officialInner_le_three (w x) (fderiv ℝ (⇑f) x (d k x))
+        have h2 := (fderiv ℝ (⇑f) x).le_opNorm (d k x)
+        nlinarith [norm_nonneg (d k x), norm_nonneg (w x), norm_nonneg (fderiv ℝ (⇑f) x)]) hloc
   have hzero : Filter.Tendsto
       (fun k => (∫ x : Space, officialInner (v k x) (fderiv ℝ (⇑f) x (v k x)))
         - ∫ x : Space, officialInner (w x) (fderiv ℝ (⇑f) x (w x)))
       Filter.atTop (nhds 0) := by
-    have hsum := hT1.add hT2
-    rw [add_zero] at hsum
+    have hsum := hT1.add hT2; rw [add_zero] at hsum
     exact hsum.congr fun k => (hsplit k).symm
   have hfin := hzero.add_const (∫ x : Space, officialInner (w x) (fderiv ℝ (⇑f) x (w x)))
   rw [zero_add] at hfin
@@ -5805,7 +5701,6 @@ theorem schwartzLaplacian_apply (f : SchwartzVelocity) (t : ℝ) (x : Space) :
   rw [hg (basisVector 0), hg (basisVector 1), hg (basisVector 2),
     schwartzDeriv_apply, schwartzDeriv_apply, schwartzDeriv_apply]
 
-set_option maxHeartbeats 1000000 in
 /-- **The full fixed-time spatial limit passage for the weak-form density.**
 Steps (a), (b), (c) of the Leray limit passage, assembled: for velocity slices
 converging in `L²` on every ball with a uniform global `L²` bound, the whole
@@ -5826,8 +5721,8 @@ theorem tendsto_integral_weakPairingDensity_of_l2loc (ν : ℝ)
     Filter.Tendsto (fun k => ∫ x : Space, weakPairingDensity ν (fun _ => v k) φ t x)
       Filter.atTop (nhds (∫ x : Space, weakPairingDensity ν (fun _ => w) φ t x)) := by
   classical
-  set b1 : SchwartzVelocity := φ.timeDerivSchwartz t with hb1def
-  set b3 : SchwartzVelocity := ν • schwartzLaplacian (φ.field t) with hb3def
+  set b1 : SchwartzVelocity := φ.timeDerivSchwartz t
+  set b3 : SchwartzVelocity := ν • schwartzLaplacian (φ.field t)
   have hdec : ∀ (u : Space → Space) (x : Space),
       weakPairingDensity ν (fun _ => u) φ t x
         = officialInner (u x) (b1 x)
@@ -5835,65 +5730,34 @@ theorem tendsto_integral_weakPairingDensity_of_l2loc (ν : ℝ)
           + officialInner (u x) (b3 x) := by
     intro u x
     unfold weakPairingDensity
-    rw [officialInner_add_right, officialInner_add_right]
-    congr 1
-    · congr 1
-      · congr 1
-        exact φ.timeDeriv_eq t ht x
-    · congr 1
-      rw [hb3def]
-      show ν • laplacian (fun s => (φ.field s : Space → Space)) t x
-        = (ν • schwartzLaplacian (φ.field t) : SchwartzVelocity) x
-      rw [SchwartzMap.smul_apply, schwartzLaplacian_apply (φ.field t) t x]
-      rfl
-  have hint1 : ∀ u : Space → Space, Measurable u → (Integrable fun x : Space => ‖u x‖ ^ 2) →
-      Integrable fun x : Space => officialInner (u x) (b1 x) := fun u hu hu2 =>
-    integrable_officialInner_pairing hu b1.continuous.measurable hu2
-      (integrable_norm_sq_schwartz b1)
-  have hint3 : ∀ u : Space → Space, Measurable u → (Integrable fun x : Space => ‖u x‖ ^ 2) →
-      Integrable fun x : Space => officialInner (u x) (b3 x) := fun u hu hu2 =>
-    integrable_officialInner_pairing hu b3.continuous.measurable hu2
-      (integrable_norm_sq_schwartz b3)
-  have hint2 : ∀ u : Space → Space, Measurable u → (Integrable fun x : Space => ‖u x‖ ^ 2) →
-      Integrable fun x : Space =>
-        officialInner (u x) (fderiv ℝ (⇑(φ.field t)) x (u x)) := fun u hu hu2 =>
-    integrable_convection_pairing (φ.field t) hu hu2
+    rw [officialInner_add_right, officialInner_add_right, φ.timeDeriv_eq t ht x]
+    congr 1; congr 1
+    show ν • laplacian (fun s => (φ.field s : Space → Space)) t x = (b3 : SchwartzVelocity) x
+    rw [smul_apply, schwartzLaplacian_apply (φ.field t) t x]; rfl
   have hsplit : ∀ u : Space → Space, Measurable u → (Integrable fun x : Space => ‖u x‖ ^ 2) →
       (∫ x : Space, weakPairingDensity ν (fun _ => u) φ t x)
         = (∫ x : Space, officialInner (u x) (b1 x))
           + (∫ x : Space, officialInner (u x) (fderiv ℝ (⇑(φ.field t)) x (u x)))
           + ∫ x : Space, officialInner (u x) (b3 x) := by
     intro u hu hu2
-    calc (∫ x : Space, weakPairingDensity ν (fun _ => u) φ t x)
-        = ∫ x : Space, (officialInner (u x) (b1 x)
-            + officialInner (u x) (fderiv ℝ (⇑(φ.field t)) x (u x))
-            + officialInner (u x) (b3 x)) :=
-          integral_congr_ae (Filter.Eventually.of_forall fun x => hdec u x)
-      _ = (∫ x : Space, (officialInner (u x) (b1 x)
-            + officialInner (u x) (fderiv ℝ (⇑(φ.field t)) x (u x))))
-          + ∫ x : Space, officialInner (u x) (b3 x) :=
-          integral_add ((hint1 u hu hu2).add (hint2 u hu hu2)) (hint3 u hu hu2)
-      _ = (∫ x : Space, officialInner (u x) (b1 x))
-          + (∫ x : Space, officialInner (u x) (fderiv ℝ (⇑(φ.field t)) x (u x)))
-          + ∫ x : Space, officialInner (u x) (b3 x) := by
-          rw [integral_add (hint1 u hu hu2) (hint2 u hu hu2)]
-  have hL1 : Filter.Tendsto (fun k => ∫ x : Space, officialInner (v k x) (b1 x))
-      Filter.atTop (nhds (∫ x : Space, officialInner (w x) (b1 x))) :=
-    tendsto_integral_officialInner_of_l2loc v w (⇑b1) C hvm hwm b1.continuous.measurable
-      hv2 hw2 (integrable_norm_sq_schwartz b1) hdC hloc
-  have hL3 : Filter.Tendsto (fun k => ∫ x : Space, officialInner (v k x) (b3 x))
-      Filter.atTop (nhds (∫ x : Space, officialInner (w x) (b3 x))) :=
-    tendsto_integral_officialInner_of_l2loc v w (⇑b3) C hvm hwm b3.continuous.measurable
-      hv2 hw2 (integrable_norm_sq_schwartz b3) hdC hloc
-  have hL2 : Filter.Tendsto
-      (fun k => ∫ x : Space, officialInner (v k x) (fderiv ℝ (⇑(φ.field t)) x (v k x)))
-      Filter.atTop
-      (nhds (∫ x : Space, officialInner (w x) (fderiv ℝ (⇑(φ.field t)) x (w x)))) :=
-    tendsto_integral_convection_of_l2loc (φ.field t) v w C hCnn hvm hwm hv2 hw2 hvC hwC
-      hdC hloc
-  have hsum := (hL1.add hL2).add hL3
+    have h1 := integrable_officialInner_pairing hu b1.continuous.measurable hu2
+      (integrable_norm_sq_schwartz b1)
+    have h2 := integrable_convection_pairing (φ.field t) hu hu2
+    have h3 := integrable_officialInner_pairing hu b3.continuous.measurable hu2
+      (integrable_norm_sq_schwartz b3)
+    have h12 : Integrable fun x : Space =>
+        officialInner (u x) (b1 x) + officialInner (u x) (fderiv ℝ (⇑(φ.field t)) x (u x)) :=
+      h1.add h2
+    rw [integral_congr_ae (Filter.Eventually.of_forall (hdec u)),
+      integral_add h12 h3, integral_add h1 h2]
+  have hL1 := tendsto_integral_officialInner_of_l2loc v w (⇑b1) C hvm hwm
+    b1.continuous.measurable hv2 hw2 (integrable_norm_sq_schwartz b1) hdC hloc
+  have hL3 := tendsto_integral_officialInner_of_l2loc v w (⇑b3) C hvm hwm
+    b3.continuous.measurable hv2 hw2 (integrable_norm_sq_schwartz b3) hdC hloc
+  have hL2 := tendsto_integral_convection_of_l2loc (φ.field t) v w C hCnn hvm hwm
+    hv2 hw2 hvC hwC hdC hloc
   rw [hsplit w hwm hw2]
-  exact hsum.congr fun k => (hsplit (v k) (hvm k) (hv2 k)).symm
+  exact ((hL1.add hL2).add hL3).congr fun k => (hsplit (v k) (hvm k) (hv2 k)).symm
 
 /-!
 ### `L¹`-to-a.e. extraction: from the time-integrated error to a fixed time

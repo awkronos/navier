@@ -669,6 +669,22 @@ theorem mildLeafHjointDiag (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
     (everywhereRawRepresentative ν T x.1) (everywhereRawRepresentative ν T x.1)
     w w hSM hSM hsec hsec
 
+/-- Joint strongly measurable proxy for the difference of two everywhere
+representatives of actual box elements. -/
+private theorem exists_jointVersion_commonRepresentativeDifference
+    (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
+    (x y : ActualLinkedBox ν T (2 * R) (2 * R)) :
+    ∃ wdiff : ES × ℝ → FourierCoordinateL1,
+      StronglyMeasurable wdiff ∧
+      ∀ᵐ t ∂leiLinTimeMeasure T,
+        (fun ξ : ES => (wdiff (ξ, t) : Fin 3 → ℂ)) =ᵐ[volume]
+          commonRepresentativeDifference ν T x.1 y.1 t := by
+  obtain ⟨wx, hxSM, hx⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R x
+  obtain ⟨wy, hySM, hy⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R y
+  refine ⟨fun p => wx p - wy p, hxSM.sub hySM, ?_⟩
+  filter_upwards [hx, hy] with t hs ht
+  exact hs.sub ht
+
 /-- Leaf `hjointL`: joint a.e. strong measurability of the LEFT ordered
 mixed source `(rep x − rep y, rep x)`. -/
 theorem mildLeafHjointL (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
@@ -679,16 +695,7 @@ theorem mildLeafHjointL (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
           (everywhereRawRepresentative ν T x.1) p.2 p.1))
       (volume.prod (volume.restrict (Icc (0 : ℝ) T))) := by
   obtain ⟨wx, hxSM, hx⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R x
-  obtain ⟨wy, hySM, hy⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R y
-  set wdiff : ES × ℝ → FourierCoordinateL1 := fun p => wx p - wy p
-  have hSM : StronglyMeasurable wdiff := hxSM.sub hySM
-  have hsec : ∀ᵐ t ∂leiLinTimeMeasure T,
-      (fun ξ : ES => (wdiff (ξ, t) : Fin 3 → ℂ)) =ᵐ[volume]
-        commonRepresentativeDifference ν T x.1 y.1 t := by
-    filter_upwards [hx, hy] with t hs ht
-    show (fun ξ : ES => (wdiff (ξ, t) : Fin 3 → ℂ)) =ᵐ[volume]
-        commonRepresentativeDifference ν T x.1 y.1 t
-    exact hs.sub ht
+  obtain ⟨wdiff, hSM, hsec⟩ := exists_jointVersion_commonRepresentativeDifference ν hν T R x y
   exact continuousNavierSource_joint_aestronglyMeasurable_of_jointProxies T
     (commonRepresentativeDifference ν T x.1 y.1) (everywhereRawRepresentative ν T x.1)
     wdiff wx hSM hxSM hsec hx
@@ -702,17 +709,8 @@ theorem mildLeafHjointR (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
           (everywhereRawRepresentative ν T y.1)
           (commonRepresentativeDifference ν T x.1 y.1) p.2 p.1))
       (volume.prod (volume.restrict (Icc (0 : ℝ) T))) := by
-  obtain ⟨wx, hxSM, hx⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R x
   obtain ⟨wy, hySM, hy⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R y
-  set wdiff : ES × ℝ → FourierCoordinateL1 := fun p => wx p - wy p
-  have hSM : StronglyMeasurable wdiff := hxSM.sub hySM
-  have hsec : ∀ᵐ t ∂leiLinTimeMeasure T,
-      (fun ξ : ES => (wdiff (ξ, t) : Fin 3 → ℂ)) =ᵐ[volume]
-        commonRepresentativeDifference ν T x.1 y.1 t := by
-    filter_upwards [hx, hy] with t hs ht
-    show (fun ξ : ES => (wdiff (ξ, t) : Fin 3 → ℂ)) =ᵐ[volume]
-        commonRepresentativeDifference ν T x.1 y.1 t
-    exact hs.sub ht
+  obtain ⟨wdiff, hSM, hsec⟩ := exists_jointVersion_commonRepresentativeDifference ν hν T R x y
   exact continuousNavierSource_joint_aestronglyMeasurable_of_jointProxies T
     (everywhereRawRepresentative ν T y.1) (commonRepresentativeDifference ν T x.1 y.1)
     wy wdiff hySM hSM hy hsec
@@ -888,6 +886,55 @@ theorem mildTimeLeaf_hmXm1 (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
     (inv_nonneg.mpr (norm_nonneg ξ))).trans ?_
   rw [mul_add]
 
+/-- Shared `D₃` maximal-regularity `X¹` package for any ordered bilinear
+Navier source `(u, v)` whose joint measurability, weighted joint
+integrability, and fixed-time coordinate integrability are available. -/
+private theorem continuousDuhamel_X1_integrability_of_source
+    (u v : ℝ → ES → ComplexSpace) (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ)
+    (hjoint : AEStronglyMeasurable (fun p : ES × ℝ =>
+        complexEuclideanPoint (continuousNavierSource u v p.2 p.1))
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T))))
+    (hsourceCoord : ∀ i : Fin 3, Integrable (fun p : ES × ℝ =>
+        ‖p.1‖⁻¹ * ‖continuousNavierSource u v p.2 p.1 i‖)
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T))))
+    (hb0 : ∀ s : ℝ, ∀ i : Fin 3, Integrable (fun ξ : ES =>
+        ‖ξ‖⁻¹ * ‖continuousNavierSource u v s ξ i‖) volume) :
+    (∀ i : Fin 3, Integrable (fun t : ℝ => normX1 (fun ξ : ES =>
+        continuousDuhamel (ν : ℝ) u v t ξ i)) (volume.restrict (Icc (0 : ℝ) T))) ∧
+    (∀ᵐ t ∂volume.restrict (Icc (0 : ℝ) T), ∀ i : Fin 3,
+      Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) u v t ξ i‖) volume) := by
+  let μ := volume.restrict (Icc (0 : ℝ) T)
+  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
+  have hcoord (i : Fin 3) := continuousNavierSource_coord_aestronglyMeasurable u v 0 T hjoint i
+  have hDjoint (i : Fin 3) :=
+    continuousDuhamel_coord_joint_aestronglyMeasurable (ν : ℝ) T u v i (hcoord i)
+  have hg (i : Fin 3) : Integrable (fun s : ℝ =>
+      normXm1 (fun ξ : ES => continuousNavierSource u v s ξ i)) μ :=
+    (hsourceCoord i).integral_norm_prod_right.congr (ae_of_all _ fun s =>
+      integral_congr_ae (ae_of_all _ fun ξ =>
+        Real.norm_of_nonneg (mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))))
+  have hJ (i : Fin 3) : AEMeasurable (fun p : ES × ℝ =>
+      ENNReal.ofReal (‖p.1‖⁻¹ * ‖continuousNavierSource u v p.2 p.1 i‖)) (volume.prod μ) :=
+    ENNReal.measurable_ofReal.comp_aemeasurable
+      (((show AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹ : ES × ℝ → ℝ)
+        (volume.prod μ) by fun_prop).mul (hcoord i).norm).aemeasurable)
+  have hW1 (i : Fin 3) (r : ℝ) (_hr : r ∈ Icc (0 : ℝ) T) : AEMeasurable
+      (fun p : ES × ℝ => mixedKernelFun u v i (ν : ℝ) p.1 r p.2) (volume.prod μ) :=
+    (ENNReal.measurable_ofReal.comp_aemeasurable (hcoord i).norm.aemeasurable).mul
+      ((Measurable.ite (measurableSet_le measurable_snd measurable_const)
+        (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
+  have hW (i : Fin 3) : AEMeasurable
+      (fun z : ℝ × (ES × ℝ) => mixedKernelFun u v i (ν : ℝ) z.2.1 z.1 z.2.2)
+      (μ.prod (volume.prod μ)) := by
+    have hcoord3 := (hcoord i).comp_quasiMeasurePreserving
+      (Measure.quasiMeasurePreserving_snd (μ := μ) (ν := volume.prod μ))
+    exact (ENNReal.measurable_ofReal.comp_aemeasurable hcoord3.norm.aemeasurable).mul
+      ((Measurable.ite (measurableSet_le (measurable_snd.comp measurable_snd) measurable_fst)
+        (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
+  have hDfacts (i : Fin 3) := continuousDuhamel_X1_integrability
+    u v (ν : ℝ) T i hνR (hDjoint i) (hW1 i) (hW i) (fun s _ => hb0 s i) (hg i) (hJ i)
+  exact ⟨fun i => (hDfacts i).1, Filter.eventually_all.mpr fun i => (hDfacts i).2⟩
+
 /-- The `D₃` maximal-regularity package for the diagonal source of a general
 box element, replaying the internal block of
 `ContinuousLeiLinBoxD3AE` with `mildLeafHjointDiag` as its sole structural
@@ -902,76 +949,13 @@ private theorem mildTimeLeaf_d3X1 (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ) (hT 
     (∀ᵐ t ∂volume.restrict (Icc (0 : ℝ) T), ∀ i : Fin 3,
       Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousDuhamel (ν : ℝ)
         (everywhereRawRepresentative ν T x.1)
-        (everywhereRawRepresentative ν T x.1) t ξ i‖)) := by
-  let u : ℝ → ES → ComplexSpace := everywhereRawRepresentative ν T x.1
-  let μ := volume.restrict (Icc (0 : ℝ) T)
-  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hjoint : AEStronglyMeasurable (fun p : ES × ℝ =>
-      complexEuclideanPoint (continuousNavierSource u u p.2 p.1))
-      (volume.prod μ) :=
-    mildLeafHjointDiag ν hν T R x
-  have hcoord (i : Fin 3) : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource u u p.2 p.1 i) (volume.prod μ) :=
-    continuousNavierSource_coord_aestronglyMeasurable u u 0 T
-      (by simpa [u, μ] using hjoint) i
-  have hDjoint (i : Fin 3) : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousDuhamel (ν : ℝ) u u p.2 p.1 i) (volume.prod μ) :=
-    continuousDuhamel_coord_joint_aestronglyMeasurable (ν : ℝ) T u u i (hcoord i)
-  have hsourceCoord (i : Fin 3) :=
-    integrable_weightedContinuousNavierSource_coord_of_actualBox
-      ν hν T (2 * R) (2 * R) x T ⟨hT, le_rfl⟩
-      (by simpa [u, μ] using mildLeafHjointDiag ν hν T R x) i
-  have hg (i : Fin 3) : Integrable (fun s : ℝ =>
-      normXm1 (fun ξ : ES => continuousNavierSource u u s ξ i)) μ := by
-    apply (hsourceCoord i).integral_norm_prod_right.congr
-    filter_upwards with s
-    unfold normXm1
-    apply integral_congr_ae
-    filter_upwards with ξ
-    exact Real.norm_of_nonneg (mul_nonneg
-      (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))
-  have hJ (i : Fin 3) : AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal (‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖))
-      (volume.prod μ) :=
-    ENNReal.measurable_ofReal.comp_aemeasurable
-      (((show AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹ : ES × ℝ → ℝ)
-        (volume.prod μ) by fun_prop).mul (hcoord i).norm).aemeasurable)
-  obtain ⟨_, hb0⟩ := continuousNavierSource_fixedTime_inputs_of_actualBox
-    ν hν T (2 * R) (2 * R) x
-  have hW1 (i : Fin 3) (r : ℝ) (hr : r ∈ Icc (0 : ℝ) T) : AEMeasurable
-      (fun p : ES × ℝ => mixedKernelFun u u i (ν : ℝ) p.1 r p.2)
-      (volume.prod μ) := by
-    change AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal ‖continuousNavierSource u u p.2 p.1 i‖ *
-        (if p.2 ≤ r then ENNReal.ofReal
-          (‖p.1‖ * Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (r - p.2)))) else 0))
-      (volume.prod μ)
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      (hcoord i).norm.aemeasurable).mul
-        ((Measurable.ite (measurableSet_le measurable_snd measurable_const)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hW (i : Fin 3) : AEMeasurable
-      (fun z : ℝ × (ES × ℝ) => mixedKernelFun u u i (ν : ℝ) z.2.1 z.1 z.2.2)
-      (μ.prod (volume.prod μ)) := by
-    have hcoord3 : AEStronglyMeasurable (fun z : ℝ × (ES × ℝ) =>
-        continuousNavierSource u u z.2.2 z.2.1 i)
-        (μ.prod (volume.prod μ)) :=
-      (hcoord i).comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd
-    change AEMeasurable (fun z : ℝ × (ES × ℝ) =>
-      ENNReal.ofReal ‖continuousNavierSource u u z.2.2 z.2.1 i‖ *
-        (if z.2.2 ≤ z.1 then ENNReal.ofReal
-          (‖z.2.1‖ * Real.exp (-((ν : ℝ) * ‖z.2.1‖ ^ 2 *
-            (z.1 - z.2.2)))) else 0))
-      (μ.prod (volume.prod μ))
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      hcoord3.norm.aemeasurable).mul
-        ((Measurable.ite
-          (measurableSet_le (measurable_snd.comp measurable_snd) measurable_fst)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hDfacts (i : Fin 3) := continuousDuhamel_X1_integrability
-    u u (ν : ℝ) T i hνR (hDjoint i) (hW1 i) (hW i)
-      (fun s _ => hb0 s i) (hg i) (hJ i)
-  exact ⟨fun i => (hDfacts i).1, Filter.eventually_all.mpr fun i => (hDfacts i).2⟩
+        (everywhereRawRepresentative ν T x.1) t ξ i‖)) :=
+  continuousDuhamel_X1_integrability_of_source
+    (everywhereRawRepresentative ν T x.1) (everywhereRawRepresentative ν T x.1) ν hν T
+    (mildLeafHjointDiag ν hν T R x)
+    (fun i => integrable_weightedContinuousNavierSource_coord_of_actualBox
+      ν hν T (2 * R) (2 * R) x T ⟨hT, le_rfl⟩ (mildLeafHjointDiag ν hν T R x) i)
+    (continuousNavierSource_fixedTime_inputs_of_actualBox ν hν T (2 * R) (2 * R) x).2
 
 /-- Leaf 2c for general boxes in its maximal honest form: the `X¹`
 integrability of the mild image at **almost every** horizon time.  The heat
@@ -1109,6 +1093,52 @@ private theorem toXm1Spatial_congr_raw {f g : ES → ComplexSpace}
 private theorem coordinateL1_sub (f g : ES → ComplexSpace) (ξ : ES) :
     coordinateL1 f ξ - coordinateL1 g ξ = coordinateL1 (fun ξ => f ξ - g ξ) ξ := rfl
 
+/-- Coordinatewise a.e. strong measurability of the free heat flow. -/
+private theorem heatVec_aestronglyMeasurable (a : ES → ComplexSpace)
+    (haM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => a ξ i) volume)
+    (νR t : ℝ) (j : Fin 3) :
+    AEStronglyMeasurable (fun ξ : ES => heatVec νR t a ξ j) volume :=
+  ((by fun_prop :
+      AEStronglyMeasurable (fun ξ : ES => ((Real.exp (-(νR * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ)) volume).mul
+    (haM j))
+
+/-- Subtracting the free heat term from the mild image recovers the Duhamel term. -/
+private theorem mildImage_sub_heat_eq_duhamel (ν : ℝ≥0) (hν : 0 < ν)
+    (a : ES → ComplexSpace) (v : ℝ → ES → ComplexSpace) (t : ℝ) (ξ : ES) (j : Fin 3) :
+    mildImage ν hν a v t ξ j - heatVec (ν : ℝ) t a ξ j =
+      continuousDuhamel (ν : ℝ) v v t ξ j := by
+  change (heatVec (ν : ℝ) t a ξ j + continuousDuhamel (ν : ℝ) v v t ξ j) -
+    heatVec (ν : ℝ) t a ξ j = continuousDuhamel (ν : ℝ) v v t ξ j
+  abel
+
+/-- Pointwise decomposition of a time increment of the mild image into free-heat
+and Duhamel increments. -/
+private theorem mildImage_sub_eq_heat_add_duhamel (ν : ℝ≥0) (hν : 0 < ν)
+    (a : ES → ComplexSpace) (v : ℝ → ES → ComplexSpace) (s t₀ : ℝ) :
+    (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) =
+      (fun ξ : ES => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ) +
+        fun ξ : ES =>
+          continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ := by
+  ext ξ j
+  change (heatVec (ν : ℝ) s a ξ j + continuousDuhamel (ν : ℝ) v v s ξ j) -
+      (heatVec (ν : ℝ) t₀ a ξ j + continuousDuhamel (ν : ℝ) v v t₀ ξ j) =
+    (heatVec (ν : ℝ) s a ξ j - heatVec (ν : ℝ) t₀ a ξ j) +
+      (continuousDuhamel (ν : ℝ) v v s ξ j - continuousDuhamel (ν : ℝ) v v t₀ ξ j)
+  abel
+
+/-- Weight-parametric difference integrability, coordinatewise. -/
+private theorem weighted_integrable_diff (w : ES → ℝ) (hwM : AEStronglyMeasurable w volume)
+    (hw_nn : ∀ ξ : ES, 0 ≤ w ξ) (f g : ES → ComplexSpace)
+    (hfM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => f ξ i) volume)
+    (hgM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => g ξ i) volume)
+    (hfI : ∀ i : Fin 3, Integrable (fun ξ : ES => w ξ * ‖f ξ i‖))
+    (hgI : ∀ i : Fin 3, Integrable (fun ξ : ES => w ξ * ‖g ξ i‖)) (i : Fin 3) :
+    Integrable (fun ξ : ES => w ξ * ‖(fun ξ => f ξ - g ξ) ξ i‖) := by
+  -- derivation: w‖f−g‖ ≤ w‖f‖ + w‖g‖ pointwise.
+  refine ((hfI i).add (hgI i)).mono' (hwM.mul ((hfM i).sub (hgM i)).norm) (ae_of_all _ fun ξ => ?_)
+  rw [Real.norm_of_nonneg (mul_nonneg (hw_nn ξ) (norm_nonneg _))]
+  exact (mul_le_mul_of_nonneg_left (norm_sub_le (f ξ i) (g ξ i)) (hw_nn ξ)).trans (mul_add _ _ _).le
+
 /-- Weighted difference integrability, coordinatewise. -/
 private theorem xm1_integrable_diff (f g : ES → ComplexSpace)
     (hfM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => f ξ i) volume)
@@ -1116,18 +1146,10 @@ private theorem xm1_integrable_diff (f g : ES → ComplexSpace)
     (hfI : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖f ξ i‖))
     (hgI : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖g ξ i‖))
     (i : Fin 3) :
-    Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖(fun ξ => f ξ - g ξ) ξ i‖) := by
+    Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖(fun ξ => f ξ - g ξ) ξ i‖) :=
   -- derivation: w‖f−g‖ ≤ w‖f‖ + w‖g‖ pointwise.
-  refine ((hfI i).add (hgI i)).mono'
-    ((by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖⁻¹) volume).mul
-      ((hfM i).sub (hgM i)).norm) ?_
-  filter_upwards with ξ
-  rw [Real.norm_of_nonneg
-    (mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))]
-  show ‖ξ‖⁻¹ * ‖f ξ i - g ξ i‖ ≤ ‖ξ‖⁻¹ * ‖f ξ i‖ + ‖ξ‖⁻¹ * ‖g ξ i‖
-  refine (mul_le_mul_of_nonneg_left (norm_sub_le _ _)
-    (inv_nonneg.mpr (norm_nonneg ξ))).trans ?_
-  rw [mul_add]
+  weighted_integrable_diff (fun ξ : ES => ‖ξ‖⁻¹) (by fun_prop)
+    (fun ξ => inv_nonneg.mpr (norm_nonneg ξ)) f g hfM hgM hfI hgI i
 
 /-- Subtraction of two `X⁻¹` quotients is the quotient of the pointwise
 difference. -/
@@ -1164,15 +1186,10 @@ private theorem coordinateXm1Mass_add_le (F G : ES → ComplexSpace)
   rw [← Finset.sum_add_distrib]
   refine Finset.sum_le_sum fun i _ => ?_
   unfold normXm1
-  have hpoint : (fun ξ : ES => ‖ξ‖⁻¹ * ‖(fun ξ => F ξ + G ξ) ξ i‖)
-      ≤ fun a : ES => ‖a‖⁻¹ * ‖F a i‖ + ‖a‖⁻¹ * ‖G a i‖ := fun ξ => by
-    have hw : 0 ≤ ‖(ξ : ES)‖⁻¹ := inv_nonneg.mpr (norm_nonneg ξ)
-    show ‖(ξ : ES)‖⁻¹ * ‖F ξ i + G ξ i‖ ≤
-      ‖(ξ : ES)‖⁻¹ * ‖F ξ i‖ + ‖(ξ : ES)‖⁻¹ * ‖G ξ i‖
-    refine (mul_le_mul_of_nonneg_left (norm_add_le _ _) hw).trans ?_
-    rw [mul_add]
   rw [← integral_add (hFI i) (hGI i)]
-  exact integral_mono (hFG i) ((hFI i).add (hGI i)) hpoint
+  refine integral_mono (hFG i) ((hFI i).add (hGI i)) fun ξ => ?_
+  exact (mul_le_mul_of_nonneg_left (norm_add_le (F ξ i) (G ξ i))
+    (inv_nonneg.mpr (norm_nonneg ξ))).trans (mul_add _ _ _).le
 
 /-- An interval integral over `[0, t]` (`t` on the horizon) is the indicator
 integral of the causal truncation against the horizon measure. -/
@@ -1182,22 +1199,141 @@ private theorem integral_Icc_eq_horizon_indicator (t T : ℝ)
       ∫ s, (if s ≤ t then K s else 0) ∂(volume.restrict (Icc (0 : ℝ) T)) := by
   -- derivation: `[0,t] ⊆ [0,T]` so the restrictions agree; on the horizon
   -- `s ∈ [0,t] ↔ s ≤ t`.
-  have hinter : Icc (0 : ℝ) t ⊆ Icc (0 : ℝ) T := Icc_subset_Icc_right ht.2
   calc ∫ s in Icc (0 : ℝ) t, K s ∂volume
       = ∫ s in Icc (0 : ℝ) t, K s ∂(volume.restrict (Icc (0 : ℝ) T)) := by
         show ∫ s, K s ∂(volume.restrict (Icc (0 : ℝ) t)) = _
-        rw [Measure.restrict_restrict_of_subset hinter]
-      _ = ∫ s, (if s ∈ Icc (0 : ℝ) t then K s else 0) ∂(volume.restrict (Icc (0 : ℝ) T)) := by
+        rw [Measure.restrict_restrict_of_subset (Icc_subset_Icc_right ht.2)]
+    _ = ∫ s, (if s ∈ Icc (0 : ℝ) t then K s else 0) ∂(volume.restrict (Icc (0 : ℝ) T)) := by
         rw [(integral_indicator (μ := volume.restrict (Icc (0 : ℝ) T))
           isClosed_Icc.measurableSet).symm]
-        congr 1
-        funext s
-        simp only [Set.indicator_apply]
-      _ = ∫ s, (if s ≤ t then K s else 0) ∂(volume.restrict (Icc (0 : ℝ) T)) := by
+        congr 1; funext s; simp only [Set.indicator_apply]
+    _ = ∫ s, (if s ≤ t then K s else 0) ∂(volume.restrict (Icc (0 : ℝ) T)) := by
         refine integral_congr_ae ?_
         filter_upwards [self_mem_ae_restrict isClosed_Icc.measurableSet] with s hs
-        refine ite_congr (propext ⟨fun hh => hh.2, fun hh => ⟨hs.1, hh⟩⟩)
+        exact ite_congr (propext ⟨fun hh => hh.2, fun hh => ⟨hs.1, hh⟩⟩)
           (fun _ => rfl) (fun _ => rfl)
+
+/-- Causal heat kernel `1_{r ≤ t} exp(-ν ‖ξ‖² (t - r))` used in the unified
+`X⁻¹` and `X¹` Duhamel continuity and majorant bounds. -/
+private def causalHeatKernel (νR : ℝ) (ξ : ES) (t r : ℝ) : ℝ :=
+  if r ≤ t then Real.exp (-(νR * ‖ξ‖ ^ 2 * (t - r))) else 0
+
+private theorem causalHeatKernel_nonneg (νR : ℝ) (ξ : ES) (t r : ℝ) :
+    0 ≤ causalHeatKernel νR ξ t r := by
+  unfold causalHeatKernel; split_ifs <;> positivity
+
+private theorem causalHeatKernel_le_one {νR : ℝ} (hνR : 0 < νR) (ξ : ES) (t r : ℝ) :
+    causalHeatKernel νR ξ t r ≤ 1 := by
+  unfold causalHeatKernel
+  split_ifs with h
+  · exact Real.exp_le_one_iff.mpr (neg_nonpos.mpr
+      (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
+  · exact zero_le_one
+
+private theorem abs_causalHeatKernel_sub_le_one {νR : ℝ} (hνR : 0 < νR) (ξ : ES) (s t₀ r : ℝ) :
+    |causalHeatKernel νR ξ s r - causalHeatKernel νR ξ t₀ r| ≤ 1 := by
+  rw [abs_le]
+  have hs0 := causalHeatKernel_nonneg νR ξ s r
+  have hs1 := causalHeatKernel_le_one hνR ξ s r
+  have ht0 := causalHeatKernel_nonneg νR ξ t₀ r
+  have ht1 := causalHeatKernel_le_one hνR ξ t₀ r
+  constructor <;> linarith
+
+private theorem causalHeatKernel_measurable (νR t : ℝ) :
+    Measurable (fun p : ES × ℝ => causalHeatKernel νR p.1 t p.2) :=
+  Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop) measurable_const
+
+/-- Weight-parametric free-heat integrability for `t ≥ 0`. -/
+private theorem heatVec_weightedIntegrable (w : ES → ℝ) (hwM : AEStronglyMeasurable w volume)
+    (hw_nn : ∀ ξ : ES, 0 ≤ w ξ) (a : ES → ComplexSpace)
+    (haM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => a ξ i) volume)
+    (ha : ∀ i : Fin 3, Integrable (fun ξ : ES => w ξ * ‖a ξ i‖))
+    (νR t : ℝ) (hνR : 0 < νR) (ht : 0 ≤ t) (i : Fin 3) :
+    Integrable (fun ξ : ES => w ξ * ‖heatVec νR t a ξ i‖) := by
+  refine (ha i).mono' (hwM.mul (heatVec_aestronglyMeasurable a haM νR t i).norm)
+    (ae_of_all _ fun ξ => ?_)
+  rw [Real.norm_of_nonneg (mul_nonneg (hw_nn ξ) (norm_nonneg _))]
+  change w ξ * ‖((Real.exp (-(νR * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ) * a ξ i‖ ≤ w ξ * ‖a ξ i‖
+  rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+  have hexp : Real.exp (-(νR * ‖ξ‖ ^ 2 * t)) ≤ 1 :=
+    Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) ht))
+  exact mul_le_mul_of_nonneg_left (mul_le_of_le_one_left (norm_nonneg _) hexp) (hw_nn ξ)
+
+/-- Weight-parametric Duhamel integrability on the horizon from mild-image and
+initial-datum integrability. -/
+private theorem continuousDuhamel_weightedIntegrable (w : ES → ℝ)
+    (hwM : AEStronglyMeasurable w volume) (hw_nn : ∀ ξ : ES, 0 ≤ w ξ)
+    (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ)
+    (a : ES → ComplexSpace) (v : ℝ → ES → ComplexSpace)
+    (haM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => a ξ i) volume)
+    (ha : ∀ i : Fin 3, Integrable (fun ξ : ES => w ξ * ‖a ξ i‖))
+    (hmM : ∀ t ∈ Icc (0 : ℝ) T, ∀ i, AEStronglyMeasurable
+        (fun ξ : ES => mildImage ν hν a v t ξ i) volume)
+    (hmW : ∀ t ∈ Icc (0 : ℝ) T, ∀ i, Integrable (fun ξ : ES =>
+        w ξ * ‖mildImage ν hν a v t ξ i‖))
+    (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) (i : Fin 3) :
+    Integrable (fun ξ : ES => w ξ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) := by
+  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
+  refine (weighted_integrable_diff w hwM hw_nn (fun ξ => mildImage ν hν a v t ξ)
+      (fun ξ => heatVec (ν : ℝ) t a ξ) (hmM t ht)
+      (heatVec_aestronglyMeasurable a haM (ν : ℝ) t)
+      (hmW t ht) (heatVec_weightedIntegrable w hwM hw_nn a haM ha (ν : ℝ) t hνR ht.1) i).congr
+    (ae_of_all _ fun ξ => by simp only [Pi.sub_apply, mildImage_sub_heat_eq_duhamel])
+
+/-- Weight-parametric coordinatewise continuity of the free heat term along the
+horizon by dominated convergence. -/
+private theorem tendsto_weighted_heatVec_sub (w : ES → ℝ) (hw_nn : ∀ ξ : ES, 0 ≤ w ξ)
+    (a : ES → ComplexSpace) (ha : ∀ i : Fin 3, Integrable (fun ξ : ES => w ξ * ‖a ξ i‖))
+    (νR : ℝ) (hνR : 0 < νR) (T t₀ : ℝ) (ht₀ : t₀ ∈ Icc (0 : ℝ) T) (i : Fin 3) :
+    Tendsto (fun s : ℝ => ∫ ξ : ES, w ξ * ‖heatVec νR s a ξ i - heatVec νR t₀ a ξ i‖)
+      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
+  let l := 𝓝[Icc (0 : ℝ) T] t₀
+  have hmain : Tendsto (fun s : ℝ => ∫ ξ : ES,
+      |Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) - Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))| *
+        (w ξ * ‖a ξ i‖)) l (𝓝 0) := by
+    have hlim : ∀ᵐ ξ ∂volume,
+        Tendsto (fun s : ℝ => |Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) -
+            Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))| * (w ξ * ‖a ξ i‖)) l (𝓝 0) :=
+      ae_of_all _ fun ξ => by
+        have hg : Tendsto (fun s : ℝ => -(νR * ‖ξ‖ ^ 2 * s)) l (𝓝 (-(νR * ‖ξ‖ ^ 2 * t₀))) :=
+          ((continuous_const.mul continuous_id).tendsto t₀).neg.mono_left nhdsWithin_le_nhds
+        have h2 : Tendsto (fun s : ℝ => Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) -
+            Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))) l
+            (𝓝 (Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀)) - Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀)))) :=
+          ((Real.continuous_exp.continuousAt.tendsto).comp hg).sub tendsto_const_nhds
+        rw [sub_self] at h2
+        simpa using h2.abs.mul tendsto_const_nhds
+    have hbnd : ∀ᶠ s in l, ∀ᵐ ξ ∂volume,
+        ‖|Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) - Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))| *
+            (w ξ * ‖a ξ i‖)‖ ≤ w ξ * ‖a ξ i‖ := by
+      filter_upwards [self_mem_nhdsWithin] with s hs
+      refine ae_of_all _ fun ξ => ?_
+      have hw : 0 ≤ w ξ * ‖a ξ i‖ := mul_nonneg (hw_nn ξ) (norm_nonneg _)
+      have he1 : Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) ≤ 1 :=
+        Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) hs.1))
+      have he0 : Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀)) ≤ 1 :=
+        Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) ht₀.1))
+      have h1 : 0 ≤ Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) := (Real.exp_pos _).le
+      have h0 : 0 ≤ Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀)) := (Real.exp_pos _).le
+      rw [Real.norm_of_nonneg (mul_nonneg (abs_nonneg _) hw)]
+      have habs : |Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) - Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))| ≤ 1 := by
+        rw [abs_le]; constructor <;> linarith
+      exact mul_le_of_le_one_left hw habs
+    have hmeas : ∀ᶠ s in l, AEStronglyMeasurable
+        (fun ξ : ES => |Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) -
+            Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))| * (w ξ * ‖a ξ i‖)) volume :=
+      Filter.Eventually.of_forall fun s =>
+        (by fun_prop : AEStronglyMeasurable (fun ξ : ES =>
+          |Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) - Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))|) volume).mul
+          (ha i).aestronglyMeasurable
+    simpa using tendsto_integral_filter_of_dominated_convergence
+      (f := fun _ : ES => (0 : ℝ)) (fun ξ : ES => w ξ * ‖a ξ i‖) hmeas hbnd (ha i) hlim
+  refine hmain.congr' (Filter.Eventually.of_forall fun s => integral_congr_ae (ae_of_all _ fun ξ => ?_))
+  change |Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) - Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀))| * (w ξ * ‖a ξ i‖) =
+    w ξ * ‖((Real.exp (-(νR * ‖ξ‖ ^ 2 * s)) : ℝ) : ℂ) * a ξ i -
+      ((Real.exp (-(νR * ‖ξ‖ ^ 2 * t₀)) : ℝ) : ℂ) * a ξ i‖
+  rw [← sub_mul, ← Complex.ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
 
 /-- Coordinatewise heat continuity in the `X⁻¹` mass: dominated convergence
 against the datum, the multiplier is continuous and `∈ [0,1]` on the
@@ -1207,75 +1343,121 @@ private theorem tendsto_normXm1_heatVec_sub (a : ES → ComplexSpace)
     (νR : ℝ) (hνR : 0 < νR) (T t₀ : ℝ) (ht₀ : t₀ ∈ Icc (0 : ℝ) T) (i : Fin 3) :
     Tendsto (fun s : ℝ => normXm1 (fun ξ : ES =>
         heatVec νR s a ξ i - heatVec νR t₀ a ξ i))
-      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
-  let l := 𝓝[Icc (0 : ℝ) T] t₀
-  have hmain : Tendsto (fun s : ℝ => ∫ ξ : ES,
-      |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| *
-        (‖ξ‖⁻¹ * ‖a ξ i‖)) l (𝓝 0) := by
-    have hlim : ∀ᵐ ξ ∂volume,
-        Tendsto (fun s : ℝ => |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| * (‖ξ‖⁻¹ * ‖a ξ i‖)) l (𝓝 0) :=
-      ae_of_all _ fun ξ => by
-        have hg : Tendsto (fun s : ℝ => -(νR * ‖ξ‖ ^ 2 * s)) l
-            (𝓝 (-(νR * ‖ξ‖ ^ 2 * t₀))) :=
-          ((continuous_const.mul continuous_id).tendsto t₀).neg.mono_left nhdsWithin_le_nhds
-        have h2 : Tendsto (fun s : ℝ =>
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))) l
-            (𝓝 (Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))) -
-              Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))))) :=
-          ((Real.continuous_exp.continuousAt.tendsto).comp hg).sub tendsto_const_nhds
-        rw [sub_self] at h2
-        simpa using (h2.abs).mul tendsto_const_nhds
-    have hbnd : ∀ᶠ s in l, ∀ᵐ ξ ∂volume,
-        ‖|Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| *
-            (‖ξ‖⁻¹ * ‖a ξ i‖)‖ ≤
-          ‖ξ‖⁻¹ * ‖a ξ i‖ := by
-      filter_upwards [self_mem_nhdsWithin] with s hs
-      apply ae_of_all _ fun ξ => by
-        have hw : 0 ≤ ‖ξ‖⁻¹ * ‖a ξ i‖ :=
-          mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _)
-        have he1 : Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) ≤ 1 :=
-          Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) hs.1))
-        have he0 : Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))) ≤ 1 :=
-          Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) ht₀.1))
-        have h1 : 0 ≤ Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) := (Real.exp_pos _).le
-        have h0 : 0 ≤ Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))) := (Real.exp_pos _).le
-        rw [Real.norm_of_nonneg (mul_nonneg (abs_nonneg _) hw)]
-        have habs : |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| ≤ 1 := by
-          rw [abs_le]
-          constructor <;> nlinarith
-        nlinarith
-    have hmeas : ∀ᶠ s in l, AEStronglyMeasurable
-        (fun ξ : ES => |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| * (‖ξ‖⁻¹ * ‖a ξ i‖)) volume :=
-      Filter.Eventually.of_forall fun s =>
-        (by fun_prop :
-            AEStronglyMeasurable (fun ξ : ES =>
-              |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-                  Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))|) volume)
-          |>.mul ((ha i).aestronglyMeasurable)
-    simpa using tendsto_integral_filter_of_dominated_convergence
-      (f := fun _ : ES => (0 : ℝ)) (fun ξ : ES => ‖ξ‖⁻¹ * ‖a ξ i‖) hmeas hbnd (ha i) hlim
-  have hconv : (fun s : ℝ => normXm1 (fun ξ : ES =>
-      heatVec νR s a ξ i - heatVec νR t₀ a ξ i)) =ᶠ[l]
-      fun s : ℝ => ∫ ξ : ES,
-        |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| *
-          (‖ξ‖⁻¹ * ‖a ξ i‖) := by
-    filter_upwards [] with s
-    unfold normXm1
-    apply integral_congr_ae
-    filter_upwards with ξ
-    show ‖ξ‖⁻¹ * ‖heatVec νR s a ξ i - heatVec νR t₀ a ξ i‖ = _
-    rw [show heatVec νR s a ξ i =
-        ((Real.exp (-((νR * ‖ξ‖ ^ 2 * s)) : ℝ) : ℂ) * a ξ i) from rfl,
-      show heatVec νR t₀ a ξ i =
-        ((Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)) : ℝ) : ℂ) * a ξ i) from rfl]
-    rw [← sub_mul, ← Complex.ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-    ring
-  exact hmain.congr' hconv.symm
+      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) :=
+  tendsto_weighted_heatVec_sub (fun ξ : ES => ‖ξ‖⁻¹) (fun ξ => inv_nonneg.mpr (norm_nonneg ξ))
+    a ha νR hνR T t₀ ht₀ i
+
+/-- Fiber-level causal-kernel representation of `continuousDuhamel` along any
+frequency `ξ` where the weight is nonzero and the source fiber is integrable. -/
+private theorem duhamel_causal_fiber (w : ES → ℝ) {νR T : ℝ} (hνR : 0 < νR)
+    (u : ℝ → ES → ComplexSpace) (i : Fin 3) (ξ : ES) (hw0 : w ξ ≠ 0)
+    (hq : Integrable (fun r : ℝ => w ξ * ‖continuousNavierSource u u r ξ i‖)
+        (volume.restrict (Icc (0 : ℝ) T)))
+    (hqaes : AEStronglyMeasurable (fun r : ℝ => continuousNavierSource u u r ξ i)
+        (volume.restrict (Icc (0 : ℝ) T))) :
+    (∀ t : ℝ, Integrable (fun r : ℝ =>
+        ((causalHeatKernel νR ξ t r : ℝ) : ℂ) * continuousNavierSource u u r ξ i)
+        (volume.restrict (Icc (0 : ℝ) T))) ∧
+    (∀ t ∈ Icc (0 : ℝ) T, continuousDuhamel νR u u t ξ i =
+        ∫ r : ℝ, ((causalHeatKernel νR ξ t r : ℝ) : ℂ) * continuousNavierSource u u r ξ i
+          ∂(volume.restrict (Icc (0 : ℝ) T))) := by
+  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
+  have hnrm_src : Integrable (fun r : ℝ => ‖continuousNavierSource u u r ξ i‖) μT :=
+    (hq.const_mul (w ξ)⁻¹).congr (ae_of_all _ fun r => by
+      show (w ξ)⁻¹ * (w ξ * ‖continuousNavierSource u u r ξ i‖) = _
+      rw [← mul_assoc, inv_mul_cancel₀ hw0, one_mul])
+  have hsrc_int : Integrable (fun r : ℝ => continuousNavierSource u u r ξ i) μT :=
+    ⟨hqaes, (hasFiniteIntegral_norm_iff _).mp hnrm_src.hasFiniteIntegral⟩
+  have hint (t : ℝ) : Integrable (fun r : ℝ =>
+      ((causalHeatKernel νR ξ t r : ℝ) : ℂ) * continuousNavierSource u u r ξ i) μT := by
+    have haes : AEStronglyMeasurable (fun r : ℝ =>
+        ((causalHeatKernel νR ξ t r : ℝ) : ℂ) * continuousNavierSource u u r ξ i) μT :=
+      (Complex.continuous_ofReal.measurable.comp
+        (Measurable.ite (measurableSet_le measurable_id measurable_const)
+          (by fun_prop) measurable_const)).aestronglyMeasurable.mul hqaes
+    refine hsrc_int.mono haes (ae_of_all _ fun r => ?_)
+    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
+      abs_of_nonneg (causalHeatKernel_nonneg νR ξ t r)]
+    exact mul_le_of_le_one_left (norm_nonneg _) (causalHeatKernel_le_one hνR ξ t r)
+  refine ⟨hint, fun t ht => ?_⟩
+  show ∫ r in Icc (0 : ℝ) t,
+      ((Real.exp (-(νR * ‖ξ‖ ^ 2 * (t - r))) : ℝ) : ℂ) * continuousNavierSource u u r ξ i = _
+  rw [integral_Icc_eq_horizon_indicator t T ht]
+  refine integral_congr_ae (ae_of_all _ fun r => ?_)
+  dsimp only [causalHeatKernel]
+  split_ifs <;> simp
+
+/-- Weight-parametric causal-truncation majorant of a Duhamel difference,
+integrated over the horizon product measure. -/
+private theorem weighted_duhamelDiff_le (w : ES → ℝ) (hwM : AEStronglyMeasurable w volume)
+    (hw_nn : ∀ ξ : ES, 0 ≤ w ξ) (hw_ne : ∀ᵐ ξ ∂volume, w ξ ≠ 0)
+    (ν : ℝ≥0) (hν : 0 < ν) (T t₀ s : ℝ)
+    (ht₀ : t₀ ∈ Icc (0 : ℝ) T) (hs : s ∈ Icc (0 : ℝ) T)
+    (u : ℝ → ES → ComplexSpace) (i : Fin 3)
+    (hjointT : AEStronglyMeasurable (fun p : ES × ℝ =>
+        complexEuclideanPoint (continuousNavierSource u u p.2 p.1))
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T))))
+    (hsrcT : Integrable (fun p : ES × ℝ => w p.1 *
+        ‖continuousNavierSource u u p.2 p.1 i‖)
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T)))) :
+    ∫ ξ : ES, w ξ * ‖continuousDuhamel (ν : ℝ) u u s ξ i -
+        continuousDuhamel (ν : ℝ) u u t₀ ξ i‖ ≤
+      ∫ p : ES × ℝ,
+        |causalHeatKernel (ν : ℝ) p.1 s p.2 - causalHeatKernel (ν : ℝ) p.1 t₀ p.2| *
+          (w p.1 * ‖continuousNavierSource u u p.2 p.1 i‖)
+        ∂(volume.prod (volume.restrict (Icc (0 : ℝ) T))) := by
+  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
+  let Λ : Measure (ES × ℝ) := volume.prod μT
+  let νR : ℝ := (ν : ℝ)
+  have hνR : 0 < νR := by exact_mod_cast hν
+  have hcoordT := continuousNavierSource_coord_aestronglyMeasurable u u 0 T hjointT i
+  let G : ES × ℝ → ℝ := fun p =>
+    |causalHeatKernel νR p.1 s p.2 - causalHeatKernel νR p.1 t₀ p.2| *
+      (w p.1 * ‖continuousNavierSource u u p.2 p.1 i‖)
+  have hGnn (p : ES × ℝ) : 0 ≤ G p :=
+    mul_nonneg (abs_nonneg _) (mul_nonneg (hw_nn p.1) (norm_nonneg _))
+  have hGaes : AEStronglyMeasurable G Λ :=
+    (((causalHeatKernel_measurable νR s).sub (causalHeatKernel_measurable νR t₀)).abs).aestronglyMeasurable.mul
+      ((hwM.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_fst).mul hcoordT.norm)
+  have hGint : Integrable G Λ :=
+    hsrcT.mono' hGaes (ae_of_all _ fun p => by
+      rw [Real.norm_of_nonneg (hGnn p)]
+      exact mul_le_of_le_one_left (mul_nonneg (hw_nn p.1) (norm_nonneg _))
+        (abs_causalHeatKernel_sub_le_one hνR p.1 s t₀ p.2))
+  have hle' : ∀ᵐ ξ ∂volume, w ξ *
+      ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖ ≤
+      ∫ r, G (ξ, r) ∂μT := by
+    -- Fiber data: `ξ ≠ 0`, the weighted source is integrable along the fiber
+    -- and the source coordinate is a.e.-measurable along the fiber.
+    filter_upwards [hw_ne, hsrcT.prod_right_ae, hcoordT.prodMk_left] with ξ hw0 hq hqaes
+    obtain ⟨hint, hI⟩ := duhamel_causal_fiber w hνR u i ξ hw0 hq hqaes
+    have hsub : continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i =
+        ∫ r : ℝ, ((causalHeatKernel νR ξ s r : ℝ) : ℂ) * continuousNavierSource u u r ξ i -
+          ((causalHeatKernel νR ξ t₀ r : ℝ) : ℂ) * continuousNavierSource u u r ξ i ∂μT := by
+      rw [hI s hs, hI t₀ ht₀, ← integral_sub (hint s) (hint t₀)]
+    calc w ξ * ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖
+        = w ξ * ‖∫ r : ℝ, ((causalHeatKernel νR ξ s r : ℝ) : ℂ) * continuousNavierSource u u r ξ i -
+            ((causalHeatKernel νR ξ t₀ r : ℝ) : ℂ) * continuousNavierSource u u r ξ i ∂μT‖ :=
+          congrArg (fun x => w ξ * ‖x‖) hsub
+      _ ≤ w ξ * ∫ r : ℝ, ‖((causalHeatKernel νR ξ s r : ℝ) : ℂ) * continuousNavierSource u u r ξ i -
+            ((causalHeatKernel νR ξ t₀ r : ℝ) : ℂ) * continuousNavierSource u u r ξ i‖ ∂μT :=
+          mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _) (hw_nn ξ)
+      _ = ∫ r : ℝ, w ξ * ‖((causalHeatKernel νR ξ s r : ℝ) : ℂ) * continuousNavierSource u u r ξ i -
+            ((causalHeatKernel νR ξ t₀ r : ℝ) : ℂ) * continuousNavierSource u u r ξ i‖ ∂μT :=
+          (integral_smul (w ξ) _).symm
+      _ = ∫ r : ℝ, G (ξ, r) ∂μT := integral_congr_ae (ae_of_all _ fun r => by
+          show w ξ * _ = |causalHeatKernel νR ξ s r - causalHeatKernel νR ξ t₀ r| *
+            (w ξ * ‖continuousNavierSource u u r ξ i‖)
+          rw [← sub_mul, ← Complex.ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+          ring)
+  have hprod_int : Integrable (fun ξ : ES => ∫ r, G (ξ, r) ∂μT) volume :=
+    hGint.integral_norm_prod_left.congr (ae_of_all _ fun ξ =>
+      integral_congr_ae (ae_of_all _ fun r => Real.norm_of_nonneg (hGnn _)))
+  calc ∫ ξ : ES, w ξ * ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖ ∂volume
+      ≤ ∫ ξ : ES, ∫ r : ℝ, G (ξ, r) ∂μT ∂volume :=
+        integral_mono_of_nonneg (ae_of_all _ fun ξ => mul_nonneg (hw_nn ξ) (norm_nonneg _))
+          hprod_int hle'
+    _ = ∫ p : ES × ℝ, G p ∂Λ := (integral_prod G hGint).symm
 
 /-- The causal-truncation majorant of a Duhamel difference, integrated over
 the horizon product measure.  Pointwise a.e. in `ξ` the weighted Duhamel
@@ -1303,167 +1485,10 @@ private theorem normXm1_duhamelDiff_le (ν : ℝ≥0) (hν : 0 < ν) (T t₀ s :
             else 0) -
             if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0| *
           (‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖)
-        ∂(volume.prod (volume.restrict (Icc (0 : ℝ) T))) := by
-  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
-  let Λ : Measure (ES × ℝ) := volume.prod μT
-  let νR : ℝ := (ν : ℝ)
-  have hνR : 0 < νR := by exact_mod_cast hν
-  have hcoordT : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource u u p.2 p.1 i) Λ :=
-    continuousNavierSource_coord_aestronglyMeasurable u u 0 T hjointT i
-  let G : ES × ℝ → ℝ := fun p =>
-    |(if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) -
-        if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0| *
-      (‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖)
-  have hGnn : ∀ p, 0 ≤ G p := fun p =>
-    mul_nonneg (abs_nonneg _)
-      (mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _))
-  have hGaes : AEStronglyMeasurable G Λ :=
-    (Measurable.abs (Measurable.sub
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const)
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const))).aestronglyMeasurable
-      |>.mul ((by fun_prop : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹) Λ).mul
-        (hcoordT.norm))
-  have hGint : Integrable G Λ := by
-    refine hsrcT.mono' hGaes (ae_of_all _ fun p => ?_)
-    show ‖G p‖ ≤ ‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖
-    rw [Real.norm_eq_abs, abs_of_nonneg (hGnn p)]
-    have h1 : (if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) ≤ 1 := by
-      by_cases h : p.2 ≤ s
-      · rw [ite_eq_left h]
-        exact Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-          (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-      · rw [ite_eq_right h]; exact zero_le_one
-    have h1n : 0 ≤ (if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) := by
-      by_cases h : p.2 ≤ s
-      · rw [ite_eq_left h]; exact (Real.exp_pos _).le
-      · rw [ite_eq_right h]
-    have h2 : (if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0) ≤ 1 := by
-      by_cases h : p.2 ≤ t₀
-      · rw [ite_eq_left h]
-        exact Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-          (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-      · rw [ite_eq_right h]; exact zero_le_one
-    have h2n : 0 ≤ (if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0) := by
-      by_cases h : p.2 ≤ t₀
-      · rw [ite_eq_left h]; exact (Real.exp_pos _).le
-      · rw [ite_eq_right h]
-    have hsc : |(if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) -
-        if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0| ≤ 1 := by
-      rw [abs_le]
-      constructor <;> nlinarith
-    have hb : 0 ≤ ‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖ :=
-      mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _)
-    have heq : G p =
-        |(if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) -
-            if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0| *
-          (‖p.1‖⁻¹ * ‖continuousNavierSource u u p.2 p.1 i‖) := rfl
-    rw [heq]
-    exact (mul_le_mul_of_nonneg_right hsc hb).trans (one_mul _).le
-  have hle' : ∀ᵐ ξ ∂volume, ‖ξ‖⁻¹ *
-      ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖ ≤
-      ∫ r, G (ξ, r) ∂μT := by
-    have hne : ∀ᵐ ξ ∂volume, (ξ : ES) ≠ 0 := by
-      simp [ae_iff, measure_singleton]
-    filter_upwards [hne, hsrcT.prod_right_ae, hcoordT.prodMk_left] with ξ hξ0 hq hqaes
-    -- Fiber data: `ξ ≠ 0`, the weighted source is integrable along the fiber
-    -- and the source coordinate is a.e.-measurable along the fiber.
-    let E : ℝ → ℝ → ℂ := fun t r =>
-      if r ≤ t then ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-        continuousNavierSource u u r ξ i else 0
-    have hEp (t r : ℝ) (h : r ≤ t) : E t r =
-        ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) * continuousNavierSource u u r ξ i :=
-      ite_eq_left h
-    have hEn (t r : ℝ) (h : ¬ r ≤ t) : E t r = 0 := ite_eq_right h
-    have hnrm_src : Integrable (fun r : ℝ => ‖continuousNavierSource u u r ξ i‖) μT := by
-      have hmul :
-          Integrable (fun r : ℝ => ‖ξ‖⁻¹ * ‖continuousNavierSource u u r ξ i‖) μT := hq
-      refine (hmul.const_mul ‖(ξ : ES)‖).congr (ae_of_all _ fun r => ?_)
-      show ‖(ξ : ES)‖ * (‖(ξ : ES)‖⁻¹ * ‖continuousNavierSource u u r ξ i‖) =
-        ‖continuousNavierSource u u r ξ i‖
-      rw [← mul_assoc, mul_inv_cancel₀ (norm_ne_zero_iff.mpr hξ0), one_mul]
-    have hsrc_int : Integrable (fun r : ℝ => continuousNavierSource u u r ξ i) μT :=
-      ⟨hqaes,
-        (hasFiniteIntegral_norm_iff (fun r : ℝ => continuousNavierSource u u r ξ i)).mp
-          hnrm_src.hasFiniteIntegral⟩
-    have hite_aes (t : ℝ) : AEStronglyMeasurable (E t) μT := by
-      have hprod : AEStronglyMeasurable (fun r : ℝ =>
-          ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource u u r ξ i) μT :=
-        ((by fun_prop :
-            Continuous (fun r : ℝ =>
-              ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ))).aestronglyMeasurable).mul hqaes
-      have hset : (E t : ℝ → ℂ) = Set.indicator (Iic t)
-          (fun r : ℝ => ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource u u r ξ i) := by
-        funext r
-        rw [Set.indicator_apply]
-        exact ite_congr (propext Set.mem_Iic).symm (fun _ => rfl) (fun _ => rfl)
-      rw [hset]
-      exact hprod.indicator isClosed_Iic.measurableSet
-    have hite_int (t : ℝ) : Integrable (E t) μT :=
-      hsrc_int.mono (hite_aes t) (ae_of_all _ fun r => by
-        by_cases h : r ≤ t
-        · rw [hEp t r h, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-            abs_of_nonneg (le_of_lt (Real.exp_pos _))]
-          have : Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) ≤ 1 :=
-            Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-              (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-          exact (mul_le_mul_of_nonneg_right this (norm_nonneg _)).trans (one_mul _).le
-        · rw [hEn t r h]
-          simp)
-    have hI (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) :
-        continuousDuhamel νR u u t ξ i = ∫ r : ℝ, E t r ∂μT := by
-      show ∫ r in Icc (0 : ℝ) t,
-          ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource u u r ξ i = _
-      rw [integral_Icc_eq_horizon_indicator t T ht]
-    have hsub : continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i =
-        ∫ r : ℝ, E s r - E t₀ r ∂μT := by
-      rw [hI s hs, hI t₀ ht₀, ← integral_sub (hite_int s) (hite_int t₀)]
-    have hpoint (r : ℝ) : ‖ξ‖⁻¹ * ‖E s r - E t₀ r‖ = G (ξ, r) := by
-      have hG : G (ξ, r) =
-          |(if r ≤ s then Real.exp (-((νR * ‖ξ‖ ^ 2 * (s - r)))) else 0) -
-              if r ≤ t₀ then Real.exp (-((νR * ‖ξ‖ ^ 2 * (t₀ - r)))) else 0| *
-            (‖ξ‖⁻¹ * ‖continuousNavierSource u u r ξ i‖) := rfl
-      rw [hG]
-      by_cases h1 : r ≤ s <;> by_cases h2 : r ≤ t₀
-      · rw [hEp s r h1, hEp t₀ r h2, ite_eq_left h1, ite_eq_left h2, ← sub_mul,
-          ← Complex.ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-        ring
-      · rw [hEp s r h1, hEn t₀ r h2, ite_eq_left h1, ite_eq_right h2, sub_zero, sub_zero,
-          norm_mul, Complex.norm_real, Real.norm_eq_abs,
-          abs_of_pos (Real.exp_pos _)]
-        ring
-      · rw [hEn s r h1, hEp t₀ r h2, ite_eq_right h1, ite_eq_left h2, zero_sub, zero_sub,
-          norm_neg, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_neg,
-          abs_of_pos (Real.exp_pos _)]
-        ring
-      · rw [hEn s r h1, hEn t₀ r h2, ite_eq_right h1, ite_eq_right h2]
-        simp
-    calc ‖ξ‖⁻¹ * ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖
-        = ‖ξ‖⁻¹ * ‖∫ r : ℝ, E s r - E t₀ r ∂μT‖ :=
-          congrArg (fun x => ‖ξ‖⁻¹ * ‖x‖) hsub
-      _ ≤ ‖ξ‖⁻¹ * ∫ r : ℝ, ‖E s r - E t₀ r‖ ∂μT :=
-          mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _)
-            (inv_nonneg.mpr (norm_nonneg ξ))
-      _ = ∫ r : ℝ, ‖ξ‖⁻¹ * ‖E s r - E t₀ r‖ ∂μT :=
-          (integral_smul ‖(ξ : ES)‖⁻¹ fun r => ‖E s r - E t₀ r‖).symm
-      _ = ∫ r : ℝ, G (ξ, r) ∂μT := integral_congr_ae (ae_of_all _ hpoint)
-  have hprod_int : Integrable (fun ξ : ES => ∫ r, G (ξ, r) ∂μT) volume :=
-    (hGint.integral_norm_prod_left).congr (ae_of_all _ fun ξ =>
-      integral_congr_ae (ae_of_all _ fun r =>
-        (Real.norm_eq_abs _).trans (abs_of_nonneg (hGnn _))))
-  calc normXm1 (fun ξ : ES =>
-          continuousDuhamel (ν : ℝ) u u s ξ i - continuousDuhamel (ν : ℝ) u u t₀ ξ i)
-      = ∫ ξ : ES, ‖ξ‖⁻¹ * ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖
-          ∂volume := rfl
-    _ ≤ ∫ ξ : ES, ∫ r : ℝ, G (ξ, r) ∂μT ∂volume :=
-          integral_mono_of_nonneg (ae_of_all _ fun ξ =>
-            mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _)) hprod_int hle'
-    _ = ∫ p : ES × ℝ, G p ∂Λ := (integral_prod G hGint).symm
+        ∂(volume.prod (volume.restrict (Icc (0 : ℝ) T))) :=
+  weighted_duhamelDiff_le (fun ξ : ES => ‖ξ‖⁻¹) (by fun_prop)
+    (fun ξ => inv_nonneg.mpr (norm_nonneg ξ))
+    (by simp [ae_iff, measure_singleton]) ν hν T t₀ s ht₀ hs u i hjointT hsrcT
 
 /-- The coordinate `X⁻¹` weight of the free heat term is integrable for
 `t ≥ 0`: the heat multiplier is `∈ (0,1]` there, so it is dominated
@@ -1472,28 +1497,9 @@ private theorem heatVec_xm1Integrable (a : ES → ComplexSpace)
     (haM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => a ξ i) volume)
     (ha : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖a ξ i‖))
     (νR t : ℝ) (hνR : 0 < νR) (ht : 0 ≤ t) (i : Fin 3) :
-    Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖heatVec νR t a ξ i‖) := by
-  have hpe (ξ : ES) : ‖ξ‖⁻¹ * ‖heatVec νR t a ξ i‖ =
-      Real.exp (-((νR * ‖ξ‖ ^ 2 * t))) * (‖ξ‖⁻¹ * ‖a ξ i‖) := by
-    show ‖ξ‖⁻¹ * ‖((Real.exp (-((νR * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ) * a ξ i)‖ = _
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (le_of_lt (Real.exp_pos _))]
-    ring
-  have hexp_le (ξ : ES) : Real.exp (-((νR * ‖ξ‖ ^ 2 * t))) ≤ 1 :=
-    Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-      (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) ht))
-  refine (ha i).mono'
-    ((by fun_prop : AEStronglyMeasurable
-        (fun ξ : ES => ‖ξ‖⁻¹) volume).mul
-      ((by fun_prop :
-          AEStronglyMeasurable (fun ξ : ES => ((Real.exp (-((νR * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ)))
-            volume)
-        |>.mul (haM i)).norm) ?_
-  filter_upwards with ξ
-  rw [Real.norm_of_nonneg
-    (mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _)), hpe ξ]
-  exact mul_le_of_le_one_left (mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _))
-    (hexp_le ξ)
+    Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖heatVec νR t a ξ i‖) :=
+  heatVec_weightedIntegrable (fun ξ : ES => ‖ξ‖⁻¹) (by fun_prop)
+    (fun ξ => inv_nonneg.mpr (norm_nonneg ξ)) a haM ha νR t hνR ht i
 
 /-- The `X⁻¹`-weighted Duhamel coordinate is integrable on the horizon: the
 Duhamel term is the mild image (leaf 2b) minus the heat term, and
@@ -1508,26 +1514,86 @@ private theorem continuousDuhamel_xm1Integrable (ν : ℝ≥0) (hν : 0 < ν) (T
         ‖ξ‖⁻¹ * ‖mildImage ν hν a v t ξ i‖))
     (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) (i : Fin 3) :
     Integrable (fun ξ : ES =>
-        ‖ξ‖⁻¹ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) := by
+        ‖ξ‖⁻¹ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) :=
+  continuousDuhamel_weightedIntegrable (fun ξ : ES => ‖ξ‖⁻¹) (by fun_prop)
+    (fun ξ => inv_nonneg.mpr (norm_nonneg ξ)) ν hν T a v haM ha hmM hmXm1 t ht i
+
+/-- Weight-parametric Duhamel continuity along the horizon via dominated
+convergence against the weighted joint source. -/
+private theorem tendsto_weighted_duhamelDiff (w : ES → ℝ) (hwM : AEStronglyMeasurable w volume)
+    (hw_nn : ∀ ξ : ES, 0 ≤ w ξ) (hw_ne : ∀ᵐ ξ ∂volume, w ξ ≠ 0)
+    (ν : ℝ≥0) (hν : 0 < ν) (T t₀ : ℝ)
+    (ht₀ : t₀ ∈ Icc (0 : ℝ) T) (v : ℝ → ES → ComplexSpace)
+    (hjointT : AEStronglyMeasurable (fun p : ES × ℝ =>
+        complexEuclideanPoint (continuousNavierSource v v p.2 p.1))
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T))))
+    (hsrcT : ∀ i : Fin 3, Integrable (fun p : ES × ℝ => w p.1 *
+        ‖continuousNavierSource v v p.2 p.1 i‖)
+        (volume.prod (volume.restrict (Icc (0 : ℝ) T)))) (i : Fin 3) :
+    Tendsto (fun s : ℝ => ∫ ξ : ES, w ξ *
+        ‖continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i‖)
+      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
   have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hfield : (fun ξ : ES => continuousDuhamel (ν : ℝ) v v t ξ)
-      = fun ξ : ES => mildImage ν hν a v t ξ - heatVec (ν : ℝ) t a ξ := by
-    ext ξ j
-    show continuousDuhamel (ν : ℝ) v v t ξ j =
-        mildImage ν hν a v t ξ j - heatVec (ν : ℝ) t a ξ j
-    rw [show mildImage ν hν a v t ξ j =
-        heatVec (ν : ℝ) t a ξ j + continuousDuhamel (ν : ℝ) v v t ξ j from rfl]
-    abel
-  refine (xm1_integrable_diff (fun ξ : ES => mildImage ν hν a v t ξ)
-      (fun ξ : ES => heatVec (ν : ℝ) t a ξ) (hmM t ht)
-      (fun j =>
-        (by fun_prop :
-            AEStronglyMeasurable
-              (fun ξ : ES => ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ))) volume)
-          |>.mul (haM j))
-      (hmXm1 t ht) (heatVec_xm1Integrable a haM ha (ν : ℝ) t hνR ht.1) i).congr
-    (ae_of_all _ fun ξ =>
-      (congrArg (fun y : ComplexSpace => ‖ξ‖⁻¹ * ‖y i‖) (congrFun hfield ξ)).symm)
+  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
+  let Λ : Measure (ES × ℝ) := volume.prod μT
+  let l := 𝓝[Icc (0 : ℝ) T] t₀
+  let Gs : ℝ → ES × ℝ → ℝ := fun s p =>
+    |causalHeatKernel (ν : ℝ) p.1 s p.2 - causalHeatKernel (ν : ℝ) p.1 t₀ p.2| *
+      (w p.1 * ‖continuousNavierSource v v p.2 p.1 i‖)
+  have hcoordT := continuousNavierSource_coord_aestronglyMeasurable v v 0 T hjointT i
+  have hGmeas (s : ℝ) : AEStronglyMeasurable (Gs s) Λ :=
+    (((causalHeatKernel_measurable (ν : ℝ) s).sub
+        (causalHeatKernel_measurable (ν : ℝ) t₀)).abs).aestronglyMeasurable.mul
+      ((hwM.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_fst).mul hcoordT.norm)
+  have hae_snd : ∀ᵐ p ∂Λ, p.2 ≠ t₀ := by
+    have h1 : μT {t₀} = 0 := by
+      rw [Measure.restrict_apply (measurableSet_singleton t₀)]
+      exact measure_mono_null inter_subset_left Real.volume_singleton
+    rw [ae_iff]
+    have hset : {p : ES × ℝ | ¬p.2 ≠ t₀} = Set.univ ×ˢ ({t₀} : Set ℝ) := by ext p; simp
+    rw [hset, Measure.prod_prod, h1, mul_zero]
+  have hlim : ∀ᵐ p ∂Λ, Tendsto (fun s : ℝ => Gs s p) l (𝓝 0) := by
+    refine hae_snd.mono fun p hp => ?_
+    rcases lt_or_gt_of_ne hp with h | h
+    · have hkey : Tendsto (fun s : ℝ =>
+          |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
+              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
+            (w p.1 * ‖continuousNavierSource v v p.2 p.1 i‖)) l (𝓝 0) := by
+        have hg : Tendsto (fun s : ℝ => -((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) l
+            (𝓝 (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))) :=
+          ((continuous_const.mul (continuous_id.sub continuous_const)).tendsto t₀).neg.mono_left
+            nhdsWithin_le_nhds
+        have h2 : Tendsto (fun s : ℝ =>
+            Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
+              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))) l
+            (𝓝 (Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) -
+              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))))) :=
+          ((Real.continuous_exp.continuousAt.tendsto).comp hg).sub tendsto_const_nhds
+        rw [sub_self] at h2
+        simpa using h2.abs.mul tendsto_const_nhds
+      refine hkey.congr' ?_
+      filter_upwards [nhdsWithin_le_nhds (lt_mem_nhds h)] with s hs
+      simp only [Gs, causalHeatKernel, hs.le, h.le, ↓reduceIte]
+    · refine tendsto_const_nhds.congr' ?_
+      filter_upwards [nhdsWithin_le_nhds (Iio_mem_nhds h)] with s hlt
+      simp only [Gs, causalHeatKernel, not_le.mpr (mem_Iio.mp hlt), not_le.mpr h, ↓reduceIte,
+        sub_self, abs_zero, zero_mul]
+  have hbnd : ∀ᶠ s in l, ∀ᵐ p ∂Λ, ‖Gs s p‖ ≤ w p.1 * ‖continuousNavierSource v v p.2 p.1 i‖ :=
+    Filter.Eventually.of_forall fun s => ae_of_all _ fun p => by
+      have hw : 0 ≤ w p.1 * ‖continuousNavierSource v v p.2 p.1 i‖ :=
+        mul_nonneg (hw_nn p.1) (norm_nonneg _)
+      rw [Real.norm_of_nonneg (mul_nonneg (abs_nonneg _) hw)]
+      exact mul_le_of_le_one_left hw (abs_causalHeatKernel_sub_le_one hνR p.1 s t₀ p.2)
+  have hmain : Tendsto (fun s : ℝ => ∫ p : ES × ℝ, Gs s p ∂Λ) l (𝓝 0) := by
+    simpa using tendsto_integral_filter_of_dominated_convergence
+      (f := fun _ : ES × ℝ => (0 : ℝ))
+      (fun p : ES × ℝ => w p.1 * ‖continuousNavierSource v v p.2 p.1 i‖)
+      (Filter.Eventually.of_forall hGmeas) hbnd (hsrcT i) hlim
+  refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
+    (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0 : ℝ)) l (𝓝 0)) hmain
+    (Filter.Eventually.of_forall fun s => integral_nonneg fun ξ => mul_nonneg (hw_nn ξ) (norm_nonneg _)) ?_
+  filter_upwards [self_mem_nhdsWithin] with s hs
+  exact weighted_duhamelDiff_le w hwM hw_nn hw_ne ν hν T t₀ s ht₀ hs v i hjointT (hsrcT i)
 
 /-- The coordinate Duhamel difference tends to `0` in the `X⁻¹`-weighted mass
 along the horizon.  Squeezed between `0` and the product-measure majorant of
@@ -1547,137 +1613,10 @@ private theorem tendsto_normXm1_duhamelDiff (ν : ℝ≥0) (hν : 0 < ν) (T t�
     (i : Fin 3) :
     Tendsto (fun s : ℝ => normXm1 (fun ξ : ES =>
         continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i))
-      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
-  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
-  let Λ : Measure (ES × ℝ) := volume.prod μT
-  let l := 𝓝[Icc (0 : ℝ) T] t₀
-  let Gs : ℝ → ES × ℝ → ℝ := fun s p =>
-    |(if p.2 ≤ s
-        then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2)))
-        else 0) -
-        if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0| *
-      (‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖)
-  have hcoordT : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource v v p.2 p.1 i) Λ :=
-    continuousNavierSource_coord_aestronglyMeasurable v v 0 T hjointT i
-  have hGmeas : ∀ s : ℝ, AEStronglyMeasurable (Gs s) Λ := fun s =>
-    (Measurable.abs (Measurable.sub
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const)
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const))).aestronglyMeasurable
-      |>.mul ((by fun_prop : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹) Λ).mul
-        hcoordT.norm)
-  have hGnn : ∀ s p, 0 ≤ Gs s p := fun s p =>
-    mul_nonneg (abs_nonneg _)
-      (mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _))
-  have hae_snd : ∀ᵐ p ∂Λ, p.2 ≠ t₀ := by
-    have h1 : μT {t₀} = 0 := by
-      rw [Measure.restrict_apply (measurableSet_singleton t₀)]
-      exact measure_mono_null inter_subset_left Real.volume_singleton
-    have hnull : Λ {p : ES × ℝ | p.2 = t₀} = 0 := by
-      have hset : {p : ES × ℝ | p.2 = t₀} = Set.univ ×ˢ ({t₀} : Set ℝ) := by
-        ext p; simp
-      rw [hset, Measure.prod_prod, h1, mul_zero]
-    rw [ae_iff]
-    have hset : {p : ES × ℝ | ¬p.2 ≠ t₀} = {p | p.2 = t₀} := by ext p; simp
-    rw [hset]
-    exact hnull
-  have hlim : ∀ᵐ p ∂Λ, Tendsto (fun s : ℝ => Gs s p) l (𝓝 0) := by
-    refine hae_snd.mono ?_
-    intro p hp
-    rcases lt_or_gt_of_ne hp with h | h
-    · have hev : ∀ᶠ s in l, p.2 < s := nhdsWithin_le_nhds (lt_mem_nhds h)
-      have hkey : Tendsto (fun s : ℝ =>
-          |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
-            (‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖)) l (𝓝 0) := by
-        have hg : Tendsto (fun s : ℝ => -((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) l
-            (𝓝 (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))) :=
-          ((continuous_const.mul (continuous_id.sub continuous_const)).tendsto t₀).neg.mono_left nhdsWithin_le_nhds
-        have h2 : Tendsto (fun s : ℝ =>
-            Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))) l
-            (𝓝 (Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))))) :=
-          ((Real.continuous_exp.continuousAt.tendsto).comp hg).sub tendsto_const_nhds
-        rw [sub_self] at h2
-        simpa using (h2.abs).mul tendsto_const_nhds
-      have heq : (fun s : ℝ =>
-          |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
-            (‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖)) =ᶠ[l]
-          fun s : ℝ => Gs s p := by
-        filter_upwards [hev] with s hs
-        show |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-            Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
-            (‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖) =
-          |((if p.2 ≤ s then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) else 0) -
-              if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0)| *
-            (‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖)
-        rw [ite_eq_left (le_of_lt hs), ite_eq_left (le_of_lt h)]
-      exact hkey.congr' heq
-    · have hev : ∀ᶠ s in l, s < p.2 := nhdsWithin_le_nhds (Iio_mem_nhds h)
-      have heq : (fun _ : ℝ => (0 : ℝ)) =ᶠ[l] fun s : ℝ => Gs s p := by
-        filter_upwards [hev] with s hlt
-        show (0 : ℝ) =
-          |((if p.2 ≤ s then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) else 0) -
-              if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0)| *
-            (‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖)
-        rw [ite_eq_right (fun hh => lt_irrefl _ (lt_of_lt_of_le hlt hh)),
-          ite_eq_right (fun hh => lt_irrefl _ (lt_of_lt_of_le h hh))]
-        simp
-      exact tendsto_const_nhds.congr' heq
-  have hmeas : ∀ᶠ s in l, AEStronglyMeasurable (Gs s) Λ :=
-    Filter.Eventually.of_forall hGmeas
-  have hbnd : ∀ᶠ s in l, ∀ᵐ p ∂Λ, ‖Gs s p‖ ≤
-      ‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖ :=
-    Filter.Eventually.of_forall fun s => ae_of_all _ fun p => by
-      rw [Real.norm_of_nonneg (hGnn s p)]
-      have hA : 0 ≤ (if p.2 ≤ s
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2)))
-          else 0) ∧ (if p.2 ≤ s
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2)))
-          else 0) ≤ 1 := by
-        rcases em (p.2 ≤ s) with h | h
-        · rw [ite_eq_left h]
-          exact ⟨(Real.exp_pos _).le, Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))⟩
-        · rw [ite_eq_right h]
-          exact ⟨le_refl 0, zero_le_one⟩
-      have hB : 0 ≤ (if p.2 ≤ t₀
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))
-          else 0) ∧ (if p.2 ≤ t₀
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))
-          else 0) ≤ 1 := by
-        rcases em (p.2 ≤ t₀) with h | h
-        · rw [ite_eq_left h]
-          exact ⟨(Real.exp_pos _).le, Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))⟩
-        · rw [ite_eq_right h]
-          exact ⟨le_refl 0, zero_le_one⟩
-      obtain ⟨hA0, hA1⟩ := hA
-      obtain ⟨hB0, hB1⟩ := hB
-      refine (mul_le_mul_of_nonneg_right ?_
-        (mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _))).trans (one_mul _).le
-      rw [abs_le]
-      constructor <;> nlinarith
-  have hmain : Tendsto (fun s : ℝ => ∫ p : ES × ℝ, Gs s p ∂Λ) l (𝓝 0) := by
-    simpa using tendsto_integral_filter_of_dominated_convergence
-      (f := fun _ : ES × ℝ => (0 : ℝ))
-      (fun p : ES × ℝ => ‖p.1‖⁻¹ * ‖continuousNavierSource v v p.2 p.1 i‖)
-      hmeas hbnd (hsrcT i) hlim
-  have hlower : ∀ᶠ s in l, (0 : ℝ) ≤ normXm1 (fun ξ : ES =>
-      continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i) :=
-    Filter.Eventually.of_forall fun s => by
-      unfold normXm1
-      exact integral_nonneg fun ξ =>
-        mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _)
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
-    (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0 : ℝ)) l (𝓝 0)) hmain hlower ?_
-  filter_upwards [self_mem_nhdsWithin] with s hs
-  exact normXm1_duhamelDiff_le ν hν T t₀ s ht₀ hs v i hjointT (hsrcT i)
+      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) :=
+  tendsto_weighted_duhamelDiff (fun ξ : ES => ‖ξ‖⁻¹) (by fun_prop)
+    (fun ξ => inv_nonneg.mpr (norm_nonneg ξ))
+    (by simp [ae_iff, measure_singleton]) ν hν T t₀ ht₀ v hjointT hsrcT i
 
 /-- **Leaf 2d bootstrap** for general horizon data: the `X⁻¹`-valued time
 section `t ↦ toXm1Spatial (mild image at t)` of the horizon-truncated mild
@@ -1712,120 +1651,55 @@ theorem mildTimeLeaf_hmXm1Time (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ)
         (mildImageIcc_aestronglyMeasurable ν hν T a v hmM)
         (mildImageIcc_integrableXm1 ν hν T a v hmXm1))
       (leiLinTimeMeasure T) := by
-  let Φ : ℝ → Xm1Spatial := fun t =>
+  let Φ : ℝ → Xm1Spatial :=
     xm1Section (mildImageIcc ν hν T a v)
       (mildImageIcc_aestronglyMeasurable ν hν T a v hmM)
-      (mildImageIcc_integrableXm1 ν hν T a v hmXm1) t
+      (mildImageIcc_integrableXm1 ν hν T a v hmXm1)
   have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hheatAES : ∀ (t : ℝ), 0 ≤ t → ∀ j : Fin 3,
-      AEStronglyMeasurable (fun ξ : ES => heatVec (ν : ℝ) t a ξ j) volume :=
-    fun t ht j =>
-      (by fun_prop :
-          AEStronglyMeasurable
-            (fun ξ : ES => ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ))) volume)
-        |>.mul (haM j)
   have hΦ (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) : Φ t =
-      toXm1Spatial (fun ξ : ES => mildImage ν hν a v t ξ) (fun i => hmM t ht i)
-        (fun i => hmXm1 t ht i) :=
-    toXm1Spatial_congr_raw (fun i => mildImageIcc_aestronglyMeasurable ν hν T a v hmM t i)
-      (fun i => hmM t ht i) (fun i => mildImageIcc_integrableXm1 ν hν T a v hmXm1 t i)
-      (fun i => hmXm1 t ht i) (fun ξ => mildImageIcc_of_mem ν hν T a v t ht ξ)
+      toXm1Spatial (fun ξ : ES => mildImage ν hν a v t ξ) (hmM t ht) (hmXm1 t ht) :=
+    toXm1Spatial_congr_raw _ (hmM t ht) _ (hmXm1 t ht) (mildImageIcc_of_mem ν hν T a v t ht)
+  have hduhAES (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) (j : Fin 3) :
+      AEStronglyMeasurable (fun ξ : ES => continuousDuhamel (ν : ℝ) v v t ξ j) volume :=
+    ((hmM t ht j).sub (heatVec_aestronglyMeasurable a haM (ν : ℝ) t j)).congr
+      (ae_of_all _ fun ξ => mildImage_sub_heat_eq_duhamel ν hν a v t ξ j)
   have hcont : ContinuousOn Φ (Icc (0 : ℝ) T) := fun t₀ ht₀ =>
     tendsto_iff_dist_tendsto_zero.mpr (by
       have hbound : Tendsto (fun s : ℝ => ∑ i : Fin 3,
-          (normXm1 (fun ξ : ES =>
-              heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
-              normXm1 (fun ξ : ES =>
-                continuousDuhamel (ν : ℝ) v v s ξ i -
-                  continuousDuhamel (ν : ℝ) v v t₀ ξ i)))
+          (normXm1 (fun ξ : ES => heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
+            normXm1 (fun ξ : ES =>
+              continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i)))
           (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
         simpa using tendsto_finsetSum (Finset.univ : Finset (Fin 3))
           (fun i _ => (tendsto_normXm1_heatVec_sub a ha (ν : ℝ) hνR T t₀ ht₀ i).add
             (tendsto_normXm1_duhamelDiff ν hν T t₀ ht₀ v hjointT hsrcT i))
       refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
         (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0 : ℝ)) (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0))
-        hbound (Filter.Eventually.of_forall fun s => dist_nonneg) ?_
+        hbound (Filter.Eventually.of_forall fun _ => dist_nonneg) ?_
       filter_upwards [self_mem_nhdsWithin] with s hs
-      have hdecomp : (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) =
-          (fun ξ : ES => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ) +
-            fun ξ : ES =>
-              continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ := by
-        ext ξ j
-        show mildImage ν hν a v s ξ j - mildImage ν hν a v t₀ ξ j =
-            heatVec (ν : ℝ) s a ξ j - heatVec (ν : ℝ) t₀ a ξ j +
-              (continuousDuhamel (ν : ℝ) v v s ξ j - continuousDuhamel (ν : ℝ) v v t₀ ξ j)
-        rw [show mildImage ν hν a v s ξ j =
-              heatVec (ν : ℝ) s a ξ j + continuousDuhamel (ν : ℝ) v v s ξ j from rfl,
-          show mildImage ν hν a v t₀ ξ j =
-              heatVec (ν : ℝ) t₀ a ξ j + continuousDuhamel (ν : ℝ) v v t₀ ξ j from rfl]
-        abel
+      have hdecomp := mildImage_sub_eq_heat_add_duhamel ν hν a v s t₀
       calc dist (Φ s) (Φ t₀)
           = ‖Φ s - Φ t₀‖ := dist_eq_norm _ _
-        _ = ‖toXm1Spatial
-              (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ)
-              (fun i => (hmM s hs i).sub (hmM t₀ ht₀ i))
-              (fun i => xm1_integrable_diff (fun ξ : ES => mildImage ν hν a v s ξ)
-                (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                (hmXm1 s hs) (hmXm1 t₀ ht₀) i)‖ := by
-              rw [hΦ s hs, hΦ t₀ ht₀,
-                toXm1Spatial_sub (fun ξ : ES => mildImage ν hν a v s ξ)
-                  (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                  (hmXm1 s hs) (hmXm1 t₀ ht₀)]
-        _ = coordinateXm1Mass
-              (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) :=
-              norm_toXm1Spatial
-                (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ)
-                (fun i => (hmM s hs i).sub (hmM t₀ ht₀ i))
-                (fun i => xm1_integrable_diff (fun ξ : ES => mildImage ν hν a v s ξ)
-                  (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                  (hmXm1 s hs) (hmXm1 t₀ ht₀) i)
-        _ ≤ coordinateXm1Mass (fun ξ : ES =>
-                heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ)
-            + coordinateXm1Mass (fun ξ : ES =>
+        _ = coordinateXm1Mass (fun ξ => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) := by
+            rw [hΦ s hs, hΦ t₀ ht₀, toXm1Spatial_sub, norm_toXm1Spatial]
+        _ ≤ coordinateXm1Mass (fun ξ => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ) +
+              coordinateXm1Mass (fun ξ =>
                 continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ) := by
-              rw [hdecomp]
-              convert coordinateXm1Mass_add_le
-                (fun ξ : ES => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ)
-                (fun ξ : ES =>
-                  continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ)
-                (fun i => xm1_integrable_diff (fun ξ : ES => heatVec (ν : ℝ) s a ξ)
-                  (fun ξ : ES => heatVec (ν : ℝ) t₀ a ξ) (hheatAES s hs.1) (hheatAES t₀ ht₀.1)
-                  (heatVec_xm1Integrable a haM ha (ν : ℝ) s hνR hs.1)
-                  (heatVec_xm1Integrable a haM ha (ν : ℝ) t₀ hνR ht₀.1) i)
-                (fun i => xm1_integrable_diff
-                  (fun ξ : ES => continuousDuhamel (ν : ℝ) v v s ξ)
-                  (fun ξ : ES => continuousDuhamel (ν : ℝ) v v t₀ ξ)
-                  (fun j => ((hmM s hs j).sub (hheatAES s hs.1 j)).congr
-                    (ae_of_all volume fun ξ => by
-                      show mildImage ν hν a v s ξ j - heatVec (ν : ℝ) s a ξ j =
-                          continuousDuhamel (ν : ℝ) v v s ξ j
-                      rw [show mildImage ν hν a v s ξ j =
-                            heatVec (ν : ℝ) s a ξ j + continuousDuhamel (ν : ℝ) v v s ξ j
-                            from rfl]
-                      abel))
-                  (fun j => ((hmM t₀ ht₀ j).sub (hheatAES t₀ ht₀.1 j)).congr
-                    (ae_of_all volume fun ξ => by
-                      show mildImage ν hν a v t₀ ξ j - heatVec (ν : ℝ) t₀ a ξ j =
-                          continuousDuhamel (ν : ℝ) v v t₀ ξ j
-                      rw [show mildImage ν hν a v t₀ ξ j =
-                            heatVec (ν : ℝ) t₀ a ξ j + continuousDuhamel (ν : ℝ) v v t₀ ξ j
-                            from rfl]
-                      abel))
-                  (continuousDuhamel_xm1Integrable ν hν T a v haM ha hmM hmXm1 s hs)
-                  (continuousDuhamel_xm1Integrable ν hν T a v haM ha hmM hmXm1 t₀ ht₀) i)
-                (fun i => (xm1_integrable_diff (fun ξ : ES => mildImage ν hν a v s ξ)
-                    (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                    (hmXm1 s hs) (hmXm1 t₀ ht₀) i).congr
-                  (ae_of_all volume fun ξ =>
-                    congrArg (fun y : ℂ => ‖ξ‖⁻¹ * ‖y‖) (congrFun (congrFun hdecomp ξ) i)))
-              using 1
-          _ = ∑ i : Fin 3, (normXm1 (fun ξ : ES =>
-                  heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
-                normXm1 (fun ξ : ES =>
-                  continuousDuhamel (ν : ℝ) v v s ξ i -
-                    continuousDuhamel (ν : ℝ) v v t₀ ξ i)) := by
-              simp only [coordinateXm1Mass, Finset.sum_add_distrib, Pi.sub_apply])
-  exact (hcont.aestronglyMeasurable (μ := volume) isClosed_Icc.measurableSet)
+            rw [hdecomp]
+            exact coordinateXm1Mass_add_le _ _
+              (xm1_integrable_diff _ _ (heatVec_aestronglyMeasurable a haM (ν : ℝ) s)
+                (heatVec_aestronglyMeasurable a haM (ν : ℝ) t₀)
+                (heatVec_xm1Integrable a haM ha (ν : ℝ) s hνR hs.1)
+                (heatVec_xm1Integrable a haM ha (ν : ℝ) t₀ hνR ht₀.1))
+              (xm1_integrable_diff _ _ (hduhAES s hs) (hduhAES t₀ ht₀)
+                (continuousDuhamel_xm1Integrable ν hν T a v haM ha hmM hmXm1 s hs)
+                (continuousDuhamel_xm1Integrable ν hν T a v haM ha hmM hmXm1 t₀ ht₀))
+              (fun i => (xm1_integrable_diff _ _ (hmM s hs) (hmM t₀ ht₀) (hmXm1 s hs) (hmXm1 t₀ ht₀) i).congr
+                (ae_of_all _ fun ξ => congrArg (fun y : ℂ => ‖ξ‖⁻¹ * ‖y‖) (congrFun (congrFun hdecomp ξ) i)))
+        _ = ∑ i : Fin 3, (normXm1 (fun ξ => heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
+              normXm1 (fun ξ => continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i)) := by
+            simp only [coordinateXm1Mass, Finset.sum_add_distrib, Pi.sub_apply])
+  exact hcont.aestronglyMeasurable (μ := volume) isClosed_Icc.measurableSet
 
 /-- Leaf 2d for general boxes: the `X⁻¹`-valued time section of the
 horizon-truncated mild image of an actual box element is strongly
@@ -1945,18 +1819,9 @@ private theorem x1_integrable_diff (f g : ES → ComplexSpace)
     (hfI : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖ * ‖f ξ i‖))
     (hgI : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖ * ‖g ξ i‖))
     (i : Fin 3) :
-    Integrable (fun ξ : ES => ‖ξ‖ * ‖(fun ξ => f ξ - g ξ) ξ i‖) := by
+    Integrable (fun ξ : ES => ‖ξ‖ * ‖(fun ξ => f ξ - g ξ) ξ i‖) :=
   -- derivation: w‖f−g‖ ≤ w‖f‖ + w‖g‖ pointwise.
-  refine ((hfI i).add (hgI i)).mono'
-    ((by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖) volume).mul
-      ((hfM i).sub (hgM i)).norm) ?_
-  filter_upwards with ξ
-  rw [Real.norm_of_nonneg
-    (mul_nonneg (norm_nonneg ξ) (norm_nonneg _))]
-  show ‖ξ‖ * ‖f ξ i - g ξ i‖ ≤ ‖ξ‖ * ‖f ξ i‖ + ‖ξ‖ * ‖g ξ i‖
-  refine (mul_le_mul_of_nonneg_left (norm_sub_le _ _)
-    (norm_nonneg ξ)).trans ?_
-  rw [mul_add]
+  weighted_integrable_diff (fun ξ : ES => ‖ξ‖) (by fun_prop) norm_nonneg f g hfM hgM hfI hgI i
 
 /-- The viscous `X¹` spatial quotient does not depend on the measurability
 or integrability proofs attached to the field, nor on the choice of a
@@ -2005,27 +1870,8 @@ private theorem heatVec_x1Integrable (a : ES → ComplexSpace)
     (haM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => a ξ i) volume)
     (ha1 : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖ * ‖a ξ i‖))
     (νR t : ℝ) (hνR : 0 < νR) (ht : 0 ≤ t) (i : Fin 3) :
-    Integrable (fun ξ : ES => ‖ξ‖ * ‖heatVec νR t a ξ i‖) := by
-  have hpe (ξ : ES) : ‖ξ‖ * ‖heatVec νR t a ξ i‖ =
-      Real.exp (-((νR * ‖ξ‖ ^ 2 * t))) * (‖ξ‖ * ‖a ξ i‖) := by
-    show ‖ξ‖ * ‖((Real.exp (-((νR * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ) * a ξ i)‖ = _
-    rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
-      abs_of_nonneg (le_of_lt (Real.exp_pos _))]
-    ring
-  have hexp_le (ξ : ES) : Real.exp (-((νR * ‖ξ‖ ^ 2 * t))) ≤ 1 :=
-    Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-      (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) ht))
-  refine (ha1 i).mono'
-    ((by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖) volume).mul
-      ((by fun_prop :
-          AEStronglyMeasurable (fun ξ : ES => ((Real.exp (-((νR * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ)))
-            volume)
-        |>.mul (haM i)).norm) ?_
-  filter_upwards with ξ
-  rw [Real.norm_of_nonneg
-    (mul_nonneg (norm_nonneg ξ) (norm_nonneg _)), hpe ξ]
-  exact mul_le_of_le_one_left (mul_nonneg (norm_nonneg ξ) (norm_nonneg _))
-    (hexp_le ξ)
+    Integrable (fun ξ : ES => ‖ξ‖ * ‖heatVec νR t a ξ i‖) :=
+  heatVec_weightedIntegrable (fun ξ : ES => ‖ξ‖) (by fun_prop) norm_nonneg a haM ha1 νR t hνR ht i
 
 /-- The `X¹`-weighted Duhamel coordinate is integrable on the horizon: the
 Duhamel term is the mild image (leaf 2c) minus the heat term, and
@@ -2039,27 +1885,9 @@ private theorem continuousDuhamel_x1Integrable (ν : ℝ≥0) (hν : 0 < ν) (T 
     (hmX1 : ∀ t ∈ Icc (0 : ℝ) T, ∀ i, Integrable (fun ξ : ES =>
         ‖ξ‖ * ‖mildImage ν hν a v t ξ i‖))
     (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) (i : Fin 3) :
-    Integrable (fun ξ : ES =>
-        ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) := by
-  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hfield : (fun ξ : ES => continuousDuhamel (ν : ℝ) v v t ξ)
-      = fun ξ : ES => mildImage ν hν a v t ξ - heatVec (ν : ℝ) t a ξ := by
-    ext ξ j
-    show continuousDuhamel (ν : ℝ) v v t ξ j =
-        mildImage ν hν a v t ξ j - heatVec (ν : ℝ) t a ξ j
-    rw [show mildImage ν hν a v t ξ j =
-        heatVec (ν : ℝ) t a ξ j + continuousDuhamel (ν : ℝ) v v t ξ j from rfl]
-    abel
-  refine (x1_integrable_diff (fun ξ : ES => mildImage ν hν a v t ξ)
-      (fun ξ : ES => heatVec (ν : ℝ) t a ξ) (hmM t ht)
-      (fun j =>
-        (by fun_prop :
-            AEStronglyMeasurable
-              (fun ξ : ES => ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ))) volume)
-          |>.mul (haM j))
-      (hmX1 t ht) (heatVec_x1Integrable a haM ha1 (ν : ℝ) t hνR ht.1) i).congr
-    (ae_of_all _ fun ξ =>
-      (congrArg (fun y : ComplexSpace => ‖ξ‖ * ‖y i‖) (congrFun hfield ξ)).symm)
+    Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) :=
+  continuousDuhamel_weightedIntegrable (fun ξ : ES => ‖ξ‖) (by fun_prop) norm_nonneg
+    ν hν T a v haM ha1 hmM hmX1 t ht i
 
 /-- The coordinate `X¹` weight of the free heat term tends to `0` along the
 horizon: dominated convergence against `‖ξ‖ ‖a ξ i‖`, the exact analogue of
@@ -2070,75 +1898,8 @@ private theorem tendsto_normX1_heatVec_sub (a : ES → ComplexSpace)
     (νR : ℝ) (hνR : 0 < νR) (T t₀ : ℝ) (ht₀ : t₀ ∈ Icc (0 : ℝ) T) (i : Fin 3) :
     Tendsto (fun s : ℝ => normX1 (fun ξ : ES =>
         heatVec νR s a ξ i - heatVec νR t₀ a ξ i))
-      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
-  let l := 𝓝[Icc (0 : ℝ) T] t₀
-  have hmain : Tendsto (fun s : ℝ => ∫ ξ : ES,
-      |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| *
-        (‖ξ‖ * ‖a ξ i‖)) l (𝓝 0) := by
-    have hlim : ∀ᵐ ξ ∂volume,
-        Tendsto (fun s : ℝ => |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| * (‖ξ‖ * ‖a ξ i‖)) l (𝓝 0) :=
-      ae_of_all _ fun ξ => by
-        have hg : Tendsto (fun s : ℝ => -(νR * ‖ξ‖ ^ 2 * s)) l
-            (𝓝 (-(νR * ‖ξ‖ ^ 2 * t₀))) :=
-          ((continuous_const.mul continuous_id).tendsto t₀).neg.mono_left nhdsWithin_le_nhds
-        have h2 : Tendsto (fun s : ℝ =>
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))) l
-            (𝓝 (Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))) -
-              Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))))) :=
-          ((Real.continuous_exp.continuousAt.tendsto).comp hg).sub tendsto_const_nhds
-        rw [sub_self] at h2
-        simpa using (h2.abs).mul tendsto_const_nhds
-    have hbnd : ∀ᶠ s in l, ∀ᵐ ξ ∂volume,
-        ‖|Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| *
-            (‖ξ‖ * ‖a ξ i‖)‖ ≤
-          ‖ξ‖ * ‖a ξ i‖ := by
-      filter_upwards [self_mem_nhdsWithin] with s hs
-      apply ae_of_all _ fun ξ => by
-        have hw : 0 ≤ ‖ξ‖ * ‖a ξ i‖ :=
-          mul_nonneg (norm_nonneg ξ) (norm_nonneg _)
-        have he1 : Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) ≤ 1 :=
-          Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) hs.1))
-        have he0 : Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))) ≤ 1 :=
-          Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) ht₀.1))
-        have h1 : 0 ≤ Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) := (Real.exp_pos _).le
-        have h0 : 0 ≤ Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀))) := (Real.exp_pos _).le
-        rw [Real.norm_of_nonneg (mul_nonneg (abs_nonneg _) hw)]
-        have habs : |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| ≤ 1 := by
-          rw [abs_le]
-          constructor <;> nlinarith
-        nlinarith
-    have hmeas : ∀ᶠ s in l, AEStronglyMeasurable
-        (fun ξ : ES => |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-            Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| * (‖ξ‖ * ‖a ξ i‖)) volume :=
-      Filter.Eventually.of_forall fun s =>
-        (by fun_prop :
-            AEStronglyMeasurable (fun ξ : ES =>
-              |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) -
-                  Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))|) volume)
-          |>.mul ((ha1 i).aestronglyMeasurable)
-    simpa using tendsto_integral_filter_of_dominated_convergence
-      (f := fun _ : ES => (0 : ℝ)) (fun ξ : ES => ‖ξ‖ * ‖a ξ i‖) hmeas hbnd (ha1 i) hlim
-  have hconv : (fun s : ℝ => normX1 (fun ξ : ES =>
-      heatVec νR s a ξ i - heatVec νR t₀ a ξ i)) =ᶠ[l]
-      fun s : ℝ => ∫ ξ : ES,
-        |Real.exp (-((νR * ‖ξ‖ ^ 2 * s))) - Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)))| *
-          (‖ξ‖ * ‖a ξ i‖) := by
-    filter_upwards [] with s
-    unfold normX1
-    apply integral_congr_ae
-    filter_upwards with ξ
-    show ‖ξ‖ * ‖heatVec νR s a ξ i - heatVec νR t₀ a ξ i‖ = _
-    rw [show heatVec νR s a ξ i =
-        ((Real.exp (-((νR * ‖ξ‖ ^ 2 * s)) : ℝ) : ℂ) * a ξ i) from rfl,
-      show heatVec νR t₀ a ξ i =
-        ((Real.exp (-((νR * ‖ξ‖ ^ 2 * t₀)) : ℝ) : ℂ) * a ξ i) from rfl]
-    rw [← sub_mul, ← Complex.ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-    ring
-  exact hmain.congr' hconv.symm
+      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) :=
+  tendsto_weighted_heatVec_sub (fun ξ : ES => ‖ξ‖) norm_nonneg a ha1 νR hνR T t₀ ht₀ i
 
 /-- The causal-truncation majorant of a Duhamel difference at the `X¹`
 weight: the exact analogue of `normXm1_duhamelDiff_le`, where the dominating
@@ -2160,163 +1921,9 @@ private theorem normX1_duhamelDiff_le (ν : ℝ≥0) (hν : 0 < ν) (T t₀ s : 
             else 0) -
             if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0| *
           (‖p.1‖ * ‖continuousNavierSource u u p.2 p.1 i‖)
-        ∂(volume.prod (volume.restrict (Icc (0 : ℝ) T))) := by
-  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
-  let Λ : Measure (ES × ℝ) := volume.prod μT
-  let νR : ℝ := (ν : ℝ)
-  have hνR : 0 < νR := by exact_mod_cast hν
-  have hcoordT : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource u u p.2 p.1 i) Λ :=
-    continuousNavierSource_coord_aestronglyMeasurable u u 0 T hjointT i
-  let G : ES × ℝ → ℝ := fun p =>
-    |(if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) -
-        if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0| *
-      (‖p.1‖ * ‖continuousNavierSource u u p.2 p.1 i‖)
-  have hGnn : ∀ p, 0 ≤ G p := fun p =>
-    mul_nonneg (abs_nonneg _)
-      (mul_nonneg (norm_nonneg _) (norm_nonneg _))
-  have hGaes : AEStronglyMeasurable G Λ :=
-    (Measurable.abs (Measurable.sub
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const)
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const))).aestronglyMeasurable
-      |>.mul ((by fun_prop : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖) Λ).mul
-        (hcoordT.norm))
-  have hGint : Integrable G Λ := by
-    refine hsrcT.mono' hGaes (ae_of_all _ fun p => ?_)
-    show ‖G p‖ ≤ ‖p.1‖ * ‖continuousNavierSource u u p.2 p.1 i‖
-    rw [Real.norm_eq_abs, abs_of_nonneg (hGnn p)]
-    have h1 : (if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) ≤ 1 := by
-      by_cases h : p.2 ≤ s
-      · rw [ite_eq_left h]
-        exact Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-          (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-      · rw [ite_eq_right h]; exact zero_le_one
-    have h1n : 0 ≤ (if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) := by
-      by_cases h : p.2 ≤ s
-      · rw [ite_eq_left h]; exact (Real.exp_pos _).le
-      · rw [ite_eq_right h]
-    have h2 : (if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0) ≤ 1 := by
-      by_cases h : p.2 ≤ t₀
-      · rw [ite_eq_left h]
-        exact Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-          (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-      · rw [ite_eq_right h]; exact zero_le_one
-    have h2n : 0 ≤ (if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0) := by
-      by_cases h : p.2 ≤ t₀
-      · rw [ite_eq_left h]; exact (Real.exp_pos _).le
-      · rw [ite_eq_right h]
-    have hsc : |(if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) -
-        if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0| ≤ 1 := by
-      rw [abs_le]
-      constructor <;> nlinarith
-    have hb : 0 ≤ ‖p.1‖ * ‖continuousNavierSource u u p.2 p.1 i‖ :=
-      mul_nonneg (norm_nonneg _) (norm_nonneg _)
-    have heq : G p =
-        |(if p.2 ≤ s then Real.exp (-((νR * ‖p.1‖ ^ 2 * (s - p.2)))) else 0) -
-            if p.2 ≤ t₀ then Real.exp (-((νR * ‖p.1‖ ^ 2 * (t₀ - p.2)))) else 0| *
-          (‖p.1‖ * ‖continuousNavierSource u u p.2 p.1 i‖) := rfl
-    rw [heq]
-    exact (mul_le_mul_of_nonneg_right hsc hb).trans (one_mul _).le
-  have hle' : ∀ᵐ ξ ∂volume, ‖ξ‖ *
-      ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖ ≤
-      ∫ r, G (ξ, r) ∂μT := by
-    have hne : ∀ᵐ ξ ∂volume, (ξ : ES) ≠ 0 := by
-      simp [ae_iff, measure_singleton]
-    filter_upwards [hne, hsrcT.prod_right_ae, hcoordT.prodMk_left] with ξ hξ0 hq hqaes
-    let E : ℝ → ℝ → ℂ := fun t r =>
-      if r ≤ t then ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-        continuousNavierSource u u r ξ i else 0
-    have hEp (t r : ℝ) (h : r ≤ t) : E t r =
-        ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) * continuousNavierSource u u r ξ i :=
-      ite_eq_left h
-    have hEn (t r : ℝ) (h : ¬ r ≤ t) : E t r = 0 := ite_eq_right h
-    have hnrm_src : Integrable (fun r : ℝ => ‖continuousNavierSource u u r ξ i‖) μT := by
-      refine (hq.const_mul ‖(ξ : ES)‖⁻¹).congr (ae_of_all _ fun r => ?_)
-      show ‖(ξ : ES)‖⁻¹ * (‖(ξ : ES)‖ * ‖continuousNavierSource u u r ξ i‖) =
-        ‖continuousNavierSource u u r ξ i‖
-      rw [← mul_assoc, inv_mul_cancel₀ (norm_ne_zero_iff.mpr hξ0), one_mul]
-    have hsrc_int : Integrable (fun r : ℝ => continuousNavierSource u u r ξ i) μT :=
-      ⟨hqaes,
-        (hasFiniteIntegral_norm_iff (fun r : ℝ => continuousNavierSource u u r ξ i)).mp
-          hnrm_src.hasFiniteIntegral⟩
-    have hite_aes (t : ℝ) : AEStronglyMeasurable (E t) μT := by
-      have hprod : AEStronglyMeasurable (fun r : ℝ =>
-          ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource u u r ξ i) μT :=
-        ((by fun_prop :
-            Continuous (fun r : ℝ =>
-              ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ))).aestronglyMeasurable).mul hqaes
-      have hset : (E t : ℝ → ℂ) = Set.indicator (Iic t)
-          (fun r : ℝ => ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource u u r ξ i) := by
-        funext r
-        rw [Set.indicator_apply]
-        exact ite_congr (propext Set.mem_Iic).symm (fun _ => rfl) (fun _ => rfl)
-      rw [hset]
-      exact hprod.indicator isClosed_Iic.measurableSet
-    have hite_int (t : ℝ) : Integrable (E t) μT :=
-      hsrc_int.mono (hite_aes t) (ae_of_all _ fun r => by
-        by_cases h : r ≤ t
-        · rw [hEp t r h, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-            abs_of_nonneg (le_of_lt (Real.exp_pos _))]
-          have : Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) ≤ 1 :=
-            Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-              (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-          exact (mul_le_mul_of_nonneg_right this (norm_nonneg _)).trans (one_mul _).le
-        · rw [hEn t r h]
-          simp)
-    have hI (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) :
-        continuousDuhamel νR u u t ξ i = ∫ r : ℝ, E t r ∂μT := by
-      show ∫ r in Icc (0 : ℝ) t,
-          ((Real.exp (-((νR * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource u u r ξ i = _
-      rw [integral_Icc_eq_horizon_indicator t T ht]
-    have hsub : continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i =
-        ∫ r : ℝ, E s r - E t₀ r ∂μT := by
-      rw [hI s hs, hI t₀ ht₀, ← integral_sub (hite_int s) (hite_int t₀)]
-    have hpoint (r : ℝ) : ‖ξ‖ * ‖E s r - E t₀ r‖ = G (ξ, r) := by
-      have hG : G (ξ, r) =
-          |(if r ≤ s then Real.exp (-((νR * ‖ξ‖ ^ 2 * (s - r)))) else 0) -
-              if r ≤ t₀ then Real.exp (-((νR * ‖ξ‖ ^ 2 * (t₀ - r)))) else 0| *
-            (‖ξ‖ * ‖continuousNavierSource u u r ξ i‖) := rfl
-      rw [hG]
-      by_cases h1 : r ≤ s <;> by_cases h2 : r ≤ t₀
-      · rw [hEp s r h1, hEp t₀ r h2, ite_eq_left h1, ite_eq_left h2, ← sub_mul,
-          ← Complex.ofReal_sub, norm_mul, Complex.norm_real, Real.norm_eq_abs]
-        ring
-      · rw [hEp s r h1, hEn t₀ r h2, ite_eq_left h1, ite_eq_right h2, sub_zero, sub_zero,
-          norm_mul, Complex.norm_real, Real.norm_eq_abs,
-          abs_of_pos (Real.exp_pos _)]
-        ring
-      · rw [hEn s r h1, hEp t₀ r h2, ite_eq_right h1, ite_eq_left h2, zero_sub, zero_sub,
-          norm_neg, norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_neg,
-          abs_of_pos (Real.exp_pos _)]
-        ring
-      · rw [hEn s r h1, hEn t₀ r h2, ite_eq_right h1, ite_eq_right h2]
-        simp
-    calc ‖ξ‖ * ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖
-        = ‖ξ‖ * ‖∫ r : ℝ, E s r - E t₀ r ∂μT‖ :=
-          congrArg (fun x => ‖ξ‖ * ‖x‖) hsub
-      _ ≤ ‖ξ‖ * ∫ r : ℝ, ‖E s r - E t₀ r‖ ∂μT :=
-          mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _)
-            (norm_nonneg ξ)
-      _ = ∫ r : ℝ, ‖ξ‖ * ‖E s r - E t₀ r‖ ∂μT :=
-          (integral_smul ‖(ξ : ES)‖ fun r => ‖E s r - E t₀ r‖).symm
-      _ = ∫ r : ℝ, G (ξ, r) ∂μT := integral_congr_ae (ae_of_all _ hpoint)
-  have hprod_int : Integrable (fun ξ : ES => ∫ r, G (ξ, r) ∂μT) volume :=
-    (hGint.integral_norm_prod_left).congr (ae_of_all _ fun ξ =>
-      integral_congr_ae (ae_of_all _ fun r =>
-        (Real.norm_eq_abs _).trans (abs_of_nonneg (hGnn _))))
-  calc normX1 (fun ξ : ES =>
-          continuousDuhamel (ν : ℝ) u u s ξ i - continuousDuhamel (ν : ℝ) u u t₀ ξ i)
-      = ∫ ξ : ES, ‖ξ‖ * ‖continuousDuhamel νR u u s ξ i - continuousDuhamel νR u u t₀ ξ i‖
-          ∂volume := rfl
-    _ ≤ ∫ ξ : ES, ∫ r : ℝ, G (ξ, r) ∂μT ∂volume :=
-          integral_mono_of_nonneg (ae_of_all _ fun ξ =>
-            mul_nonneg (norm_nonneg _) (norm_nonneg _)) hprod_int hle'
-    _ = ∫ p : ES × ℝ, G p ∂Λ := (integral_prod G hGint).symm
+        ∂(volume.prod (volume.restrict (Icc (0 : ℝ) T))) :=
+  weighted_duhamelDiff_le (fun ξ : ES => ‖ξ‖) (by fun_prop) norm_nonneg
+    (by simp [ae_iff, measure_singleton]) ν hν T t₀ s ht₀ hs u i hjointT hsrcT
 
 /-- The coordinate Duhamel difference tends to `0` in the `X¹`-weighted mass
 along the horizon: dominated convergence on `Λ` against the `‖ξ‖`-weighted
@@ -2335,137 +1942,9 @@ private theorem tendsto_normX1_duhamelDiff (ν : ℝ≥0) (hν : 0 < ν) (T t₀
     (i : Fin 3) :
     Tendsto (fun s : ℝ => normX1 (fun ξ : ES =>
         continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i))
-      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
-  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
-  let Λ : Measure (ES × ℝ) := volume.prod μT
-  let l := 𝓝[Icc (0 : ℝ) T] t₀
-  let Gs : ℝ → ES × ℝ → ℝ := fun s p =>
-    |(if p.2 ≤ s
-        then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2)))
-        else 0) -
-        if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0| *
-      (‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖)
-  have hcoordT : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource v v p.2 p.1 i) Λ :=
-    continuousNavierSource_coord_aestronglyMeasurable v v 0 T hjointT i
-  have hGmeas : ∀ s : ℝ, AEStronglyMeasurable (Gs s) Λ := fun s =>
-    (Measurable.abs (Measurable.sub
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const)
-        (Measurable.ite (measurableSet_le measurable_snd measurable_const) (by fun_prop)
-          measurable_const))).aestronglyMeasurable
-      |>.mul ((by fun_prop : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖) Λ).mul
-        hcoordT.norm)
-  have hGnn : ∀ s p, 0 ≤ Gs s p := fun s p =>
-    mul_nonneg (abs_nonneg _)
-      (mul_nonneg (norm_nonneg _) (norm_nonneg _))
-  have hae_snd : ∀ᵐ p ∂Λ, p.2 ≠ t₀ := by
-    have h1 : μT {t₀} = 0 := by
-      rw [Measure.restrict_apply (measurableSet_singleton t₀)]
-      exact measure_mono_null inter_subset_left Real.volume_singleton
-    have hnull : Λ {p : ES × ℝ | p.2 = t₀} = 0 := by
-      have hset : {p : ES × ℝ | p.2 = t₀} = Set.univ ×ˢ ({t₀} : Set ℝ) := by
-        ext p; simp
-      rw [hset, Measure.prod_prod, h1, mul_zero]
-    rw [ae_iff]
-    have hset : {p : ES × ℝ | ¬p.2 ≠ t₀} = {p | p.2 = t₀} := by ext p; simp
-    rw [hset]
-    exact hnull
-  have hlim : ∀ᵐ p ∂Λ, Tendsto (fun s : ℝ => Gs s p) l (𝓝 0) := by
-    refine hae_snd.mono ?_
-    intro p hp
-    rcases lt_or_gt_of_ne hp with h | h
-    · have hev : ∀ᶠ s in l, p.2 < s := nhdsWithin_le_nhds (lt_mem_nhds h)
-      have hkey : Tendsto (fun s : ℝ =>
-          |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
-            (‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖)) l (𝓝 0) := by
-        have hg : Tendsto (fun s : ℝ => -((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) l
-            (𝓝 (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))) :=
-          ((continuous_const.mul (continuous_id.sub continuous_const)).tendsto t₀).neg.mono_left nhdsWithin_le_nhds
-        have h2 : Tendsto (fun s : ℝ =>
-            Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))) l
-            (𝓝 (Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))))) :=
-          ((Real.continuous_exp.continuousAt.tendsto).comp hg).sub tendsto_const_nhds
-        rw [sub_self] at h2
-        simpa using (h2.abs).mul tendsto_const_nhds
-      have heq : (fun s : ℝ =>
-          |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-              Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
-            (‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖)) =ᶠ[l]
-          fun s : ℝ => Gs s p := by
-        filter_upwards [hev] with s hs
-        show |Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) -
-            Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))| *
-            (‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖) =
-          |((if p.2 ≤ s then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) else 0) -
-              if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0)| *
-            (‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖)
-        rw [ite_eq_left (le_of_lt hs), ite_eq_left (le_of_lt h)]
-      exact hkey.congr' heq
-    · have hev : ∀ᶠ s in l, s < p.2 := nhdsWithin_le_nhds (Iio_mem_nhds h)
-      have heq : (fun _ : ℝ => (0 : ℝ)) =ᶠ[l] fun s : ℝ => Gs s p := by
-        filter_upwards [hev] with s hlt
-        show (0 : ℝ) =
-          |((if p.2 ≤ s then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2))) else 0) -
-              if p.2 ≤ t₀ then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2))) else 0)| *
-            (‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖)
-        rw [ite_eq_right (fun hh => lt_irrefl _ (lt_of_lt_of_le hlt hh)),
-          ite_eq_right (fun hh => lt_irrefl _ (lt_of_lt_of_le h hh))]
-        simp
-      exact tendsto_const_nhds.congr' heq
-  have hmeas : ∀ᶠ s in l, AEStronglyMeasurable (Gs s) Λ :=
-    Filter.Eventually.of_forall hGmeas
-  have hbnd : ∀ᶠ s in l, ∀ᵐ p ∂Λ, ‖Gs s p‖ ≤
-      ‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖ :=
-    Filter.Eventually.of_forall fun s => ae_of_all _ fun p => by
-      rw [Real.norm_of_nonneg (hGnn s p)]
-      have hA : 0 ≤ (if p.2 ≤ s
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2)))
-          else 0) ∧ (if p.2 ≤ s
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (s - p.2)))
-          else 0) ≤ 1 := by
-        rcases em (p.2 ≤ s) with h | h
-        · rw [ite_eq_left h]
-          exact ⟨(Real.exp_pos _).le, Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))⟩
-        · rw [ite_eq_right h]
-          exact ⟨le_refl 0, zero_le_one⟩
-      have hB : 0 ≤ (if p.2 ≤ t₀
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))
-          else 0) ∧ (if p.2 ≤ t₀
-          then Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (t₀ - p.2)))
-          else 0) ≤ 1 := by
-        rcases em (p.2 ≤ t₀) with h | h
-        · rw [ite_eq_left h]
-          exact ⟨(Real.exp_pos _).le, Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))⟩
-        · rw [ite_eq_right h]
-          exact ⟨le_refl 0, zero_le_one⟩
-      obtain ⟨hA0, hA1⟩ := hA
-      obtain ⟨hB0, hB1⟩ := hB
-      refine (mul_le_mul_of_nonneg_right ?_
-        (mul_nonneg (norm_nonneg _) (norm_nonneg _))).trans (one_mul _).le
-      rw [abs_le]
-      constructor <;> nlinarith
-  have hmain : Tendsto (fun s : ℝ => ∫ p : ES × ℝ, Gs s p ∂Λ) l (𝓝 0) := by
-    simpa using tendsto_integral_filter_of_dominated_convergence
-      (f := fun _ : ES × ℝ => (0 : ℝ))
-      (fun p : ES × ℝ => ‖p.1‖ * ‖continuousNavierSource v v p.2 p.1 i‖)
-      hmeas hbnd (hsrcT i) hlim
-  have hlower : ∀ᶠ s in l, (0 : ℝ) ≤ normX1 (fun ξ : ES =>
-      continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i) :=
-    Filter.Eventually.of_forall fun s => by
-      unfold normX1
-      exact integral_nonneg fun ξ =>
-        mul_nonneg (norm_nonneg _) (norm_nonneg _)
-  refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
-    (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0 : ℝ)) l (𝓝 0)) hmain hlower ?_
-  filter_upwards [self_mem_nhdsWithin] with s hs
-  exact normX1_duhamelDiff_le ν hν T t₀ s ht₀ hs v i hjointT (hsrcT i)
+      (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) :=
+  tendsto_weighted_duhamelDiff (fun ξ : ES => ‖ξ‖) (by fun_prop) norm_nonneg
+    (by simp [ae_iff, measure_singleton]) ν hν T t₀ ht₀ v hjointT hsrcT i
 
 /-- **Leaf 2c at every horizon time under `SourceL1X1`.**  The `X¹`
 integrability of the mild image holds at **every** `t ∈ Icc 0 T` once the
@@ -2491,124 +1970,50 @@ theorem mildTimeLeaf_hmX1_of_sourceL1X1 (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ)
       ‖ξ‖ * ‖mildImage ν hν a v t ξ i‖) := by
   intro t ht i
   have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hsrcT : Integrable (fun p : ES × ℝ => ‖p.1‖ *
-      ‖continuousNavierSource v v p.2 p.1 i‖)
-      (volume.prod (volume.restrict (Icc (0 : ℝ) T))) := H i
   let μT : Measure ℝ := volume.restrict (Icc (0 : ℝ) T)
-  have hcoordT : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource v v p.2 p.1 i) (volume.prod μT) :=
-    continuousNavierSource_coord_aestronglyMeasurable v v 0 T hjointT i
+  have hsrcT := H i
+  have hcoordT := continuousNavierSource_coord_aestronglyMeasurable v v 0 T hjointT i
   have hKint : Integrable (fun ξ : ES => ∫ r : ℝ,
       ‖ξ‖ * ‖continuousNavierSource v v r ξ i‖ ∂μT) volume :=
-    (hsrcT.integral_norm_prod_left).congr (ae_of_all _ fun ξ =>
+    hsrcT.integral_norm_prod_left.congr (ae_of_all _ fun ξ =>
       integral_congr_ae (ae_of_all _ fun r =>
-        (Real.norm_eq_abs _).trans (abs_of_nonneg
-          (mul_nonneg (norm_nonneg _) (norm_nonneg _)))))
+        Real.norm_of_nonneg (mul_nonneg (norm_nonneg _) (norm_nonneg _))))
   have hDle : ∀ᵐ ξ ∂volume, ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖ ≤
       ∫ r : ℝ, ‖ξ‖ * ‖continuousNavierSource v v r ξ i‖ ∂μT := by
-    have hne : ∀ᵐ ξ ∂volume, (ξ : ES) ≠ 0 := by
-      simp [ae_iff, measure_singleton]
-    filter_upwards [hne, hsrcT.prod_right_ae, hcoordT.prodMk_left] with ξ hξ0 hq hqaes
-    let E : ℝ → ℂ := fun r =>
-      if r ≤ t then ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-        continuousNavierSource v v r ξ i else 0
-    have hEp (r : ℝ) (h : r ≤ t) : E r =
-        ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-          continuousNavierSource v v r ξ i :=
-      ite_eq_left h
-    have hEn (r : ℝ) (h : ¬ r ≤ t) : E r = 0 := ite_eq_right h
-    have hnrm_src : Integrable (fun r : ℝ => ‖continuousNavierSource v v r ξ i‖) μT := by
-      refine (hq.const_mul ‖(ξ : ES)‖⁻¹).congr (ae_of_all _ fun r => ?_)
-      show ‖(ξ : ES)‖⁻¹ * (‖(ξ : ES)‖ * ‖continuousNavierSource v v r ξ i‖) =
-        ‖continuousNavierSource v v r ξ i‖
-      rw [← mul_assoc, inv_mul_cancel₀ (norm_ne_zero_iff.mpr hξ0), one_mul]
-    have hsrc_int : Integrable (fun r : ℝ => continuousNavierSource v v r ξ i) μT :=
-      ⟨hqaes,
-        (hasFiniteIntegral_norm_iff (fun r : ℝ => continuousNavierSource v v r ξ i)).mp
-          hnrm_src.hasFiniteIntegral⟩
-    have hite_aes : AEStronglyMeasurable E μT := by
-      have hprod : AEStronglyMeasurable (fun r : ℝ =>
-          ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource v v r ξ i) μT :=
-        ((by fun_prop :
-            Continuous (fun r : ℝ =>
-              ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ))).aestronglyMeasurable).mul hqaes
-      have hset : (E : ℝ → ℂ) = Set.indicator (Iic t)
-          (fun r : ℝ => ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource v v r ξ i) := by
-        funext r
-        rw [Set.indicator_apply]
-        exact ite_congr (propext Set.mem_Iic).symm (fun _ => rfl) (fun _ => rfl)
-      rw [hset]
-      exact hprod.indicator isClosed_Iic.measurableSet
-    have hite_int : Integrable E μT :=
-      hsrc_int.mono hite_aes (ae_of_all _ fun r => by
-        by_cases h : r ≤ t
-        · rw [hEp r h, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-            abs_of_nonneg (le_of_lt (Real.exp_pos _))]
-          have : Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) ≤ 1 :=
-            Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-              (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-          exact (mul_le_mul_of_nonneg_right this (norm_nonneg _)).trans (one_mul _).le
-        · rw [hEn r h]
-          simp)
-    have hI : continuousDuhamel (ν : ℝ) v v t ξ i = ∫ r : ℝ, E r ∂μT := by
-      show ∫ r in Icc (0 : ℝ) t,
-          ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) : ℝ) : ℂ) *
-            continuousNavierSource v v r ξ i = _
-      rw [integral_Icc_eq_horizon_indicator t T ht]
-    have hE_le (r : ℝ) : ‖ξ‖ * ‖E r‖ ≤ ‖ξ‖ * ‖continuousNavierSource v v r ξ i‖ := by
-      by_cases h : r ≤ t
-      · rw [hEp r h, norm_mul, Complex.norm_real, Real.norm_eq_abs,
-          abs_of_pos (Real.exp_pos _)]
-        have hexp : Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) ≤ 1 :=
-          Real.exp_le_one_iff.mpr (neg_nonpos.mpr
-            (mul_nonneg (mul_nonneg hνR.le (sq_nonneg _)) (sub_nonneg.mpr h)))
-        have h1 : Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * (t - r)))) *
-            ‖continuousNavierSource v v r ξ i‖ ≤
-            ‖continuousNavierSource v v r ξ i‖ :=
-          (mul_le_mul_of_nonneg_right hexp (norm_nonneg _)).trans (one_mul _).le
-        exact mul_le_mul_of_nonneg_left h1 (norm_nonneg ξ)
-      · rw [hEn r h, norm_zero, mul_zero]
-        exact mul_nonneg (norm_nonneg _) (norm_nonneg _)
+    have hne : ∀ᵐ ξ ∂volume, ‖(ξ : ES)‖ ≠ 0 := by simp [ae_iff, measure_singleton]
+    filter_upwards [hne, hsrcT.prod_right_ae, hcoordT.prodMk_left] with ξ hw0 hq hqaes
+    obtain ⟨hint, hI⟩ := duhamel_causal_fiber (fun ζ : ES => ‖ζ‖) hνR v i ξ hw0 hq hqaes
     calc ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖
-        = ‖ξ‖ * ‖∫ r : ℝ, E r ∂μT‖ := congrArg (fun x => ‖ξ‖ * ‖x‖) hI
-      _ ≤ ‖ξ‖ * ∫ r : ℝ, ‖E r‖ ∂μT :=
+        = ‖ξ‖ * ‖∫ r : ℝ, ((causalHeatKernel (ν : ℝ) ξ t r : ℝ) : ℂ) *
+            continuousNavierSource v v r ξ i ∂μT‖ := congrArg (fun x => ‖ξ‖ * ‖x‖) (hI t ht)
+      _ ≤ ‖ξ‖ * ∫ r : ℝ, ‖((causalHeatKernel (ν : ℝ) ξ t r : ℝ) : ℂ) *
+            continuousNavierSource v v r ξ i‖ ∂μT :=
           mul_le_mul_of_nonneg_left (norm_integral_le_integral_norm _) (norm_nonneg ξ)
-      _ = ∫ r : ℝ, ‖ξ‖ * ‖E r‖ ∂μT :=
-          (integral_smul ‖(ξ : ES)‖ fun r => ‖E r‖).symm
+      _ = ∫ r : ℝ, ‖ξ‖ * ‖((causalHeatKernel (ν : ℝ) ξ t r : ℝ) : ℂ) *
+            continuousNavierSource v v r ξ i‖ ∂μT := (integral_smul ‖(ξ : ES)‖ _).symm
       _ ≤ ∫ r : ℝ, ‖ξ‖ * ‖continuousNavierSource v v r ξ i‖ ∂μT :=
-          integral_mono ((hite_int).norm.const_mul ‖(ξ : ES)‖) hq hE_le
+          integral_mono ((hint t).norm.const_mul ‖(ξ : ES)‖) hq fun r => by
+            rw [norm_mul, Complex.norm_real, Real.norm_eq_abs,
+              abs_of_nonneg (causalHeatKernel_nonneg (ν : ℝ) ξ t r)]
+            exact mul_le_mul_of_nonneg_left
+              (mul_le_of_le_one_left (norm_nonneg _) (causalHeatKernel_le_one hνR ξ t r))
+              (norm_nonneg ξ)
   have hDnorm : AEStronglyMeasurable (fun ξ : ES =>
       ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) volume :=
-    ((by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖) volume).mul
-      (((hmM t ht i).sub
-        ((by fun_prop :
-            AEStronglyMeasurable
-              (fun ξ : ES => ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ)))
-              volume)
-          |>.mul (haM i))).congr (ae_of_all volume fun ξ => by
-          show mildImage ν hν a v t ξ i - heatVec (ν : ℝ) t a ξ i =
-              continuousDuhamel (ν : ℝ) v v t ξ i
-          rw [show mildImage ν hν a v t ξ i =
-                heatVec (ν : ℝ) t a ξ i + continuousDuhamel (ν : ℝ) v v t ξ i from rfl]
-          abel)).norm)
-  have hDint : Integrable (fun ξ : ES =>
-      ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) volume := by
-    refine hKint.mono' hDnorm ?_
-    filter_upwards [hDle] with ξ h
-    rw [Real.norm_of_nonneg (mul_nonneg (norm_nonneg _) (norm_nonneg _))]
-    exact h
+    (by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖) volume).mul
+      (((hmM t ht i).sub (heatVec_aestronglyMeasurable a haM (ν : ℝ) t i)).congr
+        (ae_of_all _ fun ξ => mildImage_sub_heat_eq_duhamel ν hν a v t ξ i)).norm
+  have hDint : Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖) volume :=
+    hKint.mono' hDnorm (hDle.mono fun ξ h => by
+      rwa [Real.norm_of_nonneg (mul_nonneg (norm_nonneg _) (norm_nonneg _))])
   refine ((integrable_weighted_heatMode_of_X1 (fun ζ : ES => a ζ i) (ha1 i)
       (ν : ℝ) t hνR ht.1).add hDint).mono'
-    ((by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖) volume).mul
-      (hmM t ht i).norm) ?_
-  filter_upwards with ξ
+    ((by fun_prop : AEStronglyMeasurable (fun ξ : ES => ‖ξ‖) volume).mul (hmM t ht i).norm)
+    (ae_of_all _ fun ξ => ?_)
   rw [Real.norm_of_nonneg (mul_nonneg (norm_nonneg ξ) (norm_nonneg _))]
-  show ‖ξ‖ * ‖heatVec (ν : ℝ) t a ξ i + continuousDuhamel (ν : ℝ) v v t ξ i‖ ≤
-    ‖ξ‖ * ‖heatVec (ν : ℝ) t a ξ i‖ + ‖ξ‖ * ‖continuousDuhamel (ν : ℝ) v v t ξ i‖
-  exact (mul_le_mul_of_nonneg_left (norm_add_le _ _) (norm_nonneg ξ)).trans
-    ((mul_add _ _ _).le)
+  exact (mul_le_mul_of_nonneg_left
+    (norm_add_le (heatVec (ν : ℝ) t a ξ i) (continuousDuhamel (ν : ℝ) v v t ξ i))
+    (norm_nonneg ξ)).trans (mul_add _ _ _).le
 
 /-- Leaf 2c at every horizon time for box elements under the named input:
 `SourceL1X1` on the box's everywhere representative upgrades
@@ -2653,123 +2058,61 @@ theorem mildTimeLeaf_hmX1Time_of_sourceL1X1 (ν : ℝ≥0) (hν : 0 < ν) (T : �
           (mildTimeLeaf_hmX1_of_sourceL1X1 ν hν T a v haM ha1 hmM hjointT H)) ν)
       (leiLinTimeMeasure T) := by
   let hmX1 := mildTimeLeaf_hmX1_of_sourceL1X1 ν hν T a v haM ha1 hmM hjointT H
-  let Ψ : ℝ → ViscousX1Spatial ν := fun t =>
+  let Ψ : ℝ → ViscousX1Spatial ν :=
     viscousX1Section (mildImageIcc ν hν T a v)
       (mildImageIcc_aestronglyMeasurable ν hν T a v hmM)
-      (mildImageIcc_integrableX1 ν hν T a v hmX1) ν t
+      (mildImageIcc_integrableX1 ν hν T a v hmX1) ν
   have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hheatAES : ∀ (t : ℝ), 0 ≤ t → ∀ j : Fin 3,
-      AEStronglyMeasurable (fun ξ : ES => heatVec (ν : ℝ) t a ξ j) volume :=
-    fun t ht j =>
-      (by fun_prop :
-          AEStronglyMeasurable
-            (fun ξ : ES => ((Real.exp (-(((ν : ℝ) * ‖ξ‖ ^ 2 * t)) : ℝ) : ℂ))) volume)
-        |>.mul (haM j)
   have hΨ (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) : Ψ t =
-      toViscousX1Spatial ν (fun ξ : ES => mildImage ν hν a v t ξ) (fun i => hmM t ht i)
-        (fun i => hmX1 t ht i) :=
-    toViscousX1Spatial_congr_raw ν (fun i => mildImageIcc_aestronglyMeasurable ν hν T a v hmM t i)
-      (fun i => hmM t ht i) (fun i => mildImageIcc_integrableX1 ν hν T a v hmX1 t i)
-      (fun i => hmX1 t ht i) (fun ξ => mildImageIcc_of_mem ν hν T a v t ht ξ)
+      toViscousX1Spatial ν (fun ξ : ES => mildImage ν hν a v t ξ) (hmM t ht) (hmX1 t ht) :=
+    toViscousX1Spatial_congr_raw ν _ (hmM t ht) _ (hmX1 t ht) (mildImageIcc_of_mem ν hν T a v t ht)
+  have hduhAES (t : ℝ) (ht : t ∈ Icc (0 : ℝ) T) (j : Fin 3) :
+      AEStronglyMeasurable (fun ξ : ES => continuousDuhamel (ν : ℝ) v v t ξ j) volume :=
+    ((hmM t ht j).sub (heatVec_aestronglyMeasurable a haM (ν : ℝ) t j)).congr
+      (ae_of_all _ fun ξ => mildImage_sub_heat_eq_duhamel ν hν a v t ξ j)
   have hcont : ContinuousOn Ψ (Icc (0 : ℝ) T) := fun t₀ ht₀ =>
     tendsto_iff_dist_tendsto_zero.mpr (by
       have hsum : Tendsto (fun s : ℝ => ∑ i : Fin 3,
-          (normX1 (fun ξ : ES =>
-              heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
-              normX1 (fun ξ : ES =>
-                continuousDuhamel (ν : ℝ) v v s ξ i -
-                  continuousDuhamel (ν : ℝ) v v t₀ ξ i)))
+          (normX1 (fun ξ : ES => heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
+            normX1 (fun ξ : ES =>
+              continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i)))
           (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
         simpa using tendsto_finsetSum (Finset.univ : Finset (Fin 3))
           (fun i _ => (tendsto_normX1_heatVec_sub a ha1 (ν : ℝ) hνR T t₀ ht₀ i).add
             (tendsto_normX1_duhamelDiff ν hν T t₀ ht₀ v hjointT H i))
       have hbound : Tendsto (fun s : ℝ => (ν : ℝ) * ∑ i : Fin 3,
-          (normX1 (fun ξ : ES =>
-              heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
-              normX1 (fun ξ : ES =>
-                continuousDuhamel (ν : ℝ) v v s ξ i -
-                  continuousDuhamel (ν : ℝ) v v t₀ ξ i)))
+          (normX1 (fun ξ : ES => heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
+            normX1 (fun ξ : ES =>
+              continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i)))
           (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0) := by
         simpa using hsum.const_mul (ν : ℝ)
       refine tendsto_of_tendsto_of_tendsto_of_le_of_le'
         (tendsto_const_nhds : Tendsto (fun _ : ℝ => (0 : ℝ)) (𝓝[Icc (0 : ℝ) T] t₀) (𝓝 0))
-        hbound (Filter.Eventually.of_forall fun s => dist_nonneg) ?_
+        hbound (Filter.Eventually.of_forall fun _ => dist_nonneg) ?_
       filter_upwards [self_mem_nhdsWithin] with s hs
-      have hdecomp : (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) =
-          (fun ξ : ES => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ) +
-            fun ξ : ES =>
-              continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ := by
-        ext ξ j
-        show mildImage ν hν a v s ξ j - mildImage ν hν a v t₀ ξ j =
-            heatVec (ν : ℝ) s a ξ j - heatVec (ν : ℝ) t₀ a ξ j +
-              (continuousDuhamel (ν : ℝ) v v s ξ j - continuousDuhamel (ν : ℝ) v v t₀ ξ j)
-        rw [show mildImage ν hν a v s ξ j =
-              heatVec (ν : ℝ) s a ξ j + continuousDuhamel (ν : ℝ) v v s ξ j from rfl,
-          show mildImage ν hν a v t₀ ξ j =
-              heatVec (ν : ℝ) t₀ a ξ j + continuousDuhamel (ν : ℝ) v v t₀ ξ j from rfl]
-        abel
+      have hdecomp := mildImage_sub_eq_heat_add_duhamel ν hν a v s t₀
       calc dist (Ψ s) (Ψ t₀)
           = ‖Ψ s - Ψ t₀‖ := dist_eq_norm _ _
-        _ = ‖toViscousX1Spatial ν
-              (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ)
-              (fun i => (hmM s hs i).sub (hmM t₀ ht₀ i))
-              (fun i => x1_integrable_diff (fun ξ : ES => mildImage ν hν a v s ξ)
-                (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                (hmX1 s hs) (hmX1 t₀ ht₀) i)‖ := by
-              rw [hΨ s hs, hΨ t₀ ht₀,
-                toViscousX1Spatial_sub ν (fun ξ : ES => mildImage ν hν a v s ξ)
-                  (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                  (hmX1 s hs) (hmX1 t₀ ht₀)]
         _ = (ν : ℝ) * coordinateX1Mass
-              (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) :=
-              norm_toViscousX1Spatial ν
-                (fun ξ : ES => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ)
-                (fun i => (hmM s hs i).sub (hmM t₀ ht₀ i))
-                (fun i => x1_integrable_diff (fun ξ : ES => mildImage ν hν a v s ξ)
-                  (fun ξ : ES => mildImage ν hν a v t₀ ξ) (hmM s hs) (hmM t₀ ht₀)
-                  (hmX1 s hs) (hmX1 t₀ ht₀) i)
-        _ ≤ (ν : ℝ) * (coordinateX1Mass (fun ξ : ES =>
-                heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ)
-            + coordinateX1Mass (fun ξ : ES =>
+              (fun ξ => mildImage ν hν a v s ξ - mildImage ν hν a v t₀ ξ) := by
+            rw [hΨ s hs, hΨ t₀ ht₀, toViscousX1Spatial_sub, norm_toViscousX1Spatial]
+        _ ≤ (ν : ℝ) * (coordinateX1Mass (fun ξ => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ) +
+              coordinateX1Mass (fun ξ =>
                 continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ)) := by
-              refine mul_le_mul_of_nonneg_left ?_ hνR.le
-              rw [hdecomp]
-              exact coordinateX1Mass_add_le
-                (fun ξ : ES => heatVec (ν : ℝ) s a ξ - heatVec (ν : ℝ) t₀ a ξ)
-                (fun ξ : ES =>
-                  continuousDuhamel (ν : ℝ) v v s ξ - continuousDuhamel (ν : ℝ) v v t₀ ξ)
-                (fun i => x1_integrable_diff (fun ξ : ES => heatVec (ν : ℝ) s a ξ)
-                  (fun ξ : ES => heatVec (ν : ℝ) t₀ a ξ) (hheatAES s hs.1) (hheatAES t₀ ht₀.1)
-                  (heatVec_x1Integrable a haM ha1 (ν : ℝ) s hνR hs.1)
-                  (heatVec_x1Integrable a haM ha1 (ν : ℝ) t₀ hνR ht₀.1) i)
-                (fun i => x1_integrable_diff
-                  (fun ξ : ES => continuousDuhamel (ν : ℝ) v v s ξ)
-                  (fun ξ : ES => continuousDuhamel (ν : ℝ) v v t₀ ξ)
-                  (fun j => ((hmM s hs j).sub (hheatAES s hs.1 j)).congr
-                    (ae_of_all volume fun ξ => by
-                      show mildImage ν hν a v s ξ j - heatVec (ν : ℝ) s a ξ j =
-                          continuousDuhamel (ν : ℝ) v v s ξ j
-                      rw [show mildImage ν hν a v s ξ j =
-                            heatVec (ν : ℝ) s a ξ j + continuousDuhamel (ν : ℝ) v v s ξ j
-                            from rfl]
-                      abel))
-                  (fun j => ((hmM t₀ ht₀ j).sub (hheatAES t₀ ht₀.1 j)).congr
-                    (ae_of_all volume fun ξ => by
-                      show mildImage ν hν a v t₀ ξ j - heatVec (ν : ℝ) t₀ a ξ j =
-                          continuousDuhamel (ν : ℝ) v v t₀ ξ j
-                      rw [show mildImage ν hν a v t₀ ξ j =
-                            heatVec (ν : ℝ) t₀ a ξ j + continuousDuhamel (ν : ℝ) v v t₀ ξ j
-                            from rfl]
-                      abel))
-                  (continuousDuhamel_x1Integrable ν hν T a v haM ha1 hmM hmX1 s hs)
-                  (continuousDuhamel_x1Integrable ν hν T a v haM ha1 hmM hmX1 t₀ ht₀) i)
-          _ = (ν : ℝ) * ∑ i : Fin 3, (normX1 (fun ξ : ES =>
-                  heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
-                normX1 (fun ξ : ES =>
-                  continuousDuhamel (ν : ℝ) v v s ξ i -
-                    continuousDuhamel (ν : ℝ) v v t₀ ξ i)) := by
-              simp only [coordinateX1Mass, Finset.sum_add_distrib, Pi.sub_apply])
-  exact (hcont.aestronglyMeasurable (μ := volume) isClosed_Icc.measurableSet)
+            refine mul_le_mul_of_nonneg_left ?_ hνR.le
+            rw [hdecomp]
+            exact coordinateX1Mass_add_le _ _
+              (x1_integrable_diff _ _ (heatVec_aestronglyMeasurable a haM (ν : ℝ) s)
+                (heatVec_aestronglyMeasurable a haM (ν : ℝ) t₀)
+                (heatVec_x1Integrable a haM ha1 (ν : ℝ) s hνR hs.1)
+                (heatVec_x1Integrable a haM ha1 (ν : ℝ) t₀ hνR ht₀.1))
+              (x1_integrable_diff _ _ (hduhAES s hs) (hduhAES t₀ ht₀)
+                (continuousDuhamel_x1Integrable ν hν T a v haM ha1 hmM hmX1 s hs)
+                (continuousDuhamel_x1Integrable ν hν T a v haM ha1 hmM hmX1 t₀ ht₀))
+        _ = (ν : ℝ) * ∑ i : Fin 3, (normX1 (fun ξ => heatVec (ν : ℝ) s a ξ i - heatVec (ν : ℝ) t₀ a ξ i) +
+              normX1 (fun ξ => continuousDuhamel (ν : ℝ) v v s ξ i - continuousDuhamel (ν : ℝ) v v t₀ ξ i)) := by
+            simp only [coordinateX1Mass, Finset.sum_add_distrib, Pi.sub_apply])
+  exact hcont.aestronglyMeasurable (μ := volume) isClosed_Icc.measurableSet
 
 /-- Leaf 2e for box elements under the named input. -/
 theorem mildTimeLeaf_hmX1Time_of_sourceL1X1_actualBox (ν : ℝ≥0) (hν : 0 < ν)
@@ -3612,72 +2955,14 @@ private theorem l6d4_aeX1fibersL (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ) (hT :
     ∀ᵐ t ∂(volume.restrict (Icc (0 : ℝ) T)), ∀ i : Fin 3,
       Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousDuhamel (ν : ℝ)
           (commonRepresentativeDifference ν T x.1 y.1)
-          (everywhereRawRepresentative ν T x.1) t ξ i‖) volume := by
-  let w : ℝ → ES → ComplexSpace := commonRepresentativeDifference ν T x.1 y.1
-  let u : ℝ → ES → ComplexSpace := everywhereRawRepresentative ν T x.1
-  let μ := volume.restrict (Icc (0 : ℝ) T)
-  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hjoint : AEStronglyMeasurable (fun p : ES × ℝ =>
-      complexEuclideanPoint (continuousNavierSource w u p.2 p.1))
-      (volume.prod μ) := mildLeafHjointL ν hν T R x y
-  have hcoord (i : Fin 3) : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource w u p.2 p.1 i) (volume.prod μ) :=
-    continuousNavierSource_coord_aestronglyMeasurable w u 0 T hjoint i
-  have hDjoint (i : Fin 3) : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousDuhamel (ν : ℝ) w u p.2 p.1 i) (volume.prod μ) :=
-    continuousDuhamel_coord_joint_aestronglyMeasurable (ν : ℝ) T w u i (hcoord i)
-  have hsourceCoord (i : Fin 3) :=
-    integrable_weightedContinuousNavierSource_sub_left_coord_of_actualBox
-      ν hν T R T ⟨hT, le_rfl⟩ x.1 y.1 x hjoint i
-  have hg (i : Fin 3) : Integrable (fun s : ℝ =>
-      normXm1 (fun ξ : ES => continuousNavierSource w u s ξ i)) μ := by
-    apply (hsourceCoord i).integral_norm_prod_right.congr
-    filter_upwards with s
-    unfold normXm1
-    apply integral_congr_ae
-    filter_upwards with ξ
-    exact Real.norm_of_nonneg (mul_nonneg
-      (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))
-  have hJ (i : Fin 3) : AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal (‖p.1‖⁻¹ * ‖continuousNavierSource w u p.2 p.1 i‖))
-      (volume.prod μ) :=
-    ENNReal.measurable_ofReal.comp_aemeasurable
-      (((show AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹ : ES × ℝ → ℝ)
-        (volume.prod μ) by fun_prop).mul (hcoord i).norm).aemeasurable)
-  obtain ⟨hs1, hb0⟩ := continuousNavierSource_sub_left_fixedTime_inputs_of_actualBox
-    ν hν T (2 * R) (2 * R) x.1 y.1 x
-  have hW1 (i : Fin 3) (r : ℝ) (hr : r ∈ Icc (0 : ℝ) T) : AEMeasurable
-      (fun p : ES × ℝ => mixedKernelFun w u i (ν : ℝ) p.1 r p.2)
-      (volume.prod μ) := by
-    change AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal ‖continuousNavierSource w u p.2 p.1 i‖ *
-        (if p.2 ≤ r then ENNReal.ofReal
-          (‖p.1‖ * Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (r - p.2)))) else 0))
-      (volume.prod μ)
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      (hcoord i).norm.aemeasurable).mul
-        ((Measurable.ite (measurableSet_le measurable_snd measurable_const)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hW (i : Fin 3) : AEMeasurable
-      (fun q : ℝ × (ES × ℝ) => mixedKernelFun w u i (ν : ℝ) q.2.1 q.1 q.2.2)
-      (μ.prod (volume.prod μ)) := by
-    have hcoord3 : AEStronglyMeasurable (fun q : ℝ × (ES × ℝ) =>
-        continuousNavierSource w u q.2.2 q.2.1 i) (μ.prod (volume.prod μ)) :=
-      (hcoord i).comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd
-    change AEMeasurable (fun q : ℝ × (ES × ℝ) =>
-      ENNReal.ofReal ‖continuousNavierSource w u q.2.2 q.2.1 i‖ *
-        (if q.2.2 ≤ q.1 then ENNReal.ofReal
-          (‖q.2.1‖ * Real.exp (-((ν : ℝ) * ‖q.2.1‖ ^ 2 *
-            (q.1 - q.2.2)))) else 0)) (μ.prod (volume.prod μ))
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      hcoord3.norm.aemeasurable).mul
-        ((Measurable.ite
-          (measurableSet_le (measurable_snd.comp measurable_snd) measurable_fst)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hDfacts (i : Fin 3) := continuousDuhamel_X1_integrability
-    w u (ν : ℝ) T i hνR (hDjoint i) (hW1 i) (hW i)
-      (fun s _ => hb0 s i) (hg i) (hJ i)
-  exact Filter.eventually_all.mpr (fun i => (hDfacts i).2)
+          (everywhereRawRepresentative ν T x.1) t ξ i‖) volume :=
+  (continuousDuhamel_X1_integrability_of_source
+    (commonRepresentativeDifference ν T x.1 y.1) (everywhereRawRepresentative ν T x.1) ν hν T
+    (mildLeafHjointL ν hν T R x y)
+    (fun i => integrable_weightedContinuousNavierSource_sub_left_coord_of_actualBox
+      ν hν T R T ⟨hT, le_rfl⟩ x.1 y.1 x (mildLeafHjointL ν hν T R x y) i)
+    (continuousNavierSource_sub_left_fixedTime_inputs_of_actualBox
+      ν hν T (2 * R) (2 * R) x.1 y.1 x).2).2
 
 /-- Almost-everywhere-in-time spatial `X¹` fiber integrability of the RIGHT
 polarization Duhamel slot, from the right joint source leaf. -/
@@ -3686,72 +2971,14 @@ private theorem l6d4_aeX1fibersR (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ) (hT :
     ∀ᵐ t ∂(volume.restrict (Icc (0 : ℝ) T)), ∀ i : Fin 3,
       Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousDuhamel (ν : ℝ)
           (everywhereRawRepresentative ν T y.1)
-          (commonRepresentativeDifference ν T x.1 y.1) t ξ i‖) volume := by
-  let v : ℝ → ES → ComplexSpace := everywhereRawRepresentative ν T y.1
-  let w : ℝ → ES → ComplexSpace := commonRepresentativeDifference ν T x.1 y.1
-  let μ := volume.restrict (Icc (0 : ℝ) T)
-  have hνR : 0 < (ν : ℝ) := by exact_mod_cast hν
-  have hjoint : AEStronglyMeasurable (fun p : ES × ℝ =>
-      complexEuclideanPoint (continuousNavierSource v w p.2 p.1))
-      (volume.prod μ) := mildLeafHjointR ν hν T R x y
-  have hcoord (i : Fin 3) : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousNavierSource v w p.2 p.1 i) (volume.prod μ) :=
-    continuousNavierSource_coord_aestronglyMeasurable v w 0 T hjoint i
-  have hDjoint (i : Fin 3) : AEStronglyMeasurable (fun p : ES × ℝ =>
-      continuousDuhamel (ν : ℝ) v w p.2 p.1 i) (volume.prod μ) :=
-    continuousDuhamel_coord_joint_aestronglyMeasurable (ν : ℝ) T v w i (hcoord i)
-  have hsourceCoord (i : Fin 3) :=
-    integrable_weightedContinuousNavierSource_right_sub_coord_of_actualBox
-      ν hν T R T ⟨hT, le_rfl⟩ x.1 y.1 y hjoint i
-  have hg (i : Fin 3) : Integrable (fun s : ℝ =>
-      normXm1 (fun ξ : ES => continuousNavierSource v w s ξ i)) μ := by
-    apply (hsourceCoord i).integral_norm_prod_right.congr
-    filter_upwards with s
-    unfold normXm1
-    apply integral_congr_ae
-    filter_upwards with ξ
-    exact Real.norm_of_nonneg (mul_nonneg
-      (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _))
-  have hJ (i : Fin 3) : AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal (‖p.1‖⁻¹ * ‖continuousNavierSource v w p.2 p.1 i‖))
-      (volume.prod μ) :=
-    ENNReal.measurable_ofReal.comp_aemeasurable
-      (((show AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹ : ES × ℝ → ℝ)
-        (volume.prod μ) by fun_prop).mul (hcoord i).norm).aemeasurable)
-  obtain ⟨hs1, hb0⟩ := continuousNavierSource_right_sub_fixedTime_inputs_of_actualBox
-    ν hν T (2 * R) (2 * R) x.1 y.1 y
-  have hW1 (i : Fin 3) (r : ℝ) (hr : r ∈ Icc (0 : ℝ) T) : AEMeasurable
-      (fun p : ES × ℝ => mixedKernelFun v w i (ν : ℝ) p.1 r p.2)
-      (volume.prod μ) := by
-    change AEMeasurable (fun p : ES × ℝ =>
-      ENNReal.ofReal ‖continuousNavierSource v w p.2 p.1 i‖ *
-        (if p.2 ≤ r then ENNReal.ofReal
-          (‖p.1‖ * Real.exp (-((ν : ℝ) * ‖p.1‖ ^ 2 * (r - p.2)))) else 0))
-      (volume.prod μ)
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      (hcoord i).norm.aemeasurable).mul
-        ((Measurable.ite (measurableSet_le measurable_snd measurable_const)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hW (i : Fin 3) : AEMeasurable
-      (fun q : ℝ × (ES × ℝ) => mixedKernelFun v w i (ν : ℝ) q.2.1 q.1 q.2.2)
-      (μ.prod (volume.prod μ)) := by
-    have hcoord3 : AEStronglyMeasurable (fun q : ℝ × (ES × ℝ) =>
-        continuousNavierSource v w q.2.2 q.2.1 i) (μ.prod (volume.prod μ)) :=
-      (hcoord i).comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd
-    change AEMeasurable (fun q : ℝ × (ES × ℝ) =>
-      ENNReal.ofReal ‖continuousNavierSource v w q.2.2 q.2.1 i‖ *
-        (if q.2.2 ≤ q.1 then ENNReal.ofReal
-          (‖q.2.1‖ * Real.exp (-((ν : ℝ) * ‖q.2.1‖ ^ 2 *
-            (q.1 - q.2.2)))) else 0)) (μ.prod (volume.prod μ))
-    exact (ENNReal.measurable_ofReal.comp_aemeasurable
-      hcoord3.norm.aemeasurable).mul
-        ((Measurable.ite
-          (measurableSet_le (measurable_snd.comp measurable_snd) measurable_fst)
-          (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const).aemeasurable)
-  have hDfacts (i : Fin 3) := continuousDuhamel_X1_integrability
-    v w (ν : ℝ) T i hνR (hDjoint i) (hW1 i) (hW i)
-      (fun s _ => hb0 s i) (hg i) (hJ i)
-  exact Filter.eventually_all.mpr (fun i => (hDfacts i).2)
+          (commonRepresentativeDifference ν T x.1 y.1) t ξ i‖) volume :=
+  (continuousDuhamel_X1_integrability_of_source
+    (everywhereRawRepresentative ν T y.1) (commonRepresentativeDifference ν T x.1 y.1) ν hν T
+    (mildLeafHjointR ν hν T R x y)
+    (fun i => integrable_weightedContinuousNavierSource_right_sub_coord_of_actualBox
+      ν hν T R T ⟨hT, le_rfl⟩ x.1 y.1 y (mildLeafHjointR ν hν T R x y) i)
+    (continuousNavierSource_right_sub_fixedTime_inputs_of_actualBox
+      ν hν T (2 * R) (2 * R) x.1 y.1 y).2).2
 
 /-- Leaf 3b without the `ν` factor: the spacetime `X¹` budget of the mild
 difference is bounded by the two polarization Duhamel budgets.  The pointwise

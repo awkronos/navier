@@ -3734,7 +3734,6 @@ def CurlStable (W : GalerkinBasisFamily) : Prop :=
     ‖toL2 (curlSchwartzCLM (W.proj m u))‖ ≤
       C * (‖toL2 u‖ + ‖toL2 (curlSchwartzCLM u)‖)
 
-set_option maxHeartbeats 3000000 in
 /-- **Curl convergence from graph-density and uniformly `H¹`-bounded partial
 projections.**
 
