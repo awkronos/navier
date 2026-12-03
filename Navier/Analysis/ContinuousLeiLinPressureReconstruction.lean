@@ -115,16 +115,10 @@ theorem pressureSymbol_abs_le (ξ : ES) (i j : Fin 3) :
     rw [abs_div, abs_of_nonneg (pow_nonneg (norm_nonneg _) 2)]
     have hpos : 0 < ‖ξ‖ := norm_pos_iff.mpr (mt norm_eq_zero.mpr hz)
     refine (div_le_one₀ (pow_pos hpos 2)).mpr ?_
-    rw [abs_mul]
-    have hi : |ξ i| ≤ ‖ξ‖ := by
-      rw [← Real.norm_eq_abs]
-      exact PiLp.norm_apply_le ξ i
-    have hj : |ξ j| ≤ ‖ξ‖ := by
-      rw [← Real.norm_eq_abs]
-      exact PiLp.norm_apply_le ξ j
-    calc |ξ i| * |ξ j| ≤ ‖ξ‖ * ‖ξ‖ :=
-        mul_le_mul hi hj (abs_nonneg _) (norm_nonneg _)
-      _ = ‖ξ‖ ^ 2 := by ring
+    rw [abs_mul, sq]
+    exact mul_le_mul ((Real.norm_eq_abs _).symm.trans_le (PiLp.norm_apply_le ξ i))
+      ((Real.norm_eq_abs _).symm.trans_le (PiLp.norm_apply_le ξ j))
+      (abs_nonneg _) (norm_nonneg _)
 
 /-- The defining cancellation `‖ξ‖² · pressureSymbol ξ i j = ξ i * ξ j`,
 valid at every frequency including `ξ = 0` where both sides vanish; this is
@@ -221,32 +215,46 @@ theorem aesstronglyMeasurable_continuousPressureFourier
     (hu : ∀ j : Fin 3, AEStronglyMeasurable (fun η : ES => u η j))
     (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖)) :
     AEStronglyMeasurable (continuousPressureFourier u) := by
-  have hconv : ∀ i j : Fin 3, AEStronglyMeasurable
-      ((fun η => u η i) ⋆[ContinuousLinearMap.mul ℂ ℂ, volume] (fun η => u η j)) := by
-    intro i j
-    exact ((integrable_norm_iff (hu i)).mp (hu0 i)).integrable_convolution
+  have hconv (i j : Fin 3) : AEStronglyMeasurable
+      ((fun η => u η i) ⋆[ContinuousLinearMap.mul ℂ ℂ, volume] (fun η => u η j)) :=
+    ((integrable_norm_iff (hu i)).mp (hu0 i)).integrable_convolution
       (ContinuousLinearMap.mul ℂ ℂ)
         ((integrable_norm_iff (hu j)).mp (hu0 j)) |>.aestronglyMeasurable
-  have hsymb : ∀ i j : Fin 3,
+  have hsymb (i j : Fin 3) :
       AEStronglyMeasurable (fun ξ : ES => (pressureSymbol ξ i j : ℂ)) := by
-    intro i j
-    have heq : (fun ξ : ES => Complex.ofReal (ξ i * ξ j) *
-        (Complex.ofReal (‖ξ‖ ^ 2))⁻¹) = (fun ξ : ES => (pressureSymbol ξ i j : ℂ)) := by
-      funext ξ
-      simp [pressureSymbol, div_eq_mul_inv]
-    rw [← heq]
-    have hnum : AEStronglyMeasurable (fun ξ : ES => Complex.ofReal (ξ i * ξ j)) :=
-      (Complex.continuous_ofReal.comp
-        ((PiLp.continuous_apply 2 (fun _ : Fin 3 => ℝ) i).mul
-          (PiLp.continuous_apply 2 (fun _ : Fin 3 => ℝ) j))).aestronglyMeasurable
-    have hden : AEStronglyMeasurable (fun ξ : ES => (Complex.ofReal (‖ξ‖ ^ 2))⁻¹) :=
-      (Complex.continuous_ofReal.comp (continuous_norm.pow 2)).aestronglyMeasurable.inv₀
-    exact hnum.mul hden
+    have hnum : Continuous (fun ξ : ES => ((ξ i * ξ j : ℝ) : ℂ)) := by fun_prop
+    have hden : Continuous (fun ξ : ES => ((‖ξ‖ ^ 2 : ℝ) : ℂ)) := by fun_prop
+    exact (hnum.aestronglyMeasurable.mul hden.aestronglyMeasurable.inv₀).congr
+      (Eventually.of_forall fun _ => by simp [pressureSymbol, div_eq_mul_inv])
   unfold continuousPressureFourier
-  refine AEStronglyMeasurable.neg ?_
-  exact Finset.aestronglyMeasurable_sum Finset.univ fun i _ =>
-    Finset.aestronglyMeasurable_sum Finset.univ fun j _ =>
-      (hsymb i j).mul (hconv i j)
+  exact (Finset.aestronglyMeasurable_sum Finset.univ fun i _ =>
+    Finset.aestronglyMeasurable_sum Finset.univ fun j _ => (hsymb i j).mul (hconv i j)).neg
+
+private theorem integrable_sum_scalar_convolution (u : ES → ComplexSpace)
+    (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖)) :
+    Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
+      convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
+  integrable_finsetSum Finset.univ fun i _ =>
+    integrable_finsetSum Finset.univ fun j _ =>
+      integrable_scalar_convolution _ _ (hu0 i) (hu0 j)
+
+private theorem integrable_norm_coord_of_Xm1_X1 (u : ES → ComplexSpace) (j : Fin 3)
+    (hu : AEStronglyMeasurable (fun η : ES => u η j))
+    (hum1 : Integrable (fun η : ES => ‖η‖⁻¹ * ‖u η j‖))
+    (hu1 : Integrable (fun η : ES => ‖η‖ * ‖u η j‖)) :
+    Integrable (fun η : ES => ‖u η j‖) := by
+  refine (hum1.add hu1).mono' hu.norm ?_
+  filter_upwards [show ∀ᵐ η : ES, η ≠ 0 by simp [ae_iff, measure_singleton]] with η hη
+  rw [norm_norm]
+  have h0 : 0 < ‖η‖ := norm_pos_iff.mpr hη
+  by_cases hr : ‖η‖ ≤ 1
+  · have hstep : ‖u η j‖ ≤ ‖η‖⁻¹ * ‖u η j‖ := by
+      simpa using mul_le_mul_of_nonneg_right ((one_le_inv₀ h0).mpr hr) (norm_nonneg _)
+    exact hstep.trans (le_add_of_nonneg_right (mul_nonneg (norm_nonneg _) (norm_nonneg _)))
+  · have hstep : ‖u η j‖ ≤ ‖η‖ * ‖u η j‖ := by
+      simpa using mul_le_mul_of_nonneg_right (le_of_lt (not_le.mp hr)) (norm_nonneg _)
+    exact hstep.trans
+      (le_add_of_nonneg_left (mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _)))
 
 /-- The pressure density is integrable once every velocity coordinate is
 integrable; this is what makes the reconstruction an `L¹` representative
@@ -255,12 +263,8 @@ theorem integrable_norm_continuousPressureFourier (u : ES → ComplexSpace)
     (hu : ∀ j : Fin 3, AEStronglyMeasurable (fun η : ES => u η j))
     (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖)) :
     Integrable (fun ξ : ES => ‖continuousPressureFourier u ξ‖) := by
-  have hsum : Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
-      convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
-    integrable_finsetSum Finset.univ fun i _ =>
-      integrable_finsetSum Finset.univ fun j _ =>
-        integrable_scalar_convolution _ _ (hu0 i) (hu0 j)
-  refine hsum.mono' (aesstronglyMeasurable_continuousPressureFourier u hu hu0).norm ?_
+  refine (integrable_sum_scalar_convolution u hu0).mono'
+    (aesstronglyMeasurable_continuousPressureFourier u hu hu0).norm ?_
   filter_upwards with ξ
   rw [norm_norm]
   exact norm_continuousPressureFourier_le u ξ
@@ -268,6 +272,13 @@ theorem integrable_norm_continuousPressureFourier (u : ES → ComplexSpace)
 /-!
 ## The `X⁰` and `X¹` budgets of the pressure density
 -/
+
+private theorem integral_double_sum {F : Fin 3 → Fin 3 → ES → ℝ}
+    (hF : ∀ i j, Integrable (F i j)) :
+    (∫ ξ : ES, ∑ i : Fin 3, ∑ j : Fin 3, F i j ξ) =
+      ∑ i : Fin 3, ∑ j : Fin 3, ∫ ξ : ES, F i j ξ := by
+  rw [integral_finsetSum Finset.univ (fun i _ => integrable_finsetSum Finset.univ (fun j _ => hF i j))]
+  exact Finset.sum_congr rfl fun i _ => integral_finsetSum Finset.univ (fun j _ => hF i j)
 
 /-- The finite double-sum expansion of a square: `(∑ a)² = ∑ᵢ ∑ⱼ aᵢaⱼ`. -/
 private theorem sq_eq_sum_double (a : Fin 3 → ℝ) :
@@ -283,30 +294,10 @@ private theorem sum_convolution_eq_coordinateX0Mass_sq (u : ES → ComplexSpace)
         convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) =
       coordinateX0Mass u ^ 2 := by
   unfold coordinateX0Mass
-  have hinner : ∀ i : Fin 3, Integrable (fun ξ : ES => ∑ j : Fin 3,
-      convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) := by
-    intro i
-    refine integrable_finsetSum Finset.univ ?_
-    intro j hj
-    exact integrable_scalar_convolution _ _ (hu0 i) (hu0 j)
-  calc (∫ ξ : ES, ∑ i : Fin 3, ∑ j : Fin 3,
-        convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ)
-      _ = ∑ i : Fin 3, ∫ ξ : ES, ∑ j : Fin 3,
-            convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ :=
-        integral_finsetSum Finset.univ (fun i _ => hinner i)
-      _ = ∑ i : Fin 3, ∑ j : Fin 3, ∫ ξ : ES,
-            convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ := by
-        refine Finset.sum_congr rfl fun i _ =>
-          integral_finsetSum Finset.univ (fun j _ =>
-            integrable_scalar_convolution _ _ (hu0 i) (hu0 j))
-      _ = ∑ i : Fin 3, ∑ j : Fin 3,
-            (∫ η : ES, ‖u η i‖) * (∫ η : ES, ‖u η j‖) := by
-        refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ =>
-          normX0_convolution_eq (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖)
-            (hu0 i) (hu0 j)
-      _ = (∑ i : Fin 3, ∫ η : ES, ‖u η i‖) ^ 2 :=
-        (sq_eq_sum_double (fun i => ∫ η : ES, ‖u η i‖)).symm
-      _ = (∑ i : Fin 3, ∫ ξ : ES, ‖u ξ i‖) ^ 2 := rfl
+  rw [integral_double_sum (fun i j => integrable_scalar_convolution _ _ (hu0 i) (hu0 j)),
+    sq_eq_sum_double]
+  exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ =>
+    normX0_convolution_eq _ _ (hu0 i) (hu0 j)
 
 /-- The `X⁰` (Wiener) budget of the pressure density:
 `∫ ‖p̂‖ ≤ coordinateX0Mass u ^ 2`. -/
@@ -314,14 +305,18 @@ theorem integral_norm_continuousPressureFourier_le (u : ES → ComplexSpace)
     (hu : ∀ j : Fin 3, AEStronglyMeasurable (fun η : ES => u η j))
     (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖)) :
     (∫ ξ : ES, ‖continuousPressureFourier u ξ‖) ≤ coordinateX0Mass u ^ 2 := by
-  have hsum : Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
-      convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
-    integrable_finsetSum Finset.univ fun i _ =>
-      integrable_finsetSum Finset.univ fun j _ =>
-        integrable_scalar_convolution _ _ (hu0 i) (hu0 j)
   refine le_trans (integral_mono (integrable_norm_continuousPressureFourier u hu hu0)
-    hsum (fun ξ => norm_continuousPressureFourier_le u ξ)) ?_
+    (integrable_sum_scalar_convolution u hu0) (fun ξ => norm_continuousPressureFourier_le u ξ)) ?_
   rw [sum_convolution_eq_coordinateX0Mass_sq u hu0]
+
+private theorem integrable_sum_weighted_convolution (u : ES → ComplexSpace)
+    (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖))
+    (hu1 : ∀ j : Fin 3, Integrable (fun η : ES => ‖η‖ * ‖u η j‖)) :
+    Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
+      ‖ξ‖ * convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
+  integrable_finsetSum Finset.univ fun i _ => integrable_finsetSum Finset.univ fun j _ =>
+    integrable_weighted_convolution _ _ (hu0 i) (hu0 j) (hu1 i) (hu1 j)
+      (fun _ => norm_nonneg _) (fun _ => norm_nonneg _)
 
 /-- The first-moment norm density of the pressure is integrable. -/
 theorem integrable_normX1_continuousPressureFourier (u : ES → ComplexSpace)
@@ -329,21 +324,13 @@ theorem integrable_normX1_continuousPressureFourier (u : ES → ComplexSpace)
     (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖))
     (hu1 : ∀ j : Fin 3, Integrable (fun η : ES => ‖η‖ * ‖u η j‖)) :
     Integrable (fun ξ : ES => ‖ξ‖ * ‖continuousPressureFourier u ξ‖) := by
-  have hsum : Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
-      ‖ξ‖ * convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
-    integrable_finsetSum Finset.univ fun i _ =>
-      integrable_finsetSum Finset.univ fun j _ =>
-        integrable_weighted_convolution (fun η : ES => ‖u η i‖)
-          (fun η : ES => ‖u η j‖) (hu0 i) (hu0 j) (hu1 i) (hu1 j)
-          (fun η => norm_nonneg _) (fun η => norm_nonneg _)
-  refine hsum.mono'
+  refine (integrable_sum_weighted_convolution u hu0 hu1).mono'
     (continuous_norm.aestronglyMeasurable.mul
       ((integrable_norm_continuousPressureFourier u hu hu0).aestronglyMeasurable)) ?_
   filter_upwards with ξ
   rw [norm_mul, norm_norm, norm_norm]
-  simp only [← Finset.mul_sum]
-  exact mul_le_mul_of_nonneg_left (norm_continuousPressureFourier_le u ξ)
-    (norm_nonneg ξ)
+  simp_rw [← Finset.mul_sum]
+  exact mul_le_mul_of_nonneg_left (norm_continuousPressureFourier_le u ξ) (norm_nonneg ξ)
 
 /-- The `X¹` budget of the pressure density:
 `∫ ‖ξ‖ ‖p̂‖ ≤ 2 · coordinateX0Mass u · coordinateX1Mass u`.  The factor `2`
@@ -355,47 +342,26 @@ theorem normX1_continuousPressureFourier_le (u : ES → ComplexSpace)
     normX1 (continuousPressureFourier u) ≤
       2 * coordinateX0Mass u * coordinateX1Mass u := by
   show (∫ ξ : ES, ‖ξ‖ * ‖continuousPressureFourier u ξ‖) ≤
-      2 * (∑ i : Fin 3, ∫ ξ : ES, ‖u ξ i‖) *
-        (∑ i : Fin 3, ∫ ξ : ES, ‖ξ‖ * ‖u ξ i‖)
-  have hconv : ∀ i j : Fin 3, Integrable (fun ξ : ES =>
-      ‖ξ‖ * convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) := by
-    intro i j
-    exact integrable_weighted_convolution (fun η : ES => ‖u η i‖)
-      (fun η : ES => ‖u η j‖) (hu0 i) (hu0 j) (hu1 i) (hu1 j)
-      (fun η => norm_nonneg _) (fun η => norm_nonneg _)
-  have hsum : Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
-      ‖ξ‖ * convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
-    integrable_finsetSum Finset.univ fun i _ =>
-      integrable_finsetSum Finset.univ fun j _ => hconv i j
+      2 * (∑ i : Fin 3, ∫ ξ : ES, ‖u ξ i‖) * (∑ i : Fin 3, ∫ ξ : ES, ‖ξ‖ * ‖u ξ i‖)
   calc (∫ ξ : ES, ‖ξ‖ * ‖continuousPressureFourier u ξ‖)
       _ ≤ ∫ ξ : ES, ∑ i : Fin 3, ∑ j : Fin 3,
             ‖ξ‖ * convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ :=
         integral_mono (integrable_normX1_continuousPressureFourier u hu hu0 hu1)
-          hsum (fun ξ => by
-            simp only [← Finset.mul_sum]
-            exact mul_le_mul_of_nonneg_left (norm_continuousPressureFourier_le u ξ)
-              (norm_nonneg ξ))
+          (integrable_sum_weighted_convolution u hu0 hu1) fun ξ => by
+            simp_rw [← Finset.mul_sum]
+            exact mul_le_mul_of_nonneg_left (norm_continuousPressureFourier_le u ξ) (norm_nonneg ξ)
       _ = ∑ i : Fin 3, ∑ j : Fin 3, ∫ ξ : ES, ‖ξ‖ *
-            convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ := by
-        rw [integral_finsetSum Finset.univ (fun i _ =>
-            integrable_finsetSum Finset.univ (fun j _ => hconv i j)),
-          Finset.sum_congr rfl (fun i _ =>
-            integral_finsetSum Finset.univ (fun j _ => hconv i j))]
+            convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ :=
+        integral_double_sum fun i j => integrable_weighted_convolution _ _
+          (hu0 i) (hu0 j) (hu1 i) (hu1 j) (fun _ => norm_nonneg _) (fun _ => norm_nonneg _)
       _ ≤ ∑ i : Fin 3, ∑ j : Fin 3,
             ((∫ η : ES, ‖η‖ * ‖u η i‖) * (∫ η : ES, ‖u η j‖) +
               (∫ η : ES, ‖u η i‖) * (∫ η : ES, ‖η‖ * ‖u η j‖)) :=
         Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ =>
-          weighted_convolution_mass_le (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖)
-            (hu0 i) (hu0 j) (hu1 i) (hu1 j)
-            (fun η => norm_nonneg _) (fun η => norm_nonneg _)
-      _ = (∑ i : Fin 3, ∫ η : ES, ‖η‖ * ‖u η i‖) *
-            (∑ j : Fin 3, ∫ η : ES, ‖u η j‖) +
-          (∑ i : Fin 3, ∫ η : ES, ‖u η i‖) *
-            (∑ j : Fin 3, ∫ η : ES, ‖η‖ * ‖u η j‖) := by
-        simp only [← Finset.sum_mul_sum, Finset.sum_add_distrib]
-      _ = 2 * (∑ i : Fin 3, ∫ ξ : ES, ‖u ξ i‖) *
-            (∑ i : Fin 3, ∫ ξ : ES, ‖ξ‖ * ‖u ξ i‖) := by
-        ring
+          weighted_convolution_mass_le _ _ (hu0 i) (hu0 j) (hu1 i) (hu1 j)
+            (fun _ => norm_nonneg _) (fun _ => norm_nonneg _)
+      _ = 2 * (∑ i : Fin 3, ∫ ξ : ES, ‖u ξ i‖) * (∑ i : Fin 3, ∫ ξ : ES, ‖ξ‖ * ‖u ξ i‖) := by
+        simp only [← Finset.sum_mul_sum, Finset.sum_add_distrib]; ring
 
 /-!
 ## The `X⁻¹`-side budget: the gradient of the pressure
@@ -411,24 +377,28 @@ theorem normXm1_continuousPressureGrad_pointwise (u : ES → ComplexSpace) (ξ :
     ‖ξ‖⁻¹ * ‖continuousPressureGrad u ξ i‖ ≤
       ∑ j : Fin 3, ∑ k : Fin 3,
         convolution (fun η : ES => ‖u η j‖) (fun η : ES => ‖u η k‖) ξ := by
-  have hcoord : ‖continuousPressureGrad u ξ i‖ =
-      ‖(ξ i : ℂ)‖ * ‖continuousPressureFourier u ξ‖ := by
-    rw [continuousPressureGrad_apply, norm_mul]
-  have hle : ‖ξ‖⁻¹ * (‖(ξ i : ℂ)‖ * ‖continuousPressureFourier u ξ‖) ≤
-      ‖ξ‖⁻¹ * (‖ξ‖ * ‖continuousPressureFourier u ξ‖) := by
-    refine mul_le_mul_of_nonneg_left ?_ (inv_nonneg.mpr (norm_nonneg ξ))
-    refine mul_le_mul_of_nonneg_right ?_ (norm_nonneg _)
-    rw [Complex.norm_real]
-    exact PiLp.norm_apply_le ξ i
-  calc ‖ξ‖⁻¹ * ‖continuousPressureGrad u ξ i‖
-      _ = ‖ξ‖⁻¹ * (‖(ξ i : ℂ)‖ * ‖continuousPressureFourier u ξ‖) := by rw [hcoord]
-      _ ≤ ‖ξ‖⁻¹ * (‖ξ‖ * ‖continuousPressureFourier u ξ‖) := hle
-      _ ≤ ‖continuousPressureFourier u ξ‖ :=
-          inv_mul_derivative_le ‖ξ‖ ‖continuousPressureFourier u ξ‖
-            (norm_nonneg ξ) (norm_nonneg _)
-      _ ≤ ∑ j : Fin 3, ∑ k : Fin 3,
-            convolution (fun η : ES => ‖u η j‖) (fun η : ES => ‖u η k‖) ξ :=
-          norm_continuousPressureFourier_le u ξ
+  rw [continuousPressureGrad_apply, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  refine (mul_le_mul_of_nonneg_left
+    (mul_le_mul_of_nonneg_right ((Real.norm_eq_abs _).symm.trans_le (PiLp.norm_apply_le ξ i))
+      (norm_nonneg _)) (inv_nonneg.mpr (norm_nonneg ξ))).trans ?_
+  exact (inv_mul_derivative_le ‖ξ‖ _ (norm_nonneg ξ) (norm_nonneg _)).trans
+    (norm_continuousPressureFourier_le u ξ)
+
+private theorem integrable_normXm1_continuousPressureGrad (u : ES → ComplexSpace) (i : Fin 3)
+    (hu : ∀ j : Fin 3, AEStronglyMeasurable (fun η : ES => u η j))
+    (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖)) :
+    Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖continuousPressureGrad u ξ i‖) := by
+  have hc : AEStronglyMeasurable (fun ξ : ES => (ξ i : ℂ)) :=
+    (Complex.continuous_ofReal.comp
+      (PiLp.continuous_apply 2 (fun _ : Fin 3 => ℝ) i)).aestronglyMeasurable
+  have h1 : AEStronglyMeasurable (fun ξ : ES => ‖continuousPressureGrad u ξ i‖) :=
+    (hc.mul (aesstronglyMeasurable_continuousPressureFourier u hu hu0)).norm.congr (by
+      filter_upwards with ξ; simp only [continuousPressureGrad_apply, Pi.mul_apply])
+  refine (integrable_sum_scalar_convolution u hu0).mono'
+    (continuous_norm.aestronglyMeasurable.inv₀.mul h1) ?_
+  filter_upwards with ξ
+  rw [norm_mul, norm_inv, norm_norm, norm_norm]
+  exact normXm1_continuousPressureGrad_pointwise u ξ i
 
 /-- The `X⁻¹` budget of one pressure-gradient coordinate:
 `∫ ‖ξ‖⁻¹ ‖(ξ i)·p̂(ξ)‖ ≤ coordinateX0Mass u ^ 2`.  This is the fixed-time
@@ -438,30 +408,9 @@ theorem normXm1_continuousPressureGrad_le (u : ES → ComplexSpace) (i : Fin 3)
     (hu0 : ∀ j : Fin 3, Integrable (fun η : ES => ‖u η j‖)) :
     normXm1 (fun ξ : ES => continuousPressureGrad u ξ i) ≤
       coordinateX0Mass u ^ 2 := by
-  have hsum : Integrable (fun ξ : ES => ∑ j : Fin 3, ∑ k : Fin 3,
-      convolution (fun η : ES => ‖u η j‖) (fun η : ES => ‖u η k‖) ξ) :=
-    integrable_finsetSum Finset.univ fun j _ =>
-      integrable_finsetSum Finset.univ fun k _ =>
-        integrable_scalar_convolution _ _ (hu0 j) (hu0 k)
-  have hmeas : AEStronglyMeasurable (fun ξ : ES =>
-      ‖ξ‖⁻¹ * ‖continuousPressureGrad u ξ i‖) := by
-    have hc : AEStronglyMeasurable (fun ξ : ES => (ξ i : ℂ)) :=
-      (Complex.continuous_ofReal.comp
-        (PiLp.continuous_apply 2 (fun _ : Fin 3 => ℝ) i)).aestronglyMeasurable
-    have h1 : AEStronglyMeasurable (fun ξ : ES => ‖continuousPressureGrad u ξ i‖) := by
-      refine ((hc.mul
-        (aesstronglyMeasurable_continuousPressureFourier u hu hu0)).norm.congr ?_)
-      filter_upwards with ξ
-      simp only [continuousPressureGrad_apply, Pi.mul_apply]
-    refine (continuous_norm.aestronglyMeasurable.inv₀).mul h1
-  have hint : Integrable (fun ξ : ES =>
-      ‖ξ‖⁻¹ * ‖continuousPressureGrad u ξ i‖) :=
-    hsum.mono' hmeas (by
-      filter_upwards with ξ
-      rw [norm_mul, norm_inv, norm_norm, norm_norm]
-      exact normXm1_continuousPressureGrad_pointwise u ξ i)
   unfold normXm1
-  refine le_trans (integral_mono hint hsum
+  refine le_trans (integral_mono (integrable_normXm1_continuousPressureGrad u i hu hu0)
+    (integrable_sum_scalar_convolution u hu0)
     (fun ξ => normXm1_continuousPressureGrad_pointwise u ξ i)) ?_
   rw [sum_convolution_eq_coordinateX0Mass_sq u hu0]
 
@@ -498,15 +447,10 @@ theorem integrable_pairing_continuousPressureFourier (u : ES → ComplexSpace)
       (‖ξ‖ ^ 2 : ℂ) * continuousPressureFourier u ξ * φ ξ) := by
   obtain ⟨C, hC0, hC⟩ := φ.decay 2 0
   have hCφ : ∀ ξ : ES, ‖ξ‖ ^ 2 * ‖φ ξ‖ ≤ C := fun ξ => by simpa using hC ξ
-  have hsum : Integrable (fun ξ : ES => ∑ i : Fin 3, ∑ j : Fin 3,
-      convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) :=
-    integrable_finsetSum Finset.univ fun i _ =>
-      integrable_finsetSum Finset.univ fun j _ =>
-        integrable_scalar_convolution _ _ (hu0 i) (hu0 j)
   have hmaj : Integrable (fun ξ : ES =>
       C * ∑ i : Fin 3, ∑ j : Fin 3,
         convolution (fun η : ES => ‖u η i‖) (fun η : ES => ‖u η j‖) ξ) := by
-    convert hsum.const_mul C using 1
+    convert (integrable_sum_scalar_convolution u hu0).const_mul C using 1
   have hq : AEStronglyMeasurable (fun ξ : ES => (‖ξ‖ ^ 2 : ℂ)) :=
     ((Complex.continuous_ofReal.pow 2).comp continuous_norm).aestronglyMeasurable
   have hp : AEStronglyMeasurable (continuousPressureFourier u) :=
@@ -594,11 +538,14 @@ coordinate masses — the exact continuous-carrier analogue of
 `ContinuousLeiLinDissipation.normXm1_continuousDuhamel_self_le_coordinateXm1X1`
 — obtained by composing `normXm1_continuousPressureDuhamel_grad_le` with the
 finite-coordinate Cauchy--Schwarz interpolation
-`coordinateX0Mass_sq_le_coordinateXm1Mass_mul_coordinateX1Mass`. -/
+`coordinateX0Mass_sq_le_coordinateXm1Mass_mul_coordinateX1Mass`.  Coordinate
+`L¹` integrability, per-time `X⁻¹` gradient integrability, and Fubini section
+integrability follow directly from `hu`, `hum1`, `hu1`, and `hb`, and the
+pointwise chain bounds the section mass directly by `hmixed` without requiring
+separate measurability of `s ↦ coordinateX0Mass (u s) ^ 2`. -/
 theorem normXm1_continuousPressureDuhamel_grad_le_coordinateXm1X1
     (u : ℝ → ES → ComplexSpace) (ν t : ℝ) (i : Fin 3) (hν : 0 < ν)
     (hu : ∀ s j, AEStronglyMeasurable (fun η : ES => u s η j))
-    (hu0 : ∀ s j, Integrable (fun η : ES => ‖u s η j‖))
     (hum1 : ∀ s j, Integrable (fun η : ES => ‖η‖⁻¹ * ‖u s η j‖))
     (hu1 : ∀ s j, Integrable (fun η : ES => ‖η‖ * ‖u s η j‖))
     (hb : Integrable (fun p : ES × ℝ =>
@@ -606,25 +553,39 @@ theorem normXm1_continuousPressureDuhamel_grad_le_coordinateXm1X1
           heatMode ν (t - p.2)
             (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u p.2 ζ) p.1)
         (volume.prod (volume.restrict (Icc (0 : ℝ) t))))
-    (hf : Integrable (fun s : ℝ => normXm1 (heatMode ν (t - s)
-        (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ)))
-        (volume.restrict (Icc (0 : ℝ) t)))
-    (hb0 : ∀ s ∈ Icc (0 : ℝ) t, Integrable (fun ξ : ES =>
-        ‖ξ‖⁻¹ * ‖(ξ i : ℂ) • continuousPressureSource u s ξ‖))
-    (h0sq : IntegrableOn (fun s : ℝ => coordinateX0Mass (u s) ^ 2)
-        (Icc (0 : ℝ) t))
     (hmixed : IntegrableOn (fun s : ℝ =>
         coordinateXm1Mass (u s) * coordinateX1Mass (u s)) (Icc (0 : ℝ) t)) :
     normXm1 (fun ξ : ES => ∫ s in Icc (0 : ℝ) t,
         heatMode ν (t - s)
           (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ) ξ) ≤
       ∫ s in Icc (0 : ℝ) t, coordinateXm1Mass (u s) * coordinateX1Mass (u s) := by
-  refine le_trans (normXm1_continuousPressureDuhamel_grad_le
-    u ν t i hν hu hu0 hb hf hb0 h0sq) ?_
-  refine integral_mono_ae h0sq hmixed ?_
-  filter_upwards [ae_restrict_mem (isClosed_Icc.measurableSet)] with s hs
-  exact coordinateX0Mass_sq_le_coordinateXm1Mass_mul_coordinateX1Mass (u s)
-    (hum1 s) (hu1 s)
+  have hu0 (s : ℝ) (j : Fin 3) : Integrable (fun η : ES => ‖u s η j‖) :=
+    integrable_norm_coord_of_Xm1_X1 (u s) j (hu s j) (hum1 s j) (hu1 s j)
+  have hf : Integrable (fun s : ℝ => normXm1 (heatMode ν (t - s)
+      (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ)))
+      (volume.restrict (Icc (0 : ℝ) t)) := by
+    convert hb.norm.integral_prod_right using 1
+    funext s
+    show normXm1 _ = _
+    refine integral_congr_ae (Eventually.of_forall fun ξ => ?_)
+    dsimp only
+    rw [norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr (norm_nonneg ξ))]
+  refine le_trans
+    (normXm1_setIntegral_le (fun s : ℝ =>
+        fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ) ν t hb) ?_
+  refine integral_mono_ae hf hmixed ?_
+  filter_upwards [ae_restrict_mem isClosed_Icc.measurableSet] with s hs
+  calc normXm1 (heatMode ν (t - s)
+          (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ))
+      _ ≤ normXm1 (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ) :=
+          normXm1_heatMode_le (fun ζ : ES => (ζ i : ℂ) • continuousPressureSource u s ζ)
+            (integrable_normXm1_continuousPressureGrad (u s) i (hu s) (hu0 s))
+            ν (t - s) hν (sub_nonneg.mpr hs.2)
+      _ ≤ coordinateX0Mass (u s) ^ 2 :=
+          normXm1_continuousPressureGrad_le (u s) i (hu s) (hu0 s)
+      _ ≤ coordinateXm1Mass (u s) * coordinateX1Mass (u s) :=
+          coordinateX0Mass_sq_le_coordinateXm1Mass_mul_coordinateX1Mass (u s)
+            (hum1 s) (hu1 s)
 
 end Navier.Analysis.ContinuousLeiLinPressureReconstruction
 

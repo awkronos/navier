@@ -206,6 +206,9 @@ theorem latticeModeSize_eq_zero_iff (m : LatticeMode) :
     subst h
     exact latticeModeSize_zero
 
+private theorem one_le_int_cast_sq {z : ℤ} (hz : z ≠ 0) : (1 : ℝ) ≤ (z : ℝ) ^ 2 := by
+  exact_mod_cast (by nlinarith [Int.one_le_abs hz, sq_abs z] : (1 : ℤ) ≤ z ^ 2)
+
 /-- The lattice mode size of any nonzero mode is at least `1`: distinct
 integer lattice points are separated by at least unit Euclidean distance. -/
 theorem one_le_latticeModeSize_of_ne_zero {m : LatticeMode} (hm : m ≠ 0) :
@@ -214,33 +217,16 @@ theorem one_le_latticeModeSize_of_ne_zero {m : LatticeMode} (hm : m ≠ 0) :
       (m.1 : ℝ) ^ 2 + (m.2.1 : ℝ) ^ 2 + (m.2.2 : ℝ) ^ 2 := by
     unfold latticeModeSize
     rw [EuclideanSpace.norm_sq_eq]
-    simp [complexFrequency_apply, latticeFrequency, Fin.sum_univ_three,
-      RCLike.norm_ofReal, sq_abs]
+    simp [complexFrequency_apply, latticeFrequency, Fin.sum_univ_three, sq_abs]
   have hone : (1 : ℝ) ≤
       (m.1 : ℝ) ^ 2 + (m.2.1 : ℝ) ^ 2 + (m.2.2 : ℝ) ^ 2 := by
     rcases show m.1 ≠ 0 ∨ m.2.1 ≠ 0 ∨ m.2.2 ≠ 0 by
-        by_contra h
-        push_neg at h
+        by_contra h; push Not at h
         exact hm (Prod.ext h.1 (Prod.ext h.2.1 h.2.2))
       with h1 | h1 | h1
-    · have : (1 : ℝ) ≤ (m.1 : ℝ) ^ 2 := by
-        have : (1 : ℤ) ≤ m.1 ^ 2 := by
-          have := Int.one_le_abs h1
-          nlinarith [sq_abs m.1]
-        exact_mod_cast this
-      nlinarith [sq_nonneg (m.2.1 : ℝ), sq_nonneg (m.2.2 : ℝ)]
-    · have : (1 : ℝ) ≤ (m.2.1 : ℝ) ^ 2 := by
-        have : (1 : ℤ) ≤ m.2.1 ^ 2 := by
-          have := Int.one_le_abs h1
-          nlinarith [sq_abs m.2.1]
-        exact_mod_cast this
-      nlinarith [sq_nonneg (m.1 : ℝ), sq_nonneg (m.2.2 : ℝ)]
-    · have : (1 : ℝ) ≤ (m.2.2 : ℝ) ^ 2 := by
-        have : (1 : ℤ) ≤ m.2.2 ^ 2 := by
-          have := Int.one_le_abs h1
-          nlinarith [sq_abs m.2.2]
-        exact_mod_cast this
-      nlinarith [sq_nonneg (m.1 : ℝ), sq_nonneg (m.2.1 : ℝ)]
+    · nlinarith [one_le_int_cast_sq h1, sq_nonneg (m.2.1 : ℝ), sq_nonneg (m.2.2 : ℝ)]
+    · nlinarith [one_le_int_cast_sq h1, sq_nonneg (m.1 : ℝ), sq_nonneg (m.2.2 : ℝ)]
+    · nlinarith [one_le_int_cast_sq h1, sq_nonneg (m.1 : ℝ), sq_nonneg (m.2.1 : ℝ)]
   nlinarith [latticeModeSize_nonneg m, hsq, hone]
 
 /-- Every physical mode amplitude family is unconditionally `𝒳¹`-summable:
@@ -864,16 +850,18 @@ theorem criticalMildTerminalNormBound_of_mixed
 the initial datum lies in its induced coercive radius. -/
 theorem continuous_bounded_global_mild_on_nonneg_of_mixedTerminalBound
     (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach) (K : ℝ)
-    (hK : 0 ≤ K) (ha : ‖a‖ ≤ coerciveConstant ν * K)
+    (ha : ‖a‖ ≤ coerciveConstant ν * K)
     (hmixed : CriticalMildMixedTerminalBound ν hν a K) :
     Continuous (fun t : Set.Ici (0 : ℝ) =>
       (boundedCoherentChain ν hν a (coerciveConstant ν * K)
-        (mul_nonneg (coerciveConstant_pos hν).le hK) ha
-        (criticalMildTerminalNormBound_of_mixed ν hν a K hK hmixed)).totalExtension t.1) :=
+        ((norm_nonneg a).trans ha) ha
+        (criticalMildTerminalNormBound_of_mixed ν hν a K
+          (by nlinarith [norm_nonneg a, coerciveConstant_pos hν]) hmixed)).totalExtension t.1) :=
   continuous_bounded_global_mild_on_nonneg_of_terminalNormBound
     ν hν a (coerciveConstant ν * K)
-    (mul_nonneg (coerciveConstant_pos hν).le hK) ha
-    (criticalMildTerminalNormBound_of_mixed ν hν a K hK hmixed)
+    ((norm_nonneg a).trans ha) ha
+    (criticalMildTerminalNormBound_of_mixed ν hν a K
+      (by nlinarith [norm_nonneg a, coerciveConstant_pos hν]) hmixed)
 
 end Navier.Analysis.LeiLinCoerciveTerminal
 

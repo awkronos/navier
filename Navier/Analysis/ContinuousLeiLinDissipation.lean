@@ -231,6 +231,69 @@ theorem heat_budget_pointwise (ν r q t : ℝ) (hν : 0 < ν) (_ht : 0 ≤ t)
     _ = r * q * (ν * r ^ 2)⁻¹ := by ring
     _ = ν⁻¹ * (r⁻¹ * q) := by field_simp [hν.ne', hr.ne']
 
+private theorem integrable_and_section_le_heatBudget (g : ES → ℂ)
+    (hg : Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖g ξ‖))
+    (ν t : ℝ) (hν : 0 < ν) (ht : 0 ≤ t) :
+    Integrable (fun p : ES × ℝ => ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖)
+      (volume.prod (volume.restrict (Icc (0 : ℝ) t))) ∧
+      ∀ ξ : ES,
+        (∫ s in Icc (0 : ℝ) t, ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖) ≤
+          ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖) := by
+  set μ := volume.restrict (Icc (0 : ℝ) t)
+  have _ : SFinite μ := inferInstance
+  set J : ES × ℝ → ℝ :=
+    fun p => ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖
+  have hJnn (ξ : ES) (s : ℝ) : 0 ≤ J (ξ, s) :=
+    mul_nonneg (mul_nonneg (norm_nonneg _) (exp_pos_heat _).le) (norm_nonneg _)
+  have h1f : AEStronglyMeasurable J (volume.prod μ) := by
+    have hcont : Continuous (fun p : ES × ℝ =>
+        ‖p.1‖ ^ 2 * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2))) :=
+      (continuous_fst.norm.pow 2).mul
+        (Real.continuous_exp.comp (((continuous_const.mul (continuous_fst.norm.pow 2)).mul
+          continuous_snd).neg))
+    refine (hcont.aestronglyMeasurable.mul hg.aestronglyMeasurable.comp_fst).congr
+      (Eventually.of_forall fun p => ?_)
+    show ‖p.1‖ ^ 2 * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * (‖p.1‖⁻¹ * ‖g p.1‖) =
+        ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖
+    rcases eq_or_ne (‖p.1‖ : ℝ) 0 with h | h
+    · simp [h]
+    · field_simp [h]
+  -- `s`-sections are continuous, hence integrable on `[0, t]`, for every `ξ`
+  have hsec (ξ : ES) : Integrable (fun s : ℝ => J (ξ, s)) μ := by
+    refine Continuous.integrableOn_Icc ?_
+    dsimp only [J]
+    fun_prop
+  -- the sectionwise `s`-integral is computable and budget-bounded
+  have hsecle (ξ : ES) : ∫ s, J (ξ, s) ∂μ ≤ ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖) := by
+    by_cases hx : (ξ : ES) = 0
+    · have h0 : (fun s : ℝ => J (ξ, s)) = fun _ => 0 := by
+        funext s; simp [J, hx]
+      rw [h0, integral_zero]
+      exact mul_nonneg (inv_nonneg.mpr hν.le) (mul_nonneg (weight_nonneg ξ) (norm_nonneg _))
+    · have hr : 0 < ‖ξ‖ := norm_pos_iff.mpr hx
+      have hc : 0 < ν * ‖ξ‖ ^ 2 := mul_pos hν (pow_pos hr 2)
+      have hseceq : ∫ s, J (ξ, s) ∂μ =
+          ‖ξ‖ * ‖g ξ‖ * ∫ s, Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) ∂μ := by
+        have hf : (fun s : ℝ => J (ξ, s)) =
+            fun s : ℝ => (‖ξ‖ * ‖g ξ‖ : ℝ) • Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) := by
+          ext s; simp only [J, smul_eq_mul]; ring
+        rw [hf, integral_smul, smul_eq_mul]
+      rw [hseceq, integral_exp_neg_Icc _ _ hc ht]
+      exact heat_budget_pointwise ν ‖ξ‖ ‖g ξ‖ t hν ht hr (norm_nonneg _)
+  have hJnorm (ξ : ES) : ∫ s, J (ξ, s) ∂μ = ∫ s, ‖J (ξ, s)‖ ∂μ :=
+    integral_congr_ae (Eventually.of_forall fun s => (Real.norm_of_nonneg (hJnn ξ s)).symm)
+  -- the parametric integral `ξ ↦ ∫ s, ‖J (ξ, s)‖ ∂μ` is integrable
+  have hsecI : Integrable (fun ξ : ES => ∫ s, ‖J (ξ, s)‖ ∂μ) volume := by
+    refine ⟨h1f.norm.integral_prod_right',
+      HasFiniteIntegral.mono (hg.const_mul ν⁻¹).hasFiniteIntegral ?_⟩
+    filter_upwards with ξ
+    rw [Real.norm_of_nonneg (integral_nonneg fun _ => norm_nonneg _),
+      Real.norm_of_nonneg
+        (mul_nonneg (inv_nonneg.mpr hν.le) (mul_nonneg (weight_nonneg ξ) (norm_nonneg _))),
+      ← hJnorm ξ]
+    exact hsecle ξ
+  exact ⟨(integrable_prod_iff h1f).mpr ⟨Eventually.of_forall hsec, hsecI⟩, hsecle⟩
+
 /-- The main dissipation budget.  Time-integrating the `X¹` norm of the heat
 flow costs exactly `ν⁻¹` times the initial `X⁻¹` mass, uniformly in the
 horizon `t`.  This is the literal continuous analogue of the lattice budget
@@ -243,92 +306,16 @@ theorem integral_normX1_heatMode_le (g : ES → ℂ)
     (hg : Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖g ξ‖))
     (ν t : ℝ) (hν : 0 < ν) (ht : 0 ≤ t) :
     ∫ s in Icc (0 : ℝ) t, normX1 (heatMode ν s g) ≤ ν⁻¹ * normXm1 g := by
-  set μ := volume.restrict (Icc (0 : ℝ) t) with hμdef
-  have hm1 : MeasurableSet (Icc (0 : ℝ) t) := isClosed_Icc.measurableSet
-  haveI : SFinite μ := by infer_instance
-  set J : ES × ℝ → ℝ :=
-    fun p => ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖ with hJdef
+  rcases integrable_and_section_le_heatBudget g hg ν t hν ht with ⟨hint, hsecle⟩
+  set μ := volume.restrict (Icc (0 : ℝ) t)
+  set J : ES × ℝ → ℝ := fun p => ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖
   have hJfst (s : ℝ) : (fun ξ : ES => ‖ξ‖ * ‖heatMode ν s g ξ‖) = fun ξ => J (ξ, s) := by
-    ext ξ
-    show ‖ξ‖ * ‖heatMode ν s g ξ‖ = ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖
-    rw [norm_heatMode]
-    ring
-  have hJnn : ∀ (ξ : ES) (s : ℝ), 0 ≤ J (ξ, s) := by
-    intro ξ s
-    show 0 ≤ ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖
-    exact mul_nonneg (mul_nonneg (norm_nonneg _) (exp_pos_heat _).le) (norm_nonneg _)
-  have h1f : AEStronglyMeasurable J (volume.prod μ) := by
-    have hcont : Continuous (fun p : ES × ℝ =>
-        ‖p.1‖ ^ 2 * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2))) := by
-      refine Continuous.mul (continuous_fst.norm.pow 2)
-        (Real.continuous_exp.comp (Continuous.neg ?_))
-      exact Continuous.mul (continuous_const.mul (continuous_fst.norm.pow 2)) continuous_snd
-    have hprod : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹ * ‖g p.1‖) (volume.prod μ) :=
-      hg.aestronglyMeasurable.comp_fst
-    convert (hcont.aestronglyMeasurable).mul hprod using 1
-    ext p
-    show ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖ =
-        ‖p.1‖ ^ 2 * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * (‖p.1‖⁻¹ * ‖g p.1‖)
-    rcases eq_or_ne (‖p.1‖ : ℝ) 0 with h | h
-    · rw [h]
-      simp
-    · field_simp [h]
-  -- `s`-sections are continuous, hence integrable on `[0, t]`, for every `ξ`
-  have hsec (ξ : ES) : Integrable (fun s : ℝ => J (ξ, s)) μ := by
-    show Integrable (fun s : ℝ => ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖)
-        (volume.restrict (Icc (0 : ℝ) t))
-    exact ((continuous_const.mul
-        (Real.continuous_exp.comp (Continuous.neg (continuous_const.mul continuous_id)))).mul
-        continuous_const).integrableOn_Icc
-  -- the sectionwise `s`-integral is computable and budget-bounded
-  have hseceq (ξ : ES) : ∫ s, J (ξ, s) ∂μ =
-      ‖ξ‖ * ‖g ξ‖ * ∫ s, Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) ∂μ := by
-    have hf : (fun s : ℝ => J (ξ, s)) =
-        fun s : ℝ => (‖ξ‖ * ‖g ξ‖ : ℝ) • Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) := by
-      ext s
-      show ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖ = _
-      rw [smul_eq_mul]
-      ring
-    rw [hf, integral_smul, smul_eq_mul]
-  have hsecle (ξ : ES) : ∫ s, J (ξ, s) ∂μ ≤ ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖) := by
-    by_cases hx : (ξ : ES) = 0
-    · have : (fun s : ℝ => J (ξ, s)) = fun _ => 0 := by
-        funext s
-        show ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖ = 0
-        rw [hx]
-        simp
-      rw [this, integral_zero]
-      exact mul_nonneg (inv_nonneg.mpr hν.le) (mul_nonneg (weight_nonneg ξ) (norm_nonneg _))
-    · have hr : 0 < ‖ξ‖ := norm_pos_iff.mpr hx
-      have hc : 0 < ν * ‖ξ‖ ^ 2 := mul_pos hν (pow_pos hr 2)
-      rw [hseceq, integral_exp_neg_Icc _ _ hc ht]
-      exact heat_budget_pointwise ν ‖ξ‖ ‖g ξ‖ t hν ht hr (norm_nonneg _)
-  have hJnorm (ξ : ES) : ∫ s, J (ξ, s) ∂μ = ∫ s, ‖J (ξ, s)‖ ∂μ := by
-    refine integral_congr_ae (Eventually.of_forall fun s => ?_)
-    show J (ξ, s) = ‖J (ξ, s)‖
-    exact (Real.norm_of_nonneg (hJnn ξ s)).symm
-  -- the parametric integral `ξ ↦ ∫ s, ‖J (ξ, s)‖ ∂μ` is integrable
-  have hsecI : Integrable (fun ξ : ES => ∫ s, ‖J (ξ, s)‖ ∂μ) volume := by
-    refine ⟨(h1f.norm).integral_prod_right',
-      HasFiniteIntegral.mono (hg.const_mul ν⁻¹).hasFiniteIntegral ?_⟩
-    filter_upwards with ξ
-    have hn1 : 0 ≤ ∫ s, ‖J (ξ, s)‖ ∂μ :=
-      integral_nonneg (fun s => norm_nonneg _)
-    have hn2 : 0 ≤ ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖) :=
-      mul_nonneg (inv_nonneg.mpr hν.le) (mul_nonneg (weight_nonneg ξ) (norm_nonneg _))
-    rw [Real.norm_of_nonneg hn1, Real.norm_of_nonneg hn2, ← hJnorm ξ]
-    exact hsecle ξ
-  have hint : Integrable J (volume.prod μ) :=
-    (integrable_prod_iff h1f).mpr ⟨Eventually.of_forall hsec, hsecI⟩
-  have hsecInt : Integrable (fun ξ : ES => ∫ s, J (ξ, s) ∂μ) volume :=
-    hsecI.congr (Eventually.of_forall fun ξ => (hJnorm ξ).symm)
+    ext ξ; simp only [J, norm_heatMode]; ring
   show (∫ s, (∫ ξ : ES, ‖ξ‖ * ‖heatMode ν s g ξ‖ ∂volume) ∂μ) ≤ ν⁻¹ * normXm1 g
   rw [show (fun s : ℝ => ∫ ξ : ES, ‖ξ‖ * ‖heatMode ν s g ξ‖ ∂volume) =
-      (fun s : ℝ => ∫ ξ : ES, J (ξ, s) ∂volume) from by
-        funext s
-        rw [hJfst s]]
+      (fun s : ℝ => ∫ ξ : ES, J (ξ, s) ∂volume) from funext fun s => by rw [hJfst s]]
   rw [← integral_prod_symm J hint, integral_prod J hint]
-  refine le_trans (integral_mono hsecInt (hg.const_mul ν⁻¹) fun ξ => hsecle ξ) ?_
+  refine le_trans (integral_mono hint.integral_prod_left (hg.const_mul ν⁻¹) hsecle) ?_
   rw [show (fun ξ : ES => ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖)) = fun ξ => (ν⁻¹ : ℝ) • (‖ξ‖⁻¹ * ‖g ξ‖) from rfl,
     integral_smul, smul_eq_mul]
   rfl
@@ -357,86 +344,12 @@ private theorem heatBudgetIntegrable (g : ES → ℂ)
     (ν t : ℝ) (hν : 0 < ν) (ht : 0 ≤ t) :
     Integrable (fun s : ℝ => normX1 (heatMode ν s g))
       (volume.restrict (Icc (0 : ℝ) t)) := by
-  set μ := volume.restrict (Icc (0 : ℝ) t) with hμdef
-  have hm1 : MeasurableSet (Icc (0 : ℝ) t) := isClosed_Icc.measurableSet
-  haveI : SFinite μ := by infer_instance
-  set J : ES × ℝ → ℝ :=
-    fun p => ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖ with hJdef
-  have hJfst (s : ℝ) : (fun ξ : ES => ‖ξ‖ * ‖heatMode ν s g ξ‖) = fun ξ => J (ξ, s) := by
-    ext ξ
-    show ‖ξ‖ * ‖heatMode ν s g ξ‖ = ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖
-    rw [norm_heatMode]
-    ring
-  have hJnn : ∀ (ξ : ES) (s : ℝ), 0 ≤ J (ξ, s) := by
-    intro ξ s
-    show 0 ≤ ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖
-    exact mul_nonneg (mul_nonneg (norm_nonneg _) (exp_pos_heat _).le) (norm_nonneg _)
-  have h1f : AEStronglyMeasurable J (volume.prod μ) := by
-    have hcont : Continuous (fun p : ES × ℝ =>
-        ‖p.1‖ ^ 2 * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2))) := by
-      refine Continuous.mul (continuous_fst.norm.pow 2)
-        (Real.continuous_exp.comp (Continuous.neg ?_))
-      exact Continuous.mul (continuous_const.mul (continuous_fst.norm.pow 2)) continuous_snd
-    have hprod : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖⁻¹ * ‖g p.1‖) (volume.prod μ) :=
-      hg.aestronglyMeasurable.comp_fst
-    convert (hcont.aestronglyMeasurable).mul hprod using 1
-    ext p
-    show ‖p.1‖ * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * ‖g p.1‖ =
-        ‖p.1‖ ^ 2 * Real.exp (-(ν * ‖p.1‖ ^ 2 * p.2)) * (‖p.1‖⁻¹ * ‖g p.1‖)
-    rcases eq_or_ne (‖p.1‖ : ℝ) 0 with h | h
-    · rw [h]
-      simp
-    · field_simp [h]
-  have hsec (ξ : ES) : Integrable (fun s : ℝ => J (ξ, s)) μ := by
-    show Integrable (fun s : ℝ => ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖)
-        (volume.restrict (Icc (0 : ℝ) t))
-    exact ((continuous_const.mul
-        (Real.continuous_exp.comp (Continuous.neg (continuous_const.mul continuous_id)))).mul
-        continuous_const).integrableOn_Icc
-  have hseceq (ξ : ES) : ∫ s, J (ξ, s) ∂μ =
-      ‖ξ‖ * ‖g ξ‖ * ∫ s, Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) ∂μ := by
-    have hf : (fun s : ℝ => J (ξ, s)) =
-        fun s : ℝ => (‖ξ‖ * ‖g ξ‖ : ℝ) • Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) := by
-      ext s
-      show ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖ = _
-      rw [smul_eq_mul]
-      ring
-    rw [hf, integral_smul, smul_eq_mul]
-  have hsecle (ξ : ES) : ∫ s, J (ξ, s) ∂μ ≤ ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖) := by
-    by_cases hx : (ξ : ES) = 0
-    · have : (fun s : ℝ => J (ξ, s)) = fun _ => 0 := by
-        funext s
-        show ‖ξ‖ * Real.exp (-(ν * ‖ξ‖ ^ 2 * s)) * ‖g ξ‖ = 0
-        rw [hx]
-        simp
-      rw [this, integral_zero]
-      exact mul_nonneg (inv_nonneg.mpr hν.le) (mul_nonneg (weight_nonneg ξ) (norm_nonneg _))
-    · have hr : 0 < ‖ξ‖ := norm_pos_iff.mpr hx
-      have hc : 0 < ν * ‖ξ‖ ^ 2 := mul_pos hν (pow_pos hr 2)
-      rw [hseceq, integral_exp_neg_Icc _ _ hc ht]
-      exact heat_budget_pointwise ν ‖ξ‖ ‖g ξ‖ t hν ht hr (norm_nonneg _)
-  have hJnorm (ξ : ES) : ∫ s, J (ξ, s) ∂μ = ∫ s, ‖J (ξ, s)‖ ∂μ := by
-    refine integral_congr_ae (Eventually.of_forall fun s => ?_)
-    show J (ξ, s) = ‖J (ξ, s)‖
-    exact (Real.norm_of_nonneg (hJnn ξ s)).symm
-  have hsecI : Integrable (fun ξ : ES => ∫ s, ‖J (ξ, s)‖ ∂μ) volume := by
-    refine ⟨(h1f.norm).integral_prod_right',
-      HasFiniteIntegral.mono (hg.const_mul ν⁻¹).hasFiniteIntegral ?_⟩
-    filter_upwards with ξ
-    have hn1 : 0 ≤ ∫ s, ‖J (ξ, s)‖ ∂μ :=
-      integral_nonneg (fun s => norm_nonneg _)
-    have hn2 : 0 ≤ ν⁻¹ * (‖ξ‖⁻¹ * ‖g ξ‖) :=
-      mul_nonneg (inv_nonneg.mpr hν.le) (mul_nonneg (weight_nonneg ξ) (norm_nonneg _))
-    rw [Real.norm_of_nonneg hn1, Real.norm_of_nonneg hn2, ← hJnorm ξ]
-    exact hsecle ξ
-  have hint : Integrable J (volume.prod μ) :=
-    (integrable_prod_iff h1f).mpr ⟨Eventually.of_forall hsec, hsecI⟩
-  have hi := hint.integral_prod_right
-  convert hi using 1
+  convert (integrable_and_section_le_heatBudget g hg ν t hν ht).1.integral_prod_right using 1
   funext s
-  show normX1 (heatMode ν s g) = ∫ ξ : ES, J (ξ, s) ∂volume
-  rw [← hJfst s]
-  rfl
+  show normX1 (heatMode ν s g) = _
+  refine integral_congr_ae (Eventually.of_forall fun ξ => ?_)
+  dsimp only
+  rw [norm_heatMode]; ring
 
 /-- The coordinate-aggregated dissipation budget: the time integral of the
 `X¹` mass of the coordinatewise heat flow is at most `ν⁻¹` times the `X⁻¹`
