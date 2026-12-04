@@ -68,6 +68,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # PRF-EFFC-1204: derive which heavy jobs a change can affect from what each one reads.
+  # `lean` compiles every .lean file, the lakefile/manifest/toolchain, the vendored
+  # .private-pkgs, runs scripts/api_pin_census.py and reads the native-decide baseline.
+  # `cargo` runs only inside solver/ (no path leaves it). A push that touches none of
+  # those must not rebuild them. The jobs stay present on every event, so their required
+  # checks report `skipped`, and this job's summary states the reason. `python` is not
+  # gated: its inputs (tests/, scripts/, artifacts/, reports/) are too wide to derive
+  # honestly, and it is the cheap job.
+  inputs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lean: ${{ steps.lean.outputs.run }}
+      cargo: ${{ steps.cargo.outputs.run }}
+    steps:
+      - name: Checkout (tip only; the base commit is fetched by the action)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Decide whether the Lean build inputs changed
+        id: lean
+        uses: ./.github/actions/changed-inputs
+        with:
+          gate: Lean build
+          pattern: '(\.lean$|^Navier/|^\.private-pkgs/|^lakefile\.toml$|^lake-manifest\.json$|^lean-toolchain$|^scripts/api_pin_census\.py$|^\.github/(native-decide-baseline\.json$|workflows/ci\.yml$|actions/changed-inputs/))'
+      - name: Decide whether the solver crate changed
+        id: cargo
+        uses: ./.github/actions/changed-inputs
+        with:
+          gate: Solver cargo tests
+          pattern: '^(solver/|\.github/(workflows/ci\.yml$|actions/changed-inputs/))'
+
   python:
     # Kept GitHub-hosted: measured green in the same cancelled run above
     # (python conclusion=success); it needs no Lean cache and no self-hosted
@@ -201,6 +233,8 @@ jobs:
           echo "measurement digest stable across runs: $first"
 
   cargo:
+    needs: inputs
+    if: needs.inputs.outputs.cargo == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -218,6 +252,8 @@ jobs:
         run: cargo check --locked --target wasm32-unknown-unknown --lib
 
   lean:
+    needs: inputs
+    if: needs.inputs.outputs.lean == 'true'
     runs-on: [self-hosted, lean]
     timeout-minutes: 180
     steps:

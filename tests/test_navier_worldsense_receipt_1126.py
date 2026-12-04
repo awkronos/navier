@@ -437,7 +437,7 @@ class CIShaKeyConcurrencyTest(unittest.TestCase):
         self.assertIn("github.sha", group)
         self.assertIn("github.ref", group)
         self.assertIn("github.event_name", str(doc["concurrency"]["cancel-in-progress"]))
-        self.assertEqual(sorted(doc["jobs"]), ["cargo", "lean", "python"])
+        self.assertEqual(sorted(doc["jobs"]), ["cargo", "inputs", "lean", "python"])
         # `on:` is the boolean True under YAML 1.1 and the string "on" under a
         # 1.2-strict loader; the leg has to work under whichever one is installed.
         triggers = cast(Dict[Any, Any], doc[True] if True in doc else doc.get("on"))

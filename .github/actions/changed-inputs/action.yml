@@ -1,0 +1,70 @@
+name: changed-inputs
+description: >
+  PRF-EFFC-1204. Says whether a push or pull request changed any path in a gate's
+  input set, and writes WHY to the job summary. Fails open: an unknown comparison
+  base, a failed fetch or a non-push/PR event answers `run=true`, because a gate
+  that skips on a guess is worse than a gate that builds. The calling job must
+  still run on every event, so the required check always reports.
+inputs:
+  pattern:
+    description: ERE matched against each changed path (anchored by the caller).
+    required: true
+  gate:
+    description: Human name of the gate, used in the summary.
+    required: true
+outputs:
+  run:
+    description: '"true" when the gate must run'
+    value: ${{ steps.decide.outputs.run }}
+runs:
+  using: composite
+  steps:
+    - id: decide
+      shell: bash
+      env:
+        PATTERN: ${{ inputs.pattern }}
+        GATE: ${{ inputs.gate }}
+        EVENT: ${{ github.event_name }}
+        BEFORE: ${{ github.event.before }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        set -uo pipefail
+        base=""
+        case "$EVENT" in
+          push) base="$BEFORE" ;;
+          pull_request) base="$PR_BASE" ;;
+        esac
+        run=true
+        reason="event '$EVENT' has no comparison base"
+        matched=""
+        if [ -n "$base" ] && ! [[ "$base" =~ ^0+$ ]]; then
+          if git cat-file -e "$base^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$base" 2>/dev/null; then
+            if changed=$(git diff --name-only --no-renames -z "$base" HEAD -- | tr '\0' '\n'); then
+              n=$(printf '%s\n' "$changed" | grep -c . || true)
+              matched=$(printf '%s\n' "$changed" | grep -E "$PATTERN" || true)
+              if [ -n "$matched" ]; then
+                reason="$(printf '%s\n' "$matched" | grep -c .) of $n changed path(s) are inputs of this gate"
+              else
+                run=false
+                reason="none of the $n changed path(s) is an input of this gate"
+              fi
+            else
+              reason="git diff against $base failed"
+            fi
+          else
+            reason="comparison base $base could not be fetched"
+          fi
+        fi
+        echo "run=$run" >> "$GITHUB_OUTPUT"
+        {
+          echo "### $GATE: run=$run"
+          echo
+          echo "$reason."
+          echo
+          echo "Input pattern: \`$PATTERN\`"
+          if [ -n "$matched" ]; then
+            echo
+            echo "First matching paths:"
+            printf '%s\n' "$matched" | head -10 | sed 's/^/- `/; s/$/`/'
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
