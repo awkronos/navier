@@ -404,7 +404,7 @@ theorem SolvesBefore.tendsto_integral_secondDirectional_scaledCutoff_backwardHea
             y (basisVector direction) * u s y velocityComponent)) := by
   have hBfc : ContDiff ℝ ∞
       (fun w : Space => backwardHeatCurlField κ τ x₀ a w fieldComponent) :=
-    (contDiff_apply ℝ ℝ fieldComponent).comp
+    (contDiff_apply ℝ (fun _ => ℝ) fieldComponent).comp
       (backwardHeatCurlField_contDiff κ τ x₀ a)
   have hu : ContDiff ℝ ∞ (u s) :=
     contDiff_iff_contDiffAt.mpr fun y =>

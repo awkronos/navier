@@ -169,7 +169,7 @@ theorem cd_dir_s {P : Space → ℝ} (hP : ContDiff ℝ ∞ P) (v : Space) :
 
 theorem cd_comp {U : Space → Space} (hU : ContDiff ℝ ∞ U) (i : Fin 3) :
     ContDiff ℝ ∞ (fun y => U y i) :=
-  (contDiff_apply ℝ ℝ i).comp hU
+  (contDiff_apply ℝ (fun _ => ℝ) i).comp hU
 
 theorem fderiv_sub_fields {U V : Space → Space} (hU : ContDiff ℝ ∞ U) (hV : ContDiff ℝ ∞ V)
     (x v : Space) : fderiv ℝ (fun y => U y - V y) x v = fderiv ℝ U x v - fderiv ℝ V x v := by
@@ -194,7 +194,7 @@ theorem continuous_pd {U : Space → Space} (hU : ContDiff ℝ ∞ U) (j i : Fin
 
 theorem contDiff_pd {U : Space → Space} (hU : ContDiff ℝ ∞ U) (j i : Fin 3) :
     ContDiff ℝ ∞ (pd U j i) :=
-  (contDiff_apply ℝ ℝ i).comp (cd_dir hU _)
+  (contDiff_apply ℝ (fun _ => ℝ) i).comp (cd_dir hU _)
 
 /-! ## The three integral identities -/
 

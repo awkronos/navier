@@ -523,7 +523,7 @@ theorem SolvesBefore.tendsto_integral_secondDirectional_scaledCutoff_backwardHea
             y (basisVector direction) * u s y velocityComponent)) := by
   apply tendsto_integral_secondDirectional_scaledCutoff_mul
     (fun y : Space => backwardHeatCurlField κ τ x₀ a y fieldComponent)
-    ((contDiff_apply ℝ ℝ fieldComponent).comp
+    ((contDiff_apply ℝ (fun _ => ℝ) fieldComponent).comp
       (backwardHeatCurlField_contDiff κ τ x₀ a))
     (fun y : Space => u s y velocityComponent)
     ((continuous_apply velocityComponent).comp

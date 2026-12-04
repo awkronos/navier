@@ -464,7 +464,7 @@ theorem sum_finset_setIntegral_le_setIntegral_of_disjoint {κ : Type*} (S : Fins
     _ = ∫ x in ⋃ i : ↥S, A i, F x ∂μ := hUnion.symm
     _ ≤ ∫ x in W, F x ∂μ :=
         setIntegral_mono_set hint (Filter.Eventually.of_forall hF)
-          (HasSubset.Subset.eventuallyLE hUsub)
+          hUsub.eventuallySubset
 
 /-- **Last line of the criterion.**  A bound `M` on a finite-measure set turns its
 integral into `ν(S)·M`; applied to `k ↦ ‖τ_k f − f‖²_{L²}` over the displacement

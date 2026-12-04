@@ -110,12 +110,12 @@ theorem SolvesBefore.tendsto_integral_secondDirectional_solenoidalCutoffField_mu
   have hA : ContDiff ℝ ∞ A := backwardHeatPotential_contDiff κ τ x₀ a
   have hcurl : ContDiff ℝ ∞ (fun w : Space =>
       backwardHeatCurlField κ τ x₀ a w fieldComponent) :=
-    (contDiff_apply ℝ ℝ fieldComponent).comp
+    (contDiff_apply ℝ (fun _ => ℝ) fieldComponent).comp
       (backwardHeatCurlField_contDiff κ τ x₀ a)
   have hS : ∀ R : ℝ, ContDiff ℝ ∞ (S R) := fun R =>
     (scaledCutoff_contDiff R).mul hcurl
   have hQ : ∀ R : ℝ, ContDiff ℝ ∞ (Q R) := fun R =>
-    (contDiff_apply ℝ ℝ fieldComponent).comp
+    (contDiff_apply ℝ (fun _ => ℝ) fieldComponent).comp
       (solenoidalCutoffField_contDiff R A hA)
   have hdecomp : ∀ R : ℝ, Q R = fun w => C R w + S R w := by
     intro R

@@ -469,7 +469,7 @@ private def barrierRadius (j : ℕ) : ℝ := (2 : ℝ) ^ j / 16
 private theorem norm_barrierCenter (j : ℕ) :
     ‖barrierCenter j‖ = (3 / 2 : ℝ) * (2 : ℝ) ^ j := by
   show ‖EuclideanSpace.single (0 : Fin 3) ((3 / 2 : ℝ) * (2 : ℝ) ^ j)‖ = _
-  rw [EuclideanSpace.norm_single, Real.norm_eq_abs]
+  rw [PiLp.norm_single, Real.norm_eq_abs]
   exact abs_of_nonneg (by positivity)
 
 private theorem barrierRadius_pos (j : ℕ) : 0 < barrierRadius j :=

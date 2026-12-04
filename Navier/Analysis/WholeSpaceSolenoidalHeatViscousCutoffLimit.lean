@@ -151,7 +151,7 @@ theorem tendsto_secondDirectional_scaledCutoff_backwardHeatCurlField
           (fun y : Space => backwardHeatCurlField κ τ x₀ a y fieldComponent)
           z (basisVector direction)) x (basisVector direction))) := by
   apply tendsto_secondDirectional_scaledCutoff_mul
-  exact (contDiff_apply ℝ ℝ fieldComponent).comp
+  exact (contDiff_apply ℝ (fun _ => ℝ) fieldComponent).comp
     (backwardHeatCurlField_contDiff κ τ x₀ a)
 
 /-- **The two cutoff-free DCT inputs on the actual solution carrier.**  The

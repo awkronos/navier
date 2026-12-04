@@ -594,7 +594,7 @@ theorem freeLogE_contDiff (F : Profile) (XR : ℝ) (hXR : 0 < XR) :
       TerminalCompensation.correction compensationPatch z.1.1 (Real.exp z.2 / patchRadius F XR)) := by
     apply ContDiff.sum
     intro j _
-    exact ((contDiff_apply ℝ ℝ j).comp contDiff_fst.fst).mul
+    exact ((contDiff_apply ℝ (fun _ => ℝ) j).comp contDiff_fst.fst).mul
       ((TerminalCompensation.bump_contDiff compensationPatch j).comp
         (contDiff_snd.exp.div_const _))
   exact he.add (((OutgoingDilation.shapedPatchAmplitude_contDiff F).comp contDiff_fst.snd).mul hc)

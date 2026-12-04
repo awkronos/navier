@@ -1775,13 +1775,13 @@ theorem strongL2LocLimit_of_natWindows
             measurableSet_Ioc fun t ht => ?_
           exact setIntegral_mono_set ((hslice k t ht.1.le).integrableOn)
             (Filter.Eventually.of_forall fun x => hFnn k t x)
-            (HasSubset.Subset.eventuallyLE (Metric.closedBall_subset_closedBall hRn))
+            ((Metric.closedBall_subset_closedBall hRn).eventuallySubset)
       _ ≤ ∫ t in Set.Ioc (0:ℝ) (n:ℝ), ∫ x in Metric.closedBall (0:Space) (n:ℝ),
               ‖uSeq k t x - u t x‖ ^ 2 := by
           refine setIntegral_mono_set (hInner k (n:ℝ) (n:ℝ))
             (Filter.Eventually.of_forall fun t =>
               setIntegral_nonneg measurableSet_closedBall fun x _ => hFnn k t x)
-            (HasSubset.Subset.eventuallyLE (Set.Ioc_subset_Ioc_right hTn))
+            ((Set.Ioc_subset_Ioc_right hTn).eventuallySubset)
 
 /-!
 ### Window-Cauchy bookkeeping and the diagonal (certified)
@@ -2188,13 +2188,13 @@ private theorem nested_window_modulus
     rw [htrans]
     refine le_trans (setIntegral_mono_set hOutS
       (Filter.Eventually.of_forall fun s => integral_nonneg fun x => by positivity)
-      (HasSubset.Subset.eventuallyLE ?_)) hS
+      (Filter.EventuallySubset.of_subset ?_)) hS
     exact Set.Ioc_subset_Ioc (by linarith) (by linarith)
   -- (4) the time leg: just enlarge the time window
   have hleg2 : (∫ t in Set.Ioc c T, ∫ x : Space, ‖v (t + a) x - v t x‖ ^ 2) ≤ ε₂ := by
     refine le_trans (setIntegral_mono_set hOutT
       (Filter.Eventually.of_forall fun s => integral_nonneg fun x => by positivity)
-      (HasSubset.Subset.eventuallyLE ?_)) hT
+      (Filter.EventuallySubset.of_subset ?_)) hT
     exact Set.Ioc_subset_Ioc hc0 le_rfl
   linarith
 
@@ -2676,8 +2676,7 @@ theorem fwd_time (uSeq : ℕ → VelocityEvolution) (C : ℝ) (hC : 0 ≤ C)
             simp only [fwd, max_eq_left hs0, max_eq_left hsh]
           · exact Filter.Eventually.of_forall fun s =>
               integral_nonneg fun x => by positivity
-          · exact HasSubset.Subset.eventuallyLE
-              (Set.Ioc_subset_Ioc le_rfl (by linarith))
+          · exact (Set.Ioc_subset_Ioc le_rfl (by linarith)).eventuallySubset
         exact le_trans hmono (hδ₀b m (-h) (by rwa [abs_neg]))
     -- close: `4C|h| + ε/2 ≤ ε`
     have hbound : 4 * C * (-h) ≤ ε / 2 := by
@@ -2959,7 +2958,7 @@ private theorem fwd_disp_encW_le (uSeq : ℕ → VelocityEvolution) (C : ℝ)
           ‖fwdFn uSeq m (z + k) - fwdFn uSeq m z‖ ^ 2 := by
     refine setIntegral_mono_set hslab
       (Filter.Eventually.of_forall fun z => by positivity)
-      (HasSubset.Subset.eventuallyLE ?_)
+      (Filter.EventuallySubset.of_subset ?_)
     rw [encW]
     exact Set.prod_mono subset_rfl (Set.subset_univ _)
   have hnested : (∫ z in Set.Ioc (-(2*h)) ((n:ℝ)+2*h) ×ˢ (univ : Set Space),
@@ -2996,7 +2995,7 @@ private theorem fwd_L2_encW_le (uSeq : ℕ → VelocityEvolution) (C : ℝ)
       ≤ ∫ z in Set.Ioc (-(2*h)) ((n:ℝ)+2*h) ×ˢ (univ : Set Space), ‖fwdFn uSeq m z‖ ^ 2 := by
     refine setIntegral_mono_set hslab
       (Filter.Eventually.of_forall fun z => by positivity)
-      (HasSubset.Subset.eventuallyLE ?_)
+      (Filter.EventuallySubset.of_subset ?_)
     rw [encW]
     exact Set.prod_mono subset_rfl (Set.subset_univ _)
   have hnested : (∫ z in Set.Ioc (-(2*h)) ((n:ℝ)+2*h) ×ˢ (univ : Set Space),
@@ -3044,7 +3043,7 @@ private theorem fwd_modulus_encW (uSeq : ℕ → VelocityEvolution) (C : ℝ) (_
           ‖fwdFn uSeq m (z + k) - fwdFn uSeq m z‖ ^ 2 := by
     refine setIntegral_mono_set hslab
       (Filter.Eventually.of_forall fun z => by positivity)
-      (HasSubset.Subset.eventuallyLE ?_)
+      (Filter.EventuallySubset.of_subset ?_)
     rw [encW]
     exact Set.prod_mono subset_rfl (Set.subset_univ _)
   -- (2) nested form
@@ -3105,11 +3104,11 @@ private theorem fwd_modulus_encW (uSeq : ℕ → VelocityEvolution) (C : ℝ) (_
     · refine le_trans (setIntegral_mono_set
         (by simpa using fwd_disp2_outer uSeq C hkin hint hmeas m 0 0 k.2 0 0 ((n:ℝ)+3))
         (Filter.Eventually.of_forall fun s => integral_nonneg fun x => by positivity)
-        (HasSubset.Subset.eventuallyLE (Set.Ioc_subset_Ioc le_rfl (by linarith)))) hSb
+        ((Set.Ioc_subset_Ioc le_rfl (by linarith)).eventuallySubset)) hSb
     · refine le_trans (setIntegral_mono_set
         (by simpa using fwd_disp2_outer uSeq C hkin hint hmeas m k.1 0 0 0 0 ((n:ℝ)+3))
         (Filter.Eventually.of_forall fun s => integral_nonneg fun x => by positivity)
-        (HasSubset.Subset.eventuallyLE (Set.Ioc_subset_Ioc le_rfl (by linarith)))) hTb
+        ((Set.Ioc_subset_Ioc le_rfl (by linarith)).eventuallySubset)) hTb
   calc (∫ z in encW n h, ‖fwdFn uSeq m (z + k) - fwdFn uSeq m z‖ ^ 2)
       ≤ ∫ z in Set.Ioc (-(2*h)) ((n:ℝ)+2*h) ×ˢ (univ : Set Space),
           ‖fwdFn uSeq m (z + k) - fwdFn uSeq m z‖ ^ 2 := hstep1
@@ -3154,7 +3153,7 @@ private theorem fwd_shiftIntegral_integrableOn_ball (uSeq : ℕ → VelocityEvol
       ≤ ∫ z in encW n h, ‖fwdFn uSeq m (z + k) - fwdFn uSeq m z‖ ^ 2 :=
         setIntegral_mono_set hIenc
           (Filter.Eventually.of_forall fun z => by positivity)
-          (HasSubset.Subset.eventuallyLE hAW)
+          (hAW.eventuallySubset)
     _ ≤ 4 * C * ((n:ℝ) + 4 * h) :=
         fwd_disp_encW_le uSeq C hkin hint hmeas m k n hh.le
 
@@ -3213,7 +3212,7 @@ private theorem fwd_avg_sq_le (uSeq : ℕ → VelocityEvolution) (C : ℝ)
         ≤ ∫ z in encW n h, ‖fwdFn uSeq m z‖ ^ 2 :=
           setIntegral_mono_set (fwd_L2_integrableOn_encW uSeq C hkin hint hmeas m n h)
             (Filter.Eventually.of_forall fun z => by positivity)
-            (HasSubset.Subset.eventuallyLE (winCell_subset_encW hh hp))
+            ((winCell_subset_encW hh hp).eventuallySubset)
       _ ≤ C * ((n:ℝ) + 4 * h) := fwd_L2_encW_le uSeq C hkin hint hmeas m n hh.le
       _ ≤ C * ((n:ℝ) + 4) := by nlinarith
   calc ‖⨍ y in prodGridCell h p.1 p.2, fwdFn uSeq m y‖ ^ 2
@@ -3304,7 +3303,7 @@ private theorem setIntegral_winQ_le_sum_winCells {g : ℝ × Space → ℝ}
   have hle : (∫ z in winQ n, g z)
       ≤ ∫ z in ⋃ p ∈ winCellFinset n hh, prodGridCell h p.1 p.2, g z :=
     setIntegral_mono_set hUnion (Filter.Eventually.of_forall hgnn)
-      (HasSubset.Subset.eventuallyLE (winQ_subset_biUnion hh))
+      ((winQ_subset_biUnion hh).eventuallySubset)
   rwa [MeasureTheory.integral_biUnion_finset _
     (fun p _ => measurableSet_prodGridCell h p.1 p.2)
     (fun p _ q _ hpq => prodGridCell_disjoint hh (by simpa using hpq)) hcell] at hle
