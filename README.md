@@ -97,8 +97,8 @@ blowup for Navier–Stokes*
 ([cdn.openai.com](https://cdn.openai.com/pdf/32d9f210-8b73-45e0-91bc-82a30aef8a9a/navier-stokes.pdf)).
 The [native source adaptation](docs/OPENAI_CONSTRUCTION_PROVENANCE.md) pins
 that revision and compiles on the toolchain this repository pins today
-(`v4.35.0-rc4` in `lean-toolchain`, Mathlib at
-`1f414401f69059aa7eead47b53ee40bd38455eeb`); there is no OpenAI Lake
+(`v4.35.0` in `lean-toolchain`, Mathlib at
+`56a005855ea17e0b0958f73ec801ae140b0a1679`); there is no OpenAI Lake
 dependency. Awkronos contributes the transport into the original native PDE
 carrier, the additional force-derivative comparisons, the solver work, and
 the interactive explanation. Raw compiler receipts are retained locally under
@@ -293,8 +293,8 @@ author lists. Entry ids follow the carrier's lowercase `citation_id` pattern
 `stable_link` keeps the publisher's own capitalisation, so no identifier is
 rewritten to satisfy the pattern.
 
-**Toolchain.** Lean `leanprover/lean4:v4.35.0-rc4` with Mathlib at
-`1f414401f69059aa7eead47b53ee40bd38455eeb` (both pinned in `lean-toolchain`
+**Toolchain.** Lean `leanprover/lean4:v4.35.0` with Mathlib at
+`56a005855ea17e0b0958f73ec801ae140b0a1679` (both pinned in `lean-toolchain`
 and `lake-manifest.json`); cite those pins, not a moving branch.
 
 ## Mathematics

@@ -2,10 +2,10 @@
 
 ## Pinned environment
 
-- Lean: `leanprover/lean4:v4.35.0-rc4` (`lean-toolchain`)
-- mathlib input tag: `v4.35.0-rc4`
+- Lean: `leanprover/lean4:v4.35.0` (`lean-toolchain`)
+- mathlib input tag: `v4.35.0`
 - mathlib resolved revision:
-  `1f414401f69059aa7eead47b53ee40bd38455eeb` (`lake-manifest.json`)
+  `56a005855ea17e0b0958f73ec801ae140b0a1679` (`lake-manifest.json`)
 
 The reference manifest records the primary-source URLs and the date on which
 they were checked. Source availability and bibliographic metadata are not

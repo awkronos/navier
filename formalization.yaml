@@ -8,7 +8,7 @@
 version: 1
 generated: "2026-09-13"
 source_commit: "6e9c2ec"
-toolchain: "leanprover/lean4:v4.35.0-rc4"
+toolchain: "leanprover/lean4:v4.35.0"
 rows:
   - id: "crown_C_whole_space_forced"
     declaration: "Navier.Breakdown.ConstructedBreakdown.wholeSpaceBreakdown"
