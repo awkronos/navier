@@ -40,7 +40,7 @@ theorem radialDivergence_contDiffAt {f : SimilarityProfile.PhysicalProfile}
     ContDiffAt ℝ ∞ (LeadingStress.radialDivergence k f) p := by
   have hr : ContDiffAt ℝ ∞ (fun p : SimilarityProfile.PhysicalPoint =>
       Real.sqrt (2 * p.2.1)) p :=
-    (contDiffAt_const.mul contDiffAt_snd.fst).sqrt (mul_ne_zero (by norm_num) hr.ne')
+    (contDiffAt_const.mul contDiffAt_snd.fst).sqrt (by positivity)
   have hd : ContDiffAt ℝ ∞ (SimilarityProfile.partialS f) p :=
     (hf.fderiv_right (by simp)).clm_apply contDiffAt_const
   exact (hr.mul hd).add ((contDiffAt_const.mul hf).div hr (by positivity))
