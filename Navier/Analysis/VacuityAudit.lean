@@ -1,3 +1,4 @@
+import Navier.Analysis.BKMLogBootstrap
 import Navier.Analysis.BealeKatoMajda
 
 /-!
@@ -49,6 +50,10 @@ only, so the curl-free family is invisible to it.
   `B = 0`.  No differentiability, no incompressibility, no relation to
   Navier–Stokes is used.
 * `preRepairBKMFields_vacuous_of_ballStep` — the discontinuous instance.
+* `logBKMControl_ballStep_false` — the same witness is excluded from the
+  repaired `LogBKMControl` by its `velocity_differentiable` field.
+* `logBKMControl_false_of_not_incompressible` — any field failing
+  `incompressible` at one time/point is excluded from `LogBKMControl`.
 
 ## Consequence, and the Pattern-A repair
 
@@ -62,10 +67,14 @@ Clairaut but whose divergence `Δφ` does not).  Together they leave only fields
 for which `vorticity` is the honest curl of a genuine incompressible flow;
 by Liouville the bounded smooth ones with `rate ≡ 0` are exactly the constants.
 
-The identical defect is present in
+The identical defect was present in
 `Navier.Analysis.BKMLogBootstrap.LogBKMControl`
-(`rate_dominates_vorticity` / `finite_vorticity_integral`), which is owned by
-another lane and is reported rather than edited here.
+(`rate_dominates_vorticity` / `finite_vorticity_integral`); that structure
+now carries the same two Pattern-A fields (`velocity_differentiable`,
+`incompressible`), and the exclusion of the witnesses above from it is
+certified below (`logBKMControl_ballStep_false`,
+`logBKMControl_false_of_not_incompressible`).  The vacuity audit is therefore
+complete for both BKM control packages.
 
 References: Beale–Kato–Majda, *Comm. Math. Phys.* **94** (1984) 61–66;
 Constantin–Fefferman, *Indiana Univ. Math. J.* **42** (1993) 775–789;
@@ -248,6 +257,28 @@ theorem preRepairBKMFields_vacuous_of_ballStep (T : ℝ) :
   have he : (fun _ : ℝ => (1 : ℝ) + 1) = (fun _ : ℝ => (2 : ℝ)) := by
     funext t; norm_num
   rwa [he] at h
+
+/-! ## Exclusion of the witnesses from the repaired `LogBKMControl` -/
+
+/-- **The discontinuous witness is excluded from `LogBKMControl`.**
+`ballStep` satisfies the pre-repair field list above, but its failure of
+differentiability at the unit sphere (`ballStep_not_differentiable`) contradicts
+`LogBKMControl.velocity_differentiable` at any `t ∈ [0, T)` with `0 < T`. -/
+theorem logBKMControl_ballStep_false (T : ℝ) (hT : 0 < T) :
+    Navier.Analysis.BealeKatoMajda.LogBKMControl (fun _ => ballStep) T → False := by
+  intro c
+  exact ballStep_not_differentiable
+    (c.velocity_differentiable 0 ⟨le_rfl, hT⟩)
+
+/-- **Incompressibility excludes from `LogBKMControl`.**  Any velocity
+evolution whose repository divergence is nonzero at one time in `[0,T)` and
+one point cannot carry a `LogBKMControl`, via its `incompressible` field. -/
+theorem logBKMControl_false_of_not_incompressible
+    {u : VelocityEvolution} {T : ℝ}
+    (c : Navier.Analysis.BealeKatoMajda.LogBKMControl u T)
+    {t : ℝ} (ht : t ∈ Set.Ico (0 : ℝ) T) {x : Space}
+    (hx : staticDivergence (u t) x ≠ 0) : False :=
+  hx (c.incompressible t ht x)
 
 end Navier.Analysis.VacuityAudit
 

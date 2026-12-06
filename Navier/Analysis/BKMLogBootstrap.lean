@@ -1173,6 +1173,40 @@ theorem sliceSeminormLocallyBounded_of_locallyUniformDecay
   refine ⟨r, Real.sqrt K, hr, fun t ht n hn => ?_⟩
   exact schwartz_seminorm_le_of_sq_decay (S.slice t) n fun x => hK t ht n hn x
 
+/-- **[DERIVED, certified — the forward direction of the slice equivalence.]**
+A locally uniform seminorm bound (`SliceSeminormLocallyBounded`) gives the
+locally uniform quartic decay bound `exists_sliceLocallyUniformDecayBound`
+that the BKM log bootstrap consumes: with `M₀ = max M 0`, the seminorm-form
+bound `schwartz_iteratedFDeriv_sq_decay_seminorm` yields
+`K = 8·(M₀² + M₀²)`.  Together with
+`sliceSeminormLocallyBounded_of_locallyUniformDecay` this closes the claimed
+equivalence of the two formulations, so the only remaining PDE content is
+`WeightedEnergyAffineControl` itself. -/
+theorem locallyUniformDecay_of_sliceSeminormLocallyBounded
+    {ν : ℝ} {u₀ : SchwartzVelocity} (S : SchwartzSlicedSolution ν u₀)
+    (h : SliceSeminormLocallyBounded S) :
+    ∀ t₀ ∈ Set.Ici (0 : ℝ), ∃ r K : ℝ, 0 < r ∧
+      ∀ t ∈ Set.Ici (0 : ℝ) ∩ Metric.ball t₀ r, ∀ n : ℕ, n < 4 → ∀ x : Space,
+        ‖iteratedFDeriv ℝ n (⇑(S.slice t)) x‖ ^ 2 ≤ K * (1 + ‖x‖) ^ (-4 : ℝ) := by
+  intro t₀ ht₀
+  obtain ⟨r, M, hr, hM⟩ := h t₀ ht₀
+  refine ⟨r, 8 * ((max M 0) ^ 2 + (max M 0) ^ 2), hr, fun t ht n hn x => ?_⟩
+  obtain ⟨hs0, hs2⟩ := hM t ht n hn
+  have hM0 : 0 ≤ max M 0 := le_max_right M 0
+  have hs0nn : 0 ≤ SchwartzMap.seminorm ℝ 0 n (S.slice t) :=
+    Seminorm.apply_nonneg _ _
+  have hs2nn : 0 ≤ SchwartzMap.seminorm ℝ 2 n (S.slice t) :=
+    Seminorm.apply_nonneg _ _
+  have hs0sq : (SchwartzMap.seminorm ℝ 0 n (S.slice t)) ^ 2 ≤ (max M 0) ^ 2 :=
+    pow_le_pow_left₀ hs0nn (le_trans hs0 (le_max_left M 0)) 2
+  have hs2sq : (SchwartzMap.seminorm ℝ 2 n (S.slice t)) ^ 2 ≤ (max M 0) ^ 2 :=
+    pow_le_pow_left₀ hs2nn (le_trans hs2 (le_max_left M 0)) 2
+  have hw : (0 : ℝ) ≤ (1 + ‖x‖) ^ (-4 : ℝ) :=
+    Real.rpow_nonneg (by positivity) _
+  refine le_trans (schwartz_iteratedFDeriv_sq_decay_seminorm (S.slice t) n x) ?_
+  exact mul_le_mul_of_nonneg_right
+    (by linarith [hs0sq, hs2sq]) hw
+
 /-!
 ## The Biot–Savart kernel far field (certified, no sorry)
 
