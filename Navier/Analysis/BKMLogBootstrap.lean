@@ -1194,9 +1194,9 @@ theorem locallyUniformDecay_of_sliceSeminormLocallyBounded
   obtain ⟨hs0, hs2⟩ := hM t ht n hn
   have hM0 : 0 ≤ max M 0 := le_max_right M 0
   have hs0nn : 0 ≤ SchwartzMap.seminorm ℝ 0 n (S.slice t) :=
-    Seminorm.apply_nonneg _ _
+    NonnegHomClass.apply_nonneg _ _
   have hs2nn : 0 ≤ SchwartzMap.seminorm ℝ 2 n (S.slice t) :=
-    Seminorm.apply_nonneg _ _
+    NonnegHomClass.apply_nonneg _ _
   have hs0sq : (SchwartzMap.seminorm ℝ 0 n (S.slice t)) ^ 2 ≤ (max M 0) ^ 2 :=
     pow_le_pow_left₀ hs0nn (le_trans hs0 (le_max_left M 0)) 2
   have hs2sq : (SchwartzMap.seminorm ℝ 2 n (S.slice t)) ^ 2 ≤ (max M 0) ^ 2 :=

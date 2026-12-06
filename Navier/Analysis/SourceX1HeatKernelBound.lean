@@ -79,7 +79,7 @@ theorem heatMajorantKernel_eq (c τ : ℝ) (hc : 0 < c) (hτ : 0 < τ) :
   have hsplit : Real.exp (-1) / (2 * c * τ) = (Real.exp (-1) / (2 * c)) * τ⁻¹ := by
     calc Real.exp (-1) / (2 * c * τ) = Real.exp (-1) * (2 * c * τ)⁻¹ :=
           div_eq_mul_inv _ _
-      _ = (Real.exp (-1) * (2 * c)⁻¹) * τ⁻¹ := by rw [mul_inv]
+      _ = (Real.exp (-1) * (2 * c)⁻¹) * τ⁻¹ := by rw [mul_inv, ← mul_assoc]
       _ = (Real.exp (-1) / (2 * c)) * τ⁻¹ := by rw [div_eq_mul_inv]
   rw [hsplit, Real.sqrt_mul hA.le, hsqrt]
 
@@ -88,7 +88,7 @@ theorem heatMajorantKernel_eq (c τ : ℝ) (hc : 0 < c) (hτ : 0 < τ) :
 `T` is needed. -/
 theorem integrableOn_heatMajorantKernel (c T : ℝ) (hc : 0 < c) (hT : 0 < T) :
     MeasureTheory.IntegrableOn (heatMajorantKernel c) (Set.Icc 0 T) := by
-  rw [MeasureTheory.integrableOn_Icc_iff_integrableOn_Ioo]
+  rw [integrableOn_Icc_iff_integrableOn_Ioo]
   have h := (intervalIntegral.integrableOn_Ioo_rpow_iff hT).mpr
     (by norm_num : (-1 : ℝ) < -1 / 2)
   have h2 := h.const_mul (Real.sqrt (Real.exp (-1) / (2 * c)))
@@ -103,15 +103,18 @@ theorem integral_heatMajorantKernel (c T : ℝ) (hc : 0 < c) (hT : 0 ≤ T) :
   rw [intervalIntegral.integral_congr
     (g := fun x => Real.sqrt (Real.exp (-1) / (2 * c)) * x ^ ((-1 / 2 : ℝ))) ?_]
   · rw [intervalIntegral.integral_const_mul,
-      intervalIntegral.integral_rpow (Or.inl (by norm_num : (-1 : ℝ) < -1 / 2))]
+      integral_rpow (Or.inl (by norm_num : (-1 : ℝ) < -1 / 2))]
     have he : (-1 / 2 : ℝ) + 1 = 1 / 2 := by norm_num
     rw [he, Real.zero_rpow (by norm_num : (1 / 2 : ℝ) ≠ 0), sub_zero,
       ← Real.sqrt_eq_rpow]
     field_simp
     ring
   · intro x hx
-    rw [Set.uIoc_of_le hT] at hx
-    exact heatMajorantKernel_eq c x hc hx.1
+    rw [Set.uIcc_of_le hT, Set.mem_Icc] at hx
+    rcases hx.1.eq_or_lt with h | h
+    · subst h
+      simp [heatMajorantKernel, Real.zero_rpow (show (-1 / 2 : ℝ) ≠ 0 by norm_num)]
+    · exact heatMajorantKernel_eq c x hc h
 
 /-- **The `X¹` Duhamel majorant for a bounded `X⁰` source (unconditional).**
 If the `X⁰`-weighted source `f` is bounded above by `M` on `[0,t]` (only the
@@ -130,8 +133,10 @@ theorem duhamel_X1_majorant_le_of_bounded_source
   · subst ht0
     simp
   · have htp : 0 < t := lt_of_le_of_ne ht (Ne.symm ht0)
-    have hk0 : IntervalIntegrable (heatMajorantKernel c) MeasureTheory.volume 0 t :=
-      (integrableOn_heatMajorantKernel c t hc htp).intervalIntegrable
+    have hk0 : IntervalIntegrable (heatMajorantKernel c) MeasureTheory.volume 0 t := by
+      have h := integrableOn_heatMajorantKernel c t hc htp
+      rw [← Set.uIcc_of_le ht] at h
+      exact h.intervalIntegrable
     have hk : IntervalIntegrable (fun s => heatMajorantKernel c (t - s))
         MeasureTheory.volume 0 t := by
       simpa using (hk0.comp_sub_left t).symm
