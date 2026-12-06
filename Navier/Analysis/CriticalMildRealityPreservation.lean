@@ -28,11 +28,6 @@ open Navier.Analysis.PeriodicFourierReconstruction
 open Navier.Analysis.PeriodicMildClassicalRealization
 open Navier.Routes.R7
 
-@[simp] theorem latticeFrequency_neg (k : LatticeMode) :
-    latticeFrequency (-k) = -latticeFrequency k := by
-  ext i
-  fin_cases i <;> simp [latticeFrequency]
-
 /-- Negating both inputs in the anti-Hermitian raw normalization leaves one
 minus sign after conjugating the bilinear transport coefficient. -/
 theorem spectralTransport_neg_antiHermitian

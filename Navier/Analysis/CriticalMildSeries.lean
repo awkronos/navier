@@ -29,6 +29,16 @@ three-dimensional physical space. -/
 def latticeFrequency (m : LatticeMode) : Space :=
   ![(m.1 : ℝ), (m.2.1 : ℝ), (m.2.2 : ℝ)]
 
+/-- Negating a lattice mode negates its real frequency coordinatewise.
+
+Shared home copy: `PeriodicPressureRecovery` and
+`CriticalMildRealityPreservation` each carried a byte-identical copy of this
+sign law; it lives here once and consumers cite it through the open namespace. -/
+@[simp] theorem latticeFrequency_neg (k : LatticeMode) :
+    latticeFrequency (-k) = -latticeFrequency k := by
+  ext i
+  fin_cases i <;> simp [latticeFrequency]
+
 /-- The actual projected transport summand for one ordered pair of lattice
 modes.  It contributes to `k` exactly when the two lattice indices add to
 `k`. -/

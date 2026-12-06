@@ -65,11 +65,6 @@ theorem latticeFrequency_ne_zero {k : LatticeMode} (hk : k ≠ 0) :
     fin_cases i <;> simp [latticeFrequency]
   exact h.trans hz.symm
 
-@[simp] theorem latticeFrequency_neg (k : LatticeMode) :
-    latticeFrequency (-k) = -latticeFrequency k := by
-  ext i
-  fin_cases i <;> simp [latticeFrequency]
-
 /-- Fourier coefficient of the gradient of a scalar period-one mode. -/
 def periodOneGradientCoefficient (k : LatticeMode) (p : ℂ) : ComplexSpace :=
   fun i => periodOneDerivative * (latticeFrequency k i : ℂ) * p
