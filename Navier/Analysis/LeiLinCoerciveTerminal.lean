@@ -804,6 +804,113 @@ theorem norm_weightedLattice_le_coerciveControlFunctional {ν : ℝ} (hν : 0 < 
   unfold coerciveControlFunctional
   exact norm_weightedLattice_le_of_mixed hν u
 
+/-- The `𝒳^{-1}` mass is dominated by the `𝒳⁰` mass on the lattice carrier:
+off the zero mode `|k| ≥ 1`, so `|k|⁻¹ ≤ 1` pointwise, and at the zero mode
+the `𝒳^{-1}` weight vanishes by the junk convention `0⁻¹ = 0`.  This is the
+reverse direction to the coercive estimate below: together they say the
+mixed quantity and the `WeightedLatticeBanach` norm are equivalent. -/
+theorem normXm1_le_normX0 (u : WeightedLatticeBanach) :
+    normXm1 latticeModeSize (weightedAmplitude u) ≤
+      normX0 (weightedAmplitude u) := by
+  unfold normXm1 normX0 wNorm
+  refine (InW_inv_latticeModeSize u).tsum_le_tsum ?_ (summable_amplitude u)
+  intro k
+  by_cases hk : k = 0
+  · subst hk
+    simp [latticeModeSize_zero]
+  · have hσ := one_le_latticeModeSize_of_ne_zero hk
+    have hinv : (latticeModeSize k)⁻¹ ≤ 1 :=
+      (inv_le_one_iff₀).2 (Or.inr hσ)
+    calc (latticeModeSize k)⁻¹ * |weightedAmplitude u k|
+        ≤ 1 * |weightedAmplitude u k| :=
+          mul_le_mul_of_nonneg_right hinv (abs_nonneg _)
+      _ = |weightedAmplitude u k| := one_mul _
+
+/-- The zero-mode amplitude is dominated by the `𝒳⁰` mass, as a single term
+of a nonnegative sum. -/
+theorem weightedAmplitude_zero_le_normX0 (u : WeightedLatticeBanach) :
+    weightedAmplitude u 0 ≤ normX0 (weightedAmplitude u) := by
+  calc weightedAmplitude u 0 = |weightedAmplitude u 0| :=
+        (abs_of_nonneg (weightedAmplitude_nonneg u 0)).symm
+    _ ≤ ∑' m : LatticeMode, |weightedAmplitude u m| :=
+        (summable_amplitude u).le_tsum 0 (fun m _ => abs_nonneg _)
+    _ = normX0 (weightedAmplitude u) := rfl
+
+/-- The `𝒳⁰` mass is dominated by the full norm: the norm splits as
+`𝒳⁰ + 𝒳¹` with nonnegative `𝒳¹` mass. -/
+theorem normX0_le_norm (u : WeightedLatticeBanach) :
+    normX0 (weightedAmplitude u) ≤ ‖u‖ := by
+  rw [norm_eq_normX0_add_normX1 u]
+  have h := normX1_nonneg latticeModeSize_nonneg (weightedAmplitude u)
+  linarith
+
+/-- The `𝒳¹` mass is dominated by the full norm: the norm splits as
+`𝒳⁰ + 𝒳¹` with nonnegative `𝒳⁰` mass. -/
+theorem normX1_le_norm (u : WeightedLatticeBanach) :
+    normX1 latticeModeSize (weightedAmplitude u) ≤ ‖u‖ := by
+  rw [norm_eq_normX0_add_normX1 u]
+  have h := normX0_nonneg (weightedAmplitude u)
+  linarith
+
+/-- The `𝒳^{-1}` mass is dominated by the full norm. -/
+theorem normXm1_le_norm (u : WeightedLatticeBanach) :
+    normXm1 latticeModeSize (weightedAmplitude u) ≤ ‖u‖ := by
+  have h1 := normXm1_le_normX0 u
+  have h2 : normX0 (weightedAmplitude u) ≤ ‖u‖ := normX0_le_norm u
+  exact h1.trans h2
+
+/-- **Reverse coercive bound.**  The mixed Lei–Lin quantity is dominated by
+an explicit multiple of the `WeightedLatticeBanach` norm:
+`mixedCriticalQty ν u ≤ (2 + ν) * ‖u‖` for `ν ≥ 0`.  Together with
+`norm_weightedLattice_le_of_mixed` (`‖u‖ ≤ C(ν) * mixedCriticalQty ν u`)
+this makes the mixed quantity and the norm equivalent, so every norm bound
+on a mild path yields a mixed terminal bound with `K` read off the norm
+radius.  The remaining gap for `CriticalMildMixedTerminalBound` is exactly
+the `R`-uniformity of that radius, not the mixed-versus-norm comparison. -/
+theorem mixedCriticalQty_le {ν : ℝ} (hν : 0 ≤ ν) (u : WeightedLatticeBanach) :
+    mixedCriticalQty ν u ≤ (2 + ν) * ‖u‖ := by
+  have h0 := weightedAmplitude_zero_le_normX0 u
+  have hx0 := normX0_le_norm u
+  have hm := normXm1_le_norm u
+  have h1 := normX1_le_norm u
+  have hν1 : ν * normX1 latticeModeSize (weightedAmplitude u) ≤ ν * ‖u‖ :=
+    mul_le_mul_of_nonneg_left h1 hν
+  have hnn := norm_nonneg u
+  unfold mixedCriticalQty
+  linarith [h0, hx0, hm, hν1, hnn]
+
+/-- **Norm–mixed equivalence (the coercive terminal comparison).**  For
+positive viscosity the mixed Lei–Lin quantity and the inhomogeneous
+`WeightedLatticeBanach` norm are equivalent up to explicit constants:
+`C(ν)⁻¹ * ‖u‖ ≤ 𝒬_ν(u) ≤ (2 + ν) * ‖u‖`.  The forward inequality is the
+coercive estimate `norm_weightedLattice_le_of_mixed`; the reverse is
+`mixedCriticalQty_le`.  This is the full two-sided comparison the module
+was named for: every norm bound on a field converts to a mixed bound and
+back, with the constants displayed.  No global-regularity content is
+claimed — `CriticalMildMixedTerminalBound` remains the open hypothesis. -/
+theorem mixedCriticalQty_equiv_norm {ν : ℝ} (hν : 0 < ν)
+    (u : WeightedLatticeBanach) :
+    (coerciveConstant ν)⁻¹ * ‖u‖ ≤ mixedCriticalQty ν u ∧
+      mixedCriticalQty ν u ≤ (2 + ν) * ‖u‖ := by
+  refine ⟨?_, mixedCriticalQty_le hν.le u⟩
+  have hc : 0 < coerciveConstant ν := coerciveConstant_pos hν
+  have hbound := norm_weightedLattice_le_of_mixed hν u
+  exact (inv_mul_le_iff₀ hc).2 hbound
+
+/-- **Mixed terminal bound from a path-ball radius.**  Any path in
+`CriticalMildPathBall T R` has terminal mixed quantity at most `(2 + ν) * R`:
+the reverse coercive bound applied at the terminal time, where the ball
+gives `‖u T‖ ≤ R`.  This is the per-`R` instance of the mixed terminal
+bound; a `K` independent of `R` is the exact remaining content of
+`CriticalMildMixedTerminalBound`. -/
+theorem mixedCriticalQty_terminal_le_of_pathBall {ν : ℝ} (hν : 0 ≤ ν)
+    {T R : ℝ} (hT : 0 ≤ T) (u : CriticalMildPathBall T R) :
+    mixedCriticalQty ν (u.1 ⟨T, ⟨hT, le_rfl⟩⟩) ≤ (2 + ν) * R := by
+  have hnorm := criticalMildPathBall_norm_le u ⟨T, ⟨hT, le_rfl⟩⟩
+  have hmul : (2 + ν) * ‖u.1 ⟨T, ⟨hT, le_rfl⟩⟩‖ ≤ (2 + ν) * R :=
+    mul_le_mul_of_nonneg_left hnorm (by linarith)
+  exact (mixedCriticalQty_le hν _).trans hmul
+
 /-- Every finite original-data mild chart has terminal mixed critical quantity
 at most `K`.  This is the scientific hypothesis replacing the disproved
 fixed-radius recurrence.  The `𝒳¹`/`𝒳^{-1}` membership side conditions from
@@ -882,3 +989,11 @@ end Navier.Analysis.LeiLinCoerciveTerminal
 #print axioms Navier.Analysis.LeiLinCoerciveTerminal.norm_weightedLattice_le_of_mixed
 #print axioms Navier.Analysis.LeiLinCoerciveTerminal.criticalMildTerminalNormBound_of_mixed
 #print axioms Navier.Analysis.LeiLinCoerciveTerminal.continuous_bounded_global_mild_on_nonneg_of_mixedTerminalBound
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.normXm1_le_normX0
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.weightedAmplitude_zero_le_normX0
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.normX0_le_norm
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.normX1_le_norm
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.normXm1_le_norm
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.mixedCriticalQty_le
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.mixedCriticalQty_equiv_norm
+#print axioms Navier.Analysis.LeiLinCoerciveTerminal.mixedCriticalQty_terminal_le_of_pathBall
