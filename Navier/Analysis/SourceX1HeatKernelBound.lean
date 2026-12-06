@@ -92,7 +92,7 @@ theorem integrableOn_heatMajorantKernel (c T : ℝ) (hc : 0 < c) (hT : 0 < T) :
   have h := (intervalIntegral.integrableOn_Ioo_rpow_iff hT).mpr
     (by norm_num : (-1 : ℝ) < -1 / 2)
   have h2 := h.const_mul (Real.sqrt (Real.exp (-1) / (2 * c)))
-  refine h2.congr_fun (fun x hx => ?_) measurableSet_Ioo
+  refine MeasureTheory.IntegrableOn.congr_fun h2 (fun x hx => ?_) measurableSet_Ioo
   exact (heatMajorantKernel_eq c x hc hx.1).symm
 
 /-- **The mass of the majorant kernel is `2·C·√T`.**  This is the exact
@@ -108,7 +108,6 @@ theorem integral_heatMajorantKernel (c T : ℝ) (hc : 0 < c) (hT : 0 ≤ T) :
     rw [he, Real.zero_rpow (by norm_num : (1 / 2 : ℝ) ≠ 0), sub_zero,
       ← Real.sqrt_eq_rpow]
     field_simp
-    ring
   · intro x hx
     rw [Set.uIcc_of_le hT, Set.mem_Icc] at hx
     rcases hx.1.eq_or_lt with h | h
@@ -126,6 +125,7 @@ computation above, via the lag substitution `u = t - s`. -/
 theorem duhamel_X1_majorant_le_of_bounded_source
     (c t M : ℝ) (hc : 0 < c) (ht : 0 ≤ t) (hM : 0 ≤ M)
     (f : ℝ → ℝ) (hf : ∀ s ∈ Set.Icc 0 t, f s ≤ M)
+    (hf0 : ∀ s ∈ Set.Icc 0 t, 0 ≤ f s)
     (hfint : IntervalIntegrable f MeasureTheory.volume 0 t) :
     ∫ s in (0 : ℝ)..t, heatMajorantKernel c (t - s) * f s ≤
       M * (2 * Real.sqrt (Real.exp (-1) / (2 * c)) * Real.sqrt t) := by
@@ -140,8 +140,14 @@ theorem duhamel_X1_majorant_le_of_bounded_source
     have hk : IntervalIntegrable (fun s => heatMajorantKernel c (t - s))
         MeasureTheory.volume 0 t := by
       simpa using (hk0.comp_sub_left t).symm
+    have hbd : ∀ᵐ s ∂(MeasureTheory.volume.restrict (Set.Ioc (0 : ℝ) t)), ‖f s‖ ≤ M := by
+      refine (MeasureTheory.ae_restrict_mem measurableSet_Ioc).mono (fun s hs => ?_)
+      rw [Real.norm_eq_abs, abs_of_nonneg (hf0 s (Set.Ioc_subset_Icc_self hs))]
+      exact hf s (Set.Ioc_subset_Icc_self hs)
     have hprod : IntervalIntegrable (fun s => heatMajorantKernel c (t - s) * f s)
-        MeasureTheory.volume 0 t := hk.mul hfint
+        MeasureTheory.volume 0 t :=
+      (intervalIntegrable_iff_integrableOn_Ioc_of_le ht).mpr
+        (MeasureTheory.Integrable.mul_bdd hk.1 hfint.1.aestronglyMeasurable hbd)
     have hbound : (∫ s in (0 : ℝ)..t, heatMajorantKernel c (t - s) * f s) ≤
         ∫ s in (0 : ℝ)..t, M * heatMajorantKernel c (t - s) :=
       intervalIntegral.integral_mono_on ht hprod (hk.const_mul M) (fun s hs => by
