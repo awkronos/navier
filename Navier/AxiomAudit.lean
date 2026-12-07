@@ -763,8 +763,9 @@ domination hypotheses: `EnstrophyLimit.enstrophyDifferentialInequality` and
 #print axioms Navier.ProblemStatements.periodicGlobalRegularity_body_at_const_datum
 
 -- Repaired log-linear BKM criterion excludes the discontinuous `ballStep`
--- witness (Pattern-A `velocity_differentiable` field).
-#print axioms Navier.Analysis.VacuityAudit.not_logBKMControl_ballStep
+-- witness (Pattern-A `velocity_differentiable` field; the certificate is
+-- `VacuityAudit.logBKMControl_ballStep_false`).
+#print axioms Navier.Analysis.VacuityAudit.logBKMControl_ballStep_false
 
 -- Weighted-energy residual: satisfiability at the zero Schwartz-sliced
 -- solution (the nonzero case remains open; see BKMLogBootstrap).
