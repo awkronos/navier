@@ -1413,6 +1413,46 @@ theorem duhamelConvolution_intervalIntegrable_of_source_Lr
         heatKernel ν (t - s) (x - y) • duhamelSource sol s y‖) volume 0 t :=
   (duhamelConvolution_integrable_of_source_Lr hν sol hδT hr hsi S hS ht0 htδ x).2.norm
 
+/-- **[THEOREM — the Duhamel correction bound with both side conditions
+discharged (zero-force case).]**  `duhamelNonlinear_bounded_of_source_Lr`
+carries two side conditions besides the source `L^r` bound: slice
+measurability `hsm` and norm interval-integrability `hNint` of the inner
+convolution.  For a zero-force partial classical solution both are
+*theorems, not hypotheses*:
+
+* `hsm` is `duhamelSource_slice_measurable`, from the solution's actual
+  spatial smoothness;
+* `hNint` is `duhamelConvolution_intervalIntegrable_of_source_Lr` (the
+  `.norm` of the time-integrable vector convolution proved above).
+
+Composing those two discharges with `duhamelNonlinear_bounded_of_source_Lr`
+therefore yields the same conclusion — `∃ C, ∀ t ≤ δ, ‖N(t,x)‖ ≤ C` — from
+the source `L^r` bound alone.  What remains genuinely residual is exactly
+that source bound (`hsi`, `S`, `hS`): `L^r` control of
+`duhamelSource = −((u·∇)u + ∇p)`, which `energyBound_cannot_control_
+convectionL2` certifies cannot be extracted from the velocity energy alone
+(the convection `L²` mass has parabolic weight `+3` against the energy's
+`−1`).  No Duhamel representation hypothesis is used here, and none is
+claimed: `layerBound_of_duhamelNonlinear_bounded` still needs the
+representation `hrep`, proved in this file only in the zero-velocity case
+(`duhamelRepresentation_layer_of_velocity_eq_zero`). -/
+theorem duhamelNonlinear_bounded_of_source_Lr_zeroForce {ν : ℝ} (hν : 0 < ν)
+    {u₀ : VelocityField} {T : ℝ}
+    (sol : PartialClassicalSolution ν zeroForce u₀ T)
+    {δ : ℝ} (hδ0 : 0 < δ) (hδT : δ < T)
+    {r : ℝ} (hr : 3 / 2 < r)
+    (hsi : ∀ s : ℝ, 0 ≤ s → s ≤ δ →
+      Integrable (fun y : Space => ‖duhamelSource sol s y‖ ^ r))
+    (S : ℝ) (hS : ∀ s : ℝ, 0 ≤ s → s ≤ δ →
+      (∫ y : Space, ‖duhamelSource sol s y‖ ^ r) ^ (1 / r) ≤ S) :
+    ∃ C : ℝ, ∀ t : ℝ, 0 < t → t ≤ δ → ∀ x : Space,
+      ‖duhamelNonlinear sol t x‖ ≤ C :=
+  duhamelNonlinear_bounded_of_source_Lr hν sol hδ0 hr
+    (fun s hs0 hsδ => duhamelSource_slice_measurable sol hs0 (hsδ.trans_lt hδT))
+    hsi S hS
+    (fun t ht0 htδ x => duhamelConvolution_intervalIntegrable_of_source_Lr hν sol
+      hδT hr hsi S hS ht0 htδ x)
+
 
 
 /-! ### Sharpness: an explicit strain flow -/

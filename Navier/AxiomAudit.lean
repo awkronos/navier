@@ -86,6 +86,8 @@ import Navier.Analysis.PhysicalPeriodicCriticalGoodTime
 import Navier.Analysis.ScaledConstructedBreakdown
 import Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown
 import Navier.Analysis.CriticalMildSmallDataGlobal
+import Navier.Analysis.ConditionalRegularity
+import Navier.Analysis.VacuityAudit
 
 /-!
 # Raw axiom audit for the public formal infrastructure
@@ -753,3 +755,22 @@ domination hypotheses: `EnstrophyLimit.enstrophyDifferentialInequality` and
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallDataGlobalDriver_mild
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallDataGlobal_uniformAllHalfOrderMoments
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallDataGlobal_navierStokesBody_on_positiveTime
+
+-- Constant-datum guards on the official periodic surface (B body at constant
+-- data; D cannot be witnessed by a constant datum with zero force).
+#print axioms Navier.ProblemStatements.periodicInitialDatum_const
+#print axioms Navier.ProblemStatements.isPeriodicClassicalSolution_const
+#print axioms Navier.ProblemStatements.periodicGlobalRegularity_body_at_const_datum
+
+-- Repaired log-linear BKM criterion excludes the discontinuous `ballStep`
+-- witness (Pattern-A `velocity_differentiable` field).
+#print axioms Navier.Analysis.VacuityAudit.not_logBKMControl_ballStep
+
+-- Weighted-energy residual: satisfiability at the zero Schwartz-sliced
+-- solution (the nonzero case remains open; see BKMLogBootstrap).
+#print axioms Navier.Analysis.BealeKatoMajda.weightedEnergyAffineControl_zero
+#print axioms Navier.Analysis.BealeKatoMajda.sliceSeminormLocallyBounded_zero
+
+-- Duhamel correction bound with measurability and norm-integrability side
+-- conditions discharged (zero-force case).
+#print axioms Navier.Analysis.ConditionalRegularity.duhamelNonlinear_bounded_of_source_Lr_zeroForce

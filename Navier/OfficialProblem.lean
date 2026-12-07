@@ -143,6 +143,64 @@ def PeriodicBreakdown : Prop :=
         ¬ ∃ (u : VelocityEvolution) (p : PressureEvolution),
           IsPeriodicClassicalSolution nu f u₀ u p
 
+/-- **Constant periodic data are admissible, for every constant.**  A constant
+velocity field is smooth, statically divergence-free (its Fréchet derivative is
+`0`), and spatially periodic by definition, so the datum class of
+`PeriodicGlobalRegularity` contains every constant field — a strictly stronger
+satisfiability guard than the zero instance
+(`Analysis.PeriodicSurfaceGuards.periodicInitialDatum_zero`), and the same
+proof shape.  It certifies the outer `∀` of B (and the datum quantifier of D)
+does not range over an empty class; it says nothing about non-constant data,
+which is where B's content lives. -/
+theorem periodicInitialDatum_const (c : Space) :
+    PeriodicInitialDatum (fun _ => c) :=
+  ⟨contDiff_const, fun x => by simp [staticDivergence], fun x i => rfl⟩
+
+/-- **The constant evolution is an exact periodic classical solution, at every
+constant datum and every viscosity.**  For `u(t, x) ≡ c` and `p ≡ 0` every
+spatial derivative, the time derivative, the convection term and the pressure
+gradient vanish, so the momentum equation holds with zero force; periodicity
+holds by definition for a constant field.  This is the B-surface analogue of
+`ProblemStatements.isClassicalSolution_zero`, generalized from `c = 0` to
+arbitrary `c` (the `c = 0` case is `PeriodicSurfaceGuards.
+isPeriodicClassicalSolution_zero`).  It shows the conclusion bundle
+`IsPeriodicClassicalSolution` is inhabited at every constant datum — in
+particular D cannot be witnessed by a constant datum with zero force — while
+proving nothing about non-constant periodic data. -/
+theorem isPeriodicClassicalSolution_const (ν : ℝ) (c : Space) :
+    IsPeriodicClassicalSolution ν zeroForce (fun _ => c) (fun _ _ => c)
+      (fun _ _ => 0) where
+  velocity_smooth := contDiffOn_const
+  pressure_smooth := contDiffOn_const
+  initial_condition := by intro x; simp
+  incompressible := by
+    intro t _ x
+    simp [divergence, spatialDerivative]
+  equation := by
+    intro t _ x
+    have hpg : pressureGradient (fun _ _ => (0 : ℝ)) t x = 0 := by
+      funext i
+      simp [pressureGradient]
+    simp [timeDerivative, convection, spatialDerivative, laplacian, zeroForce, hpg]
+  velocity_periodic := by
+    intro t ht x i
+    rfl
+  pressure_periodic := by
+    intro t ht x i
+    rfl
+
+/-- The body of `ProblemStatements.PeriodicGlobalRegularity` holds at every
+constant datum, for every positive viscosity.  This is the B endpoint's own
+shape evaluated at a whole family of admissible points of its quantifier
+range; it settles the satisfiability of both the datum class and the solution
+contract at those points and proves nothing about `PeriodicGlobalRegularity`
+itself, whose content is the non-constant data. -/
+theorem periodicGlobalRegularity_body_at_const_datum (ν : ℝ) (_hν : 0 < ν)
+    (c : Space) :
+    ∃ (u : VelocityEvolution) (p : PressureEvolution),
+      IsPeriodicClassicalSolution ν zeroForce (fun _ => c) u p :=
+  ⟨fun _ _ => c, fun _ _ => 0, isPeriodicClassicalSolution_const ν c⟩
+
 end ProblemStatements
 
 end Navier

@@ -1714,6 +1714,66 @@ theorem exists_fderivSupBound_of_sobolevH3 :
     _ = 3 * C * Real.sqrt (sobolevH3NormSq u) := by
         simp [Finset.sum_const]; ring
 
+/-!
+## Satisfiability of the weighted-energy residual at the zero solution
+
+`WeightedEnergyAffineControl` (above) is the isolated PDE residual for
+`SliceSeminormLocallyBounded`: its derivation from the Navier–Stokes clauses
+(weighted energy identity, commutator estimate, Calderón–Zygmund pressure
+bound) is genuinely open and is **not** discharged by anything in this
+section.  What *is* closable — and is the point of the two declarations
+below — is the satisfiability sub-case: the predicate is not vacuous, because
+the zero Schwartz-sliced solution carries it with `E ≡ 1`, `a ≡ b ≡ 0`.
+For that solution every slice is the zero Schwartz map, whose iterated
+derivative is `0` by `iteratedFDeriv_zero`, so the quartic decay bound reads
+`0 ≤ (1 + ‖x‖)⁻⁴`, and `E' = 0 ≤ 0 · E + 0`.  The general residual (nonzero
+slices) remains exactly as stated; nothing here claims
+`WeightedEnergyAffineControl` for an arbitrary `SchwartzSlicedSolution`.
+-/
+
+/-- The zero Schwartz-sliced classical solution: zero velocity and pressure,
+zero Schwartz slice at every time, packaged as a `SchwartzSlicedSolution`
+with initial datum `0`.  Its classical-solution field is
+`ProblemStatements.isClassicalSolution_zero`. -/
+def zeroSchwartzSlicedSolution (ν : ℝ) : SchwartzSlicedSolution ν 0 where
+  velocity := fun _ _ => 0
+  pressure := fun _ _ => 0
+  slice := fun _ => 0
+  slice_eq := by intro t ht; funext x; simp
+  solution := ProblemStatements.isClassicalSolution_zero ν
+
+/-- **`WeightedEnergyAffineControl` holds for the zero solution.**  At every
+`t₀ ≥ 0` take the window `T = t₀ + 1` and the constant controls `E ≡ 1`,
+`E' ≡ 0`, `a ≡ b ≡ 0`.  The decay obligation is `‖Dⁿ 0‖² ≤ (1 + ‖x‖)⁻⁴`,
+i.e. `0 ≤ (1 + ‖x‖)⁻⁴`, since the slice is the zero Schwartz map
+(`iteratedFDeriv_zero`); the differential inequality is `0 ≤ 0`.  This
+certifies the residual predicate is satisfiable, not that it is provable for
+nonzero solutions. -/
+theorem weightedEnergyAffineControl_zero (ν : ℝ) :
+    WeightedEnergyAffineControl (zeroSchwartzSlicedSolution ν) := by
+  intro t₀ ht₀
+  refine ⟨t₀ + 1, by linarith, fun _ => 1, fun _ => 0, fun _ => 0, fun _ => 0,
+    continuousOn_const, continuousOn_const, fun _ _ => le_rfl, fun _ _ => le_rfl,
+    continuousOn_const, fun t _ => hasDerivAt_const t 1, fun t _ => by norm_num, ?_⟩
+  intro t ht n hn x
+  have hfun : (⇑((zeroSchwartzSlicedSolution ν).slice t) : Space → Space)
+      = (0 : Space → Space) := rfl
+  rw [hfun, iteratedFDeriv_zero]
+  simp only [Pi.zero_apply, norm_zero, one_mul]
+  refine le_trans (by norm_num : (0 : ℝ) ^ 2 ≤ 0)
+    (Real.rpow_nonneg (by linarith [norm_nonneg x]) _)
+
+/-- **`SliceSeminormLocallyBounded` holds for the zero solution**, via the
+certified extraction
+`sliceSeminormLocallyBounded_of_weightedEnergyAffineControl` applied to
+`weightedEnergyAffineControl_zero`.  This is the zero sub-case of the
+`exists_sliceLocallyUniformDecayBound` residual; the nonzero case remains
+open and is not claimed. -/
+theorem sliceSeminormLocallyBounded_zero (ν : ℝ) :
+    SliceSeminormLocallyBounded (zeroSchwartzSlicedSolution ν) :=
+  sliceSeminormLocallyBounded_of_weightedEnergyAffineControl _
+    (weightedEnergyAffineControl_zero ν)
+
 end Navier.Analysis.BealeKatoMajda
 
 #print axioms Navier.Analysis.BealeKatoMajda.besselFourierMajorant_zero
@@ -1727,3 +1787,5 @@ end Navier.Analysis.BealeKatoMajda
 #print axioms Navier.Analysis.BealeKatoMajda.exists_staticCurlSchwartz_h2_le_h3
 #print axioms Navier.Analysis.BealeKatoMajda.exists_biotSavartKernelSplit_of_curlH2
 #print axioms Navier.Analysis.BealeKatoMajda.exists_biotSavartKernelSplitting
+#print axioms Navier.Analysis.BealeKatoMajda.weightedEnergyAffineControl_zero
+#print axioms Navier.Analysis.BealeKatoMajda.sliceSeminormLocallyBounded_zero
