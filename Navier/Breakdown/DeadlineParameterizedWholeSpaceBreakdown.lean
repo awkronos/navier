@@ -742,7 +742,7 @@ theorem contDiff_viscosityScaledForce (a : ℝ) {f : ForceField}
   have hscaled : (fun z : ℝ × Space => viscosityScaledForce a f z.1 z.2) =
       (a ^ 2 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ L) := by
     funext z
-    rfl
+    simp [L, viscosityScaledForce]
   rw [hscaled]
   exact hcomp.const_smul (a ^ 2)
 
@@ -756,7 +756,7 @@ theorem contDiff_parabolicScaledForce (lambda : ℝ) {f : ForceField}
   have hscaled : (fun z : ℝ × Space => parabolicScaledForce lambda f z.1 z.2) =
       (lambda ^ 3 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ parabolicCLM lambda) := by
     funext z
-    rfl
+    simp [parabolicCLM_apply, parabolicScaledForce]
   rw [hscaled]
   exact hcomp.const_smul (lambda ^ 3)
 
@@ -857,9 +857,9 @@ viscosity one).  For every prescribed deadline `T > 0` there are native
 velocity, pressure and force fields, smooth on `[0, T) × Space`,
 incompressible, satisfying the viscosity-one equation on `(0, T)`, with
 uniformly bounded native kinetic energy on `[0, T)`, pointwise speed
-unbounded as `t -> T-`, a globally smooth force vanishing from `T₀ * T`
-(`T₀` the raw selected-candidate endpoint), and the force nonzero strictly
-before `T`.  The singularity is thereby localized exactly at `T` on the
+unbounded as `t -> T-`, a globally smooth force with finite time support,
+and the force nonzero strictly before `T`.  The singularity is thereby
+localized exactly at `T` on the
 native carrier, while the force remains the globally smooth object. -/
 theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
     ∃ u : VelocityEvolution, ∃ p : PressureEvolution, ∃ f : ForceField,
@@ -869,7 +869,8 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
         timeDerivative u t x + convection u t x =
           laplacian u t x - pressureGradient p t x + f t x) ∧
       (∀ M : ℝ, 0 < M → ∀ δ : ℝ, 0 < δ →
-        ∃ t ∈ Ioo (0 : ℝ) T, T - δ < t ∧ ∃ x : Space, M < ‖u t x‖) ∧
+        ∃ t ∈ Ioo (0 : ℝ) T, T - δ < t ∧
+          ∃ x : Space, M < Navier.Analysis.OfficialABEncoding.officialEuclideanNorm (u t x)) ∧
       (∃ E : ℝ, ∀ t ∈ Ico (0 : ℝ) T, kineticEnergy u t ≤ E) ∧
       ContDiff ℝ ∞ (fun z : ℝ × Space => f z.1 z.2) ∧
       (∃ S : ℝ, 0 ≤ S ∧ ∀ t : ℝ, S ≤ t → ∀ x : Space, f t x = 0) ∧
@@ -886,20 +887,20 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
   · exact nativeVelocity_smoothBefore hvsmooth
   · exact nativePressure_smoothBefore hpsmooth
   · intro t ht0 htT x
-    let y := toEuclidean x
+    let y := Analysis.EuclideanPDETransport.toEuclidean x
     have hs := eSpatialSlice_contDiff hvsmooth ht0 htT
     have hd := divergence_nativeVelocity ue
       (x := y) (hs.differentiable (by simp) y)
     simpa [y] using hd.trans (hprof.divergence_free t ⟨ht0, htT⟩ y)
   · intro t htpos htT x
-    let y := toEuclidean x
+    let y := Analysis.EuclideanPDETransport.toEuclidean x
     have ht0 : (0 : ℝ) ≤ t := htpos.le
     have huS := eSpatialSlice_contDiff hvsmooth ht0 htT
     have hpS := ePressureSlice_contDiff hpsmooth ht0 htT
     have htime := eTimeSlice_differentiableAt hvsmooth htpos htT y
     have heq := congrArg toNative (hprof.navier_stokes t ⟨htpos, htT⟩ y)
-    change eTimeDerivative ue t y + eConvection ue t y - eLaplacian ue t y +
-        ePressureGradient pe t y = fe (t, y) at heq
+    change toNative (eTimeDerivative ue t y + eConvection ue t y - eLaplacian ue t y +
+        ePressureGradient pe t y) = toNative (fe (t, y)) at heq
     have ht' := timeDerivative_nativeVelocity_of_pos ue htpos y htime
     have hc := convection_nativeVelocity ue (x := y)
       (huS.differentiable (by simp) y)
@@ -908,16 +909,15 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
       (hpS.differentiable (by simp) y)
     have hxy : toNative y = x := by simp [y]
     rw [← hxy, ht', hc, hl, hp', nativeForce_value]
-    rw [map_add, map_sub, map_add] at heq
+    simp only [map_add, map_sub] at heq
     rw [← heq]
     abel
   · intro M hM δ hδ
-    obtain ⟨t, ht, hnear, x, hx⟩ := hprof.speed_unbounded M hM δ hδ
+    obtain ⟨t, x, ht, hnear, hx⟩ := hprof.speed_unbounded M hM δ hδ
     refine ⟨t, ht, hnear, toNative x, ?_⟩
-    have hnorm : ‖nativeVelocity ue t (toNative x)‖ = ‖ue (t, x)‖ := by
-      rw [nativeVelocity_value]
-      have h := norm_toEuclidean (ue (t, x))
-      rw [← h]
+    have hnorm : Navier.Analysis.OfficialABEncoding.officialEuclideanNorm
+        (nativeVelocity ue t (toNative x)) = ‖ue (t, x)‖ := by
+      rw [nativeVelocity_value, ← norm_toEuclidean]
       simp
     rw [hnorm]
     exact hx
