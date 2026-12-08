@@ -742,7 +742,7 @@ theorem contDiff_viscosityScaledForce (a : ℝ) {f : ForceField}
   have hscaled : (fun z : ℝ × Space => viscosityScaledForce a f z.1 z.2) =
       (a ^ 2 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ L) := by
     funext z
-    rfl
+    simp [L, viscosityScaledForce]
   rw [hscaled]
   exact hcomp.const_smul (a ^ 2)
 
@@ -756,7 +756,7 @@ theorem contDiff_parabolicScaledForce (lambda : ℝ) {f : ForceField}
   have hscaled : (fun z : ℝ × Space => parabolicScaledForce lambda f z.1 z.2) =
       (lambda ^ 3 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ parabolicCLM lambda) := by
     funext z
-    rfl
+    simp [parabolicCLM_apply, parabolicScaledForce]
   rw [hscaled]
   exact hcomp.const_smul (lambda ^ 3)
 
@@ -869,7 +869,8 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
         timeDerivative u t x + convection u t x =
           laplacian u t x - pressureGradient p t x + f t x) ∧
       (∀ M : ℝ, 0 < M → ∀ δ : ℝ, 0 < δ →
-        ∃ t ∈ Ioo (0 : ℝ) T, T - δ < t ∧ ∃ x : Space, M < ‖u t x‖) ∧
+        ∃ t ∈ Ioo (0 : ℝ) T, T - δ < t ∧
+          ∃ x : Space, M < Navier.Analysis.OfficialABEncoding.officialEuclideanNorm (u t x)) ∧
       (∃ E : ℝ, ∀ t ∈ Ico (0 : ℝ) T, kineticEnergy u t ≤ E) ∧
       ContDiff ℝ ∞ (fun z : ℝ × Space => f z.1 z.2) ∧
       (∃ S : ℝ, 0 ≤ S ∧ ∀ t : ℝ, S ≤ t → ∀ x : Space, f t x = 0) ∧
@@ -908,16 +909,15 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
       (hpS.differentiable (by simp) y)
     have hxy : toNative y = x := by simp [y]
     rw [← hxy, ht', hc, hl, hp', nativeForce_value]
-    rw [map_add, map_sub, map_add] at heq
+    simp only [map_add, map_sub] at heq
     rw [← heq]
     abel
   · intro M hM δ hδ
     obtain ⟨t, ht, hnear, x, hx⟩ := hprof.speed_unbounded M hM δ hδ
     refine ⟨t, ht, hnear, toNative x, ?_⟩
-    have hnorm : ‖nativeVelocity ue t (toNative x)‖ = ‖ue (t, x)‖ := by
-      rw [nativeVelocity_value]
-      have h := norm_toEuclidean (ue (t, x))
-      rw [← h]
+    have hnorm : Navier.Analysis.OfficialABEncoding.officialEuclideanNorm
+        (nativeVelocity ue t (toNative x)) = ‖ue (t, x)‖ := by
+      rw [nativeVelocity_value, ← norm_toEuclidean]
       simp
     rw [hnorm]
     exact hx
