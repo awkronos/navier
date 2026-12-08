@@ -242,7 +242,7 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
     ring
   have hCy : (0 : ℝ) ≤ C * y := mul_nonneg hC hy0
   have hRHSnn : (0 : ℝ) ≤ 2 * C * y * (cBracket E₀ + Real.log (1 + E)) :=
-    mul_nonneg (mul_nonneg (by norm_num) hCy) hbr
+    mul_nonneg (mul_nonneg (mul_nonneg (by norm_num) hC) hy0) hbr
   by_cases hcut : (1 : ℝ) ≤ y
   · -- high vorticity: the reduction's majorant, scaled by `Y`
     have hh1 := hred1 y (Real.sqrt E) hy0 hcut hYL'
