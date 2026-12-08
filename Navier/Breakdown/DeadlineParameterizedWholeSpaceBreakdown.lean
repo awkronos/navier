@@ -887,13 +887,13 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
   · exact nativeVelocity_smoothBefore hvsmooth
   · exact nativePressure_smoothBefore hpsmooth
   · intro t ht0 htT x
-    let y := toEuclidean x
+    let y := Navier.Analysis.EuclideanPDETransport.toEuclidean x
     have hs := eSpatialSlice_contDiff hvsmooth ht0 htT
     have hd := divergence_nativeVelocity ue
       (x := y) (hs.differentiable (by simp) y)
     simpa [y] using hd.trans (hprof.divergence_free t ⟨ht0, htT⟩ y)
   · intro t htpos htT x
-    let y := toEuclidean x
+    let y := Navier.Analysis.EuclideanPDETransport.toEuclidean x
     have ht0 : (0 : ℝ) ≤ t := htpos.le
     have huS := eSpatialSlice_contDiff hvsmooth ht0 htT
     have hpS := ePressureSlice_contDiff hpsmooth ht0 htT
@@ -932,14 +932,13 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
           (∑ i : Fin 3, (nativeVelocity ue t (toNative y) i) ^ 2) =
             ‖ue (t, y)‖ ^ 2 := by
         intro y
-        have hcomp : nativeVelocity ue t (toNative y) = toNative (ue (t, y)) := by
-          rw [nativeVelocity_value]
-          simp
+        have hcomp : nativeVelocity ue t (toNative y) = toNative (ue (t, y)) :=
+          nativeVelocity_value ue t y
         rw [hcomp]
         have hsum : ‖ue (t, y)‖ ^ 2 =
             ∑ i : Fin 3, (ue (t, y) i) ^ 2 := by
           rw [EuclideanSpace.norm_eq]
-          rw [Real.sq_sqrt (Finset.sum_nonneg fun i _ => sq_nonneg (ue (t, y) i))]
+          rw [Real.sq_sqrt (Finset.sum_nonneg fun i _ => sq_nonneg (‖ue (t, y) i‖))]
           refine Finset.sum_congr rfl fun i _ => ?_
           rw [Real.norm_eq_abs, sq_abs]
         rw [hsum]
