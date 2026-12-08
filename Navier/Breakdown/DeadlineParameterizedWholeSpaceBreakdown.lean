@@ -5,6 +5,7 @@ import Navier.Analysis.ViscosityAdmissibility
 import Navier.Analysis.EuclideanPDETransport
 import Navier.Analysis.SelectedCandidateEnergy
 import Navier.Analysis.ConstructedFiniteTimeObstruction
+import Navier.Analysis.ScaledConstructedBreakdown
 import Navier.Analysis.ZeroDataGlobal
 import Navier.Construction.R3FiniteEnergyComparison
 import Navier.OfficialProblem
@@ -682,5 +683,287 @@ theorem zeroDatum_deadlineForce_unsolvable (ν : ℝ) (hν : 0 < ν) :
 #print axioms wholeSpaceBreakdown_of_deadlineT
 #print axioms zeroDatum_zeroForce_solvable
 #print axioms zeroDatum_deadlineForce_unsolvable
+
+/-! ## Optional follow-ups to alternative C (lane NAVIER-ALT-C-1207)
+
+The deadline theorem above transports only the force-data and
+nonexistence conjuncts to the native carrier.  The three follow-ups named
+in `docs/OPEN_FRONTIER_MAP.md` are closed on the native carrier below:
+
+* **Force semantics.**  The deadline force is globally smooth on the whole
+  spacetime `ℝ × Space`, not merely smooth on the nonnegative-time
+  half-space: global smoothness is preserved by the native coordinate
+  transport and by both rescalings (`contDiff_nativeForce`,
+  `contDiff_viscosityScaledForce`, `contDiff_parabolicScaledForce`), and
+  the selected candidate force is globally smooth
+  (`selected_compact_candidate_with_energy`).
+* **Sharper mechanism.**  The native presingular velocity profile is
+  extracted from the Euclidean deadline profile
+  (`ScaledConstructedBreakdown.exists_deadlineT_profile`) through the
+  coordinate transport: smoothness before `T`, incompressibility, the
+  viscosity-one equation on `(0, T)`, uniform finite native energy on
+  `[0, T)`, and pointwise speed unbounded as `t -> T-`
+  (`nativeDeadlineProfile`).
+* **Finite-time localization.**  Both localizations are packaged together:
+  the singularity localizes exactly at the prescribed deadline `T`
+  (speed unbounded in every left neighborhood of `T`) while the force
+  localizes in time with the exact endpoint law `T₀ * T`
+  (`nativeDeadlineProfile`, `deadlineForce_globallySmooth`).
+
+What is NOT claimed: the velocity profile is at viscosity one (the
+viscosity-`nu` profile would require before-time viscosity transport,
+named as a residual); the equation is stated for `0 < t < T` (the
+initially-quiescent hypothesis used by `toNativePartial` is not available
+for the selected candidate); and the force endpoint is `T₀ * T`, not
+`T` — a bound by `T` itself holds exactly when the raw candidate force
+already vanishes by time one.
+-/
+
+/-- Global smoothness transports through the native coordinate identity:
+a globally smooth Euclidean field gives a globally smooth native field on
+the whole spacetime. -/
+theorem contDiff_nativeForce {f : Navier.Construction.ProblemStatement.VelocityField}
+    (hf : ContDiff ℝ ∞ f) :
+    ContDiff ℝ ∞ (fun z : ℝ × Space => nativeForce f z.1 z.2) := by
+  have hcomp := hf.comp spacetimeToEuclidean_contDiff
+  have hnat := toNative.contDiff.comp hcomp
+  simpa [nativeForce, spacetimeToEuclidean, Function.comp_def] using hnat
+
+/-- Global smoothness is preserved by positive viscosity force rescaling. -/
+theorem contDiff_viscosityScaledForce (a : ℝ) {f : ForceField}
+    (hf : ContDiff ℝ ∞ (fun z : ℝ × Space => f z.1 z.2)) :
+    ContDiff ℝ ∞ (fun z : ℝ × Space => viscosityScaledForce a f z.1 z.2) := by
+  let L : (ℝ × Space) →L[ℝ] (ℝ × Space) :=
+    (a • ContinuousLinearMap.fst ℝ ℝ Space).prod
+      (ContinuousLinearMap.snd ℝ ℝ Space)
+  have hcomp : ContDiff ℝ ∞
+      ((fun z : ℝ × Space => f z.1 z.2) ∘ L) :=
+    hf.comp L.contDiff
+  have hscaled : (fun z : ℝ × Space => viscosityScaledForce a f z.1 z.2) =
+      (a ^ 2 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ L) := by
+    funext z
+    rfl
+  rw [hscaled]
+  exact hcomp.const_smul (a ^ 2)
+
+/-- Global smoothness is preserved by positive parabolic force rescaling. -/
+theorem contDiff_parabolicScaledForce (lambda : ℝ) {f : ForceField}
+    (hf : ContDiff ℝ ∞ (fun z : ℝ × Space => f z.1 z.2)) :
+    ContDiff ℝ ∞ (fun z : ℝ × Space => parabolicScaledForce lambda f z.1 z.2) := by
+  have hcomp : ContDiff ℝ ∞
+      ((fun z : ℝ × Space => f z.1 z.2) ∘ parabolicCLM lambda) :=
+    hf.comp (parabolicCLM lambda).contDiff
+  have hscaled : (fun z : ℝ × Space => parabolicScaledForce lambda f z.1 z.2) =
+      (lambda ^ 3 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ parabolicCLM lambda) := by
+    funext z
+    rfl
+  rw [hscaled]
+  exact hcomp.const_smul (lambda ^ 3)
+
+/-- THEOREM (force semantics, native deadline force).  For every viscosity
+`nu > 0` and every prescribed deadline `T > 0` the deadline force of
+`wholeSpaceBreakdown_deadlineT` can be taken globally smooth on the whole
+spacetime: the same force construction (parabolic rescaling of the
+viscosity rescaling of the native selected-candidate force) is
+`ContDiff ℝ ∞` as a spacetime function, in addition to being rapidly
+decaying, vanishing from `T₀ * T`, nonzero strictly before `T`, and
+admitting no global classical solution. -/
+theorem deadlineForce_globallySmooth (nu T : ℝ)
+    (hnu : 0 < nu) (hT : 0 < T) :
+    ∃ f : ForceField, ∃ T₀ : ℝ,
+      0 ≤ T₀ ∧
+      ContDiff ℝ ∞ (fun z : ℝ × Space => f z.1 z.2) ∧
+      ForcedDataRapidDecay f ∧
+      (∀ t : ℝ, T₀ * T ≤ t → ∀ x : Space, f t x = 0) ∧
+      (∃ t ∈ Ioo (0 : ℝ) T, ∃ x : Space, f t x ≠ 0) ∧
+      ¬ ∃ (u : VelocityEvolution) (p : PressureEvolution),
+        IsClassicalSolution nu f (0 : SchwartzVelocity) u p := by
+  obtain ⟨_, _, fraw, h, hfraw, _⟩ :=
+    Navier.Analysis.SelectedCandidateEnergy.selected_compact_candidate_with_energy
+  obtain ⟨T₀, hT₀, hraw⟩ := h.force_time_support
+  obtain ⟨s, hs, y, hy⟩ :=
+    Navier.Analysis.ConstructedFiniteTimeObstruction.compact_candidate_force_nonzero_before_one h
+  have hn0 : 0 < nu * T := mul_pos hnu hT
+  let mu : ℝ := (Real.sqrt (nu * T))⁻¹
+  have hmu : 0 < mu := inv_pos.mpr (Real.sqrt_pos.mpr hn0)
+  have hmu2 : mu ^ 2 = (nu * T)⁻¹ := by
+    show ((Real.sqrt (nu * T))⁻¹) ^ 2 = (nu * T)⁻¹
+    have hsq : Real.sqrt (nu * T) ≠ 0 := (Real.sqrt_pos.mpr hn0).ne'
+    field_simp
+    rw [Real.sq_sqrt hn0.le]
+  have hmuinv2 : (mu⁻¹) ^ 2 = nu * T := by
+    rw [inv_pow, hmu2]
+    field_simp
+  let fT : ForceField :=
+      parabolicScaledForce mu (viscosityScaledForce nu (nativeForce fraw))
+  have hnf : ForcedDataRapidDecay (nativeForce fraw) :=
+    R3CompactCandidate.nativeForce_forcedDataRapidDecay h
+  have hdecay : ForcedDataRapidDecay fT :=
+    forcedDataRapidDecay_parabolicScaled mu hmu _
+      (forcedDataRapidDecay_viscosityScaled nu hnu _ hnf)
+  have hsmooth : ContDiff ℝ ∞ (fun z : ℝ × Space => fT z.1 z.2) :=
+    contDiff_parabolicScaledForce mu
+      (contDiff_viscosityScaledForce nu (contDiff_nativeForce hfraw))
+  have hnfzero : ∀ t, T₀ ≤ t → ∀ x : Space, nativeForce fraw t x = 0 :=
+    nativeForce_futureTimeSupport hraw
+  have hvanish : ∀ t : ℝ, T₀ * T ≤ t → ∀ x : Space, fT t x = 0 := by
+    have hvz := viscosityScaledForce_vanishing_from nu hnu hnfzero
+    have hpz := parabolicScaledForce_vanishing_from mu hmu hvz
+    have hlaw : (mu⁻¹) ^ 2 * (nu⁻¹ * T₀) = T₀ * T := by
+      rw [hmuinv2]
+      field_simp
+    intro t ht x
+    rw [← hlaw] at ht
+    exact hpz t ht x
+  have hnonzero : ∃ t ∈ Ioo (0 : ℝ) T, ∃ x : Space, fT t x ≠ 0 := by
+    have hn1 : nativeForce fraw s (toNative y) ≠ 0 := by
+      intro hz
+      rw [nativeForce_value fraw s y] at hz
+      apply_fun Navier.Analysis.EuclideanPDETransport.toEuclidean at hz
+      simp only [toEuclidean_toNative, map_zero] at hz
+      exact hy hz
+    have hv1 := viscosityScaledForce_nonzero nu hnu.ne'
+      (nativeForce fraw) s (toNative y) hn1
+    have hp1 := parabolicScaledForce_nonzero mu hmu.ne'
+      (viscosityScaledForce nu (nativeForce fraw)) (nu⁻¹ * s) (toNative y) hv1
+    have harg : (mu⁻¹) ^ 2 * (nu⁻¹ * s) = T * s := by
+      rw [hmuinv2]
+      field_simp
+    rw [harg] at hp1
+    exact ⟨T * s, ⟨mul_pos hT hs.1, by simpa using mul_lt_mul_of_pos_left hs.2 hT⟩,
+      mu⁻¹ • toNative y, hp1⟩
+  have hnonexist : ¬ ∃ (u : VelocityEvolution) (p : PressureEvolution),
+      IsClassicalSolution nu fT (0 : SchwartzVelocity) u p := by
+    rintro ⟨w, q, hw⟩
+    have h1 := isClassicalSolution_viscosity_to_one nu hnu
+      fT (0 : SchwartzVelocity) w q hw
+    rw [viscosityScaledSchwartzDatum_zero] at h1
+    have hforce : viscosityScaledForce nu⁻¹ fT =
+        parabolicScaledForce mu (nativeForce fraw) := by
+      show viscosityScaledForce nu⁻¹
+          (parabolicScaledForce mu (viscosityScaledForce nu (nativeForce fraw))) = _
+      rw [viscosity_parabolicForce_commute]
+      rw [viscosityScaledForce_inv nu hnu.ne' (nativeForce fraw)]
+    rw [hforce] at h1
+    have h2 := isClassicalSolution_parabolicScaled (inv_pos.mpr hmu) h1
+    rw [parabolicScaledForce_inv mu hmu.ne' (nativeForce fraw),
+      scaledSchwartzVelocity_zero (mu⁻¹)] at h2
+    exact Navier.Construction.ComparatorBridge.compact_candidate_excludes_global_solution h
+      (IsClassicalSolution.toGlobalSolutionRn h2)
+  exact ⟨fT, T₀, hT₀, hsmooth, hdecay, hvanish, hnonzero, hnonexist⟩
+
+/-- THEOREM (sharper mechanism + finite-time localization, native carrier,
+viscosity one).  For every prescribed deadline `T > 0` there are native
+velocity, pressure and force fields, smooth on `[0, T) × Space`,
+incompressible, satisfying the viscosity-one equation on `(0, T)`, with
+uniformly bounded native kinetic energy on `[0, T)`, pointwise speed
+unbounded as `t -> T-`, a globally smooth force vanishing from `T₀ * T`
+(`T₀` the raw selected-candidate endpoint), and the force nonzero strictly
+before `T`.  The singularity is thereby localized exactly at `T` on the
+native carrier, while the force remains the globally smooth object. -/
+theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
+    ∃ u : VelocityEvolution, ∃ p : PressureEvolution, ∃ f : ForceField,
+      SmoothVelocityBefore T u ∧ SmoothPressureBefore T p ∧
+      IncompressibleBefore T u ∧
+      (∀ t : ℝ, 0 < t → t < T → ∀ x : Space,
+        timeDerivative u t x + convection u t x =
+          laplacian u t x - pressureGradient p t x + f t x) ∧
+      (∀ M : ℝ, 0 < M → ∀ δ : ℝ, 0 < δ →
+        ∃ t ∈ Ioo (0 : ℝ) T, T - δ < t ∧ ∃ x : Space, M < ‖u t x‖) ∧
+      (∃ E : ℝ, ∀ t ∈ Ico (0 : ℝ) T, kineticEnergy u t ≤ E) ∧
+      ContDiff ℝ ∞ (fun z : ℝ × Space => f z.1 z.2) ∧
+      (∃ S : ℝ, 0 ≤ S ∧ ∀ t : ℝ, S ≤ t → ∀ x : Space, f t x = 0) ∧
+      (∃ t ∈ Ioo (0 : ℝ) T, ∃ x : Space, f t x ≠ 0) := by
+  obtain ⟨ue, pe, fe, hprof, hfe, henergy, hnonzero⟩ :=
+    Navier.Analysis.ScaledConstructedBreakdown.exists_deadlineT_profile T hT
+  have hvsmooth : ContDiffOn ℝ ∞ ue
+      (Navier.Analysis.EuclideanPDETransport.eSpacetimeBefore T) :=
+    hprof.velocity_smooth
+  have hpsmooth : ContDiffOn ℝ ∞ pe
+      (Navier.Analysis.EuclideanPDETransport.eSpacetimeBefore T) :=
+    hprof.pressure_smooth
+  refine ⟨nativeVelocity ue, nativePressure pe, nativeForce fe, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact nativeVelocity_smoothBefore hvsmooth
+  · exact nativePressure_smoothBefore hpsmooth
+  · intro t ht0 htT x
+    let y := toEuclidean x
+    have hs := eSpatialSlice_contDiff hvsmooth ht0 htT
+    have hd := divergence_nativeVelocity ue
+      (x := y) (hs.differentiable (by simp) y)
+    simpa [y] using hd.trans (hprof.divergence_free t ⟨ht0, htT⟩ y)
+  · intro t htpos htT x
+    let y := toEuclidean x
+    have ht0 : (0 : ℝ) ≤ t := htpos.le
+    have huS := eSpatialSlice_contDiff hvsmooth ht0 htT
+    have hpS := ePressureSlice_contDiff hpsmooth ht0 htT
+    have htime := eTimeSlice_differentiableAt hvsmooth htpos htT y
+    have heq := congrArg toNative (hprof.navier_stokes t ⟨htpos, htT⟩ y)
+    change eTimeDerivative ue t y + eConvection ue t y - eLaplacian ue t y +
+        ePressureGradient pe t y = fe (t, y) at heq
+    have ht' := timeDerivative_nativeVelocity_of_pos ue htpos y htime
+    have hc := convection_nativeVelocity ue (x := y)
+      (huS.differentiable (by simp) y)
+    have hl := laplacian_nativeVelocity ue (x := y) huS
+    have hp' := pressureGradient_nativePressure pe (x := y)
+      (hpS.differentiable (by simp) y)
+    have hxy : toNative y = x := by simp [y]
+    rw [← hxy, ht', hc, hl, hp', nativeForce_value]
+    rw [map_add, map_sub, map_add] at heq
+    rw [← heq]
+    abel
+  · intro M hM δ hδ
+    obtain ⟨t, ht, hnear, x, hx⟩ := hprof.speed_unbounded M hM δ hδ
+    refine ⟨t, ht, hnear, toNative x, ?_⟩
+    have hnorm : ‖nativeVelocity ue t (toNative x)‖ = ‖ue (t, x)‖ := by
+      rw [nativeVelocity_value]
+      have h := norm_toEuclidean (ue (t, x))
+      rw [← h]
+      simp
+    rw [hnorm]
+    exact hx
+  · obtain ⟨E, hE, hbound⟩ := henergy
+    refine ⟨2 * E, fun t ht => ?_⟩
+    obtain ⟨_, hle⟩ := hbound t ht
+    have hEq : kineticEnergy (nativeVelocity ue) t =
+        2 * Navier.ConstructionR3.ProblemStatement.kineticEnergy ue t := by
+      unfold kineticEnergy Navier.ConstructionR3.ProblemStatement.kineticEnergy
+      rw [integral_native_eq_euclidean]
+      have hpoint : ∀ y : Navier.Construction.ProblemStatement.Space,
+          (∑ i : Fin 3, (nativeVelocity ue t (toNative y) i) ^ 2) =
+            ‖ue (t, y)‖ ^ 2 := by
+        intro y
+        have hcomp : nativeVelocity ue t (toNative y) = toNative (ue (t, y)) := by
+          rw [nativeVelocity_value]
+          simp
+        rw [hcomp]
+        have hsum : ‖ue (t, y)‖ ^ 2 =
+            ∑ i : Fin 3, (ue (t, y) i) ^ 2 := by
+          rw [EuclideanSpace.norm_eq]
+          rw [Real.sq_sqrt (Finset.sum_nonneg fun i _ => sq_nonneg (ue (t, y) i))]
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [Real.norm_eq_abs, sq_abs]
+        rw [hsum]
+        refine Finset.sum_congr rfl fun i _ => ?_
+        rw [toNative_apply]
+      rw [integral_congr_ae (Filter.Eventually.of_forall hpoint)]
+      ring
+    rw [hEq]
+    exact mul_le_mul_of_nonneg_left hle (by norm_num)
+  · exact contDiff_nativeForce hfe
+  · obtain ⟨S, hS, hvanish⟩ := hprof.force_time_support
+    exact ⟨S, hS, nativeForce_futureTimeSupport hvanish⟩
+  · obtain ⟨t, ht, y, hy⟩ := hnonzero
+    exact ⟨t, ht, toNative y, by
+      rw [nativeForce_value]
+      intro hz
+      apply_fun Navier.Analysis.EuclideanPDETransport.toEuclidean at hz
+      simp only [toEuclidean_toNative, map_zero] at hz
+      exact hy hz⟩
+
+#print axioms contDiff_nativeForce
+#print axioms contDiff_viscosityScaledForce
+#print axioms contDiff_parabolicScaledForce
+#print axioms deadlineForce_globallySmooth
+#print axioms nativeDeadlineProfile
 
 end Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown
