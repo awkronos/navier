@@ -1,0 +1,20 @@
+{
+  "kind": "module-import-closure-census",
+  "repo": "navier",
+  "measured_at_head": "dec08518ff89117120160b6a065e84f410c84dec",
+  "lane": "0C-NAVIER-3-1209",
+  "command": "python3 tools/module-closure-check.py --verbose",
+  "gate_exit_code": 0,
+  "modules": 1090,
+  "reachable_in_graph_from_Navier": 1089,
+  "reachable_total_incl_external": 1340,
+  "intentional_leaves": [
+    "Navier.AxiomAudit",
+    "Navier.ConditionalAudit",
+    "Main"
+  ],
+  "orphans": 0,
+  "orphan_names": [],
+  "dangling": 0,
+  "dangling_names": []
+}

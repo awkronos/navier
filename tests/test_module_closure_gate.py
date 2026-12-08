@@ -16,6 +16,11 @@ gate.  These tests bind both halves: the gate must exit 0, and the specific
 modules measured unwired must be reachable from the aggregator.  A lane that
 lands a module with no import leg now fails the battery instead of widening the
 audit blind spot.
+
+Re-run at trunk ``dec08518ff89117120160b6a065e84f410c84dec`` (lane
+0C-NAVIER-3-1209, 2026-12-08): gate exits 0 with 1090 modules, 1089 reachable
+in-graph from ``Navier.lean``, 0 orphans, 0 dangling.  Snapshot:
+``reports/receipts/2026-12-08-module-closure-census-1209/``.
 """
 
 from __future__ import annotations
