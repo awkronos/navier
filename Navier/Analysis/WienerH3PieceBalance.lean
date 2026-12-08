@@ -123,12 +123,13 @@ theorem EWk_dissipation {T : ℝ} {w : ℝ → ES → ComplexSpace} (hG : Good T
         ENNReal.ofReal (eW w t ξ) = ENNReal.ofReal (eWk 4 w t ξ) := by
     intro ξ
     have h1 : (ENNReal.ofReal (‖ξ‖ ^ 2)) ^ ((3 : ℝ) + 1) = ENNReal.ofReal (‖ξ‖ ^ 8) := by
-      rw [← ofReal_rpow_ofReal _ _ (pow_nonneg (norm_nonneg _) 2) (by norm_num)]
-      congr 1
-      rw [show ((3 : ℝ) + 1) = ((8 : ℕ) : ℝ) / 2 by norm_num, ← Real.rpow_natCast ‖ξ‖ 2,
+      rw [show ((3 : ℝ) + 1) = 4 by norm_num,
+        ← Real.rpow_natCast ‖ξ‖ 2,
+        ofReal_rpow_ofReal (‖ξ‖ ^ ((2 : ℕ) : ℝ)) 4
+          (Real.rpow_nonneg (norm_nonneg _) _) (by norm_num),
         ← Real.rpow_mul (norm_nonneg _),
-        show ((2 : ℕ) : ℝ) * (((8 : ℕ) : ℝ) / 2) = ((8 : ℕ) : ℝ) by norm_num]
-      exact Real.rpow_natCast ‖ξ‖ 8
+        show ((2 : ℕ) : ℝ) * 4 = ((8 : ℕ) : ℝ) by norm_num,
+        Real.rpow_natCast]
     rw [h1, ← ENNReal.ofReal_mul (pow_nonneg (norm_nonneg _) 8)]
     congr 1
     show ‖ξ‖ ^ 8 * eW w t ξ = eWk 4 w t ξ
@@ -138,12 +139,12 @@ theorem EWk_dissipation {T : ℝ} {w : ℝ → ES → ComplexSpace} (hG : Good T
         ENNReal.ofReal (eW w t ξ) = ENNReal.ofReal (eWk 3 w t ξ) := by
     intro ξ
     have h1 : (ENNReal.ofReal (‖ξ‖ ^ 2)) ^ (3 : ℝ) = ENNReal.ofReal (‖ξ‖ ^ 6) := by
-      rw [← ofReal_rpow_ofReal _ _ (pow_nonneg (norm_nonneg _) 2) (by norm_num)]
-      congr 1
-      rw [show (3 : ℝ) = ((6 : ℕ) : ℝ) / 2 by norm_num, ← Real.rpow_natCast ‖ξ‖ 2,
+      rw [← Real.rpow_natCast ‖ξ‖ 2,
+        ofReal_rpow_ofReal (‖ξ‖ ^ ((2 : ℕ) : ℝ)) 3
+          (Real.rpow_nonneg (norm_nonneg _) _) (by norm_num),
         ← Real.rpow_mul (norm_nonneg _),
-        show ((2 : ℕ) : ℝ) * (((6 : ℕ) : ℝ) / 2) = ((6 : ℕ) : ℝ) by norm_num]
-      exact Real.rpow_natCast ‖ξ‖ 6
+        show ((2 : ℕ) : ℝ) * 3 = ((6 : ℕ) : ℝ) by norm_num,
+        Real.rpow_natCast]
     rw [h1, ← ENNReal.ofReal_mul (pow_nonneg (norm_nonneg _) 6)]
     congr 1
     show ‖ξ‖ ^ 6 * eW w t ξ = eWk 3 w t ξ
@@ -177,8 +178,8 @@ theorem EWk_dissipation {T : ℝ} {w : ℝ → ES → ComplexSpace} (hG : Good T
       (ENNReal.rpow_ne_top_of_nonneg (by norm_num) ENNReal.ofReal_ne_top)
       (ENNReal.rpow_ne_top_of_nonneg (by norm_num) ENNReal.ofReal_ne_top)
   have hreal := ENNReal.toReal_mono hfin hH
-  rw [ENNReal.toReal_ofReal (EWk_nonneg w 3 t), ENNReal.toReal_mul, ENNReal.toReal_rpow,
-    ENNReal.toReal_rpow, ENNReal.toReal_ofReal (EWk_nonneg w 0 t),
+  rw [ENNReal.toReal_ofReal (EWk_nonneg w 3 t), ENNReal.toReal_mul, ← ENNReal.toReal_rpow,
+    ← ENNReal.toReal_rpow, ENNReal.toReal_ofReal (EWk_nonneg w 0 t),
     ENNReal.toReal_ofReal (EWk_nonneg w 4 t)] at hreal
   have hnn0 : 0 ≤ EWk 0 w t := EWk_nonneg w 0 t
   have hnn4 : 0 ≤ EWk 4 w t := EWk_nonneg w 4 t
@@ -234,8 +235,9 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
   have hpow : E ^ (4 / 3 : ℝ) = Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E := by
     nth_rewrite 1 [← Real.sq_sqrt hEnn]
     rw [← Real.rpow_natCast (Real.sqrt E) 2, ← Real.rpow_mul hYnn]
-    rw [show ((2 : ℕ) : ℝ) * (4 / 3 : ℝ) = (2 / 3 : ℝ) + 2 by norm_num, Real.rpow_add hYpos]
-    rw [← Real.rpow_natCast (Real.sqrt E) 2]
+    rw [show ((2 : ℕ) : ℝ) * (4 / 3 : ℝ) = (2 / 3 : ℝ) + ((2 : ℕ) : ℝ) by norm_num,
+      Real.rpow_add hYpos]
+    rw [Real.rpow_natCast (Real.sqrt E) 2]
     ring
   have hCy : (0 : ℝ) ≤ C * y := mul_nonneg hC hy0
   have hRHSnn : (0 : ℝ) ≤ 2 * C * y * (cBracket E₀ + Real.log (1 + E)) :=
@@ -253,7 +255,10 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
             (Real.sqrt E * Real.sqrt E) by ring, Real.mul_self_sqrt hEnn]
     have e2 : ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E =
         ν * E₀ ^ (-(2 / 3 : ℝ)) * E ^ (4 / 3 : ℝ) := by
-      rw [← hpow]; ring
+      rw [show ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E =
+          (ν * E₀ ^ (-(2 / 3 : ℝ))) *
+            (Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E) by ring,
+        ← hpow]
     have hLHS : (C * y * (1 + Real.log (1 + Real.sqrt E / y) + Real.log (1 + E₀ / y)) *
         Real.sqrt E - ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E) *
         Real.sqrt E =
@@ -291,7 +296,10 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
             (Real.sqrt E * Real.sqrt E) by ring, Real.mul_self_sqrt hEnn]
     have e2 : ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E =
         ν * E₀ ^ (-(2 / 3 : ℝ)) * E ^ (4 / 3 : ℝ) := by
-      rw [← hpow]; ring
+      rw [show ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E =
+          (ν * E₀ ^ (-(2 / 3 : ℝ))) *
+            (Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E) by ring,
+        ← hpow]
     have hLHS : (C * y * (1 + Real.log (1 + Real.sqrt E / y) + Real.log (1 + E₀ / y)) *
         Real.sqrt E - ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E) *
         Real.sqrt E =
