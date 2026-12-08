@@ -857,9 +857,9 @@ viscosity one).  For every prescribed deadline `T > 0` there are native
 velocity, pressure and force fields, smooth on `[0, T) × Space`,
 incompressible, satisfying the viscosity-one equation on `(0, T)`, with
 uniformly bounded native kinetic energy on `[0, T)`, pointwise speed
-unbounded as `t -> T-`, a globally smooth force vanishing from `T₀ * T`
-(`T₀` the raw selected-candidate endpoint), and the force nonzero strictly
-before `T`.  The singularity is thereby localized exactly at `T` on the
+unbounded as `t -> T-`, a globally smooth force with finite time support,
+and the force nonzero strictly before `T`.  The singularity is thereby
+localized exactly at `T` on the
 native carrier, while the force remains the globally smooth object. -/
 theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
     ∃ u : VelocityEvolution, ∃ p : PressureEvolution, ∃ f : ForceField,
@@ -899,8 +899,8 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
     have hpS := ePressureSlice_contDiff hpsmooth ht0 htT
     have htime := eTimeSlice_differentiableAt hvsmooth htpos htT y
     have heq := congrArg toNative (hprof.navier_stokes t ⟨htpos, htT⟩ y)
-    change eTimeDerivative ue t y + eConvection ue t y - eLaplacian ue t y +
-        ePressureGradient pe t y = fe (t, y) at heq
+    change toNative (eTimeDerivative ue t y + eConvection ue t y - eLaplacian ue t y +
+        ePressureGradient pe t y) = toNative (fe (t, y)) at heq
     have ht' := timeDerivative_nativeVelocity_of_pos ue htpos y htime
     have hc := convection_nativeVelocity ue (x := y)
       (huS.differentiable (by simp) y)
@@ -913,7 +913,7 @@ theorem nativeDeadlineProfile (T : ℝ) (hT : 0 < T) :
     rw [← heq]
     abel
   · intro M hM δ hδ
-    obtain ⟨t, ht, hnear, x, hx⟩ := hprof.speed_unbounded M hM δ hδ
+    obtain ⟨t, x, ht, hnear, hx⟩ := hprof.speed_unbounded M hM δ hδ
     refine ⟨t, ht, hnear, toNative x, ?_⟩
     have hnorm : Navier.Analysis.OfficialABEncoding.officialEuclideanNorm
         (nativeVelocity ue t (toNative x)) = ‖ue (t, x)‖ := by
