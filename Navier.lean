@@ -378,6 +378,7 @@ import Navier.Analysis.MildTimeLeafX1CascadeFalsification
 import Navier.Analysis.RestartAgreementOpen
 import Navier.Analysis.SourceX1HeatKernelBound
 import Navier.Analysis.WienerH3DampedProducer
+import Navier.Analysis.WienerH3PieceBalance
 import Navier.Transfer.MildSelfMapDefectBudget
 import Navier.Transfer.MildSelfMapTransport
 -- Import leg for the carrier-time-continuity obstruction
