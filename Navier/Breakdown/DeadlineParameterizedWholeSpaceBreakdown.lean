@@ -755,8 +755,8 @@ theorem contDiff_parabolicScaledForce (lambda : ℝ) {f : ForceField}
     hf.comp (parabolicCLM lambda).contDiff
   have hscaled : (fun z : ℝ × Space => parabolicScaledForce lambda f z.1 z.2) =
       (lambda ^ 3 : ℝ) • ((fun z : ℝ × Space => f z.1 z.2) ∘ parabolicCLM lambda) := by
-    funext z
-    simp [parabolicCLM_apply, parabolicScaledForce]
+    funext ⟨t, x⟩
+    rfl
   rw [hscaled]
   exact hcomp.const_smul (lambda ^ 3)
 
