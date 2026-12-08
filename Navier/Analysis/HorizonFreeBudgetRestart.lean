@@ -1,6 +1,7 @@
 import Navier.Analysis.WienerRestartLeaf
 import Navier.Analysis.ClassRestartDecomposition
 import Navier.Analysis.RestartEnergyControl
+import Navier.Analysis.RestartUniqueness
 import Navier.Analysis.WienerLocalClassical
 import Navier.Analysis.GalerkinRawFamily
 import Navier.Problem
@@ -395,6 +396,173 @@ theorem restart_of_budget {B : VelocityField → ℝ≥0∞} {N : CriticalQuanti
       (fun s hs hsT _ => hagree_v s hs hsT) ?_ htT (by linarith)
     exact lt_of_le_of_ne ht0 (Ne.symm ht0eq)
 
+/-! ## 4b. Budget local existence for the envelope budget, and the uniqueness residual
+
+**What this section lands (NAVIER-UNIQUE-1207).**  The envelope route's first
+named input is discharged unconditionally:
+`BudgetLocalExistenceIn trivialClass h3EnvelopeBudget` — a restart strip of
+length `h(ν, K)` from any `SolvesBefore` slice whose envelope budget is below
+`K`.  The proof is the Wiener piece (`WienerRestartLeaf.piece_at`): budget below
+`K` (finite) forces representability (`exists_rep_of_budget_lt_top`), the budget
+bounds every representer's `H³` weight, and `piece_at` starts a solution of
+that length from the represented slice, normalized and shifted to `T₀`.
+Combined with `restart_of_budget` and the datum-free envelope propagation, the
+plain-engine envelope restart `HorizonIndependentRestart h3EnvelopeControl`
+now has exactly ONE remaining named input: `RestartUniquenessIn trivialClass`.
+
+The second named input is recorded as the exact next obligation
+`FullClassOverlapRegular`: every restart pair sharing a slice carries R-bounds
+on the overlap.  R-conditional uniqueness itself is proved
+(`restartUniquenessROverlap_proved`, through
+`RestartUniqueness.uniqueness_from_solvesBefore`), and the conditional
+`restartUniquenessIn_trivial_of_fullClassOverlapRegular` shows the named
+obligation is the unique remaining input to full-class restart uniqueness; a
+concrete zero pair (`restartPair_zero_witness`) exhibits that the R-hypotheses
+are satisfiable, so the conditional is not an empty wrapper.  The exact
+analytic blocker is that a bare `SolvesBefore`/`SolvesFrom` solution carries no
+derivative decay: neither the `Ḣ¹ ∩ Ḣ² ∩ Ḣ³` (`RegSlice`), pressure
+(`PresSlice`/`PresL2`), `∂ₜ` (`TimeSlice`) nor sup (`SupSlice`) bounds follow
+from smoothness plus finite energy slices, so the global energy identity of
+`RegularUniqueness` has no input.  Deriving those bounds on the overlap (or a
+localized energy argument replacing them) is the named next obligation.
+-/
+
+/-- **Budget local existence for the envelope budget (discharged).**  Given a
+viscosity `ν > 0` and a budget `K`, the restart length
+`h = 4π²ν / (3·10⁶·(C_W·K + 1))` works for every `SolvesBefore` base solution:
+the slice `u T₀` with `h3EnvelopeBudget (u T₀) ≤ K` is represented (the budget
+is finite) and its `H³` weight is below `K`, so `piece_at` starts a normalized
+Wiener solution from it, shifted to start at `T₀`. -/
+theorem budgetLocalExistenceIn_trivialClass_h3EnvelopeBudget :
+    BudgetLocalExistenceIn trivialClass h3EnvelopeBudget := by
+  intro ν hν K
+  set C : ℝ := CW.toReal * K.toReal with hCdef
+  have hC0 : 0 ≤ C := mul_nonneg ENNReal.toReal_nonneg (by positivity)
+  set h : ℝ := 4 * Real.pi ^ 2 * ν / (3 * 10 ^ 6 * (C + 1)) with hhdef
+  have hh : 0 < h := by positivity
+  have hkey : 10 ^ 6 * (3 * h) * (C + 1) = 4 * Real.pi ^ 2 * ν := by
+    rw [hhdef]; field_simp
+  have hsmall : 10 ^ 6 * h * C ≤ 4 * Real.pi ^ 2 * ν := by
+    rw [← hkey]
+    have : h * C ≤ (3 * h) * (C + 1) := by nlinarith [hh]
+    nlinarith
+  refine ⟨h, hh, fun T₀ T hT₀ hT₀T u p hsol _ hB => ?_⟩
+  obtain ⟨a, ha⟩ := exists_rep_of_budget_lt_top (hB.trans_lt ENNReal.coe_lt_top)
+  have hKa : ∀ i : Fin 3, h3F (fun ξ => a ξ i) ≤ ENNReal.ofReal K.toReal := fun i =>
+    ((h3F_component_le_budget ha i).trans hB).trans_eq
+      (ENNReal.ofReal_coe_nnreal (p := K)).symm
+  obtain ⟨w, hsolw, _hR, hw0, _hrep⟩ :=
+    piece_at hν (by positivity : (0 : ℝ) ≤ K.toReal) hh ha hKa hsmall
+  refine ⟨fun t => Navier.Analysis.WienerPhysicalAssembly.physU w (t - T₀),
+    fun t => normalizePressure (Navier.Analysis.WienerPhysicalAssembly.physP w) (t - T₀),
+    ?_, ?_, ?_, trivial⟩
+  · show Navier.Analysis.WienerPhysicalAssembly.physU w (T₀ - T₀) = u T₀
+    rw [sub_self]; exact hw0
+  · exact SolvesBefore.to_solvesFrom_shift hT₀ hsolw.normalizePressure
+  · intro t _ _
+    show normalizePressure (Navier.Analysis.WienerPhysicalAssembly.physP w) (t - T₀) 0 = 0
+    simp [normalizePressure]
+
+/-- **The envelope restart with a single remaining named input.**  Budget local
+existence for the envelope budget is discharged above and pre-datum propagation
+is `budgetPropagationDatumFree_h3EnvelopeControl`; the whole-space plain-engine
+restart `HorizonIndependentRestart h3EnvelopeControl` therefore follows from
+`RestartUniquenessIn trivialClass` alone — the weak–strong uniqueness
+residual `RestartUniquenessROverlap` below. -/
+theorem horizonIndependentRestart_h3EnvelopeControl_of_restartUniqueness
+    (huniq : RestartUniquenessIn trivialClass) :
+    HorizonIndependentRestart h3EnvelopeControl :=
+  restart_of_budget budgetLocalExistenceIn_trivialClass_h3EnvelopeBudget
+    budgetPropagationDatumFree_h3EnvelopeControl huniq
+
+/-- **The uniqueness residual, stated exactly.**  Every restart pair that
+carries R-bounds on the overlap agrees on the overlap.  This is the form in
+which uniqueness is provable unconditionally: its strength relative to
+`RestartUniquenessIn trivialClass` is exactly the derivation of the
+`RegularOnCompacts`/`RegularOnCompactsFrom` hypotheses from bare
+`SolvesBefore`/`SolvesFrom` data — the derivative-decay blocker named in the
+section header. -/
+def RestartUniquenessROverlap : Prop :=
+  ∀ ν : ℝ, 0 < ν → ∀ T₀ T L : ℝ, 0 ≤ T₀ → T₀ < T → 0 < L →
+    ∀ u : VelocityEvolution, ∀ p : PressureEvolution,
+    ∀ w : VelocityEvolution, ∀ q : PressureEvolution,
+      SolvesBefore ν T u p → SolvesFrom ν T₀ L w q → w T₀ = u T₀ →
+      RegularOnCompacts T u p → RegularOnCompactsFrom T₀ L w q →
+      ∀ t : ℝ, T₀ ≤ t → t < T → t < T₀ + L → u t = w t
+
+/-- **R-conditional restart uniqueness is proved.**  Through
+`RestartUniqueness.uniqueness_from_solvesBefore`: an `R`-base solution and an
+`R`-strip starting at its slice agree on the overlap.  This is the whole
+uniqueness content available unconditionally; what separates it from
+`RestartUniquenessIn trivialClass` is the derivation of the two R-hypotheses
+from bare `SolvesBefore`/`SolvesFrom` data. -/
+theorem restartUniquenessROverlap_proved : RestartUniquenessROverlap := by
+  intro ν hν T₀ T L hT₀ hT₀T hL u p w q hsol hw hw0 hRu hRw t ht htT htL
+  exact (Navier.Analysis.RestartUniqueness.uniqueness_from_solvesBefore hν hT₀ hsol hRu hw hRw hw0 t ht
+    (lt_min htT htL)).symm
+
+/-- **The exact next obligation (F-023), named.**  Every restart pair sharing a
+slice carries R-bounds on the overlap — the derivative-decay derivation that
+bare `SolvesBefore`/`SolvesFrom` data does not supply.  This is an open
+proposition, stated, not assumed: the conditional theorem below isolates it as
+the unique remaining input to full-class restart uniqueness. -/
+def FullClassOverlapRegular : Prop :=
+  ∀ ν : ℝ, 0 < ν → ∀ T₀ T L : ℝ, 0 ≤ T₀ → T₀ < T → 0 < L →
+    ∀ u : VelocityEvolution, ∀ p : PressureEvolution,
+    ∀ w : VelocityEvolution, ∀ q : PressureEvolution,
+      SolvesBefore ν T u p → SolvesFrom ν T₀ L w q → w T₀ = u T₀ →
+      RegularOnCompacts T u p ∧ RegularOnCompactsFrom T₀ L w q
+
+/-- **The named obligation implies the full-class uniqueness input.**  Pure
+composition of `FullClassOverlapRegular` with the proved R-conditional
+uniqueness above; the restart engine's intake is now exactly this one
+proposition. -/
+theorem restartUniquenessIn_trivial_of_fullClassOverlapRegular
+    (hreg : FullClassOverlapRegular) : RestartUniquenessIn trivialClass := by
+  intro ν hν T₀ T L hT₀ hT₀T hL u p w q hsol _ hw _ hw0
+  obtain ⟨hRu, hRw⟩ := hreg ν hν T₀ T L hT₀ hT₀T hL u p w q hsol hw hw0
+  exact restartUniquenessROverlap_proved ν hν T₀ T L hT₀ hT₀T hL u p w q hsol hw
+    hw0 hRu hRw
+
+/-- **The five R-clauses hold at bound `0` for the zero slices.**  Every
+derivative of the zero field vanishes, the integrals are `0 ≤ 0`, and the sup
+bounds are `0 ≤ 0`. -/
+theorem rslice_zero (t : ℝ) :
+    RegSlice (0 : ℝ) ((fun _ _ => (0 : Space)) t) ∧
+      PresSlice (0 : ℝ) ((fun _ _ => (0 : ℝ)) t) ∧ TimeSlice (0 : ℝ) (fun _ _ => (0 : Space)) t ∧
+      SupSlice (0 : ℝ) ((fun _ _ => (0 : Space)) t) ∧ PresL2 (0 : ℝ) ((fun _ _ => (0 : ℝ)) t) := by
+  refine ⟨?_, ?_, ?_, ?_, 0, ?_, ?_⟩ <;>
+    simp [RegSlice, PresSlice, TimeSlice, SupSlice, PresL2, timeDerivative]
+
+/-- **Non-vacuity of the residual's antecedent, base side.**  The zero solution
+is `SolvesBefore` and carries R at every horizon, so infinitely many restart
+pairs satisfy the residual's hypotheses. -/
+theorem regularOnCompacts_zero (T : ℝ) :
+    RegularOnCompacts T (fun _ _ => (0 : Space)) (fun _ _ => (0 : ℝ)) := by
+  intro T' _
+  exact ⟨0, fun t _ => rslice_zero t⟩
+
+/-- **Non-vacuity of the residual's antecedent, strip side.** -/
+theorem regularOnCompactsFrom_zero (T₀ L : ℝ) :
+    RegularOnCompactsFrom T₀ L (fun _ _ => (0 : Space)) (fun _ _ => (0 : ℝ)) := by
+  intro T' _
+  exact ⟨0, fun t _ => rslice_zero t⟩
+
+/-- **A concrete restart pair satisfying every R-overlap hypothesis.**  The
+zero pair at `ν = 1`, `T₀ = 0`, `T = 1`, `L = 1`: both sides solve, share the
+zero slice, and carry R at bound `0`.  This exhibits that the R-conditional
+uniqueness theorem above is applied to a nonempty class — the obligation
+`FullClassOverlapRegular` is about extending the R-bounds from such pairs to
+all bare pairs, not about an empty conditional. -/
+theorem restartPair_zero_witness :
+    ∃ ν : ℝ, 0 < ν ∧ ∃ T₀ T L : ℝ, 0 ≤ T₀ ∧ T₀ < T ∧ 0 < L ∧
+      ∃ u p w q, SolvesBefore ν T u p ∧ SolvesFrom ν T₀ L w q ∧ w T₀ = u T₀ ∧
+        RegularOnCompacts T u p ∧ RegularOnCompactsFrom T₀ L w q :=
+  ⟨1, one_pos, 0, 1, 1, le_rfl, by norm_num, by norm_num,
+    (fun _ _ => (0 : Space)), (fun _ _ => (0 : ℝ)), (fun _ _ => (0 : Space)),
+    (fun _ _ => (0 : ℝ)), solvesBefore_zero 1 1, solvesFrom_zero 1 0 1, rfl,
+    regularOnCompacts_zero 1, regularOnCompactsFrom_zero 0 1⟩
+
 /-! ## 5. Nondegeneracy exhibits for the energy control, and the endpoint -/
 
 /-- The preterminal energy control is genuinely positive on a concrete
@@ -510,3 +678,11 @@ end Navier.Analysis.HorizonFreeBudgetRestart
 #print axioms Navier.Analysis.HorizonFreeBudgetRestart.exists_preterminalEnergyControl_pos
 #print axioms Navier.Analysis.HorizonFreeBudgetRestart.exists_preterminalEnergyControl_lt_top
 #print axioms Navier.Analysis.HorizonFreeBudgetRestart.wholeSpaceGlobalRegularity_of_energyBudgetRestart
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.budgetLocalExistenceIn_trivialClass_h3EnvelopeBudget
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.horizonIndependentRestart_h3EnvelopeControl_of_restartUniqueness
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.restartUniquenessROverlap_proved
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.restartUniquenessIn_trivial_of_fullClassOverlapRegular
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.rslice_zero
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.regularOnCompacts_zero
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.regularOnCompactsFrom_zero
+#print axioms Navier.Analysis.HorizonFreeBudgetRestart.restartPair_zero_witness
