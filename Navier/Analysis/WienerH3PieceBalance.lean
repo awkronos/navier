@@ -495,7 +495,10 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       have hid : HasDerivWithinAt (fun x : ℝ => x + δ) 1 (Ici s) s :=
         (hasDerivWithinAt_id s (Ici s)).add_const δ
       have h4 := HasDerivWithinAt.comp h3 hid (fun x _ => Set.mem_univ _)
-      simpa using h4
+      have h4' : HasDerivWithinAt (fun sh => Z (sh + δ)) (Z' (s + δ)) (Ici s) s := by
+        rw [mul_one] at h4
+        exact h4
+      exact h4'
     have haCShift : ∀ δ : ℝ, 0 < δ → δ < T' →
         ContinuousOn (fun sh => 2 * C * y (sh + δ)) (Icc (0 : ℝ) (T' - δ)) := by
       intro δ hδ0 hδT'
