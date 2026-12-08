@@ -111,6 +111,10 @@ they do not manufacture them. -/
 successive-partials strengthening is emitted above with the C chain). -/
 #check Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.wholeSpaceBreakdown_deadlineT
 #print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.wholeSpaceBreakdown_deadlineT
+#check Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.deadlineForce_globallySmooth
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.deadlineForce_globallySmooth
+#check Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.nativeDeadlineProfile
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.nativeDeadlineProfile
 #check Navier.Analysis.PeriodicConstructedBreakdown.periodicBreakdown
 #print axioms Navier.Analysis.PeriodicConstructedBreakdown.periodicBreakdown
 
