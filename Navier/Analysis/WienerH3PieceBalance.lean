@@ -6,6 +6,7 @@ import Navier.Analysis.EnvelopePropagation
 import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.EnvelopeFourierUniqueness
 import Navier.Analysis.AprioriCriticalControlQuantifiers
+import Navier.Analysis.SobolevInterpolation
 
 /-!
 # The `E`-form `H³` rate board: discharging the Y-form board's differentiability gap
