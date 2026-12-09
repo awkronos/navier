@@ -103,6 +103,7 @@ import Navier.Analysis.CriticalMildTrajectoryReality
 import Navier.Analysis.CriticalProfileAction
 import Navier.Analysis.CompactSupportHelicity
 import Navier.Analysis.CompactSupportSteadyObstruction
+import Navier.Analysis.CompactSupportTimeDependentObstruction
 import Navier.Analysis.CurlDerivativeBridge
 import Navier.Analysis.CurlIdentities
 import Navier.Analysis.CutoffEnstrophy
