@@ -55,6 +55,8 @@ open Navier.Analysis.BKMProfileSelectedEnvelope
 open Navier.Analysis.BKMForcedBreakdownNecessity
 open Navier.Construction ProblemStatement SpatialCurl
 open SpatialLocalization
+open Navier.Construction.CorrectionInitialization
+open Navier.Construction.CorrectionInitialization.ActualPrimary
 open Navier.Analysis.BKMEnvAxis
 
 namespace Navier.Analysis.BKMEnvCut
@@ -869,6 +871,271 @@ theorem lintegral_vorticity_divergence_sel_of_rawJets
     (vorticityRateBound_sel_of_rawJets hc ht₀
       (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hAs hBs hjetA hjetB)
 
+/-! ### Spacetime-jet crowns for the selected field
+
+Lane 0C-NAVIER-12-1209 adds the spacetime-jet route for `uSel aSel`, mirroring
+lane 0C-NAVIER-10-1209's `vorticityRateBound_aB_of_spaceJets` in
+`BKMEnvBoundedSchedule`.  The raw-jet crowns above consume slice jets of the
+slices `fun x => ASum aSel (t, x)`; the envelope producer
+`CSPotentialSumEnvelope` emits spacetime jets.  The two reductions below are the
+exact bridge: the slice jet is at most the spacetime jet
+(`norm_iteratedFDeriv_slice_le`, whose smoothness input the selected schedule
+supplies through `ThreeSmoothSums`), and the spacetime jet of `ASum aSel` /
+`BSum aSel` is the jet of the displayed "initial stage + positive-stage sum"
+(`MixedDiagonalSchedule.physical_initial_split_jets`, whose `Tendsto` input the
+selected schedule also supplies).  The two crowns then rest on exactly the two
+named spacetime-jet envelopes, in the producer's own format; nothing here proves
+them.
+-/
+
+/-- The concrete selected schedule is a `SelectedSchedule` (the witness record
+of `ActualCandidateAssembly.selected_witness`). -/
+theorem aSel_selected :
+    MixedCandidateWitness.SelectedSchedule h qbigSel
+      ActualCandidateAssembly.selectedPotentialStages
+      ActualCandidateAssembly.selectedDirectStages
+      ActualCandidateAssembly.selectedPressureStages aSel :=
+  (Classical.choose_spec ActualCandidateAssembly.selected_witness).1
+
+/-- Every spatial slice of the potential sum on the selected schedule before
+time one is smooth: the `potential` field of the selected schedule's
+`ThreeSmoothSums`, restricted to the slice `{t} × Space`. -/
+theorem ASum_aSel_slice_smooth {t : ℝ} (ht : t < 1) :
+    ContDiffOn ℝ ∞ (fun x : ESpace => ASum aSel (t, x)) univ := by
+  obtain ⟨_, _, _, _, _, _, hs, _⟩ := aSel_selected
+  exact hs.potential.comp (contDiff_prodMk_right t).contDiffOn (fun x _ => ht)
+
+/-- Every spatial slice of the direct sum on the selected schedule before time
+one is smooth, from the `direct` field of the same `ThreeSmoothSums`. -/
+theorem BSum_aSel_slice_smooth {t : ℝ} (ht : t < 1) :
+    ContDiffOn ℝ ∞ (fun x : ESpace => BSum aSel (t, x)) univ := by
+  obtain ⟨_, _, _, _, _, _, hs, _⟩ := aSel_selected
+  exact hs.direct.comp (contDiff_prodMk_right t).contDiffOn (fun x _ => ht)
+
+/-- A pointwise bound on a cylinder function transfers to its cylinder sup:
+the boundedness `cylSup_eq_subtype` needs is the pointwise bound itself, and
+the empty-case default is `sSup ∅ = 0 ≤ sup` from nonnegativity at the origin
+(which lies in the cylinder). -/
+private theorem cylSup_le_of_pointwise {g : ESpace → ℝ} {c : ℝ}
+    (hgnn : ∀ x : ESpace, 0 ≤ g x) (h : ∀ x : ESpace, g x ≤ c) :
+    (⨆ x ∈ Cyl, g x) ≤ c := by
+  classical
+  haveI : Nonempty { x // x ∈ Cyl } := ⟨⟨0, zero_mem_cyl⟩⟩
+  have hbdd : BddAbove (Set.range (fun a : { x // x ∈ Cyl } => g a.1)) :=
+    ⟨c, fun y hy => by rcases hy with ⟨a, rfl⟩; exact h a.1⟩
+  rw [cylSup_eq_subtype hbdd ((hgnn 0).trans (le_ciSup hbdd ⟨0, zero_mem_cyl⟩))]
+  exact ciSup_le fun a => h a.1
+
+/-- **The carrier's raw slice-jet envelope, reduced (potential sum).** If the
+spacetime jets at orders `≤ 2` of the displayed sum "initial stage of
+`selectedPotentialStages` plus the positive-stage potential sum" are bounded on
+`{t} × Space` by `c · (1 - t) ^ (-β)`, then the slice-jet envelope `hjetA` of
+`vorticityRateBound_sel_of_rawJets` holds, with the same constant and rate.
+Mechanism: the slice jet is at most the spacetime jet
+(`norm_iteratedFDeriv_slice_le`, whose smoothness input is the selected
+schedule's `ThreeSmoothSums.potential`), and the spacetime jet of `ASum aSel`
+is exactly the spacetime jet of that displayed sum
+(`physical_initial_split_jets`, whose `Tendsto` input is the selected
+schedule's growth field).  Reduction, not discharge: the hypothesis is the
+spacetime-jet envelope itself, which transport T1 would have to supply. -/
+theorem rawJetsASum_of_spaceJets
+    {β : ℝ} {c : ℝ} {t₀ : ℝ}
+    (hjet : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2,
+      ⨆ x ∈ Cyl,
+        ‖iteratedFDeriv ℝ k (fun x : ESpace => ASum aSel (t, x)) x‖ ≤
+          c * (1 - t) ^ (-β) := by
+  obtain ⟨_, _, _, ham, _, _, hs, _⟩ := aSel_selected
+  intro t ht k hk
+  have hmem : ∀ y : ESpace, (t, y) ∈ PhysicalWaveSum.preterminal := fun _ => ht.2
+  have hpt : ∀ y : ESpace,
+      ‖iteratedFDeriv ℝ k (fun x : ESpace => ASum aSel (t, x)) y‖ ≤
+        c * (1 - t) ^ (-β) := by
+    intro y
+    have hsplit : iteratedFDeriv ℝ k (ASum aSel) (t, y) =
+        iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, y) :=
+      MixedDiagonalSchedule.physical_initial_split_jets (hh := outgoing.data.h_pos)
+        (hh1 := outgoing.data.h_lt_half) (ha := ham)
+        (A := ActualCandidateAssembly.selectedPotentialStages) (w := (t, y)) (hmem y) k
+    calc ‖iteratedFDeriv ℝ k (fun x : ESpace => ASum aSel (t, x)) y‖
+        ≤ ‖iteratedFDeriv ℝ k (ASum aSel) (t, y)‖ :=
+              norm_iteratedFDeriv_slice_le (f := ASum aSel)
+                PhysicalWaveSum.preterminal_open hs.potential t hmem y k
+        _ = ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+                SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+                  ActualCandidateAssembly.selectedPotentialStages 0 z +
+                  SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                    (PhysicalWaveSum.physicalQ h)
+                    (CutStageEstimates.positiveStages
+                      ActualCandidateAssembly.selectedPotentialStages) z) (t, y)‖ :=
+              congrArg (fun v => ‖v‖) hsplit
+        _ ≤ c * (1 - t) ^ (-β) := hjet t ht k hk y
+  exact cylSup_le_of_pointwise (fun _ => norm_nonneg _) hpt
+
+/-- **The carrier's raw slice-jet envelope, reduced (direct sum).** The same
+reduction for `BSum aSel`, reading smoothness from the selected schedule's
+`ThreeSmoothSums.direct` and splitting at the initial stage of
+`ActualCandidateAssembly.selectedDirectStages`. -/
+theorem rawJetsBSum_of_spaceJets
+    {β : ℝ} {c : ℝ} {t₀ : ℝ}
+    (hjet : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2,
+      ⨆ x ∈ Cyl,
+        ‖iteratedFDeriv ℝ k (fun x : ESpace => BSum aSel (t, x)) x‖ ≤
+          c * (1 - t) ^ (-β) := by
+  obtain ⟨_, _, _, ham, _, _, hs, _⟩ := aSel_selected
+  intro t ht k hk
+  have hmem : ∀ y : ESpace, (t, y) ∈ PhysicalWaveSum.preterminal := fun _ => ht.2
+  have hpt : ∀ y : ESpace,
+      ‖iteratedFDeriv ℝ k (fun x : ESpace => BSum aSel (t, x)) y‖ ≤
+        c * (1 - t) ^ (-β) := by
+    intro y
+    have hsplit : iteratedFDeriv ℝ k (BSum aSel) (t, y) =
+        iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, y) :=
+      MixedDiagonalSchedule.physical_initial_split_jets (hh := outgoing.data.h_pos)
+        (hh1 := outgoing.data.h_lt_half) (ha := ham)
+        (A := ActualCandidateAssembly.selectedDirectStages) (w := (t, y)) (hmem y) k
+    calc ‖iteratedFDeriv ℝ k (fun x : ESpace => BSum aSel (t, x)) y‖
+        ≤ ‖iteratedFDeriv ℝ k (BSum aSel) (t, y)‖ :=
+              norm_iteratedFDeriv_slice_le (f := BSum aSel)
+                PhysicalWaveSum.preterminal_open hs.direct t hmem y k
+        _ = ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+                SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+                  ActualCandidateAssembly.selectedDirectStages 0 z +
+                  SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                    (PhysicalWaveSum.physicalQ h)
+                    (CutStageEstimates.positiveStages
+                      ActualCandidateAssembly.selectedDirectStages) z) (t, y)‖ :=
+              congrArg (fun v => ‖v‖) hsplit
+        _ ≤ c * (1 - t) ^ (-β) := hjet t ht k hk y
+  exact cylSup_le_of_pointwise (fun _ => norm_nonneg _) hpt
+
+/-- **The spacetime-jet envelope gives the rate bound.** Feeding the two
+reductions above into `vorticityRateBound_sel_of_rawJets`, with the slice
+smoothness derived from the selected schedule's `ThreeSmoothSums` rather than
+assumed.  Named hypotheses, no discharge: `hjetA`/`hjetB` ask for spacetime
+jets (not slice jets) of the displayed "initial stage + positive-stage sum"
+functions, which is what `CSPotentialSumEnvelope` would have to reach for the
+positive summand together with transport T2 for the initial stage.  Nothing
+here proves `VorticityRateBound (uSel aSel)`. -/
+theorem vorticityRateBound_sel_of_spaceJets
+    {β : ℝ} {c : ℝ} (hc : 0 ≤ c)
+    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hv : ContDiffOn ℝ ∞ (uSel aSel) preSingularDomain)
+    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β))
+    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    VorticityRateBound (uSel aSel) :=
+  vorticityRateBound_sel_of_rawJets hc ht₀ hv
+    (fun t ht => ASum_aSel_slice_smooth ht.2) (fun t ht => BSum_aSel_slice_smooth ht.2)
+    (rawJetsASum_of_spaceJets hjetA) (rawJetsBSum_of_spaceJets hjetB)
+
+/-- **The `∫₀ᵗ V` crown for `uSel aSel` via spacetime jets.**  The transport
+route above feeds the generic `∫₀ᵗ V` crown.  Conditional only on the two named
+spacetime-jet envelopes and the assembled field's smoothness. -/
+theorem vorticity_integral_divergence_sel_of_spaceJets
+    {β c : ℝ} (hc : 0 ≤ c) {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β))
+    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aSel) s ≤ B := by
+  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
+    Classical.choose_spec ActualCandidateAssembly.selected_witness
+  exact vorticity_integral_divergence_of_rate_bound
+    (R3CompactCandidate.of_localized_fields hcand)
+    (vorticityRateBound_sel_of_spaceJets hc ht₀
+      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hjetA hjetB)
+
+/-- **The `lintegral` crown for `uSel aSel` via spacetime jets.**  The same
+transport route feeds the `lintegral` crown: the peak-vorticity profile of the
+selected compact candidate is not integrable on `[0, 1]` in the `lintegral`
+sense, conditional only on the same named rows. -/
+theorem lintegral_vorticity_divergence_sel_of_spaceJets
+    {β c : ℝ} (hc : 0 ≤ c) {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β))
+    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aSel) t) = ⊤ := by
+  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
+    Classical.choose_spec ActualCandidateAssembly.selected_witness
+  exact lintegral_vorticity_integral_divergence_of_rate_bound
+    (R3CompactCandidate.of_localized_fields hcand)
+    (vorticityRateBound_sel_of_spaceJets hc ht₀
+      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hjetA hjetB)
+
 end Navier.Analysis.BKMEnvCut
 
 #check @Navier.Analysis.BKMEnvCut.slice_eq_late
@@ -901,3 +1168,19 @@ end Navier.Analysis.BKMEnvCut
 #print axioms Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_rawJets
 #check @Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_rawJets
 #print axioms Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_rawJets
+#check @Navier.Analysis.BKMEnvCut.aSel_selected
+#print axioms Navier.Analysis.BKMEnvCut.aSel_selected
+#check @Navier.Analysis.BKMEnvCut.ASum_aSel_slice_smooth
+#print axioms Navier.Analysis.BKMEnvCut.ASum_aSel_slice_smooth
+#check @Navier.Analysis.BKMEnvCut.BSum_aSel_slice_smooth
+#print axioms Navier.Analysis.BKMEnvCut.BSum_aSel_slice_smooth
+#check @Navier.Analysis.BKMEnvCut.rawJetsASum_of_spaceJets
+#print axioms Navier.Analysis.BKMEnvCut.rawJetsASum_of_spaceJets
+#check @Navier.Analysis.BKMEnvCut.rawJetsBSum_of_spaceJets
+#print axioms Navier.Analysis.BKMEnvCut.rawJetsBSum_of_spaceJets
+#check @Navier.Analysis.BKMEnvCut.vorticityRateBound_sel_of_spaceJets
+#print axioms Navier.Analysis.BKMEnvCut.vorticityRateBound_sel_of_spaceJets
+#check @Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_spaceJets
+#print axioms Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_spaceJets
+#check @Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_spaceJets
+#print axioms Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_spaceJets
