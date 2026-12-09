@@ -247,6 +247,7 @@ import Navier.Analysis.ViscosityEndpoints
 import Navier.Analysis.ViscosityForceDecay
 import Navier.Analysis.ViscosityTransport
 import Navier.Analysis.Vorticity
+import Navier.Analysis.VorticityStretchingDeWitt
 import Navier.Analysis.VorticityTransport
 import Navier.Analysis.WeightIntegrability
 import Navier.Analysis.WeightedCommutator
@@ -360,6 +361,7 @@ import Navier.Analysis.ContinuationEstimateProof
 import Navier.Analysis.OsgoodUniformBound
 import Navier.Analysis.OsgoodDivergenceBridge
 import Navier.Analysis.OsgoodEnvelopeTransfer
+import Navier.Analysis.OsgoodBlowupRates
 import Navier.Construction.BoundedScheduleWitness
 import Navier.Construction.HnumFalsification
 import Navier.Analysis.BKMEnvBoundedSchedule

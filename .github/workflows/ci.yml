@@ -126,7 +126,11 @@ jobs:
         # scipy.fft/numpy.fft when pyFFTW is absent), and a pyfftw wheel pulls
         # in an FFTW system library this runner does not need installed to
         # prove the bridge's bit-identity.
-        run: python -m pip install --disable-pip-version-check numpy scipy
+        # pytest is declared for the same class of reason: tests/test_z8_navier_kernels.py
+        # runs under make test, whose unittest discover loader still IMPORTS the module,
+        # so a missing import pytest at line 15 becomes a discovery ERROR (run 48303294330),
+        # not a skip. Installing pytest lets the import succeed.
+        run: python -m pip install --disable-pip-version-check numpy scipy pytest
       - name: Run Python checks
         run: |
           set -eo pipefail
