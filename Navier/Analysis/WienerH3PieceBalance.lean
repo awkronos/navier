@@ -6,6 +6,7 @@ import Navier.Analysis.EnvelopePropagation
 import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.EnvelopeFourierUniqueness
 import Navier.Analysis.AprioriCriticalControlQuantifiers
+import Navier.Analysis.SobolevInterpolation
 
 /-!
 # The `E`-form `H³` rate board: discharging the Y-form board's differentiability gap
@@ -123,32 +124,26 @@ theorem EWk_dissipation {T : ℝ} {w : ℝ → ES → ComplexSpace} (hG : Good T
         ENNReal.ofReal (eW w t ξ) = ENNReal.ofReal (eWk 4 w t ξ) := by
     intro ξ
     have h1 : (ENNReal.ofReal (‖ξ‖ ^ 2)) ^ ((3 : ℝ) + 1) = ENNReal.ofReal (‖ξ‖ ^ 8) := by
-      rw [← ofReal_rpow_ofReal _ _ (pow_nonneg (norm_nonneg _) 2) (by norm_num)]
+      rw [ofReal_rpow_ofReal _ _ (pow_nonneg (norm_nonneg _) 2) (by norm_num)]
       congr 1
       rw [show ((3 : ℝ) + 1) = ((8 : ℕ) : ℝ) / 2 by norm_num, ← Real.rpow_natCast ‖ξ‖ 2,
         ← Real.rpow_mul (norm_nonneg _),
         show ((2 : ℕ) : ℝ) * (((8 : ℕ) : ℝ) / 2) = ((8 : ℕ) : ℝ) by norm_num]
       exact Real.rpow_natCast ‖ξ‖ 8
     rw [h1, ← ENNReal.ofReal_mul (pow_nonneg (norm_nonneg _) 8)]
-    congr 1
-    show ‖ξ‖ ^ 8 * eW w t ξ = eWk 4 w t ξ
-    unfold eWk eW
-    norm_num
+    rfl
   have hW3' : ∀ ξ : ES, (ENNReal.ofReal (‖ξ‖ ^ 2)) ^ (3 : ℝ) *
         ENNReal.ofReal (eW w t ξ) = ENNReal.ofReal (eWk 3 w t ξ) := by
     intro ξ
     have h1 : (ENNReal.ofReal (‖ξ‖ ^ 2)) ^ (3 : ℝ) = ENNReal.ofReal (‖ξ‖ ^ 6) := by
-      rw [← ofReal_rpow_ofReal _ _ (pow_nonneg (norm_nonneg _) 2) (by norm_num)]
+      rw [ofReal_rpow_ofReal _ _ (pow_nonneg (norm_nonneg _) 2) (by norm_num)]
       congr 1
       rw [show (3 : ℝ) = ((6 : ℕ) : ℝ) / 2 by norm_num, ← Real.rpow_natCast ‖ξ‖ 2,
         ← Real.rpow_mul (norm_nonneg _),
         show ((2 : ℕ) : ℝ) * (((6 : ℕ) : ℝ) / 2) = ((6 : ℕ) : ℝ) by norm_num]
       exact Real.rpow_natCast ‖ξ‖ 6
     rw [h1, ← ENNReal.ofReal_mul (pow_nonneg (norm_nonneg _) 6)]
-    congr 1
-    show ‖ξ‖ ^ 6 * eW w t ξ = eWk 3 w t ξ
-    unfold eWk eW
-    norm_num
+    rfl
   have hId4 : ∫⁻ ξ : ES, (ENNReal.ofReal (‖ξ‖ ^ 2)) ^ ((3 : ℝ) + 1) *
         ENNReal.ofReal (eW w t ξ) ∂volume = ENNReal.ofReal (EWk 4 w t) := by
     rw [lintegral_congr hW3]
@@ -177,8 +172,8 @@ theorem EWk_dissipation {T : ℝ} {w : ℝ → ES → ComplexSpace} (hG : Good T
       (ENNReal.rpow_ne_top_of_nonneg (by norm_num) ENNReal.ofReal_ne_top)
       (ENNReal.rpow_ne_top_of_nonneg (by norm_num) ENNReal.ofReal_ne_top)
   have hreal := ENNReal.toReal_mono hfin hH
-  rw [ENNReal.toReal_ofReal (EWk_nonneg w 3 t), ENNReal.toReal_mul, ENNReal.toReal_rpow,
-    ENNReal.toReal_rpow, ENNReal.toReal_ofReal (EWk_nonneg w 0 t),
+  rw [ENNReal.toReal_ofReal (EWk_nonneg w 3 t), ENNReal.toReal_mul, ← ENNReal.toReal_rpow,
+    ← ENNReal.toReal_rpow, ENNReal.toReal_ofReal (EWk_nonneg w 0 t),
     ENNReal.toReal_ofReal (EWk_nonneg w 4 t)] at hreal
   have hnn0 : 0 ≤ EWk 0 w t := EWk_nonneg w 0 t
   have hnn4 : 0 ≤ EWk 4 w t := EWk_nonneg w 4 t
@@ -235,11 +230,11 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
     nth_rewrite 1 [← Real.sq_sqrt hEnn]
     rw [← Real.rpow_natCast (Real.sqrt E) 2, ← Real.rpow_mul hYnn]
     rw [show ((2 : ℕ) : ℝ) * (4 / 3 : ℝ) = (2 / 3 : ℝ) + 2 by norm_num, Real.rpow_add hYpos]
-    rw [← Real.rpow_natCast (Real.sqrt E) 2]
+    rw [Real.rpow_two]
     ring
   have hCy : (0 : ℝ) ≤ C * y := mul_nonneg hC hy0
   have hRHSnn : (0 : ℝ) ≤ 2 * C * y * (cBracket E₀ + Real.log (1 + E)) :=
-    mul_nonneg (mul_nonneg (by norm_num) hCy) hbr
+    mul_nonneg (mul_nonneg (mul_nonneg (by norm_num) hC) hy0) hbr
   by_cases hcut : (1 : ℝ) ≤ y
   · -- high vorticity: the reduction's majorant, scaled by `Y`
     have hh1 := hred1 y (Real.sqrt E) hy0 hcut hYL'
@@ -253,7 +248,7 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
             (Real.sqrt E * Real.sqrt E) by ring, Real.mul_self_sqrt hEnn]
     have e2 : ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E =
         ν * E₀ ^ (-(2 / 3 : ℝ)) * E ^ (4 / 3 : ℝ) := by
-      rw [← hpow]; ring
+      rw [hpow]; ring
     have hLHS : (C * y * (1 + Real.log (1 + Real.sqrt E / y) + Real.log (1 + E₀ / y)) *
         Real.sqrt E - ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E) *
         Real.sqrt E =
@@ -266,20 +261,21 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
       have hν4 : (0 : ℝ) ≤ ν * E4 := mul_nonneg hν.le hE4nn
       linarith [hnum, hh1m, hDiss, hν4]
     have hA : C * y * (cBracket E₀ + Real.log (1 + Real.sqrt E)) ≤
-        2 * C * y * (cBracket E₀ + Real.log (1 + E)) := by
-      have h1 : C * y * (cBracket E₀ + Real.log (1 + Real.sqrt E)) ≤
-          C * y * (cBracket E₀ + Real.log (1 + E)) :=
-        mul_le_mul_of_nonneg_left (by linarith [hlog1]) hCy
-      linarith [mul_nonneg hCy hbr]
+        C * y * (cBracket E₀ + Real.log (1 + E)) :=
+      mul_le_mul_of_nonneg_left (by linarith [hlog1]) hCy
     have hB : (1 + Real.sqrt E) * Real.sqrt E ≤ 2 * (1 + E) := by
       have hYY : Real.sqrt E * Real.sqrt E = E := Real.mul_self_sqrt hEnn
       nlinarith [sq_nonneg (Real.sqrt E - 1 / 2), hYY]
     have hBB : (0 : ℝ) ≤ (1 + Real.sqrt E) * Real.sqrt E := by positivity
-    have hprod := mul_le_mul hA hB hBB (by positivity : (0 : ℝ) ≤
-      2 * C * y * (cBracket E₀ + Real.log (1 + E)))
+    have hprod := mul_le_mul hA hB hBB (mul_nonneg hCy hbr)
     refine (div_le_iff₀ hEpos).mpr ?_
-    calc -(2 * ν) * E4 + 2 * TR ≤ _ := hnum2
-      _ ≤ _ := hprod
+    calc -(2 * ν) * E4 + 2 * TR
+        ≤ C * y * (cBracket E₀ + Real.log (1 + Real.sqrt E)) *
+            (1 + Real.sqrt E) * Real.sqrt E := hnum2
+      _ = C * y * (cBracket E₀ + Real.log (1 + Real.sqrt E)) *
+            ((1 + Real.sqrt E) * Real.sqrt E) := by ring
+      _ ≤ C * y * (cBracket E₀ + Real.log (1 + E)) * (2 * (1 + E)) := hprod
+      _ = 2 * C * y * (cBracket E₀ + Real.log (1 + E)) * (1 + E) := by ring
   · -- low vorticity: the dissipation wins
     have hh0 := hred0 y (Real.sqrt E) hy0 (not_le.mp hcut) hYL'
     have hh0m := mul_le_mul_of_nonneg_right hh0 hYnn
@@ -292,7 +288,7 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
             (Real.sqrt E * Real.sqrt E) by ring, Real.mul_self_sqrt hEnn]
     have e2 : ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E * Real.sqrt E =
         ν * E₀ ^ (-(2 / 3 : ℝ)) * E ^ (4 / 3 : ℝ) := by
-      rw [← hpow]; ring
+      rw [hpow]; ring
     have hLHS : (C * y * (1 + Real.log (1 + Real.sqrt E / y) + Real.log (1 + E₀ / y)) *
         Real.sqrt E - ν * E₀ ^ (-(2 / 3 : ℝ)) * Real.sqrt E ^ (2 / 3 : ℝ) * Real.sqrt E) *
         Real.sqrt E =
@@ -371,8 +367,9 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   have hcmax0 : (0 : ℝ) ≤ c + max Zb Λ := add_nonneg hc0 (le_trans hΛ0 (le_max_right _ _))
   have hBnn : (0 : ℝ) ≤ Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1 := by
     have h1 : c + max Zb Λ ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) :=
-      le_mul_of_one_le_right' hexp1
-    have h2 : (0 : ℝ) ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c := by linarith
+      le_mul_of_one_le_right hcmax0 hexp1
+    have h2 : (0 : ℝ) ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c := by
+      linarith [h1, hΛ0, le_max_right Zb Λ]
     have h3 : (1 : ℝ) ≤ Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) :=
       Real.one_le_exp h2
     linarith
@@ -426,7 +423,7 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   have hZcT : ContinuousOn Z (Icc (0 : ℝ) T) := by
     have h : ContinuousOn (EWk 3 w) (Icc (0 : ℝ) T) := continuousOn_EWk hν hG hRb 3
     unfold Z
-    exact (continuousOn_const.add h).log (fun t _ => ne_of_gt (by linarith [hE3nn t]))
+    exact (continuousOn_const.add h).log (fun t _ => ne_of_gt (by dsimp; linarith [hE3nn t]))
   have hZc : ContinuousOn Z (Icc (0 : ℝ) T') :=
     hZcT.mono fun t ht => ⟨ht.1, le_of_lt (lt_of_le_of_lt ht.2 hT'T)⟩
   have hy_sub : ContinuousOn y (Icc (0 : ℝ) T') :=
@@ -442,7 +439,7 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   · subst hτz
     have hfinal : Z 0 ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c := by
       have h1 : c + max Zb Λ ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) :=
-        le_mul_of_one_le_right' hexp1
+        le_mul_of_one_le_right hcmax0 hexp1
       linarith [h1, hZ0, le_max_left Zb Λ]
     have hEbound : EWk 3 w 0 ≤ Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1 := by
       have h1 : Real.exp (Z 0) = 1 + EWk 3 w 0 := by
@@ -457,9 +454,9 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
     calc h3F (fun ξ => b ξ i)
         ≤ h3EnvelopeBudget (u 0) := h3F_component_le_budget hb i
       _ = ⨆ j : Fin 3, h3F (fun ξ => w 0 ξ j) :=
-            h3EnvelopeBudget_eq_iSup (hrep 0 hτT)
+            h3EnvelopeBudget_eq_iSup (hrep 0 ⟨le_rfl, hτT⟩)
       _ ≤ ENNReal.ofReal (64 * (profH3 (w 0) ^ 2 + profL2 (w 0) ^ 2)) :=
-            iSup_le fun j => h3F_coord_le_profNorms (hrep 0 hτT) j
+            iSup_le fun j => h3F_coord_le_profNorms (hrep 0 ⟨le_rfl, hτT⟩) j
       _ ≤ ENNReal.ofReal (64 *
             ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2)) := by
             refine ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left ?_ (by norm_num))
@@ -486,8 +483,9 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       have h3 : HasDerivWithinAt Z (Z' (s + δ)) Set.univ (s + δ) := h2.hasDerivWithinAt
       have hid : HasDerivWithinAt (fun x : ℝ => x + δ) 1 (Ici s) s :=
         (hasDerivWithinAt_id s (Ici s)).add_const δ
-      have h4 := HasDerivWithinAt.comp h3 hid (fun x _ => Set.mem_univ _)
-      simpa using h4
+      have h4 := HasDerivWithinAt.comp s h3 hid (fun x _ => Set.mem_univ _)
+      have h4' : HasDerivWithinAt (Z ∘ fun x => x + δ) (Z' (s + δ)) (Ici s) s := by simpa [mul_one] using h4
+      exact h4'
     have haCShift : ∀ δ : ℝ, 0 < δ → δ < T' →
         ContinuousOn (fun sh => 2 * C * y (sh + δ)) (Icc (0 : ℝ) (T' - δ)) := by
       intro δ hδ0 hδT'
@@ -508,10 +506,10 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       have hmono : ∫ x in δ..(t + δ), y x ∂volume ≤ ∫ x in (0 : ℝ)..(t + δ), y x ∂volume :=
         intervalIntegral.integral_mono_interval (by linarith [hδ0]) (by linarith [ht.1])
           le_rfl (Eventually.of_forall fun _ => ENNReal.toReal_nonneg)
-          hyIcc.intervalIntegrable
+          (hyIcc.intervalIntegrable_of_Icc (by linarith [ht.1, hδ0]))
       calc ∫ x in (0 : ℝ)..t, 2 * C * y (x + δ) ∂volume
           = 2 * C * ∫ x in δ..(t + δ), y x ∂volume := by
-            rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_comp_add_right]
+            rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_comp_add_right, zero_add]
         _ ≤ 2 * C * (M : ℝ) := mul_le_mul_of_nonneg_left (hmono.trans hb)
             (mul_nonneg (by norm_num) hC)
     have hineqShift : ∀ δ : ℝ, 0 < δ → δ < T' → ∀ t ∈ Ico (0 : ℝ) (T' - δ),
@@ -526,7 +524,7 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
           unfold Z Λ
           exact Real.log_le_log (by linarith [hE3nn (t + δ)]) (by linarith [h])
         linarith [hgt, hle]
-      have hTri' := hTri (t + δ) ⟨htT.1, htT.2⟩
+      have hTri' := hTri (t + δ) ⟨by linarith [ht.1, hδ0], htT.2⟩
       have hDiss' := hDissAt (t + δ) (Ico_subset_Icc_self htT)
       have h := h3EZ_threshold_ineq hC hν hE₀1 hE₀p (ENNReal.toReal_nonneg) (hE3nn _) (hE4nn _)
         hL1 hΛZ hred1 hred0 hTri' hDiss'
@@ -546,10 +544,9 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       have hδlt0 : δ < δ0 := lt_of_le_of_lt (min_le_left _ _) (by linarith)
       have hδτ : δ ≤ τ := le_trans (min_le_right _ _ |>.trans (min_le_left _ _)) (by linarith)
       have hδT' : δ < T' :=
-        lt_of_le_of_lt (le_trans (min_le_right _ _ |>.trans (min_le_right _ _)) (by linarith))
-          (by linarith [hτT, hT])
+        lt_of_le_of_lt ((min_le_right _ _).trans (min_le_right _ _)) (by linarith [hτpos, hτT, hTd])
       have hZδ : Z δ ≤ Zb + ε := by
-        have hd := hδ δ ⟨hδpos.le, by linarith [hδT', hT'T]⟩ (by
+        have hd := hδ (x := δ) ⟨hδpos.le, by linarith [hδT', hT'T]⟩ (by
           simp only [Real.dist_eq, sub_zero, abs_of_pos hδpos]; exact hδlt0)
         have hZ0ε : Z δ < Z 0 + ε := by
           rw [Real.dist_eq] at hd
@@ -571,7 +568,7 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       have hexp : (0 : ℝ) ≤ Real.exp (2 * C * (M : ℝ)) := (Real.exp_pos _).le
       have hfin : Z τ ≤ (c + max Zb Λ + ε) * Real.exp (2 * C * (M : ℝ)) - c :=
         hg2.trans (sub_le_sub_right
-          (mul_le_mul_of_nonneg_right (add_le_add_left hmax c) hexp) c)
+          (mul_le_mul_of_nonneg_right (by linarith [hmax]) hexp) c)
       linarith [hfin]
     have hfinal : Z τ ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c := by
       refine le_of_forall_pos_le_add (fun ε hε => ?_)
