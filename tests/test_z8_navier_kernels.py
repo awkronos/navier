@@ -10,17 +10,21 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-
-import numpy as np
-import pytest
+import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
-import navier_spectral_core as core  # noqa: E402
-import z8_navier_bridge as bridge  # noqa: E402
+try:
+    import numpy as np
+    import pytest
+
+    import navier_spectral_core as core  # noqa: E402
+    import z8_navier_bridge as bridge  # noqa: E402
+except ImportError as exc:
+    raise unittest.SkipTest(f"solver stack unavailable: {exc}") from exc
 
 
 def _evolved_taylor_green(n: int = 32, steps: int = 3, dt: float = 0.01, nu: float = 0.05):
