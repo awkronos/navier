@@ -261,9 +261,12 @@ theorem timeDependent_energy_balance
   have hK := contDiff_kineticEnergyFlux_slice hsol ht
   have hP := contDiff_pressureFlux_slice hsol ht
   have hV := contDiff_viscousFlux_slice hsol ht
-  have hKsupp := hasCompactSupport_kineticEnergyFlux_slice hsol
-  have hPsupp := hasCompactSupport_pressureFlux_slice hsol
-  have hVsupp := hasCompactSupport_viscousFlux_slice hsol
+  have hKsupp : HasCompactSupport (kineticEnergyFlux (u t)) :=
+    hasCompactSupport_kineticEnergyFlux_slice hsol
+  have hPsupp : HasCompactSupport (fun x => p t x • u t x) :=
+    hasCompactSupport_pressureFlux_slice hsol
+  have hVsupp : HasCompactSupport (viscousEnergyFlux (u t)) :=
+    hasCompactSupport_viscousFlux_slice hsol
   have hbal :=
     EnergyInstantaneousIntegralBalance.integral_kineticEnergyDensity_timeDerivative_eq_neg_viscousDissipation
       hsol.sol t ht hdu hdp hddu
@@ -406,7 +409,7 @@ theorem instantaneous_rest_eq_zero
   rw [hLHS] at hbal
   have hD : (∫ x : Space, derivativeEnergyDensity (u t) x) = 0 := by
     have h2 : ν * (∫ x : Space, derivativeEnergyDensity (u t) x) = 0 := by
-      rw [← hbal]; ring
+      linarith [hbal]
     exact (mul_eq_zero.mp h2).resolve_left (ne_of_gt hν)
   exact eq_zero_of_densityIntegral_eq_zero hsol ht
     (integrable_derivativeEnergyDensity_slice hsol ht) hD
