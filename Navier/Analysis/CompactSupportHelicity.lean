@@ -662,5 +662,518 @@ theorem integral_transport_dot_curl_eq_zero {w : VelocityField}
           * staticCurl w x j) from funext hpoint]
   rw [integral_const_mul, integral_gradient_dot_curl_eq_zero hw hF hsupp, mul_zero]
 
+
+/-!
+## Step 3: discharge of the helicity evolution law on the compact-support carrier
+
+This section proves (sub-steps (a)–(f) of the lane brief) that every
+`CompactSupportClassicalSolution` with `LocallyDominatedHelicity` satisfies
+the `SpinorMadelungYangMillsBridge.helicityEvolutionLaw` conclusion
+`dH/dt = -2ν∫ω·curl ω`, plus the Euler corollary `ν = 0 → dH/dt = 0`.
+
+* (a) `helicity_hasDerivAt`: differentiation under the integral for the
+  helicity, via `hasDerivAt_integral_of_dominated_loc_of_deriv_le` and the
+  pointwise product rule (`velocity_hasDerivAt_time` and the existing
+  `CutoffEnstrophy.vorticity_hasDerivAt_time`).
+* (b) `helicityRate_eq`: the integrated time rate is `∫ ∂ₜu·ω + ∫ u·∂ₜω`,
+  and the second piece equals the first by curl IBP
+  (`integral_curl_ibp` with `staticCurl_timeDerivative_comm`).
+* (c) `integral_timeDerivative_dot_curl_eq`: the Navier–Stokes substitution
+  `∂ₜu = νΔu − ∇p − (u·∇)u` (the pointwise `hsol.equation`, through the
+  `vorticityTransportEquation`-style algebra) with
+  `continuous_timeDerivative` (the NS time-derivative bridge).
+* (d) the transport piece vanishes by `integral_transport_dot_curl_eq_zero`.
+* (e) the pressure piece vanishes by `integral_gradient_dot_curl_eq_zero`
+  with `F := p t`.
+* (f) the viscous piece reduces, via `staticCurl_staticCurl_eq` with
+  `div u = 0` as the bridge, to `-∫ ω·curl ω`.
+
+Assembly: `helicity_time_derivative_compactSupport` (the `deriv` of the
+integrated helicity density is `-2ν∫ω·curl ω`, i.e. the
+`helicity_time_derivative_of_law` conclusion for this carrier) and
+`euler_helicity_time_derivative_zero_of_compactSupport` (Euler, `ν = 0`).
+The original unrestricted `helicityEvolutionLaw` in
+`SpinorMadelungYangMillsBridge.lean` is not modified; this is a restricted
+discharge whose conclusion matches its viscous dissipation integrand
+exactly.
+-/
+
+/-- At positive times the velocity time curve is differentiable with the
+repository's one-sided `timeDerivative` as derivative: the (c)-routed
+velocity analogue of `CutoffEnstrophy.vorticity_hasDerivAt_time`. -/
+theorem velocity_hasDerivAt_time (u : VelocityEvolution)
+    (hu : SmoothVelocityOnNonnegativeTime u) {t : ℝ} (ht : 0 < t) (x : Space) :
+    HasDerivAt (fun s => u s x) (timeDerivative u t x) t := by
+  have hnhds : Set.Ici (0 : ℝ) ∈ nhds t := Ici_mem_nhds ht
+  have hda : DifferentiableAt ℝ (fun s => u s x) t :=
+    (differentiableWithinAt_timeSlice_of_smoothVelocity u hu t ht.le x).differentiableAt
+      hnhds
+  have hval : timeDerivative u t x = fderiv ℝ (fun s : ℝ => u s x) t 1 := by
+    unfold timeDerivative
+    rw [fderivWithin_of_mem_nhds hnhds]
+  rw [hval]
+  simpa [fderiv_apply_one_eq_deriv] using hda.hasDerivAt
+
+/-- The helicity density's time derivative along a curve, pointwise at
+`(t, x)`: componentwise product rule over the smooth velocity and vorticity
+curves, summed over `Fin 3`.  This is the pointwise derivative the
+under-integral differentiation (a) differentiates against. -/
+theorem helicityDensity_hasDerivAt (u : VelocityEvolution)
+    (hu : SmoothVelocityOnNonnegativeTime u) {t : ℝ} (ht : 0 < t) (x : Space) :
+    HasDerivAt (fun s => helicityDensity (u s) x) (helicityTimeRate u t x) t := by
+  have hU : ∀ i : Fin 3, HasDerivAt (fun s => u s x i) (timeDerivative u t x i) t :=
+    fun i => (ContinuousLinearMap.proj (R := ℝ)
+      (φ := fun _ : Fin 3 => ℝ) i).hasFDerivAt.comp_hasDerivAt t
+        (velocity_hasDerivAt_time u hu ht x)
+  have hW : ∀ i : Fin 3, HasDerivAt (fun s => vorticity u s x i)
+      (timeDerivative (fun s => vorticity u s) t x i) t :=
+    fun i => (ContinuousLinearMap.proj (R := ℝ)
+      (φ := fun _ : Fin 3 => ℝ) i).hasFDerivAt.comp_hasDerivAt t
+        (Navier.Analysis.CutoffEnstrophy.vorticity_hasDerivAt_time u hu ht x)
+  have hsum : HasDerivAt (fun s => ∑ i : Fin 3, u s x i * vorticity u s x i)
+      (∑ i : Fin 3, (timeDerivative u t x i * staticCurl (u t) x i +
+        u t x i * timeDerivative (fun s => vorticity u s) t x i)) t :=
+    HasDerivAt.fun_sum fun i _ => (hU i).mul (hW i)
+  exact hsum
+
+/-- `C^∞` of the convection slice: `fderiv (u t)` has `C^∞` dependence and
+the direction field `u t` is `C^∞`. -/
+theorem contDiff_convection_slice {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    ContDiff ℝ ∞ (convection u t) := by
+  have huAll : ContDiff ℝ ∞ (u t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.velocity_smooth ht y
+  change ContDiff ℝ ∞ (fun x => fderiv ℝ (u t) x (u t x))
+  exact (huAll.fderiv_right (by simp)).clm_apply huAll
+
+/-- `C^∞` of the pressure-gradient slice: `ContDiff.fderiv` applied to the
+constant basis direction, componentwise. -/
+theorem contDiff_pressureGradient_slice {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    ContDiff ℝ ∞ (pressureGradient p t) := by
+  have hpAll : ContDiff ℝ ∞ (p t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.pressure_smooth ht y
+  change ContDiff ℝ ∞ (fun x i => fderiv ℝ (p t) x (basisVector i))
+  refine contDiff_pi.2 fun i => ?_
+  exact (hpAll.fderiv_right (by simp)).clm_apply contDiff_const
+
+/-- `C^∞` of the Laplacian slice: the componentwise second derivatives
+`fderiv` of the first derivatives. -/
+theorem contDiff_laplacian_slice {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    ContDiff ℝ ∞ (laplacian u t) := by
+  have huAll : ContDiff ℝ ∞ (u t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.velocity_smooth ht y
+  have h1 : ∀ i : Fin 3, ContDiff ℝ ∞ (fun y => fderiv ℝ (u t) y (basisVector i)) :=
+    fun i => (huAll.fderiv_right (by simp)).clm_apply contDiff_const
+  have h2 : ∀ i : Fin 3, ContDiff ℝ ∞
+      (fun y => fderiv ℝ (fun z => fderiv ℝ (u t) z (basisVector i)) y (basisVector i)) :=
+    fun i => ((h1 i).fderiv_right (by simp)).clm_apply contDiff_const
+  change ContDiff ℝ ∞ (fun x => ∑ i : Fin 3,
+    fderiv ℝ (fun y => fderiv ℝ (u t) y (basisVector i)) x (basisVector i))
+  exact ContDiff.sum fun i _ => (h2 i)
+
+/-- **Navier–Stokes bridge (c).**  The time-derivative slice is a `C^∞`
+spatial field: pointwise at every `x`, rearranging the momentum equation
+`∂ₜu + (u·∇)u = νΔu − ∇p` (the unforced pointwise `hsol.equation`) gives
+`∂ₜu = νΔu − ∇p − (u·∇)u`, each right-hand term `C^∞`. -/
+theorem contDiff_timeDerivative {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    ContDiff ℝ ∞ (fun x => timeDerivative u t x) := by
+  have hfun : (fun x => timeDerivative u t x) =
+      (fun x => ν • laplacian u t x - pressureGradient p t x - convection u t x) := by
+    funext x
+    have h := hsol.equation t ht x
+    simp only [zeroForce, add_zero] at h
+    exact eq_sub_of_add_eq h
+  rw [hfun]
+  exact ((ContDiff.const_smul ν (contDiff_laplacian_slice hsol ht)).sub
+    (contDiff_pressureGradient_slice hsol ht)).sub (contDiff_convection_slice hsol ht)
+
+/-- The Navier–Stokes time-derivative slice is spatially continuous. -/
+theorem continuous_timeDerivative {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    Continuous (fun x => timeDerivative u t x) :=
+  (contDiff_timeDerivative hsol ht).continuous
+
+/-- Off the uniform support `K`, the time curve is identically zero, so
+`fderivWithin` of the constant curve is `0`: the time-derivative slice is
+compactly supported. -/
+theorem hasCompactSupport_timeDerivative (u : VelocityEvolution)
+    (hu : UniformCompactSupport u) {t : ℝ} :
+    HasCompactSupport (fun x => timeDerivative u t x) := by
+  obtain ⟨K, hK, hzero⟩ := hu
+  apply HasCompactSupport.of_support_subset_isCompact hK
+  intro x hx
+  rw [Function.mem_support] at hx
+  by_contra hxK
+  apply hx
+  show timeDerivative u t x = 0
+  have hconst : (fun s : ℝ => u s x) = (0 : ℝ → Space) :=
+    funext fun s => hzero s x hxK
+  unfold timeDerivative
+  rw [hconst]
+  simp
+
+/-- The vorticity time-derivative slice is compactly supported, through the
+curl/time commutator and the curl of the uniform support. -/
+theorem hasCompactSupport_timeDerivative_vorticity (u : VelocityEvolution)
+    (hu : UniformCompactSupport u) (huSmooth : SmoothVelocityOnNonnegativeTime u)
+    {t : ℝ} (ht : 0 ≤ t) :
+    HasCompactSupport (fun x => timeDerivative (fun s => vorticity u s) t x) := by
+  have hcoe : (fun x => timeDerivative (fun s => vorticity u s) t x) =
+      staticCurl (fun y => timeDerivative u t y) := by
+    funext x
+    exact (VorticityTransport.staticCurl_timeDerivative_comm u huSmooth ht x).symm
+  rw [hcoe]
+  exact hasCompactSupport_staticCurl (hasCompactSupport_timeDerivative u hu)
+
+/-- The helicity density slice is continuous. -/
+theorem continuous_helicityDensity {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    Continuous (fun x => helicityDensity (u t) x) := by
+  have huAll : ContDiff ℝ ∞ (u t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.velocity_smooth ht y
+  have hω : ContDiff ℝ ∞ (staticCurl (u t)) := contDiff_staticCurl huAll
+  show Continuous (fun x : Space => ∑ i : Fin 3, u t x i * staticCurl (u t) x i)
+  exact continuous_finsetSum Finset.univ (fun i _ =>
+    ((continuous_apply i).comp huAll.continuous).mul
+      ((continuous_apply i).comp hω.continuous))
+
+/-- The helicity time-rate slice is continuous. -/
+theorem continuous_helicityTimeRate {ν : ℝ} {u₀ : SchwartzVelocity}
+    {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    Continuous (fun x => helicityTimeRate u t x) := by
+  have huAll : ContDiff ℝ ∞ (u t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.velocity_smooth ht y
+  have hω : ContDiff ℝ ∞ (staticCurl (u t)) := contDiff_staticCurl huAll
+  show Continuous (fun x : Space => ∑ i : Fin 3,
+    (timeDerivative u t x i * staticCurl (u t) x i +
+      u t x i * timeDerivative (fun s => vorticity u s) t x i))
+  exact continuous_finsetSum Finset.univ (fun i _ =>
+    (((continuous_apply i).comp (continuous_timeDerivative hsol ht)).mul
+      ((continuous_apply i).comp hω.continuous)).add
+    (((continuous_apply i).comp huAll.continuous).mul
+      ((continuous_apply i).comp
+        (Navier.Analysis.CutoffEnstrophy.continuous_timeDerivative_vorticity hsol ht))))
+
+/-- **(a)** Differentiation under the integral for the helicity:
+`HasDerivAt (fun s => ∫ helicityDensity (u s)) (∫ helicityTimeRate u t₀) t₀`,
+by the dominated-convergence lemma over the `ε`-window.  The integrand's
+pointwise derivative is `helicityDensity_hasDerivAt`; measurability is by
+`continuous_helicityDensity`/`continuous_helicityTimeRate`; integrability
+and domination are by `LocallyDominatedHelicity` and
+`Integrable.mono'`. -/
+theorem helicity_hasDerivAt
+    {ν : ℝ} {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p)
+    {T : ℝ} (hdom : LocallyDominatedHelicity u T)
+    {t₀ : ℝ} (ht₀ : t₀ ∈ Set.Ioo 0 T) :
+    HasDerivAt (fun s => ∫ x : Space, helicityDensity (u s) x)
+      (∫ x : Space, helicityTimeRate u t₀ x) t₀ := by
+  obtain ⟨ht₀pos, ht₀T⟩ := ht₀
+  set ε : ℝ := min (t₀ / 2) ((T - t₀) / 2) with hεdef
+  have hε1 : ε ≤ t₀ / 2 := min_le_left _ _
+  have hε2 : ε ≤ (T - t₀) / 2 := min_le_right _ _
+  have hεpos : 0 < ε := lt_min (by linarith) (by linarith)
+  have hKsub : Set.Icc (t₀ - ε) (t₀ + ε) ⊆ Set.Ico 0 T := by
+    intro s hs
+    exact ⟨by linarith [hs.1], by linarith [hs.2]⟩
+  obtain ⟨g, hgInt, hgDens, hgRate⟩ :=
+    hdom (Set.Icc (t₀ - ε) (t₀ + ε)) isCompact_Icc hKsub
+  have hpos : ∀ s ∈ Set.Icc (t₀ - ε) (t₀ + ε), (0 : ℝ) < s := fun s hs => by
+    have h1 := hs.1
+    linarith
+  have ht₀K : t₀ ∈ Set.Icc (t₀ - ε) (t₀ + ε) :=
+    Set.mem_Icc.mpr ⟨by linarith, by linarith⟩
+  have hs_nhds : Set.Icc (t₀ - ε) (t₀ + ε) ∈ nhds t₀ :=
+    Icc_mem_nhds (by linarith) (by linarith)
+  have hF_meas : ∀ᶠ t in nhds t₀, AEStronglyMeasurable
+      (fun x : Space => helicityDensity (u t) x) volume := by
+    filter_upwards [hs_nhds] with t htK
+    exact (continuous_helicityDensity hsol (hpos t htK).le).aestronglyMeasurable
+  have hFmeas₀ : AEStronglyMeasurable
+      (fun x : Space => helicityDensity (u t₀) x) volume :=
+    (continuous_helicityDensity hsol ht₀pos.le).aestronglyMeasurable
+  have hF_int : Integrable (fun x : Space => helicityDensity (u t₀) x) volume := by
+    refine hgInt.mono' hFmeas₀ ?_
+    filter_upwards with x
+    rw [Real.norm_eq_abs]
+    exact hgDens t₀ ht₀K x
+  have hF'_meas : AEStronglyMeasurable (fun x : Space => helicityTimeRate u t₀ x) volume :=
+    (continuous_helicityTimeRate hsol ht₀pos.le).aestronglyMeasurable
+  have h_bound : ∀ᵐ x ∂(volume : Measure Space),
+      ∀ t ∈ Set.Icc (t₀ - ε) (t₀ + ε),
+      ‖helicityTimeRate u t x‖ ≤ g x := by
+    filter_upwards with x t htK
+    rw [Real.norm_eq_abs]
+    exact hgRate t htK x
+  have h_diff : ∀ᵐ x ∂(volume : Measure Space),
+      ∀ t ∈ Set.Icc (t₀ - ε) (t₀ + ε),
+      HasDerivAt (fun t' => helicityDensity (u t') x) (helicityTimeRate u t x) t := by
+    filter_upwards with x t htK
+    exact helicityDensity_hasDerivAt u hsol.velocity_smooth (hpos t htK) x
+  exact (hasDerivAt_integral_of_dominated_loc_of_deriv_le hs_nhds hF_meas
+    hF_int hF'_meas h_bound hgInt h_diff).2
+
+/-- A dot-sum of two fields on `Space` is compactly supported in the second
+factor's support. -/
+theorem hasCompactSupport_dotSum {f g : VelocityField} (hg : HasCompactSupport g) :
+    HasCompactSupport (fun x : Space => ∑ i : Fin 3, f x i * g x i) := by
+  apply HasCompactSupport.of_support_subset_isCompact hg
+  intro x hx
+  rw [Function.mem_support] at hx
+  by_contra hxnot
+  have hgx : g x = 0 := by
+    by_contra hne
+    exact hxnot (subset_closure (Function.mem_support.mpr hne))
+  exact hx (by simp [hgx])
+
+/-- A dot-sum of two continuous fields with the second compactly supported
+is integrable, by compact-support integrability. -/
+theorem integrable_dotSum {f g : VelocityField} (hf : Continuous f) (hg : Continuous g)
+    (hgSupp : HasCompactSupport g) :
+    Integrable (fun x : Space => ∑ i : Fin 3, f x i * g x i) :=
+  (continuous_finsetSum Finset.univ (fun i _ =>
+    ((continuous_apply i).comp hf).mul ((continuous_apply i).comp hg))).integrable_of_hasCompactSupport
+      (hasCompactSupport_dotSum hgSupp)
+
+/-- **(b)** The integrated time rate is `2∫ ∂ₜu · ω`: the second piece of
+`helicityTimeRate` equals the first by curl integration by parts and the
+curl/time commutator. -/
+theorem helicityRate_eq
+    {ν : ℝ} {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p)
+    (hu : UniformCompactSupport u) {t : ℝ} (ht : 0 ≤ t) :
+    ∫ x : Space, helicityTimeRate u t x =
+      2 * ∫ x : Space, (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i) := by
+  have huAll : ContDiff ℝ ∞ (u t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.velocity_smooth ht y
+  have hω : ContDiff ℝ ∞ (staticCurl (u t)) := contDiff_staticCurl huAll
+  have hωSupp : HasCompactSupport (staticCurl (u t)) :=
+    hasCompactSupport_staticCurl (hasCompactSupport_slice u hu t)
+  have hUtC : Continuous (fun x => timeDerivative u t x) := continuous_timeDerivative hsol ht
+  have hWtC : Continuous (fun x => timeDerivative (fun s => vorticity u s) t x) :=
+    Navier.Analysis.CutoffEnstrophy.continuous_timeDerivative_vorticity hsol ht
+  have hintA : Integrable (fun x : Space =>
+      ∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i) :=
+    integrable_dotSum hUtC hω.continuous hωSupp
+  have hintB : Integrable (fun x : Space =>
+      ∑ i : Fin 3, u t x i * timeDerivative (fun s => vorticity u s) t x i) :=
+    integrable_dotSum huAll.continuous hWtC
+      (hasCompactSupport_timeDerivative_vorticity u hu hsol.velocity_smooth ht)
+  have hpoint : ∀ x : Space, helicityTimeRate u t x =
+      (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i) +
+        (∑ i : Fin 3, u t x i * timeDerivative (fun s => vorticity u s) t x i) := by
+    intro x
+    unfold helicityTimeRate
+    exact Finset.sum_add_distrib
+  have hIBP : (∫ x : Space, ∑ i : Fin 3, u t x i * timeDerivative (fun s => vorticity u s) t x i) =
+      ∫ x : Space, (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i) := by
+    have h := integral_curl_ibp (a := u t) (b := fun x => timeDerivative u t x) huAll
+      (contDiff_timeDerivative hsol ht) (hasCompactSupport_slice u hu t)
+      (hasCompactSupport_timeDerivative u hu)
+    have h' : (∫ x : Space, (u t x ⬝ᵥ staticCurl (fun y => timeDerivative u t y) x)) =
+        ∫ x : Space, (timeDerivative u t x ⬝ᵥ staticCurl (u t) x) := h
+    have hL : (fun x : Space => u t x ⬝ᵥ staticCurl (fun y => timeDerivative u t y) x) =
+        (fun x => ∑ i : Fin 3, u t x i * timeDerivative (fun s => vorticity u s) t x i) := by
+      funext x
+      show (∑ i : Fin 3, u t x i * staticCurl (fun y => timeDerivative u t y) x i) = _
+      rw [VorticityTransport.staticCurl_timeDerivative_comm u hsol.velocity_smooth ht x]
+    have hR : (fun x : Space => timeDerivative u t x ⬝ᵥ staticCurl (u t) x) =
+        (fun x => ∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i) :=
+      funext fun x => rfl
+    rw [hL, hR] at h'
+    exact h'
+  have hInt : (∫ x : Space, helicityTimeRate u t x) =
+      (∫ x : Space, (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i)) +
+        (∫ x : Space, ∑ i : Fin 3, u t x i * timeDerivative (fun s => vorticity u s) t x i) := by
+    rw [show (fun x : Space => helicityTimeRate u t x) =
+        (fun x => (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i)) +
+          (fun x => (∑ i : Fin 3, u t x i * timeDerivative (fun s => vorticity u s) t x i))
+        from funext hpoint]
+    exact integral_add hintA hintB
+  rw [hInt, hIBP]
+  ring
+
+/-- **(c)–(f)** The Navier–Stokes substitution for the first piece of the
+integrated rate: `∫ ∂ₜu·ω = ν∫Δu·ω − ∫∇p·ω − ∫(u·∇)u·ω`, the last two
+pieces vanish by the transport and gradient--curl identities, and the
+viscous piece is `-∫ ω·curl ω` by `staticCurl_staticCurl_eq` with the
+divergence-free bridge `staticDivergence_of_incompressible`. -/
+theorem integral_timeDerivative_dot_curl_eq
+    {ν : ℝ} {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : IsClassicalSolution ν zeroForce u₀ u p)
+    (hu : UniformCompactSupport u) {t : ℝ} (ht : 0 ≤ t) :
+    (∫ x : Space, (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i)) =
+      -ν * ∫ x : Space, (∑ i : Fin 3,
+        staticCurl (u t) x i * staticCurl (staticCurl (u t)) x i) := by
+  have huAll : ContDiff ℝ ∞ (u t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.velocity_smooth ht y
+  have hpAll : ContDiff ℝ ∞ (p t) := contDiff_iff_contDiffAt.mpr fun y =>
+    VorticityTransport.contDiffAt_spatial_slice hsol.pressure_smooth ht y
+  have hω : ContDiff ℝ ∞ (staticCurl (u t)) := contDiff_staticCurl huAll
+  have hωSupp : HasCompactSupport (staticCurl (u t)) :=
+    hasCompactSupport_staticCurl (hasCompactSupport_slice u hu t)
+  have hint_lap : Integrable (fun x => ∑ i, laplacian u t x i * staticCurl (u t) x i) :=
+    integrable_dotSum (contDiff_laplacian_slice hsol ht).continuous hω.continuous hωSupp
+  have hint_pg : Integrable (fun x => ∑ i, pressureGradient p t x i * staticCurl (u t) x i) :=
+    integrable_dotSum (contDiff_pressureGradient_slice hsol ht).continuous hω.continuous hωSupp
+  have hint_conv : Integrable (fun x => ∑ i, convection u t x i * staticCurl (u t) x i) :=
+    integrable_dotSum (contDiff_convection_slice hsol ht).continuous hω.continuous hωSupp
+  have hintA : Integrable (fun x => ∑ i, timeDerivative u t x i * staticCurl (u t) x i) :=
+    integrable_dotSum (continuous_timeDerivative hsol ht) hω.continuous hωSupp
+  have hpoint : ∀ x : Space, (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i)
+      = ν * (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i)
+        - (∑ i : Fin 3, pressureGradient p t x i * staticCurl (u t) x i)
+        - (∑ i : Fin 3, convection u t x i * staticCurl (u t) x i) := by
+    intro x
+    have h := hsol.equation t ht x
+    simp only [zeroForce, add_zero] at h
+    have hcomp : ∀ i : Fin 3, timeDerivative u t x i =
+        ν * laplacian u t x i - pressureGradient p t x i - convection u t x i := by
+      intro i
+      have hi := congrFun h i
+      simp only [Pi.add_apply, Pi.sub_apply, Pi.smul_apply, smul_eq_mul] at hi
+      linarith [hi]
+    rw [Finset.sum_congr rfl (fun i _ => congrArg (· * staticCurl (u t) x i) (hcomp i))]
+    rw [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun i _ => by ring
+  have htrans : (∫ x : Space, (∑ i : Fin 3, convection u t x i * staticCurl (u t) x i)) = 0 :=
+    integral_transport_dot_curl_eq_zero huAll (hasCompactSupport_slice u hu t)
+  have hpress : (∫ x : Space, (∑ i : Fin 3, pressureGradient p t x i * staticCurl (u t) x i)) = 0 :=
+    integral_gradient_dot_curl_eq_zero huAll hpAll (hasCompactSupport_slice u hu t)
+  have hvisc : (∫ x : Space, (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i)) =
+      -∫ x : Space, (∑ i : Fin 3,
+        staticCurl (u t) x i * staticCurl (staticCurl (u t)) x i) := by
+    have hpoint2 : ∀ x : Space, (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i) =
+        - (∑ i : Fin 3, staticCurl (u t) x i * staticCurl (staticCurl (u t)) x i) := by
+      intro x
+      have h2 : ContDiffAt ℝ 2 (u t) x := (ContDiff.of_le huAll (by norm_num)).contDiffAt
+      have hcc := staticCurl_staticCurl_eq h2
+      have hdiv : staticGradient (staticDivergence (u t)) x = 0 := by
+        have h0 : staticDivergence (u t) = fun _ => (0 : ℝ) := funext fun y =>
+          staticDivergence_of_incompressible u hsol.incompressible t ht y
+        funext i
+        rw [h0]
+        show fderiv ℝ (fun _ : Space => (0 : ℝ)) x (basisVector i) = 0
+        rw [(hasFDerivAt_const (0 : ℝ) x).fderiv]
+        simp
+      have h1 : staticCurl (fun y => staticCurl (u t) y) x = - laplacian u t x := by
+        rw [hdiv] at hcc
+        rw [hcc, zero_sub]
+        rfl
+      have h1' : staticCurl (staticCurl (u t)) x = staticCurl (fun y => staticCurl (u t) y) x := rfl
+      have hlap : laplacian u t x = - staticCurl (staticCurl (u t)) x := by
+        rw [h1', h1]
+        simp
+      rw [hlap, ← Finset.sum_neg_distrib]
+      exact Finset.sum_congr rfl fun i _ => by
+        simp only [Pi.neg_apply]
+        ring
+    have hfun : (fun x : Space => (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i)) =
+        (fun x => - (∑ i : Fin 3, staticCurl (u t) x i * staticCurl (staticCurl (u t)) x i)) :=
+      funext hpoint2
+    rw [hfun, integral_neg]
+  have hAB : Integrable (fun x : Space =>
+      (ν * (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i)) -
+        (∑ i : Fin 3, pressureGradient p t x i * staticCurl (u t) x i)) :=
+    (hint_lap.const_mul ν).sub hint_pg
+  have hInt : (∫ x : Space, (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i)) =
+      ν * (∫ x : Space, (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i))
+        - (∫ x : Space, (∑ i : Fin 3, pressureGradient p t x i * staticCurl (u t) x i))
+        - (∫ x : Space, (∑ i : Fin 3, convection u t x i * staticCurl (u t) x i)) := by
+    rw [show (fun x : Space => (∑ i : Fin 3, timeDerivative u t x i * staticCurl (u t) x i)) =
+        (fun x => (ν * (∑ i : Fin 3, laplacian u t x i * staticCurl (u t) x i)) -
+          (∑ i : Fin 3, pressureGradient p t x i * staticCurl (u t) x i) -
+          (∑ i : Fin 3, convection u t x i * staticCurl (u t) x i))
+        from funext hpoint]
+    rw [integral_sub hAB hint_conv, integral_sub (hint_lap.const_mul ν) hint_pg,
+      integral_const_mul]
+  rw [hInt, htrans, hpress, hvisc]
+  ring
+
+/-- **Assembly.**  Every compact-support classical solution with
+`LocallyDominatedHelicity` satisfies the bridge's
+`helicityEvolutionLaw` conclusion: the derivative of the integrated
+helicity is `-2ν∫ω·curl ω`, matching the bridge's
+`viscousHelicityDissipationDensity` integrand exactly. -/
+theorem helicityEvolutionLaw_of_compactSupport
+    {ν : ℝ} {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : CompactSupportClassicalSolution ν u₀ u p)
+    {T : ℝ} (hdom : LocallyDominatedHelicity u T)
+    {t : ℝ} (ht : t ∈ Set.Ioo 0 T) :
+    Navier.Analysis.SpinorMadelungYangMillsBridge.helicityEvolutionLaw u ν t := by
+  have htpos : 0 < t := ht.1
+  have hHas := helicity_hasDerivAt hsol.sol hdom ht
+  have hder : deriv (fun s => ∫ x : Space,
+        Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf (u s) x) t =
+      ∫ x : Space, helicityTimeRate u t x := by
+    have hfunEq : (fun s => ∫ x : Space, helicityDensity (u s) x) =
+        (fun s => ∫ x : Space,
+          Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf (u s) x) := by
+      funext s
+      congr 1
+    rw [← hfunEq]
+    exact hHas.deriv
+  have hrate := helicityRate_eq hsol.sol hsol.uniformSupport htpos.le
+  have hNS := integral_timeDerivative_dot_curl_eq hsol.sol hsol.uniformSupport htpos.le
+  have hcurlEq : (fun x : Space => (∑ i : Fin 3, staticCurl (u t) x i * staticCurl (staticCurl (u t)) x i)) =
+      (fun x => Navier.Analysis.SpinorMadelungYangMillsBridge.curlCurlDensity (u t) x) := rfl
+  rw [hcurlEq] at hNS
+  have hdis : (∫ x : Space,
+        Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity ν (u t) x) =
+      -2 * ν * ∫ x : Space, Navier.Analysis.SpinorMadelungYangMillsBridge.curlCurlDensity (u t) x := by
+    have hfun : (fun x : Space => Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity ν (u t) x) =
+        (fun x => (-2 * ν) * (∑ i : Fin 3, staticCurl (u t) x i * staticCurl (staticCurl (u t)) x i)) :=
+      funext fun x => Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity_eq ν (u t) x
+    rw [hfun, integral_const_mul, hcurlEq]
+  unfold Navier.Analysis.SpinorMadelungYangMillsBridge.helicityEvolutionLaw
+  rw [hder, hrate, hNS, hdis]
+  ring
+
+/-- The derivative of the integrated helicity density is `-2ν∫ω·curl ω`
+for a compact-support classical solution: the
+`helicity_time_derivative_of_law` consequence, discharged on the carrier. -/
+theorem helicity_time_derivative_compactSupport
+    {ν : ℝ} {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : CompactSupportClassicalSolution ν u₀ u p)
+    {T : ℝ} (hdom : LocallyDominatedHelicity u T)
+    {t : ℝ} (ht : t ∈ Set.Ioo 0 T) :
+    deriv (fun s => ∫ x : Space,
+      Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf (u s) x) t =
+        -2 * ν * ∫ x : Space,
+          Navier.Analysis.SpinorMadelungYangMillsBridge.curlCurlDensity (u t) x :=
+  Navier.Analysis.SpinorMadelungYangMillsBridge.viscous_helicity_time_derivative_of_law u ν t
+    (helicityEvolutionLaw_of_compactSupport hsol hdom ht)
+
+/-- **Euler corollary.**  At `ν = 0` the integrated helicity is conserved:
+`dH/dt = 0` for a compact-support classical solution. -/
+theorem euler_helicity_time_derivative_zero_of_compactSupport
+    {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
+    (hsol : CompactSupportClassicalSolution 0 u₀ u p)
+    {T : ℝ} (hdom : LocallyDominatedHelicity u T)
+    {t : ℝ} (ht : t ∈ Set.Ioo 0 T) :
+    deriv (fun s => ∫ x : Space,
+      Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf (u s) x) t = 0 :=
+  Navier.Analysis.SpinorMadelungYangMillsBridge.euler_helicity_time_derivative_zero_of_law u t
+    (helicityEvolutionLaw_of_compactSupport hsol hdom ht)
+
 end Navier.Analysis.CompactSupportHelicity
 
+#print axioms Navier.Analysis.CompactSupportHelicity.velocity_hasDerivAt_time
+#print axioms Navier.Analysis.CompactSupportHelicity.helicityDensity_hasDerivAt
+#print axioms Navier.Analysis.CompactSupportHelicity.contDiff_timeDerivative
+#print axioms Navier.Analysis.CompactSupportHelicity.helicity_hasDerivAt
+#print axioms Navier.Analysis.CompactSupportHelicity.helicityRate_eq
+#print axioms Navier.Analysis.CompactSupportHelicity.integral_timeDerivative_dot_curl_eq
+#print axioms Navier.Analysis.CompactSupportHelicity.helicityEvolutionLaw_of_compactSupport
+#print axioms Navier.Analysis.CompactSupportHelicity.helicity_time_derivative_compactSupport
+#print axioms Navier.Analysis.CompactSupportHelicity.euler_helicity_time_derivative_zero_of_compactSupport
