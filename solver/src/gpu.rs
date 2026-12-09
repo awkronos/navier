@@ -297,7 +297,7 @@ impl WebGpuSpectralSolver {
 
         let complex_values = COMPONENTS * len;
         let buffer_bytes = (complex_values * std::mem::size_of::<[f32; 2]>()) as u64;
-        if buffer_bytes > device.limits().max_storage_buffer_binding_size as u64 {
+        if buffer_bytes > device.limits().max_storage_buffer_binding_size {
             return Err("grid exceeds this WebGPU adapter's storage-buffer limit".into());
         }
         let storage = |label: &'static str| {

@@ -9,7 +9,10 @@ pub use construction::{
     AxisConstructionScalarSemantics,
 };
 pub use convention::SpectralConventionMetadata;
-pub use core::{AdvanceReport, Diagnostics, SpectralSolver};
+pub use core::{
+    AdvanceReport, BETCHOV_CEILING, DEWITT_CEILING, DeWittBetchovDiagnostics, Diagnostics,
+    OsgoodBlowupMonitor, OsgoodObservation, SpectralSolver,
+};
 pub use gpu::{GpuDiagnostics, WebGpuSpectralSolver};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;

@@ -10,11 +10,23 @@ use crate::convention::SpectralConventionMetadata;
 use num_complex::Complex64;
 use rustfft::{Fft, FftPlanner};
 use serde::Serialize;
-use std::{cell::Cell, f64::consts::TAU, sync::Arc};
+use std::{
+    cell::{Cell, RefCell},
+    f64::consts::TAU,
+    sync::Arc,
+};
 
 const COMPONENTS: usize = 3;
 pub(crate) const MAX_BROWSER_GRID: usize = 64;
 const MAX_NATIVE_GRID: usize = 128;
+
+/// DeWitt traceless-strain vortex-stretching ceiling `sqrt(2/3)`.
+pub const DEWITT_CEILING: f64 = 0.816_496_580_927_726;
+/// Betchov traceless symmetric cubic invariant ceiling `1 / sqrt(6)`.
+pub const BETCHOV_CEILING: f64 = 0.408_248_290_463_863_1;
+const DEFAULT_EPS_STRAIN: f64 = 1.0e-12;
+const DEFAULT_EPS_OMEGA2: f64 = 1.0e-24;
+const FFT_TILE: usize = 8;
 
 fn validate_grid(n: usize, maximum: usize) -> Result<(), String> {
     if n < 4 || !n.is_multiple_of(2) || n > maximum {
@@ -249,7 +261,221 @@ pub struct AdvanceReport {
     pub underresolved: bool,
 }
 
-#[derive(Clone)]
+/// DeWitt traceless-strain and Betchov cubic diagnostics at the current time.
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeWittBetchovDiagnostics {
+    pub time: f64,
+    pub max_stretching_efficiency: f64,
+    pub max_betchov_ratio: f64,
+    pub max_strain_frob: f64,
+    pub max_vorticity: f64,
+    pub mean_stretch: f64,
+    pub mean_tr_s3: f64,
+    pub betchov_integral_residual: f64,
+    pub enstrophy: f64,
+    pub mean_strain_sq: f64,
+    pub dewitt_ceiling: f64,
+    pub betchov_ceiling: f64,
+    pub dewitt_bound_satisfied: bool,
+    pub betchov_bound_satisfied: bool,
+    pub finite: bool,
+}
+
+/// Single observation recorded by [`OsgoodBlowupMonitor`].
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OsgoodObservation {
+    pub time: f64,
+    pub max_vorticity: f64,
+    pub max_strain_frob: f64,
+    pub max_stretching_efficiency: f64,
+    pub max_betchov_ratio: f64,
+    pub bkm_integral: f64,
+    pub vorticity_growth_rate: f64,
+    pub bkm_t_star_estimate: Option<f64>,
+    pub critical_mild_t_star_estimate: Option<f64>,
+    pub dt_osgood: f64,
+}
+
+/// Adaptive blow-up monitor tracking `||omega(t)||_inf` against BKM
+/// `1 / (T* - t)` and CriticalMild `(T* - t)^(-1/4)` scaling alongside a
+/// DeWitt-sharpened stretching timestep `dt_osgood`.
+#[derive(Clone, Debug)]
+pub struct OsgoodBlowupMonitor {
+    safety: f64,
+    dt_max: f64,
+    bkm_integral: f64,
+    observations: Vec<OsgoodObservation>,
+}
+
+impl OsgoodBlowupMonitor {
+    pub fn new(safety: f64, dt_max: f64) -> Result<Self, String> {
+        if !safety.is_finite() || safety <= 0.0 {
+            return Err("safety must be finite and positive".into());
+        }
+        if !dt_max.is_finite() || dt_max <= 0.0 {
+            return Err("dt_max must be finite and positive".into());
+        }
+        Ok(Self {
+            safety,
+            dt_max,
+            bkm_integral: 0.0,
+            observations: Vec::new(),
+        })
+    }
+
+    pub fn observe(
+        &mut self,
+        time: f64,
+        max_vorticity: f64,
+        max_strain_frob: f64,
+        max_stretching_efficiency: f64,
+        max_betchov_ratio: f64,
+    ) -> Result<OsgoodObservation, String> {
+        if ![
+            time,
+            max_vorticity,
+            max_strain_frob,
+            max_stretching_efficiency,
+            max_betchov_ratio,
+        ]
+        .into_iter()
+        .all(f64::is_finite)
+        {
+            return Err("OsgoodBlowupMonitor inputs must be finite".into());
+        }
+        if let Some(prev) = self.observations.last()
+            && time < prev.time
+        {
+            return Err("OsgoodBlowupMonitor requires non-decreasing times".into());
+        }
+
+        let mut growth_rate = 0.0;
+        let mut bkm_t_star = None;
+        let mut cm_t_star = None;
+        if let Some(prev) = self.observations.last() {
+            let dt = time - prev.time;
+            if dt > 0.0 {
+                self.bkm_integral += 0.5 * dt * (prev.max_vorticity + max_vorticity);
+                if prev.max_vorticity > 0.0 && max_vorticity > 0.0 {
+                    growth_rate = (max_vorticity.ln() - prev.max_vorticity.ln()) / dt;
+                }
+                if max_vorticity > prev.max_vorticity && prev.max_vorticity > 0.0 {
+                    let inv_prev = 1.0 / prev.max_vorticity;
+                    let inv_curr = 1.0 / max_vorticity;
+                    let slope_inv = (inv_curr - inv_prev) / dt;
+                    if slope_inv < -1.0e-15 {
+                        bkm_t_star = Some(time - inv_curr / slope_inv);
+                    }
+                    let y_prev = inv_prev.powi(4);
+                    let y_curr = inv_curr.powi(4);
+                    let slope_y = (y_curr - y_prev) / dt;
+                    if slope_y < -1.0e-30 {
+                        cm_t_star = Some(time - y_curr / slope_y);
+                    }
+                }
+            }
+        }
+
+        let eff_capped = max_stretching_efficiency.clamp(0.0, DEWITT_CEILING);
+        let stretch_rate = (eff_capped * max_strain_frob)
+            .max(max_vorticity)
+            .max(1.0e-12);
+        let dt_osgood = self.dt_max.min(self.safety / stretch_rate);
+
+        let obs = OsgoodObservation {
+            time,
+            max_vorticity,
+            max_strain_frob,
+            max_stretching_efficiency,
+            max_betchov_ratio,
+            bkm_integral: self.bkm_integral,
+            vorticity_growth_rate: growth_rate,
+            bkm_t_star_estimate: bkm_t_star,
+            critical_mild_t_star_estimate: cm_t_star,
+            dt_osgood,
+        };
+        self.observations.push(obs);
+        Ok(obs)
+    }
+
+    pub fn observe_diagnostics(
+        &mut self,
+        diag: &DeWittBetchovDiagnostics,
+    ) -> Result<OsgoodObservation, String> {
+        self.observe(
+            diag.time,
+            diag.max_vorticity,
+            diag.max_strain_frob,
+            diag.max_stretching_efficiency,
+            diag.max_betchov_ratio,
+        )
+    }
+
+    pub fn observations(&self) -> &[OsgoodObservation] {
+        &self.observations
+    }
+
+    pub fn bkm_integral(&self) -> f64 {
+        self.bkm_integral
+    }
+}
+
+#[derive(Default)]
+struct FftScratch {
+    scratch: Vec<Complex64>,
+    plane: Vec<Complex64>,
+    slab: Vec<Complex64>,
+}
+
+#[derive(Default)]
+struct StepWorkspace {
+    cached_dt: f64,
+    e_full: Vec<f64>,
+    e_half: Vec<f64>,
+    a: Vec<Complex64>,
+    bc: Vec<Complex64>,
+    cd: Vec<Complex64>,
+    stage: Vec<Complex64>,
+    vel: Vec<Complex64>,
+    curl: Vec<Complex64>,
+}
+
+impl Clone for StepWorkspace {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl StepWorkspace {
+    fn ensure_buffers(&mut self, total: usize) {
+        if self.a.len() != total {
+            self.a.resize(total, Complex64::default());
+            self.bc.resize(total, Complex64::default());
+            self.cd.resize(total, Complex64::default());
+            self.stage.resize(total, Complex64::default());
+            self.vel.resize(total, Complex64::default());
+            self.curl.resize(total, Complex64::default());
+        }
+    }
+
+    fn ensure_factors(&mut self, dt: f64, viscosity: f64, k2: &[f64]) {
+        if self.cached_dt == dt && self.e_full.len() == k2.len() {
+            return;
+        }
+        self.e_full.resize(k2.len(), 0.0);
+        self.e_half.resize(k2.len(), 0.0);
+        let neg_nu_dt = -viscosity * dt;
+        let neg_half_nu_dt = -0.5 * viscosity * dt;
+        for (q, &v) in k2.iter().enumerate() {
+            self.e_full[q] = (neg_nu_dt * v).exp();
+            self.e_half[q] = (neg_half_nu_dt * v).exp();
+        }
+        self.cached_dt = dt;
+    }
+}
+
 pub struct SpectralSolver {
     n: usize,
     len: usize,
@@ -262,9 +488,36 @@ pub struct SpectralSolver {
     state: Vec<Complex64>,
     wave: Vec<[f64; 3]>,
     k2: Vec<f64>,
+    inv_k2: Vec<f64>,
     dealias: Vec<bool>,
     fft_forward: Arc<dyn Fft<f64>>,
     fft_inverse: Arc<dyn Fft<f64>>,
+    fft_scratch: RefCell<FftScratch>,
+    workspace: StepWorkspace,
+}
+
+impl Clone for SpectralSolver {
+    fn clone(&self) -> Self {
+        Self {
+            n: self.n,
+            len: self.len,
+            viscosity: self.viscosity,
+            time: self.time,
+            steps: self.steps,
+            max_tail_energy_fraction: self.max_tail_energy_fraction,
+            underresolved: self.underresolved,
+            energy_budget: self.energy_budget.clone(),
+            state: self.state.clone(),
+            wave: self.wave.clone(),
+            k2: self.k2.clone(),
+            inv_k2: self.inv_k2.clone(),
+            dealias: self.dealias.clone(),
+            fft_forward: Arc::clone(&self.fft_forward),
+            fft_inverse: Arc::clone(&self.fft_inverse),
+            fft_scratch: RefCell::new(FftScratch::default()),
+            workspace: StepWorkspace::default(),
+        }
+    }
 }
 
 impl SpectralSolver {
@@ -294,13 +547,16 @@ impl SpectralSolver {
             .collect();
         let mut wave = Vec::with_capacity(len);
         let mut k2 = Vec::with_capacity(len);
+        let mut inv_k2 = Vec::with_capacity(len);
         let mut dealias = Vec::with_capacity(len);
         for i in 0..n {
             for j in 0..n {
                 for k in 0..n {
                     let w = [frequencies[i], frequencies[j], frequencies[k]];
+                    let norm2 = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];
                     wave.push(w);
-                    k2.push(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+                    k2.push(norm2);
+                    inv_k2.push(if norm2 == 0.0 { 0.0 } else { 1.0 / norm2 });
                     dealias.push(w.into_iter().all(|value| value.abs() < cutoff));
                 }
             }
@@ -317,9 +573,12 @@ impl SpectralSolver {
             state: vec![Complex64::default(); COMPONENTS * len],
             wave,
             k2,
+            inv_k2,
             dealias,
             fft_forward,
             fft_inverse,
+            fft_scratch: RefCell::new(FftScratch::default()),
+            workspace: StepWorkspace::default(),
         };
         result.reset_taylor_green();
         Ok(result)
@@ -447,45 +706,124 @@ impl SpectralSolver {
         if !next_time.is_finite() || next_time == self.time {
             return Err("dt cannot be represented at the current time".into());
         }
-        let e_full: Vec<f64> = self
-            .k2
-            .iter()
-            .map(|&v| (-self.viscosity * v * dt).exp())
-            .collect();
-        let e_half: Vec<f64> = self
-            .k2
-            .iter()
-            .map(|&v| (-0.5 * self.viscosity * v * dt).exp())
-            .collect();
-        let initial = self.state.clone();
-        let a = self.scaled_rhs(&initial, dt, forcing, self.time)?;
-        let stage_b = self.stage_half(&initial, &a, &e_half);
-        let b = self.scaled_rhs(&stage_b, dt, forcing, self.time + 0.5 * dt)?;
-        let stage_c = self.stage_half_increment_outside(&initial, &b, &e_half);
-        let c = self.scaled_rhs(&stage_c, dt, forcing, self.time + 0.5 * dt)?;
-        let stage_d = self.stage_full(&initial, &c, &e_full, &e_half);
-        let d = self.scaled_rhs(&stage_d, dt, forcing, self.time + dt)?;
-        let mut next = vec![Complex64::default(); COMPONENTS * self.len];
-        for component in 0..COMPONENTS {
-            let offset = component * self.len;
-            for q in 0..self.len {
-                let idx = offset + q;
-                next[idx] = e_full[q] * initial[idx]
-                    + (e_full[q] * a[idx] + 2.0 * e_half[q] * (b[idx] + c[idx]) + d[idx]) / 6.0;
+        let len = self.len;
+        let total = COMPONENTS * len;
+        let mut ws = std::mem::take(&mut self.workspace);
+        ws.ensure_buffers(total);
+        ws.ensure_factors(dt, self.viscosity, &self.k2);
+
+        let result = (|| -> Result<(), String> {
+            // Stage 1: a = scaled_rhs(u_n, t)
+            self.scaled_rhs_into(
+                &self.state,
+                dt,
+                forcing,
+                self.time,
+                &mut ws.vel,
+                &mut ws.curl,
+                &mut ws.a,
+            )?;
+
+            // Stage 2: stage = e_half * (u_n + 0.5 * a), bc = scaled_rhs(stage, t + dt/2)
+            for component in 0..COMPONENTS {
+                let offset = component * len;
+                let s_slice = &self.state[offset..offset + len];
+                let a_slice = &ws.a[offset..offset + len];
+                let out_slice = &mut ws.stage[offset..offset + len];
+                for q in 0..len {
+                    out_slice[q] = ws.e_half[q] * (s_slice[q] + 0.5 * a_slice[q]);
+                }
             }
-        }
-        self.project(&mut next);
-        if next.iter().any(|z| !z.re.is_finite() || !z.im.is_finite()) {
-            return Err("non-finite spectral state produced".into());
-        }
-        self.state = next;
-        self.time = next_time;
-        self.steps += 1;
-        self.update_resolution_warning();
-        if forcing.is_some() {
-            self.energy_budget.invalidate();
-        }
-        Ok(())
+            self.scaled_rhs_into(
+                &ws.stage,
+                dt,
+                forcing,
+                self.time + 0.5 * dt,
+                &mut ws.vel,
+                &mut ws.curl,
+                &mut ws.bc,
+            )?;
+
+            // Stage 3: stage = e_half * u_n + 0.5 * b, cd = scaled_rhs(stage, t + dt/2)
+            for component in 0..COMPONENTS {
+                let offset = component * len;
+                let s_slice = &self.state[offset..offset + len];
+                let b_slice = &ws.bc[offset..offset + len];
+                let out_slice = &mut ws.stage[offset..offset + len];
+                for q in 0..len {
+                    out_slice[q] = ws.e_half[q] * s_slice[q] + 0.5 * b_slice[q];
+                }
+            }
+            self.scaled_rhs_into(
+                &ws.stage,
+                dt,
+                forcing,
+                self.time + 0.5 * dt,
+                &mut ws.vel,
+                &mut ws.curl,
+                &mut ws.cd,
+            )?;
+
+            // Stage 4 input: stage = e_full * u_n + e_half * c
+            // Accumulate b + c into ws.bc so ws.cd can be reused for stage 4 output d.
+            for component in 0..COMPONENTS {
+                let offset = component * len;
+                let s_slice = &self.state[offset..offset + len];
+                let b_slice = &mut ws.bc[offset..offset + len];
+                let c_slice = &ws.cd[offset..offset + len];
+                let out_slice = &mut ws.stage[offset..offset + len];
+                for q in 0..len {
+                    let c_val = c_slice[q];
+                    out_slice[q] = ws.e_full[q] * s_slice[q] + ws.e_half[q] * c_val;
+                    b_slice[q] += c_val;
+                }
+            }
+            self.scaled_rhs_into(
+                &ws.stage,
+                dt,
+                forcing,
+                self.time + dt,
+                &mut ws.vel,
+                &mut ws.curl,
+                &mut ws.cd,
+            )?;
+
+            // Final IFRK4 combine into ws.stage (reused as next state)
+            let sixth = 1.0 / 6.0;
+            for component in 0..COMPONENTS {
+                let offset = component * len;
+                let s_slice = &self.state[offset..offset + len];
+                let a_slice = &ws.a[offset..offset + len];
+                let bc_slice = &ws.bc[offset..offset + len];
+                let d_slice = &ws.cd[offset..offset + len];
+                let out_slice = &mut ws.stage[offset..offset + len];
+                for q in 0..len {
+                    let ef = ws.e_full[q];
+                    let eh = ws.e_half[q];
+                    out_slice[q] = ef * s_slice[q]
+                        + (ef * a_slice[q] + 2.0 * eh * bc_slice[q] + d_slice[q]) * sixth;
+                }
+            }
+            self.project(&mut ws.stage);
+            if ws
+                .stage
+                .iter()
+                .any(|z| !z.re.is_finite() || !z.im.is_finite())
+            {
+                return Err("non-finite spectral state produced".into());
+            }
+            std::mem::swap(&mut self.state, &mut ws.stage);
+            self.time = next_time;
+            self.steps += 1;
+            self.update_resolution_warning();
+            if forcing.is_some() {
+                self.energy_budget.invalidate();
+            }
+            Ok(())
+        })();
+
+        self.workspace = ws;
+        result
     }
 
     pub fn step_many(&mut self, dt: f64, steps: usize) -> Result<(), String> {
@@ -755,6 +1093,191 @@ impl SpectralSolver {
         }
     }
 
+    /// Compute DeWitt traceless-strain vortex-stretching efficiency (`<= sqrt(2/3)`)
+    /// and Betchov cubic invariant (`<= 1/sqrt(6)`) plus the periodic Betchov
+    /// integral identity residual `<tr(D^3)> + (3/4) <omega^T D omega>`.
+    pub fn dewitt_betchov_diagnostics(&self) -> DeWittBetchovDiagnostics {
+        let len = self.len;
+        let mut omega = vec![Complex64::default(); COMPONENTS * len];
+        let mut s11 = vec![Complex64::default(); len];
+        let mut s22 = vec![Complex64::default(); len];
+        let mut s33 = vec![Complex64::default(); len];
+        let mut s12 = vec![Complex64::default(); len];
+        let mut s13 = vec![Complex64::default(); len];
+        let mut s23 = vec![Complex64::default(); len];
+
+        let u0 = &self.state[..len];
+        let u1 = &self.state[len..2 * len];
+        let u2 = &self.state[2 * len..3 * len];
+        let (wx_hat, w_rest) = omega.split_at_mut(len);
+        let (wy_hat, wz_hat) = w_rest.split_at_mut(len);
+
+        for q in 0..len {
+            let [kx, ky, kz] = self.wave[q];
+            let a = u0[q];
+            let b = u1[q];
+            let c = u2[q];
+
+            // omega_hat = i * (k x u_hat)
+            let t0 = ky * c - kz * b;
+            let t1 = kz * a - kx * c;
+            let t2 = kx * b - ky * a;
+            wx_hat[q] = Complex64::new(-t0.im, t0.re);
+            wy_hat[q] = Complex64::new(-t1.im, t1.re);
+            wz_hat[q] = Complex64::new(-t2.im, t2.re);
+
+            // S_ab = (i/2) (k_a u_b + k_b u_a)
+            s11[q] = Complex64::new(-kx * a.im, kx * a.re);
+            s22[q] = Complex64::new(-ky * b.im, ky * b.re);
+            s33[q] = Complex64::new(-kz * c.im, kz * c.re);
+
+            let g12 = ky * a + kx * b;
+            let g13 = kz * a + kx * c;
+            let g23 = kz * b + ky * c;
+            s12[q] = Complex64::new(-0.5 * g12.im, 0.5 * g12.re);
+            s13[q] = Complex64::new(-0.5 * g13.im, 0.5 * g13.re);
+            s23[q] = Complex64::new(-0.5 * g23.im, 0.5 * g23.re);
+        }
+
+        self.transform_components(&mut omega, true);
+        self.transform_scalar(&mut s11, true);
+        self.transform_scalar(&mut s22, true);
+        self.transform_scalar(&mut s33, true);
+        self.transform_scalar(&mut s12, true);
+        self.transform_scalar(&mut s13, true);
+        self.transform_scalar(&mut s23, true);
+
+        let inv3 = 1.0 / 3.0;
+        let mut max_eff: f64 = 0.0;
+        let mut max_betchov: f64 = 0.0;
+        let mut max_sf: f64 = 0.0;
+        let mut max_w2: f64 = 0.0;
+        let mut sum_stretch = 0.0;
+        let mut sum_tr_s3 = 0.0;
+        let mut sum_w2 = 0.0;
+        let mut sum_sf2 = 0.0;
+        let mut finite = true;
+
+        for q in 0..len {
+            let ox = omega[q].re;
+            let oy = omega[len + q].re;
+            let oz = omega[2 * len + q].re;
+
+            let a11 = s11[q].re;
+            let a22 = s22[q].re;
+            let a33 = s33[q].re;
+            let tr3 = (a11 + a22 + a33) * inv3;
+            let d11 = a11 - tr3;
+            let d22 = a22 - tr3;
+            let d33 = a33 - tr3;
+            let d12 = s12[q].re;
+            let d13 = s13[q].re;
+            let d23 = s23[q].re;
+
+            let omega2 = ox * ox + oy * oy + oz * oz;
+            let sf2 = d11 * d11 + d22 * d22 + d33 * d33 + 2.0 * (d12 * d12 + d13 * d13 + d23 * d23);
+            let sf = sf2.max(0.0).sqrt();
+
+            let stretch = d11 * ox * ox
+                + d22 * oy * oy
+                + d33 * oz * oz
+                + 2.0 * (d12 * ox * oy + d13 * ox * oz + d23 * oy * oz);
+            let eff = if sf > DEFAULT_EPS_STRAIN && omega2 > DEFAULT_EPS_OMEGA2 {
+                stretch.abs() / (omega2 * sf)
+            } else {
+                0.0
+            };
+
+            let det_d = d11 * d22 * d33 + 2.0 * d12 * d13 * d23
+                - d11 * d23 * d23
+                - d22 * d13 * d13
+                - d33 * d12 * d12;
+            let tr_s3 = 3.0 * det_d;
+            let betchov = if sf > DEFAULT_EPS_STRAIN {
+                tr_s3.abs() / (sf2 * sf)
+            } else {
+                0.0
+            };
+
+            finite &= stretch.is_finite()
+                && eff.is_finite()
+                && betchov.is_finite()
+                && sf.is_finite()
+                && omega2.is_finite();
+            max_eff = max_eff.max(eff);
+            max_betchov = max_betchov.max(betchov);
+            max_sf = max_sf.max(sf);
+            max_w2 = max_w2.max(omega2);
+            sum_stretch += stretch;
+            sum_tr_s3 += tr_s3;
+            sum_w2 += omega2;
+            sum_sf2 += sf2;
+        }
+
+        let inv_n = 1.0 / len as f64;
+        let mean_stretch = sum_stretch * inv_n;
+        let mean_tr_s3 = sum_tr_s3 * inv_n;
+        let betchov_integral_residual = mean_tr_s3 + 0.75 * mean_stretch;
+        let enstrophy = 0.5 * sum_w2 * inv_n;
+        let mean_strain_sq = sum_sf2 * inv_n;
+        let max_vorticity = max_w2.sqrt();
+        let tol = 1.0e-11;
+        finite &= [
+            max_eff,
+            max_betchov,
+            max_sf,
+            max_vorticity,
+            mean_stretch,
+            mean_tr_s3,
+            betchov_integral_residual,
+            enstrophy,
+            mean_strain_sq,
+        ]
+        .into_iter()
+        .all(f64::is_finite);
+
+        DeWittBetchovDiagnostics {
+            time: self.time,
+            max_stretching_efficiency: max_eff,
+            max_betchov_ratio: max_betchov,
+            max_strain_frob: max_sf,
+            max_vorticity,
+            mean_stretch,
+            mean_tr_s3,
+            betchov_integral_residual,
+            enstrophy,
+            mean_strain_sq,
+            dewitt_ceiling: DEWITT_CEILING,
+            betchov_ceiling: BETCHOV_CEILING,
+            dewitt_bound_satisfied: finite && max_eff <= DEWITT_CEILING + tol,
+            betchov_bound_satisfied: finite && max_betchov <= BETCHOV_CEILING + tol,
+            finite,
+        }
+    }
+
+    /// DeWitt-sharpened Osgood stretching timestep bound for the current state.
+    pub fn osgood_dt(
+        &self,
+        safety: f64,
+        dt_max: f64,
+    ) -> Result<(f64, DeWittBetchovDiagnostics), String> {
+        if !safety.is_finite() || safety <= 0.0 {
+            return Err("safety must be finite and positive".into());
+        }
+        if !dt_max.is_finite() || dt_max <= 0.0 {
+            return Err("dt_max must be finite and positive".into());
+        }
+        let diag = self.dewitt_betchov_diagnostics();
+        if !diag.finite {
+            return Err("cannot compute osgood_dt from non-finite diagnostics".into());
+        }
+        let eff_capped = diag.max_stretching_efficiency.clamp(0.0, DEWITT_CEILING);
+        let rate = (eff_capped * diag.max_strain_frob)
+            .max(diag.max_vorticity)
+            .max(1.0e-12);
+        Ok((dt_max.min(safety / rate), diag))
+    }
+
     fn spectral_energy_enstrophy(&self) -> (f64, f64) {
         let mut energy_sum = 0.0;
         let mut enstrophy_sum = 0.0;
@@ -812,145 +1335,171 @@ impl SpectralSolver {
             .reset(self.time, energy, 2.0 * self.viscosity * enstrophy);
     }
 
+    #[cfg(test)]
     fn nonlinear_hat(&self, state: &[Complex64]) -> Vec<Complex64> {
-        let mut velocity_hat = state.to_vec();
-        for component in 0..COMPONENTS {
-            for q in 0..self.len {
-                if !self.dealias[q] {
-                    velocity_hat[component * self.len + q] = Complex64::default();
+        let total = COMPONENTS * self.len;
+        let mut vel = vec![Complex64::default(); total];
+        let mut curl = vec![Complex64::default(); total];
+        let mut out = vec![Complex64::default(); total];
+        self.nonlinear_hat_into(state, &mut vel, &mut curl, &mut out);
+        out
+    }
+
+    fn nonlinear_hat_into(
+        &self,
+        state: &[Complex64],
+        vel: &mut [Complex64],
+        curl: &mut [Complex64],
+        out: &mut [Complex64],
+    ) {
+        let len = self.len;
+        let zero = Complex64::default();
+        // Fused dealiasing copy + curl on active modes only.
+        {
+            let (vx, v_rest) = vel.split_at_mut(len);
+            let (vy, vz) = v_rest.split_at_mut(len);
+            let (wx, w_rest) = curl.split_at_mut(len);
+            let (wy, wz) = w_rest.split_at_mut(len);
+            let s0 = &state[..len];
+            let s1 = &state[len..2 * len];
+            let s2 = &state[2 * len..3 * len];
+            for q in 0..len {
+                if self.dealias[q] {
+                    let ux = s0[q];
+                    let uy = s1[q];
+                    let uz = s2[q];
+                    vx[q] = ux;
+                    vy[q] = uy;
+                    vz[q] = uz;
+                    let [kx, ky, kz] = self.wave[q];
+                    let t0 = ky * uz - kz * uy;
+                    let t1 = kz * ux - kx * uz;
+                    let t2 = kx * uy - ky * ux;
+                    wx[q] = Complex64::new(-t0.im, t0.re);
+                    wy[q] = Complex64::new(-t1.im, t1.re);
+                    wz[q] = Complex64::new(-t2.im, t2.re);
+                } else {
+                    vx[q] = zero;
+                    vy[q] = zero;
+                    vz[q] = zero;
+                    wx[q] = zero;
+                    wy[q] = zero;
+                    wz[q] = zero;
                 }
             }
         }
-        let mut curl_hat = vec![Complex64::default(); COMPONENTS * self.len];
-        self.curl_into(&velocity_hat, &mut curl_hat);
-        self.transform_components(&mut velocity_hat, true);
-        self.transform_components(&mut curl_hat, true);
-        let mut cross = vec![Complex64::default(); COMPONENTS * self.len];
-        for q in 0..self.len {
-            let ux = velocity_hat[q].re;
-            let uy = velocity_hat[self.len + q].re;
-            let uz = velocity_hat[2 * self.len + q].re;
-            let wx = curl_hat[q].re;
-            let wy = curl_hat[self.len + q].re;
-            let wz = curl_hat[2 * self.len + q].re;
-            cross[q] = Complex64::new(wy * uz - wz * uy, 0.0);
-            cross[self.len + q] = Complex64::new(wz * ux - wx * uz, 0.0);
-            cross[2 * self.len + q] = Complex64::new(wx * uy - wy * ux, 0.0);
-        }
-        self.transform_components(&mut cross, false);
-        for component in 0..COMPONENTS {
-            for q in 0..self.len {
-                if !self.dealias[q] {
-                    cross[component * self.len + q] = Complex64::default();
-                }
+        self.transform_components(vel, true);
+        self.transform_components(curl, true);
+        // Physical-space rotational cross product (omega x u) directly into `out`.
+        {
+            let (ox, o_rest) = out.split_at_mut(len);
+            let (oy, oz) = o_rest.split_at_mut(len);
+            for q in 0..len {
+                let ux = vel[q].re;
+                let uy = vel[len + q].re;
+                let uz = vel[2 * len + q].re;
+                let wx = curl[q].re;
+                let wy = curl[len + q].re;
+                let wz = curl[2 * len + q].re;
+                ox[q] = Complex64::new(wy * uz - wz * uy, 0.0);
+                oy[q] = Complex64::new(wz * ux - wx * uz, 0.0);
+                oz[q] = Complex64::new(wx * uy - wy * ux, 0.0);
             }
         }
-        self.project(&mut cross);
-        cross
+        self.transform_components(out, false);
+        // Fused dealias + Leray projection in a single pass.
+        {
+            let (ox, o_rest) = out.split_at_mut(len);
+            let (oy, oz) = o_rest.split_at_mut(len);
+            for q in 0..len {
+                if !self.dealias[q] {
+                    ox[q] = zero;
+                    oy[q] = zero;
+                    oz[q] = zero;
+                    continue;
+                }
+                let inv = self.inv_k2[q];
+                if inv == 0.0 {
+                    continue;
+                }
+                let [kx, ky, kz] = self.wave[q];
+                let dot = kx * ox[q] + ky * oy[q] + kz * oz[q];
+                let scale = dot * inv;
+                ox[q] -= kx * scale;
+                oy[q] -= ky * scale;
+                oz[q] -= kz * scale;
+            }
+        }
     }
 
     fn curl_into(&self, state: &[Complex64], out: &mut [Complex64]) {
-        let imaginary = Complex64::new(0.0, 1.0);
-        for q in 0..self.len {
+        let len = self.len;
+        let (ox, o_rest) = out.split_at_mut(len);
+        let (oy, oz) = o_rest.split_at_mut(len);
+        let s0 = &state[..len];
+        let s1 = &state[len..2 * len];
+        let s2 = &state[2 * len..3 * len];
+        for q in 0..len {
             let [kx, ky, kz] = self.wave[q];
-            let ux = state[q];
-            let uy = state[self.len + q];
-            let uz = state[2 * self.len + q];
-            out[q] = imaginary * (ky * uz - kz * uy);
-            out[self.len + q] = imaginary * (kz * ux - kx * uz);
-            out[2 * self.len + q] = imaginary * (kx * uy - ky * ux);
+            let ux = s0[q];
+            let uy = s1[q];
+            let uz = s2[q];
+            let t0 = ky * uz - kz * uy;
+            let t1 = kz * ux - kx * uz;
+            let t2 = kx * uy - ky * ux;
+            ox[q] = Complex64::new(-t0.im, t0.re);
+            oy[q] = Complex64::new(-t1.im, t1.re);
+            oz[q] = Complex64::new(-t2.im, t2.re);
         }
     }
 
-    fn scaled_rhs(
+    #[allow(clippy::too_many_arguments)]
+    fn scaled_rhs_into(
         &self,
         state: &[Complex64],
         dt: f64,
         forcing: Option<&dyn Fn(f64) -> Vec<Complex64>>,
         time: f64,
-    ) -> Result<Vec<Complex64>, String> {
-        let mut result: Vec<_> = self
-            .nonlinear_hat(state)
-            .into_iter()
-            .map(|z| -dt * z)
-            .collect();
+        vel: &mut [Complex64],
+        curl: &mut [Complex64],
+        out: &mut [Complex64],
+    ) -> Result<(), String> {
+        self.nonlinear_hat_into(state, vel, curl, out);
+        let neg_dt = -dt;
+        for value in out.iter_mut() {
+            *value *= neg_dt;
+        }
         if let Some(sample) = forcing {
             let mut force = sample(time);
-            if force.len() != result.len() {
-                return Err(format!("forcing must have {} complex values", result.len()));
+            if force.len() != out.len() {
+                return Err(format!("forcing must have {} complex values", out.len()));
             }
             if force.iter().any(|z| !z.re.is_finite() || !z.im.is_finite()) {
                 return Err("forcing must be finite".into());
             }
             self.project(&mut force);
-            for (value, force_value) in result.iter_mut().zip(force) {
+            for (value, force_value) in out.iter_mut().zip(force) {
                 *value += dt * force_value;
             }
         }
-        Ok(result)
-    }
-
-    fn stage_half(
-        &self,
-        state: &[Complex64],
-        increment: &[Complex64],
-        e_half: &[f64],
-    ) -> Vec<Complex64> {
-        let mut out = vec![Complex64::default(); state.len()];
-        for c in 0..COMPONENTS {
-            for (q, factor) in e_half.iter().enumerate() {
-                let idx = c * self.len + q;
-                out[idx] = *factor * (state[idx] + 0.5 * increment[idx]);
-            }
-        }
-        out
-    }
-
-    fn stage_half_increment_outside(
-        &self,
-        state: &[Complex64],
-        increment: &[Complex64],
-        e_half: &[f64],
-    ) -> Vec<Complex64> {
-        let mut out = vec![Complex64::default(); state.len()];
-        for c in 0..COMPONENTS {
-            for (q, factor) in e_half.iter().enumerate() {
-                let idx = c * self.len + q;
-                out[idx] = *factor * state[idx] + 0.5 * increment[idx];
-            }
-        }
-        out
-    }
-
-    fn stage_full(
-        &self,
-        state: &[Complex64],
-        increment: &[Complex64],
-        e_full: &[f64],
-        e_half: &[f64],
-    ) -> Vec<Complex64> {
-        let mut out = vec![Complex64::default(); state.len()];
-        for c in 0..COMPONENTS {
-            for q in 0..self.len {
-                let idx = c * self.len + q;
-                out[idx] = e_full[q] * state[idx] + e_half[q] * increment[idx];
-            }
-        }
-        out
+        Ok(())
     }
 
     fn project(&self, vector: &mut [Complex64]) {
-        for q in 0..self.len {
-            let [kx, ky, kz] = self.wave[q];
-            let norm2 = self.k2[q];
-            if norm2 == 0.0 {
+        let len = self.len;
+        let (vx, rest) = vector.split_at_mut(len);
+        let (vy, vz) = rest.split_at_mut(len);
+        for q in 0..len {
+            let inv = self.inv_k2[q];
+            if inv == 0.0 {
                 continue;
             }
-            let dot = kx * vector[q] + ky * vector[self.len + q] + kz * vector[2 * self.len + q];
-            let scale = dot / norm2;
-            vector[q] -= kx * scale;
-            vector[self.len + q] -= ky * scale;
-            vector[2 * self.len + q] -= kz * scale;
+            let [kx, ky, kz] = self.wave[q];
+            let dot = kx * vx[q] + ky * vy[q] + kz * vz[q];
+            let scale = dot * inv;
+            vx[q] -= kx * scale;
+            vy[q] -= ky * scale;
+            vz[q] -= kz * scale;
         }
     }
 
@@ -969,40 +1518,91 @@ impl SpectralSolver {
         } else {
             &self.fft_forward
         };
-        let mut line = vec![Complex64::default(); self.n];
-        for i in 0..self.n {
-            for j in 0..self.n {
-                for k in 0..self.n {
-                    line[k] = data[self.index(i, j, k)];
+        let n = self.n;
+        let n2 = n * n;
+        let scratch_len = fft.get_inplace_scratch_len();
+        let mut guard = self.fft_scratch.borrow_mut();
+        if guard.scratch.len() < scratch_len {
+            guard.scratch.resize(scratch_len, Complex64::default());
+        }
+        if guard.plane.len() < n2 {
+            guard.plane.resize(n2, Complex64::default());
+        }
+        if guard.slab.len() < FFT_TILE * n {
+            guard.slab.resize(FFT_TILE * n, Complex64::default());
+        }
+        let FftScratch {
+            scratch,
+            plane,
+            slab,
+        } = &mut *guard;
+        let scratch = &mut scratch[..scratch_len];
+        let plane = &mut plane[..n2];
+
+        // 1. k-axis: already stride-1 contiguous — zero-copy in-place FFT.
+        for row in data.chunks_exact_mut(n) {
+            fft.process_with_scratch(row, scratch);
+        }
+
+        // 2. j-axis: per i-plane, 8x8 cache-blocked transpose -> contiguous FFT -> transpose back.
+        for i in 0..n {
+            let slice = &mut data[i * n2..(i + 1) * n2];
+            for j0 in (0..n).step_by(FFT_TILE) {
+                let j_end = (j0 + FFT_TILE).min(n);
+                for k0 in (0..n).step_by(FFT_TILE) {
+                    let k_end = (k0 + FFT_TILE).min(n);
+                    for j in j0..j_end {
+                        let row_off = j * n;
+                        for k in k0..k_end {
+                            plane[k * n + j] = slice[row_off + k];
+                        }
+                    }
                 }
-                fft.process(&mut line);
-                for k in 0..self.n {
-                    data[self.index(i, j, k)] = line[k];
+            }
+            for row in plane.chunks_exact_mut(n) {
+                fft.process_with_scratch(row, scratch);
+            }
+            for k0 in (0..n).step_by(FFT_TILE) {
+                let k_end = (k0 + FFT_TILE).min(n);
+                for j0 in (0..n).step_by(FFT_TILE) {
+                    let j_end = (j0 + FFT_TILE).min(n);
+                    for k in k0..k_end {
+                        let col_off = k * n;
+                        for j in j0..j_end {
+                            slice[j * n + k] = plane[col_off + j];
+                        }
+                    }
                 }
             }
         }
-        for i in 0..self.n {
-            for k in 0..self.n {
-                for j in 0..self.n {
-                    line[j] = data[self.index(i, j, k)];
+
+        // 3. i-axis: tile FFT_TILE contiguous k-columns per gather/scatter to eliminate
+        //    power-of-2 cache-set aliasing across stride-n^2 accesses.
+        for j in 0..n {
+            let j_off = j * n;
+            for k0 in (0..n).step_by(FFT_TILE) {
+                let k_end = (k0 + FFT_TILE).min(n);
+                let width = k_end - k0;
+                for i in 0..n {
+                    let base = i * n2 + j_off + k0;
+                    let src = &data[base..base + width];
+                    for t in 0..width {
+                        slab[t * n + i] = src[t];
+                    }
                 }
-                fft.process(&mut line);
-                for j in 0..self.n {
-                    data[self.index(i, j, k)] = line[j];
+                for t in 0..width {
+                    fft.process_with_scratch(&mut slab[t * n..(t + 1) * n], scratch);
+                }
+                for i in 0..n {
+                    let base = i * n2 + j_off + k0;
+                    let dst = &mut data[base..base + width];
+                    for t in 0..width {
+                        dst[t] = slab[t * n + i];
+                    }
                 }
             }
         }
-        for j in 0..self.n {
-            for k in 0..self.n {
-                for i in 0..self.n {
-                    line[i] = data[self.index(i, j, k)];
-                }
-                fft.process(&mut line);
-                for i in 0..self.n {
-                    data[self.index(i, j, k)] = line[i];
-                }
-            }
-        }
+
         if inverse {
             let scale = 1.0 / self.len as f64;
             for value in data {
@@ -1173,5 +1773,59 @@ mod tests {
         assert_eq!(reset.energy_budget_samples, 1);
         assert!(reset.energy_balance_relative_error.abs() <= f64::EPSILON);
         assert!(reset.finite);
+    }
+
+    #[test]
+    fn dewitt_betchov_bounds_and_periodic_identity_hold_on_taylor_green() {
+        let mut solver = SpectralSolver::new(16, 0.05).unwrap();
+        solver.step_many(0.01, 4).unwrap();
+        let diag = solver.diagnostics();
+        let db = solver.dewitt_betchov_diagnostics();
+
+        assert!(db.finite);
+        assert!(db.dewitt_bound_satisfied);
+        assert!(db.betchov_bound_satisfied);
+        assert!(db.max_stretching_efficiency <= DEWITT_CEILING + 1.0e-11);
+        assert!(db.max_betchov_ratio <= BETCHOV_CEILING + 1.0e-11);
+        assert!(
+            db.betchov_integral_residual.abs() < 1.0e-12,
+            "periodic Betchov identity residual={}",
+            db.betchov_integral_residual
+        );
+        assert!((db.enstrophy - diag.enstrophy).abs() < 1.0e-12);
+        assert!((db.max_vorticity - diag.max_vorticity).abs() < 1.0e-12);
+
+        let (dt_osgood, _) = solver.osgood_dt(0.25, 0.05).unwrap();
+        assert!(dt_osgood > 0.0 && dt_osgood <= 0.05);
+    }
+
+    #[test]
+    fn osgood_monitor_recovers_bkm_and_critical_mild_blowup_times() {
+        let t_star = 2.0_f64;
+
+        // Exact BKM scaling ||omega||_inf = 1 / (T* - t)
+        let mut bkm = OsgoodBlowupMonitor::new(0.25, 0.05).unwrap();
+        let o1 = bkm
+            .observe(0.5, 1.0 / (t_star - 0.5), 1.0, DEWITT_CEILING, 0.2)
+            .unwrap();
+        assert!(o1.bkm_t_star_estimate.is_none());
+        let o2 = bkm
+            .observe(1.0, 1.0 / (t_star - 1.0), 2.0, DEWITT_CEILING, 0.2)
+            .unwrap();
+        assert!((o2.bkm_t_star_estimate.unwrap() - t_star).abs() < 1.0e-12);
+        assert!(o2.vorticity_growth_rate > 0.0);
+        assert!(o2.bkm_integral > 0.0);
+
+        // Exact CriticalMild scaling ||omega||_inf = (T* - t)^(-1/4)
+        let mut cm = OsgoodBlowupMonitor::new(0.25, 0.05).unwrap();
+        cm.observe(0.5, (t_star - 0.5).powf(-0.25), 1.0, DEWITT_CEILING, 0.2)
+            .unwrap();
+        let c2 = cm
+            .observe(1.0, (t_star - 1.0).powf(-0.25), 2.0, DEWITT_CEILING, 0.2)
+            .unwrap();
+        assert!((c2.critical_mild_t_star_estimate.unwrap() - t_star).abs() < 1.0e-12);
+
+        // Rejects non-monotone time
+        assert!(cm.observe(0.9, 1.0, 1.0, 0.5, 0.1).is_err());
     }
 }

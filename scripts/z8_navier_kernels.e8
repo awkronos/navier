@@ -1,0 +1,317 @@
+// Z8 / E8 Navier-Stokes pointwise kernels (G3-NAVIER-Z8-SOLVER-1208).
+//
+// Kernels:
+//   1. ns_dewitt_betchov_diagnostics:
+//      Given vorticity omega = (wx, wy, wz) and symmetric strain tensor S
+//      (s11, s22, s33, s12, s13, s23), projects S to its traceless deviatoric
+//      part D = S - (tr(S)/3) I and computes at every grid point i in 0..n:
+//        - stretch[i]  = omega^T D omega
+//        - eff[i]      = |omega^T D omega| / (|omega|^2 |D|_F)   (<= sqrt(2/3))
+//        - betchov[i]  = |tr(D^3)| / |D|_F^3 = 3|det(D)| / |D|_F^3 (<= 1/sqrt(6))
+//        - strain_f[i] = |D|_F = sqrt(tr(D^2))
+//      Also writes 8 fused reduction scalars into summary_out[0..8]:
+//        [0] max_eff, [1] max_betchov, [2] max_strain_frob, [3] max_vorticity,
+//        [4] mean_stretch, [5] mean_tr_s3, [6] enstrophy, [7] mean_strain_sq.
+//   2. ns_dewitt_betchov_summary:
+//      Zero-field-write reduction-only variant for high-throughput monitoring.
+//   3. ns_lamb_vector_batch:
+//      Computes the Lamb vector L = u x omega across n grid points.
+//   4. ns_rotational_cross_batch:
+//      Computes the rotational advection term C = omega x u = -L across n points.
+//
+// All views are planar SoA f32 arrays of extent n (width 1) for zero-transpose
+// interop with C-contiguous (3, N, N, N) spectral solver buffers.
+
+fn f32_sqrt(x: f32) -> f32 {
+  if (x <= 0.0) {
+    return 0.0;
+  }
+  if (!is_finite(x)) {
+    return x;
+  }
+  let m = x;
+  let s = 1.0;
+  if (m < 0.25 || m >= 4.0) {
+    let guard = 0;
+    while (m >= 65536.0 && guard < 16) {
+      m = m * 0.0000152587890625;
+      s = s * 256.0;
+      guard = guard + 1;
+    }
+    guard = 0;
+    while (m < 0.0000152587890625 && m > 0.0 && guard < 16) {
+      m = m * 65536.0;
+      s = s * 0.00390625;
+      guard = guard + 1;
+    }
+    guard = 0;
+    while (m >= 4.0 && guard < 16) {
+      m = m * 0.25;
+      s = s * 2.0;
+      guard = guard + 1;
+    }
+    guard = 0;
+    while (m < 0.25 && m > 0.0 && guard < 16) {
+      m = m * 4.0;
+      s = s * 0.5;
+      guard = guard + 1;
+    }
+  }
+  let y = 0.5 + 0.5 * m;
+  y = 0.5 * (y + m / y);
+  y = 0.5 * (y + m / y);
+  y = 0.5 * (y + m / y);
+  y = 0.5 * (y + m / y);
+  return y * s;
+}
+
+fn ns_dewitt_betchov_diagnostics(
+  wx: read[f32, n, 1],
+  wy: read[f32, n, 1],
+  wz: read[f32, n, 1],
+  s11: read[f32, n, 1],
+  s22: read[f32, n, 1],
+  s33: read[f32, n, 1],
+  s12: read[f32, n, 1],
+  s13: read[f32, n, 1],
+  s23: read[f32, n, 1],
+  stretch_out: write[f32, n, 1],
+  eff_out: write[f32, n, 1],
+  betchov_out: write[f32, n, 1],
+  strain_frob_out: write[f32, n, 1],
+  summary_out: write[f32, s_len, 1],
+  n: u64,
+  s_len: u64,
+  eps_strain: f32,
+  eps_omega2: f32
+) -> u64 {
+  let inv3 = 1.0 / 3.0;
+  let max_eff = 0.0;
+  let max_betchov = 0.0;
+  let max_sf = 0.0;
+  let max_w2 = 0.0;
+  let sum_stretch = 0.0;
+  let sum_tr_s3 = 0.0;
+  let sum_w2 = 0.0;
+  let sum_sf2 = 0.0;
+
+  let i = 0;
+  while (i < n) {
+    let ox = wx[i];
+    let oy = wy[i];
+    let oz = wz[i];
+
+    let a11 = s11[i];
+    let a22 = s22[i];
+    let a33 = s33[i];
+    let tr3 = (a11 + a22 + a33) * inv3;
+    let d11 = a11 - tr3;
+    let d22 = a22 - tr3;
+    let d33 = a33 - tr3;
+    let d12 = s12[i];
+    let d13 = s13[i];
+    let d23 = s23[i];
+
+    let omega2 = ox * ox + oy * oy + oz * oz;
+    let sf2 = d11 * d11 + d22 * d22 + d33 * d33
+            + 2.0 * (d12 * d12 + d13 * d13 + d23 * d23);
+    let sf = f32_sqrt(sf2);
+
+    let stretch = d11 * ox * ox + d22 * oy * oy + d33 * oz * oz
+                + 2.0 * (d12 * ox * oy + d13 * ox * oz + d23 * oy * oz);
+
+    let eff = 0.0;
+    if (sf > eps_strain && omega2 > eps_omega2) {
+      eff = abs(stretch) / (omega2 * sf);
+    }
+
+    let det_d = d11 * d22 * d33
+              + 2.0 * d12 * d13 * d23
+              - d11 * d23 * d23
+              - d22 * d13 * d13
+              - d33 * d12 * d12;
+    let tr_s3 = 3.0 * det_d;
+    let betchov = 0.0;
+    if (sf > eps_strain) {
+      betchov = abs(tr_s3) / (sf2 * sf);
+    }
+
+    store(stretch_out, i, stretch);
+    store(eff_out, i, eff);
+    store(betchov_out, i, betchov);
+    store(strain_frob_out, i, sf);
+
+    if (eff > max_eff) { max_eff = eff; }
+    if (betchov > max_betchov) { max_betchov = betchov; }
+    if (sf > max_sf) { max_sf = sf; }
+    if (omega2 > max_w2) { max_w2 = omega2; }
+    sum_stretch = sum_stretch + stretch;
+    sum_tr_s3 = sum_tr_s3 + tr_s3;
+    sum_w2 = sum_w2 + omega2;
+    sum_sf2 = sum_sf2 + sf2;
+
+    i = i + 1;
+  }
+
+  if (s_len >= 8 && n > 0) {
+    let inv_n = 1.0 / f32(n);
+    store(summary_out, 0, max_eff);
+    store(summary_out, 1, max_betchov);
+    store(summary_out, 2, max_sf);
+    store(summary_out, 3, f32_sqrt(max_w2));
+    store(summary_out, 4, sum_stretch * inv_n);
+    store(summary_out, 5, sum_tr_s3 * inv_n);
+    store(summary_out, 6, 0.5 * sum_w2 * inv_n);
+    store(summary_out, 7, sum_sf2 * inv_n);
+  }
+  return n;
+}
+
+fn ns_dewitt_betchov_summary(
+  wx: read[f32, n, 1],
+  wy: read[f32, n, 1],
+  wz: read[f32, n, 1],
+  s11: read[f32, n, 1],
+  s22: read[f32, n, 1],
+  s33: read[f32, n, 1],
+  s12: read[f32, n, 1],
+  s13: read[f32, n, 1],
+  s23: read[f32, n, 1],
+  summary_out: write[f32, s_len, 1],
+  n: u64,
+  s_len: u64,
+  eps_strain: f32,
+  eps_omega2: f32
+) -> u64 {
+  let inv3 = 1.0 / 3.0;
+  let max_eff = 0.0;
+  let max_betchov = 0.0;
+  let max_sf = 0.0;
+  let max_w2 = 0.0;
+  let sum_stretch = 0.0;
+  let sum_tr_s3 = 0.0;
+  let sum_w2 = 0.0;
+  let sum_sf2 = 0.0;
+
+  let i = 0;
+  while (i < n) {
+    let ox = wx[i];
+    let oy = wy[i];
+    let oz = wz[i];
+
+    let a11 = s11[i];
+    let a22 = s22[i];
+    let a33 = s33[i];
+    let tr3 = (a11 + a22 + a33) * inv3;
+    let d11 = a11 - tr3;
+    let d22 = a22 - tr3;
+    let d33 = a33 - tr3;
+    let d12 = s12[i];
+    let d13 = s13[i];
+    let d23 = s23[i];
+
+    let omega2 = ox * ox + oy * oy + oz * oz;
+    let sf2 = d11 * d11 + d22 * d22 + d33 * d33
+            + 2.0 * (d12 * d12 + d13 * d13 + d23 * d23);
+    let sf = f32_sqrt(sf2);
+
+    let stretch = d11 * ox * ox + d22 * oy * oy + d33 * oz * oz
+                + 2.0 * (d12 * ox * oy + d13 * ox * oz + d23 * oy * oz);
+
+    let eff = 0.0;
+    if (sf > eps_strain && omega2 > eps_omega2) {
+      eff = abs(stretch) / (omega2 * sf);
+    }
+
+    let det_d = d11 * d22 * d33
+              + 2.0 * d12 * d13 * d23
+              - d11 * d23 * d23
+              - d22 * d13 * d13
+              - d33 * d12 * d12;
+    let tr_s3 = 3.0 * det_d;
+    let betchov = 0.0;
+    if (sf > eps_strain) {
+      betchov = abs(tr_s3) / (sf2 * sf);
+    }
+
+    if (eff > max_eff) { max_eff = eff; }
+    if (betchov > max_betchov) { max_betchov = betchov; }
+    if (sf > max_sf) { max_sf = sf; }
+    if (omega2 > max_w2) { max_w2 = omega2; }
+    sum_stretch = sum_stretch + stretch;
+    sum_tr_s3 = sum_tr_s3 + tr_s3;
+    sum_w2 = sum_w2 + omega2;
+    sum_sf2 = sum_sf2 + sf2;
+
+    i = i + 1;
+  }
+
+  if (s_len >= 8 && n > 0) {
+    let inv_n = 1.0 / f32(n);
+    store(summary_out, 0, max_eff);
+    store(summary_out, 1, max_betchov);
+    store(summary_out, 2, max_sf);
+    store(summary_out, 3, f32_sqrt(max_w2));
+    store(summary_out, 4, sum_stretch * inv_n);
+    store(summary_out, 5, sum_tr_s3 * inv_n);
+    store(summary_out, 6, 0.5 * sum_w2 * inv_n);
+    store(summary_out, 7, sum_sf2 * inv_n);
+  }
+  return n;
+}
+
+fn ns_lamb_vector_batch(
+  ux: read[f32, n, 1],
+  uy: read[f32, n, 1],
+  uz: read[f32, n, 1],
+  wx: read[f32, n, 1],
+  wy: read[f32, n, 1],
+  wz: read[f32, n, 1],
+  lx: write[f32, n, 1],
+  ly: write[f32, n, 1],
+  lz: write[f32, n, 1],
+  n: u64
+) -> u64 {
+  let i = 0;
+  while (i < n) {
+    let a0 = ux[i];
+    let a1 = uy[i];
+    let a2 = uz[i];
+    let b0 = wx[i];
+    let b1 = wy[i];
+    let b2 = wz[i];
+    store(lx, i, a1 * b2 - a2 * b1);
+    store(ly, i, a2 * b0 - a0 * b2);
+    store(lz, i, a0 * b1 - a1 * b0);
+    i = i + 1;
+  }
+  return n;
+}
+
+fn ns_rotational_cross_batch(
+  ux: read[f32, n, 1],
+  uy: read[f32, n, 1],
+  uz: read[f32, n, 1],
+  wx: read[f32, n, 1],
+  wy: read[f32, n, 1],
+  wz: read[f32, n, 1],
+  cx: write[f32, n, 1],
+  cy: write[f32, n, 1],
+  cz: write[f32, n, 1],
+  n: u64
+) -> u64 {
+  let i = 0;
+  while (i < n) {
+    let a0 = ux[i];
+    let a1 = uy[i];
+    let a2 = uz[i];
+    let b0 = wx[i];
+    let b1 = wy[i];
+    let b2 = wz[i];
+    store(cx, i, b1 * a2 - b2 * a1);
+    store(cy, i, b2 * a0 - b0 * a2);
+    store(cz, i, b0 * a1 - b1 * a0);
+    i = i + 1;
+  }
+  return n;
+}

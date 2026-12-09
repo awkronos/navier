@@ -1,0 +1,1144 @@
+#!/usr/bin/env python3
+"""Z8 JIT + native C + NumPy bridge for Navier-Stokes DeWitt-Betchov,
+Lamb-vector, and Osgood/Leray adaptive blow-up diagnostics.
+
+Three explicit execution backends (never silently faked; every call reports
+its exact ``backend`` string):
+
+  - ``"z8_jit"``:   ``scripts/z8_navier_kernels.e8`` compiled and verified via
+                    ``~/zke8/scripts/e8_jit.py`` (or ``$ZKE8_ROOT``) into an
+                    in-process native shared library (f32 IEEE-754).
+  - ``"c_kernel"``: ``scripts/navier_kernels.c`` compiled once into a content-
+                    addressed shared object under ``~/.cache/navier-spectral/``
+                    (f64 and f32 fused pointwise + spectral kernels).
+  - ``"numpy"``:    pure vectorized NumPy reference implementation.
+
+Mathematical invariants tracked:
+  - DeWitt traceless-strain vortex-stretching ceiling:
+        |omega^T D omega| / (|omega|^2 |D|_F) <= sqrt(2/3) = 0.81649658...
+  - Betchov cubic invariant (traceless symmetric D = S - (tr(S)/3) I):
+        |tr(D^3)| / |D|_F^3 = 3|det(D)| / |D|_F^3 <= 1/sqrt(6) = 0.40824829...
+    and periodic integral identity:
+        <tr(D^3)> + (3/4) <omega^T D omega> = 0
+  - Osgood / Leray blow-up rate monitor:
+        tracks ||omega(t)||_inf against both BKM (T* - t)^(-1) and
+        CriticalMild (T* - t)^(-1/4) scaling, and derives an adaptive
+        stretching-bounded timestep ``dt_osgood``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+from dataclasses import dataclass
+import hashlib
+import importlib.util
+import json
+import math
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+
+import numpy as np
+
+DEWITT_CEILING: float = math.sqrt(2.0 / 3.0)
+BETCHOV_CEILING: float = 1.0 / math.sqrt(6.0)
+DEFAULT_EPS_STRAIN: float = 1.0e-6
+DEFAULT_EPS_OMEGA2: float = 1.0e-12
+
+_HERE = Path(__file__).resolve().parent
+_E8_SOURCE = _HERE / "z8_navier_kernels.e8"
+_C_SOURCE = _HERE / "navier_kernels.c"
+
+
+# ---------------------------------------------------------------------------
+# Backend 1: Z8 JIT (~/zke8/scripts/e8_jit.py)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _Z8Handle:
+    module: Any
+    dewitt_fn: Any
+    dewitt_summary_fn: Any
+    lamb_fn: Any
+    cross_fn: Any
+    sqrt_fn: Any
+    zke8_root: Path
+    cache_key: str
+
+
+_Z8_STATE: dict[str, Any] = {
+    "loaded": False,
+    "handle": None,
+    "reason": "uninitialized",
+    "zke8_root": None,
+}
+
+
+def _resolve_zke8_root() -> Path:
+    env = os.environ.get("ZKE8_ROOT")
+    if env:
+        return Path(env).expanduser().resolve()
+    return (Path.home() / "zke8").resolve()
+
+
+def _load_module_from_path(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, str(path))
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot create import spec for {path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
+    root = _resolve_zke8_root()
+    if (
+        not force_reload
+        and _Z8_STATE["loaded"]
+        and _Z8_STATE["zke8_root"] == root
+    ):
+        return _Z8_STATE["handle"], _Z8_STATE["reason"]
+
+    _Z8_STATE["loaded"] = True
+    _Z8_STATE["zke8_root"] = root
+    _Z8_STATE["handle"] = None
+
+    if os.environ.get("NAVIER_Z8_DISABLE", "0") == "1":
+        _Z8_STATE["reason"] = "disabled_by_env"
+        return None, _Z8_STATE["reason"]
+
+    if not _E8_SOURCE.is_file():
+        _Z8_STATE["reason"] = f"e8_source_missing:{_E8_SOURCE}"
+        return None, _Z8_STATE["reason"]
+
+    e8_jit_path = root / "scripts" / "e8_jit.py"
+    e8c_path = root / ".lake" / "build" / "bin" / "e8c"
+    if not e8_jit_path.is_file():
+        _Z8_STATE["reason"] = f"e8_jit_missing:{e8_jit_path}"
+        return None, _Z8_STATE["reason"]
+    if not e8c_path.is_file():
+        _Z8_STATE["reason"] = f"e8c_absent:{e8c_path}"
+        return None, _Z8_STATE["reason"]
+
+    try:
+        scripts_dir = str(root / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        # Load the exact e8_jit module belonging to `root` without colliding
+        # with an unrelated root if ZKE8_ROOT changed across tests.
+        tag = hashlib.sha256(str(root).encode()).hexdigest()[:10]
+        e8_jit = _load_module_from_path(f"_navier_zke8_jit_{tag}", e8_jit_path)
+        cache_dir = Path(
+            os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+        ) / "zke8" / "navier-jit"
+        cache = e8_jit.JitCache(cache_dir)
+        mod = cache.load(_E8_SOURCE)
+        dewitt_fn = mod.function("ns_dewitt_betchov_diagnostics")
+        dewitt_summary_fn = mod.function("ns_dewitt_betchov_summary")
+        lamb_fn = mod.function("ns_lamb_vector_batch")
+        cross_fn = mod.function("ns_rotational_cross_batch")
+        sqrt_fn = mod.function("f32_sqrt")
+        handle = _Z8Handle(
+            module=mod,
+            dewitt_fn=dewitt_fn,
+            dewitt_summary_fn=dewitt_summary_fn,
+            lamb_fn=lamb_fn,
+            cross_fn=cross_fn,
+            sqrt_fn=sqrt_fn,
+            zke8_root=root,
+            cache_key=str(getattr(mod, "key", "")),
+        )
+        _Z8_STATE["handle"] = handle
+        _Z8_STATE["reason"] = "ok"
+        return handle, "ok"
+    except Exception as exc:  # noqa: BLE001 - report exact refusal reason
+        _Z8_STATE["reason"] = f"z8_load_failed:{exc.__class__.__name__}:{exc}"
+        return None, _Z8_STATE["reason"]
+
+
+# ---------------------------------------------------------------------------
+# Backend 2: Native C kernels (scripts/navier_kernels.c)
+# ---------------------------------------------------------------------------
+
+
+_C_STATE: dict[str, Any] = {
+    "loaded": False,
+    "lib": None,
+    "reason": "uninitialized",
+}
+
+
+def _c_cache_dir() -> Path:
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "navier-spectral"
+
+
+def _ensure_c() -> tuple[ctypes.CDLL | None, str]:
+    if _C_STATE["loaded"]:
+        return _C_STATE["lib"], _C_STATE["reason"]
+    _C_STATE["loaded"] = True
+
+    if os.environ.get("NAVIER_C_DISABLE", "0") == "1":
+        _C_STATE["reason"] = "disabled_by_env"
+        return None, _C_STATE["reason"]
+
+    if not _C_SOURCE.is_file():
+        _C_STATE["reason"] = f"c_source_missing:{_C_SOURCE}"
+        return None, _C_STATE["reason"]
+
+    try:
+        source = _C_SOURCE.read_bytes()
+    except OSError as exc:
+        _C_STATE["reason"] = f"read_error:{exc.__class__.__name__}"
+        return None, _C_STATE["reason"]
+
+    cc = os.environ.get("CC") or "cc"
+    digest = hashlib.sha256(
+        b"z8-bridge-v2:" + source + cc.encode() + sys.platform.encode()
+    ).hexdigest()[:16]
+    suffix = ".dylib" if sys.platform == "darwin" else ".so"
+    outdir = _c_cache_dir()
+    target = outdir / f"navier_kernels_ext-{digest}{suffix}"
+
+    if not target.is_file():
+        try:
+            outdir.mkdir(parents=True, exist_ok=True)
+            flags = [
+                "-O3",
+                "-fPIC",
+                "-shared",
+                "-std=c11",
+                "-ffp-contract=off",
+                "-fno-fast-math",
+            ]
+            fd, tmp = tempfile.mkstemp(dir=str(outdir), suffix=suffix)
+            os.close(fd)
+            cmd = [cc, *flags, str(_C_SOURCE), "-lm", "-o", tmp]
+            proc = subprocess.run(cmd, capture_output=True, timeout=120)
+            if proc.returncode != 0:
+                os.unlink(tmp)
+                err = proc.stderr.decode("utf-8", errors="replace").strip()
+                _C_STATE["reason"] = f"compile_failed:{err[:200]}"
+                return None, _C_STATE["reason"]
+            os.replace(tmp, target)
+        except Exception as exc:  # noqa: BLE001
+            _C_STATE["reason"] = f"build_error:{exc.__class__.__name__}:{exc}"
+            return None, _C_STATE["reason"]
+
+    try:
+        lib = ctypes.CDLL(str(target))
+        dp = ctypes.POINTER(ctypes.c_double)
+        fp = ctypes.POINTER(ctypes.c_float)
+        sz = ctypes.c_size_t
+        c_d = ctypes.c_double
+        c_f = ctypes.c_float
+
+        lib.navier_spectral_strain_curl_hat.argtypes = [dp, dp, dp, dp, dp, sz]
+        lib.navier_spectral_strain_curl_hat.restype = None
+
+        lib.navier_dewitt_betchov_f64.argtypes = [
+            dp, dp, dp, dp, dp, dp, dp, dp, dp,
+            dp, dp, dp, dp, dp, sz, c_d, c_d,
+        ]
+        lib.navier_dewitt_betchov_f64.restype = None
+
+        lib.navier_dewitt_betchov_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, sz, c_f, c_f,
+        ]
+        lib.navier_dewitt_betchov_f32.restype = None
+
+        lib.navier_lamb_vector_f64.argtypes = [dp, dp, dp, dp, dp, dp, dp, dp, dp, sz]
+        lib.navier_lamb_vector_f64.restype = None
+
+        lib.navier_lamb_vector_f32.argtypes = [fp, fp, fp, fp, fp, fp, fp, fp, fp, sz]
+        lib.navier_lamb_vector_f32.restype = None
+
+        lib.navier_rotational_cross_f32.argtypes = [fp, fp, fp, fp, fp, fp, fp, fp, fp, sz]
+        lib.navier_rotational_cross_f32.restype = None
+
+        _C_STATE["lib"] = lib
+        _C_STATE["reason"] = "ok"
+        return lib, "ok"
+    except Exception as exc:  # noqa: BLE001
+        _C_STATE["reason"] = f"load_failed:{exc.__class__.__name__}:{exc}"
+        return None, _C_STATE["reason"]
+
+
+def _dptr(arr: np.ndarray):
+    return arr.ctypes.data_as(ctypes.POINTER(ctypes.c_double))
+
+
+def _fptr(arr: np.ndarray):
+    return arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+
+
+def bridge_status(*, force_reload_z8: bool = False) -> dict[str, Any]:
+    """Return explicit availability and provenance of every backend."""
+    z8, z8_reason = _ensure_z8(force_reload=force_reload_z8)
+    clib, c_reason = _ensure_c()
+    default_f32 = "z8_jit" if z8 is not None else ("c_kernel" if clib is not None else "numpy")
+    default_f64 = "c_kernel" if clib is not None else "numpy"
+    return {
+        "default_f32_backend": default_f32,
+        "default_f64_backend": default_f64,
+        "z8_jit_available": z8 is not None,
+        "z8_jit_reason": z8_reason,
+        "z8_jit_key": z8.cache_key if z8 is not None else None,
+        "zke8_root": str(_resolve_zke8_root()),
+        "e8_source": str(_E8_SOURCE),
+        "c_kernel_available": clib is not None,
+        "c_kernel_reason": c_reason,
+        "c_source": str(_C_SOURCE),
+    }
+
+
+def _select_backend(backend: str, precision: str) -> str:
+    if precision not in {"f32", "f64"}:
+        raise ValueError(f"precision must be 'f32' or 'f64', got {precision!r}")
+    if backend not in {"auto", "z8_jit", "c_kernel", "numpy"}:
+        raise ValueError(f"unknown backend {backend!r}")
+
+    if backend == "numpy":
+        return "numpy"
+
+    if backend == "z8_jit":
+        if precision != "f32":
+            raise ValueError("z8_jit kernel operates in IEEE-754 f32; pass precision='f32'")
+        z8, reason = _ensure_z8()
+        if z8 is None:
+            raise RuntimeError(f"z8_jit backend requested but unavailable: {reason}")
+        return "z8_jit"
+
+    if backend == "c_kernel":
+        clib, reason = _ensure_c()
+        if clib is None:
+            raise RuntimeError(f"c_kernel backend requested but unavailable: {reason}")
+        return "c_kernel"
+
+    # auto selection
+    if precision == "f32":
+        z8, _ = _ensure_z8()
+        if z8 is not None:
+            return "z8_jit"
+    clib, _ = _ensure_c()
+    if clib is not None:
+        return "c_kernel"
+    return "numpy"
+
+
+# ---------------------------------------------------------------------------
+# Spectral vorticity + symmetric strain-rate tensor
+# ---------------------------------------------------------------------------
+
+
+def spectral_vorticity_and_strain(
+    vhat: np.ndarray,
+    sp: Any,
+    *,
+    backend: str = "auto",
+) -> tuple[np.ndarray, np.ndarray, str]:
+    """Compute physical-space vorticity ``(3, N, N, N)`` and symmetric strain
+    ``(6, N, N, N)`` ordered ``(S11, S22, S33, S12, S13, S23)`` from spectral
+    velocity ``vhat`` of shape ``(3, N, N, N//2+1)``.
+    """
+    import navier_spectral_core as core
+
+    vh = np.ascontiguousarray(vhat, dtype=np.complex128)
+    if vh.shape != (3, *sp.shape_hat):
+        raise ValueError(f"vhat must have shape {(3, *sp.shape_hat)}, got {vh.shape}")
+
+    use_c = False
+    if backend == "c_kernel":
+        clib, reason = _ensure_c()
+        if clib is None:
+            raise RuntimeError(f"c_kernel unavailable: {reason}")
+        use_c = True
+    elif backend == "auto":
+        clib, _ = _ensure_c()
+        use_c = clib is not None
+    elif backend != "numpy":
+        raise ValueError(f"spectral_vorticity_and_strain supports auto/c_kernel/numpy, got {backend!r}")
+
+    if use_c:
+        clib, _ = _ensure_c()
+        assert clib is not None
+        m = sp.n * sp.n * (sp.n // 2 + 1)
+        packed_hat = np.empty((9, *sp.shape_hat), dtype=np.complex128)
+        clib.navier_spectral_strain_curl_hat(
+            _dptr(vh),
+            _dptr(sp.kx),
+            _dptr(sp.ky),
+            _dptr(sp.kz),
+            _dptr(packed_hat),
+            ctypes.c_size_t(m),
+        )
+        phys = core.inverse(packed_hat, sp.n, overwrite=True)
+        return np.ascontiguousarray(phys[:3]), np.ascontiguousarray(phys[3:]), "c_kernel"
+
+    kx, ky, kz = sp.kx, sp.ky, sp.kz
+    u0, u1, u2 = vh[0], vh[1], vh[2]
+    packed_hat = np.empty((9, *sp.shape_hat), dtype=np.complex128)
+    packed_hat[0] = 1j * (ky * u2 - kz * u1)
+    packed_hat[1] = 1j * (kz * u0 - kx * u2)
+    packed_hat[2] = 1j * (kx * u1 - ky * u0)
+    packed_hat[3] = 1j * kx * u0
+    packed_hat[4] = 1j * ky * u1
+    packed_hat[5] = 1j * kz * u2
+    packed_hat[6] = 0.5j * (ky * u0 + kx * u1)
+    packed_hat[7] = 0.5j * (kz * u0 + kx * u2)
+    packed_hat[8] = 0.5j * (kz * u1 + ky * u2)
+    phys = core.inverse(packed_hat, sp.n, overwrite=True)
+    return np.ascontiguousarray(phys[:3]), np.ascontiguousarray(phys[3:]), "numpy"
+
+
+# ---------------------------------------------------------------------------
+# Kernel 1: DeWitt traceless-strain + Betchov cubic diagnostics
+# ---------------------------------------------------------------------------
+
+
+def dewitt_betchov_diagnostics(
+    omega: np.ndarray,
+    strain: np.ndarray,
+    *,
+    backend: str = "auto",
+    precision: str = "f64",
+    eps_strain: float = DEFAULT_EPS_STRAIN,
+    eps_omega2: float = DEFAULT_EPS_OMEGA2,
+    return_fields: bool = True,
+) -> dict[str, Any]:
+    """Compute DeWitt vortex-stretching efficiency and Betchov cubic invariant.
+
+    Parameters
+    ----------
+    omega : ndarray, shape ``(3, ...)``
+        Physical-space vorticity components ``(wx, wy, wz)``.
+    strain : ndarray, shape ``(6, ...)``
+        Physical-space symmetric strain components ``(S11, S22, S33, S12, S13, S23)``.
+    backend : ``"auto" | "z8_jit" | "c_kernel" | "numpy"``
+    precision : ``"f64" | "f32"``
+    """
+    chosen = _select_backend(backend, precision)
+    dtype = np.float32 if precision == "f32" else np.float64
+
+    w = np.asarray(omega, dtype=dtype, order="C")
+    s = np.asarray(strain, dtype=dtype, order="C")
+    if w.ndim < 2 or w.shape[0] != 3:
+        raise ValueError(f"omega must have shape (3, ...), got {w.shape}")
+    grid_shape = w.shape[1:]
+    if s.shape != (6, *grid_shape):
+        raise ValueError(f"strain must have shape {(6, *grid_shape)}, got {s.shape}")
+
+    n = int(math.prod(grid_shape))
+    w_flat = w.reshape(3, n)
+    s_flat = s.reshape(6, n)
+
+    if chosen == "z8_jit":
+        z8, _ = _ensure_z8()
+        assert z8 is not None
+        summary_arr = np.zeros(8, dtype=np.float32)
+        if return_fields:
+            stretch = np.empty(n, dtype=np.float32)
+            eff = np.empty(n, dtype=np.float32)
+            betchov = np.empty(n, dtype=np.float32)
+            strain_frob = np.empty(n, dtype=np.float32)
+            ret = z8.dewitt_fn(
+                _fptr(w_flat[0]),
+                _fptr(w_flat[1]),
+                _fptr(w_flat[2]),
+                _fptr(s_flat[0]),
+                _fptr(s_flat[1]),
+                _fptr(s_flat[2]),
+                _fptr(s_flat[3]),
+                _fptr(s_flat[4]),
+                _fptr(s_flat[5]),
+                _fptr(stretch),
+                _fptr(eff),
+                _fptr(betchov),
+                _fptr(strain_frob),
+                _fptr(summary_arr),
+                ctypes.c_uint64(n),
+                ctypes.c_uint64(8),
+                ctypes.c_float(eps_strain),
+                ctypes.c_float(eps_omega2),
+            )
+            if int(ret) != n:
+                raise RuntimeError(f"z8_jit ns_dewitt_betchov_diagnostics returned {ret}, expected {n}")
+        else:
+            stretch = eff = betchov = strain_frob = None
+            ret = z8.dewitt_summary_fn(
+                _fptr(w_flat[0]),
+                _fptr(w_flat[1]),
+                _fptr(w_flat[2]),
+                _fptr(s_flat[0]),
+                _fptr(s_flat[1]),
+                _fptr(s_flat[2]),
+                _fptr(s_flat[3]),
+                _fptr(s_flat[4]),
+                _fptr(s_flat[5]),
+                _fptr(summary_arr),
+                ctypes.c_uint64(n),
+                ctypes.c_uint64(8),
+                ctypes.c_float(eps_strain),
+                ctypes.c_float(eps_omega2),
+            )
+            if int(ret) != n:
+                raise RuntimeError(f"z8_jit ns_dewitt_betchov_summary returned {ret}, expected {n}")
+        summary = summary_arr
+    elif chosen == "c_kernel":
+        clib, _ = _ensure_c()
+        assert clib is not None
+        if precision == "f64":
+            stretch = np.empty(n, dtype=np.float64) if return_fields else None
+            eff = np.empty(n, dtype=np.float64) if return_fields else None
+            betchov = np.empty(n, dtype=np.float64) if return_fields else None
+            strain_frob = np.empty(n, dtype=np.float64) if return_fields else None
+            summary_arr = np.zeros(8, dtype=np.float64)
+            null_dp = ctypes.POINTER(ctypes.c_double)()
+            clib.navier_dewitt_betchov_f64(
+                _dptr(w_flat[0]), _dptr(w_flat[1]), _dptr(w_flat[2]),
+                _dptr(s_flat[0]), _dptr(s_flat[1]), _dptr(s_flat[2]),
+                _dptr(s_flat[3]), _dptr(s_flat[4]), _dptr(s_flat[5]),
+                _dptr(stretch) if stretch is not None else null_dp,
+                _dptr(eff) if eff is not None else null_dp,
+                _dptr(betchov) if betchov is not None else null_dp,
+                _dptr(strain_frob) if strain_frob is not None else null_dp,
+                _dptr(summary_arr),
+                ctypes.c_size_t(n),
+                ctypes.c_double(eps_strain),
+                ctypes.c_double(eps_omega2),
+            )
+            summary = summary_arr
+        else:
+            stretch = np.empty(n, dtype=np.float32) if return_fields else None
+            eff = np.empty(n, dtype=np.float32) if return_fields else None
+            betchov = np.empty(n, dtype=np.float32) if return_fields else None
+            strain_frob = np.empty(n, dtype=np.float32) if return_fields else None
+            summary_arr = np.zeros(8, dtype=np.float32)
+            null_fp = ctypes.POINTER(ctypes.c_float)()
+            clib.navier_dewitt_betchov_f32(
+                _fptr(w_flat[0]), _fptr(w_flat[1]), _fptr(w_flat[2]),
+                _fptr(s_flat[0]), _fptr(s_flat[1]), _fptr(s_flat[2]),
+                _fptr(s_flat[3]), _fptr(s_flat[4]), _fptr(s_flat[5]),
+                _fptr(stretch) if stretch is not None else null_fp,
+                _fptr(eff) if eff is not None else null_fp,
+                _fptr(betchov) if betchov is not None else null_fp,
+                _fptr(strain_frob) if strain_frob is not None else null_fp,
+                _fptr(summary_arr),
+                ctypes.c_size_t(n),
+                ctypes.c_float(eps_strain),
+                ctypes.c_float(eps_omega2),
+            )
+            summary = summary_arr
+    else:
+        # Pure vectorized NumPy reference
+        inv3 = dtype(1.0 / 3.0)
+        tr3 = (s_flat[0] + s_flat[1] + s_flat[2]) * inv3
+        d11 = s_flat[0] - tr3
+        d22 = s_flat[1] - tr3
+        d33 = s_flat[2] - tr3
+        d12, d13, d23 = s_flat[3], s_flat[4], s_flat[5]
+        ox, oy, oz = w_flat[0], w_flat[1], w_flat[2]
+
+        omega2 = ox * ox + oy * oy + oz * oz
+        sf2 = d11 * d11 + d22 * d22 + d33 * d33 + dtype(2.0) * (d12 * d12 + d13 * d13 + d23 * d23)
+        strain_frob = np.sqrt(np.maximum(sf2, dtype(0.0)))
+        stretch = (
+            d11 * ox * ox + d22 * oy * oy + d33 * oz * oz
+            + dtype(2.0) * (d12 * ox * oy + d13 * ox * oz + d23 * oy * oz)
+        )
+        eff = np.zeros(n, dtype=dtype)
+        mask_eff = (strain_frob > dtype(eps_strain)) & (omega2 > dtype(eps_omega2))
+        eff[mask_eff] = np.abs(stretch[mask_eff]) / (omega2[mask_eff] * strain_frob[mask_eff])
+
+        det_d = (
+            d11 * d22 * d33
+            + dtype(2.0) * d12 * d13 * d23
+            - d11 * d23 * d23
+            - d22 * d13 * d13
+            - d33 * d12 * d12
+        )
+        betchov = np.zeros(n, dtype=dtype)
+        mask_b = strain_frob > dtype(eps_strain)
+        betchov[mask_b] = np.abs(dtype(3.0) * det_d[mask_b]) / (sf2[mask_b] * strain_frob[mask_b])
+        if n > 0:
+            summary = np.array(
+                [
+                    float(np.max(eff)),
+                    float(np.max(betchov)),
+                    float(np.max(strain_frob)),
+                    math.sqrt(float(np.max(omega2))),
+                    float(np.mean(stretch, dtype=np.float64)),
+                    float(3.0 * np.mean(det_d, dtype=np.float64)),
+                    float(0.5 * np.mean(omega2, dtype=np.float64)),
+                    float(np.mean(sf2, dtype=np.float64)),
+                ],
+                dtype=np.float64,
+            )
+        else:
+            summary = np.zeros(8, dtype=np.float64)
+
+    tol = 1.0e-5 if precision == "f32" else 1.0e-11
+    max_eff = float(summary[0])
+    max_betchov = float(summary[1])
+    max_sf = float(summary[2])
+    max_vort = float(summary[3])
+    mean_stretch = float(summary[4])
+    mean_tr_s3 = float(summary[5])
+    enstrophy = float(summary[6])
+    mean_sf2 = float(summary[7])
+
+    result: dict[str, Any] = {
+        "backend": chosen,
+        "precision": precision,
+        "points": n,
+        "max_stretching_efficiency": max_eff,
+        "max_betchov_ratio": max_betchov,
+        "max_strain_frob": max_sf,
+        "max_vorticity": max_vort,
+        "mean_stretch": mean_stretch,
+        "mean_tr_s3": mean_tr_s3,
+        "betchov_integral_residual": mean_tr_s3 + 0.75 * mean_stretch,
+        "enstrophy": enstrophy,
+        "mean_strain_sq": mean_sf2,
+        "dewitt_ceiling": DEWITT_CEILING,
+        "betchov_ceiling": BETCHOV_CEILING,
+        "dewitt_bound_satisfied": max_eff <= DEWITT_CEILING + tol,
+        "betchov_bound_satisfied": max_betchov <= BETCHOV_CEILING + tol,
+    }
+    if return_fields:
+        assert stretch is not None and eff is not None and betchov is not None and strain_frob is not None
+        result["stretch"] = stretch.reshape(grid_shape)
+        result["eff"] = eff.reshape(grid_shape)
+        result["betchov"] = betchov.reshape(grid_shape)
+        result["strain_frob"] = strain_frob.reshape(grid_shape)
+    return result
+
+
+# ---------------------------------------------------------------------------
+# Kernel 2: Lamb vector L = u x omega and rotational cross C = omega x u
+# ---------------------------------------------------------------------------
+
+
+def lamb_vector_batch(
+    u: np.ndarray,
+    omega: np.ndarray,
+    *,
+    backend: str = "auto",
+    precision: str = "f64",
+) -> dict[str, Any]:
+    """Compute the Lamb vector ``L = u x omega`` across all grid points."""
+    chosen = _select_backend(backend, precision)
+    dtype = np.float32 if precision == "f32" else np.float64
+    ua = np.asarray(u, dtype=dtype, order="C")
+    wa = np.asarray(omega, dtype=dtype, order="C")
+    if ua.ndim < 2 or ua.shape[0] != 3 or wa.shape != ua.shape:
+        raise ValueError(f"u and omega must match with shape (3, ...), got {ua.shape} and {wa.shape}")
+    grid_shape = ua.shape[1:]
+    n = int(math.prod(grid_shape))
+    uf = ua.reshape(3, n)
+    wf = wa.reshape(3, n)
+
+    if chosen == "z8_jit":
+        z8, _ = _ensure_z8()
+        assert z8 is not None
+        out = np.empty((3, n), dtype=np.float32)
+        ret = z8.lamb_fn(
+            _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+            _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+            _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+            ctypes.c_uint64(n),
+        )
+        if int(ret) != n:
+            raise RuntimeError(f"z8_jit ns_lamb_vector_batch returned {ret}, expected {n}")
+    elif chosen == "c_kernel":
+        clib, _ = _ensure_c()
+        assert clib is not None
+        out = np.empty((3, n), dtype=dtype)
+        if precision == "f64":
+            clib.navier_lamb_vector_f64(
+                _dptr(uf[0]), _dptr(uf[1]), _dptr(uf[2]),
+                _dptr(wf[0]), _dptr(wf[1]), _dptr(wf[2]),
+                _dptr(out[0]), _dptr(out[1]), _dptr(out[2]),
+                ctypes.c_size_t(n),
+            )
+        else:
+            clib.navier_lamb_vector_f32(
+                _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+                _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+                _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+                ctypes.c_size_t(n),
+            )
+    else:
+        out = np.empty((3, n), dtype=dtype)
+        out[0] = uf[1] * wf[2] - uf[2] * wf[1]
+        out[1] = uf[2] * wf[0] - uf[0] * wf[2]
+        out[2] = uf[0] * wf[1] - uf[1] * wf[0]
+
+    return {
+        "backend": chosen,
+        "precision": precision,
+        "points": n,
+        "lamb": out.reshape(3, *grid_shape),
+    }
+
+
+def rotational_cross_batch(
+    u: np.ndarray,
+    omega: np.ndarray,
+    *,
+    backend: str = "auto",
+    precision: str = "f64",
+) -> dict[str, Any]:
+    """Compute the rotational advection term ``omega x u = -L``."""
+    chosen = _select_backend(backend, precision)
+    dtype = np.float32 if precision == "f32" else np.float64
+    ua = np.asarray(u, dtype=dtype, order="C")
+    wa = np.asarray(omega, dtype=dtype, order="C")
+    if ua.ndim < 2 or ua.shape[0] != 3 or wa.shape != ua.shape:
+        raise ValueError(f"u and omega must match with shape (3, ...), got {ua.shape} and {wa.shape}")
+    grid_shape = ua.shape[1:]
+    n = int(math.prod(grid_shape))
+    uf = ua.reshape(3, n)
+    wf = wa.reshape(3, n)
+
+    if chosen == "z8_jit":
+        z8, _ = _ensure_z8()
+        assert z8 is not None
+        out = np.empty((3, n), dtype=np.float32)
+        ret = z8.cross_fn(
+            _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+            _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+            _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+            ctypes.c_uint64(n),
+        )
+        if int(ret) != n:
+            raise RuntimeError(f"z8_jit ns_rotational_cross_batch returned {ret}, expected {n}")
+    elif chosen == "c_kernel" and precision == "f32":
+        clib, _ = _ensure_c()
+        assert clib is not None
+        out = np.empty((3, n), dtype=np.float32)
+        clib.navier_rotational_cross_f32(
+            _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+            _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+            _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+            ctypes.c_size_t(n),
+        )
+    else:
+        res = lamb_vector_batch(ua, wa, backend=chosen, precision=precision)
+        return {
+            "backend": res["backend"],
+            "precision": precision,
+            "points": n,
+            "cross": -res["lamb"],
+        }
+
+    return {
+        "backend": chosen,
+        "precision": precision,
+        "points": n,
+        "cross": out.reshape(3, *grid_shape),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Osgood / Leray adaptive blow-up monitor
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class OsgoodObservation:
+    time: float
+    max_vorticity: float
+    max_strain_frob: float
+    max_stretching_efficiency: float
+    max_betchov_ratio: float
+    bkm_integral: float
+    vorticity_growth_rate: float
+    bkm_t_star_estimate: float | None
+    critical_mild_t_star_estimate: float | None
+    dt_osgood: float
+
+
+class OsgoodBlowupMonitor:
+    """Tracks ||omega(t)||_inf against BKM 1/(T*-t) and CriticalMild
+    (T*-t)^(-1/4) scaling and computes a DeWitt-sharpened adaptive timestep
+    ``dt_osgood``.
+
+    For a growing vorticity peak:
+      - BKM rate:          ||omega(t)||_inf ~ C / (T* - t)
+                           => 1 / ||omega||_inf decreases linearly to 0 at T*.
+      - CriticalMild rate: ||omega(t)||_inf ~ C / (T* - t)^(1/4)
+                           => ||omega||_inf^(-4) decreases linearly to 0 at T*.
+      - DeWitt bound:      d/dt |omega| <= sqrt(2/3) |S|_F |omega|,
+                           so ``dt_osgood = safety / max(max_eff * |S|_F, ||omega||_inf)``.
+    """
+
+    def __init__(self, *, safety: float = 0.25, dt_max: float = 0.05) -> None:
+        if safety <= 0.0 or dt_max <= 0.0:
+            raise ValueError("safety and dt_max must be positive")
+        self.safety = float(safety)
+        self.dt_max = float(dt_max)
+        self.observations: list[OsgoodObservation] = []
+        self._bkm_integral = 0.0
+
+    def observe(
+        self,
+        time_val: float,
+        max_vorticity: float,
+        max_strain_frob: float,
+        max_stretching_efficiency: float = DEWITT_CEILING,
+        max_betchov_ratio: float = 0.0,
+    ) -> OsgoodObservation:
+        if self.observations and time_val < self.observations[-1].time:
+            raise ValueError("OsgoodBlowupMonitor requires non-decreasing times")
+
+        growth_rate = 0.0
+        bkm_t_star: float | None = None
+        cm_t_star: float | None = None
+
+        if self.observations:
+            prev = self.observations[-1]
+            dt = time_val - prev.time
+            if dt > 0.0:
+                self._bkm_integral += 0.5 * dt * (prev.max_vorticity + max_vorticity)
+                if prev.max_vorticity > 0.0 and max_vorticity > 0.0:
+                    growth_rate = (
+                        math.log(max_vorticity) - math.log(prev.max_vorticity)
+                    ) / dt
+                # Linearized inverse-vorticity intercept for 1/(T*-t)
+                if max_vorticity > prev.max_vorticity and prev.max_vorticity > 0.0:
+                    inv_prev = 1.0 / prev.max_vorticity
+                    inv_curr = 1.0 / max_vorticity
+                    slope_inv = (inv_curr - inv_prev) / dt  # negative
+                    if slope_inv < -1.0e-15:
+                        bkm_t_star = time_val - inv_curr / slope_inv
+                    # CriticalMild (T*-t)^(-1/4) => omega^(-4) linear in (T*-t)
+                    y_prev = inv_prev ** 4
+                    y_curr = inv_curr ** 4
+                    slope_y = (y_curr - y_prev) / dt  # negative
+                    if slope_y < -1.0e-30:
+                        cm_t_star = time_val - y_curr / slope_y
+
+        eff_capped = min(max(max_stretching_efficiency, 0.0), DEWITT_CEILING)
+        stretch_rate = max(eff_capped * max_strain_frob, max_vorticity, 1.0e-12)
+        dt_osgood = min(self.dt_max, self.safety / stretch_rate)
+
+        obs = OsgoodObservation(
+            time=float(time_val),
+            max_vorticity=float(max_vorticity),
+            max_strain_frob=float(max_strain_frob),
+            max_stretching_efficiency=float(max_stretching_efficiency),
+            max_betchov_ratio=float(max_betchov_ratio),
+            bkm_integral=float(self._bkm_integral),
+            vorticity_growth_rate=float(growth_rate),
+            bkm_t_star_estimate=bkm_t_star,
+            critical_mild_t_star_estimate=cm_t_star,
+            dt_osgood=float(dt_osgood),
+        )
+        self.observations.append(obs)
+        return obs
+
+    def summary(self) -> dict[str, Any]:
+        if not self.observations:
+            return {"samples": 0}
+        last = self.observations[-1]
+        return {
+            "samples": len(self.observations),
+            "final_time": last.time,
+            "max_vorticity_peak": max(o.max_vorticity for o in self.observations),
+            "max_stretching_efficiency_peak": max(
+                o.max_stretching_efficiency for o in self.observations
+            ),
+            "max_betchov_ratio_peak": max(
+                o.max_betchov_ratio for o in self.observations
+            ),
+            "bkm_integral": last.bkm_integral,
+            "final_growth_rate": last.vorticity_growth_rate,
+            "final_bkm_t_star_estimate": last.bkm_t_star_estimate,
+            "final_critical_mild_t_star_estimate": last.critical_mild_t_star_estimate,
+            "min_dt_osgood": min(o.dt_osgood for o in self.observations),
+            "final_dt_osgood": last.dt_osgood,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Real paired benchmark on 3D Taylor-Green Navier-Stokes flows
+# ---------------------------------------------------------------------------
+
+
+def _time_callable(fn, repeats: int) -> dict[str, float]:
+    fn()  # warmup
+    samples_ms: list[float] = []
+    for _ in range(repeats):
+        t0 = time.perf_counter()
+        fn()
+        samples_ms.append((time.perf_counter() - t0) * 1e3)
+    samples_ms.sort()
+    return {
+        "repeats": repeats,
+        "min_ms": samples_ms[0],
+        "median_ms": samples_ms[len(samples_ms) // 2],
+        "max_ms": samples_ms[-1],
+    }
+
+
+def run_paired_benchmark(
+    grids: tuple[int, ...] = (32, 64),
+    steps: int = 4,
+    dt: float = 0.01,
+    viscosity: float = 0.05,
+    repeats: int = 5,
+) -> dict[str, Any]:
+    """Run real paired before (NumPy) vs after (C / Z8 JIT) benchmarks on
+    evolved 3D Taylor-Green Navier-Stokes velocity/vorticity/strain fields.
+    """
+    import navier_spectral_core as core
+
+    status = bridge_status()
+    rows: list[dict[str, Any]] = []
+
+    for n in grids:
+        sp = core.spectral(n)
+        vhat = core.leray(core.forward(core.taylor_green_field(n)), sp)
+        # Evolve a few real IFRK4 steps so high-order strain & vorticity modes
+        # populate nontrivial 3D vortex stretching (not just the t=0 single mode).
+        monitor = OsgoodBlowupMonitor(safety=0.25, dt_max=dt)
+        t_step0 = time.perf_counter()
+        for step_idx in range(steps):
+            vhat = core.evolve(vhat, sp, viscosity, dt, 1, True)
+            omega_s, strain_s, _ = spectral_vorticity_and_strain(vhat, sp, backend="auto")
+            d_s = dewitt_betchov_diagnostics(
+                omega_s, strain_s, backend="auto", precision="f64", return_fields=False
+            )
+            monitor.observe(
+                (step_idx + 1) * dt,
+                d_s["max_vorticity"],
+                d_s["max_strain_frob"],
+                d_s["max_stretching_efficiency"],
+                d_s["max_betchov_ratio"],
+            )
+        evolve_ms = (time.perf_counter() - t_step0) * 1e3
+
+        u_phys = np.ascontiguousarray(core.inverse(vhat, n))
+        omega64, strain64, _ = spectral_vorticity_and_strain(vhat, sp, backend="auto")
+        u32 = np.ascontiguousarray(u_phys, dtype=np.float32)
+        omega32 = np.ascontiguousarray(omega64, dtype=np.float32)
+        strain32 = np.ascontiguousarray(strain64, dtype=np.float32)
+
+        # 1. DeWitt-Betchov f64: NumPy vs C kernel
+        ref64 = dewitt_betchov_diagnostics(omega64, strain64, backend="numpy", precision="f64")
+        t_np_db64 = _time_callable(
+            lambda: dewitt_betchov_diagnostics(omega64, strain64, backend="numpy", precision="f64"),
+            repeats,
+        )
+        t_c_db64 = None
+        diff_c_db64 = None
+        if status["c_kernel_available"]:
+            got_c64 = dewitt_betchov_diagnostics(omega64, strain64, backend="c_kernel", precision="f64")
+            diff_c_db64 = {
+                "stretch_max_abs": float(np.max(np.abs(got_c64["stretch"] - ref64["stretch"]))),
+                "eff_max_abs": float(np.max(np.abs(got_c64["eff"] - ref64["eff"]))),
+                "betchov_max_abs": float(np.max(np.abs(got_c64["betchov"] - ref64["betchov"]))),
+            }
+            t_c_db64 = _time_callable(
+                lambda: dewitt_betchov_diagnostics(omega64, strain64, backend="c_kernel", precision="f64"),
+                repeats,
+            )
+
+        # 2. DeWitt-Betchov f32: NumPy vs C kernel vs Z8 JIT
+        ref32 = dewitt_betchov_diagnostics(omega32, strain32, backend="numpy", precision="f32")
+        t_np_db32 = _time_callable(
+            lambda: dewitt_betchov_diagnostics(omega32, strain32, backend="numpy", precision="f32"),
+            repeats,
+        )
+        t_c_db32 = None
+        if status["c_kernel_available"]:
+            t_c_db32 = _time_callable(
+                lambda: dewitt_betchov_diagnostics(omega32, strain32, backend="c_kernel", precision="f32"),
+                repeats,
+            )
+        t_z8_db32 = None
+        t_z8_db32_summary = None
+        diff_z8_db32 = None
+        if status["z8_jit_available"]:
+            got_z8 = dewitt_betchov_diagnostics(omega32, strain32, backend="z8_jit", precision="f32")
+            diff_z8_db32 = {
+                "stretch_max_abs": float(np.max(np.abs(got_z8["stretch"] - ref32["stretch"]))),
+                "eff_max_abs": float(np.max(np.abs(got_z8["eff"] - ref32["eff"]))),
+                "betchov_max_abs": float(np.max(np.abs(got_z8["betchov"] - ref32["betchov"]))),
+            }
+            t_z8_db32 = _time_callable(
+                lambda: dewitt_betchov_diagnostics(omega32, strain32, backend="z8_jit", precision="f32"),
+                repeats,
+            )
+            t_z8_db32_summary = _time_callable(
+                lambda: dewitt_betchov_diagnostics(
+                    omega32, strain32, backend="z8_jit", precision="f32", return_fields=False
+                ),
+                repeats,
+            )
+
+        # 3. Lamb vector f64 & f32
+        ref_lamb64 = lamb_vector_batch(u_phys, omega64, backend="numpy", precision="f64")
+        t_np_lamb64 = _time_callable(
+            lambda: lamb_vector_batch(u_phys, omega64, backend="numpy", precision="f64"),
+            repeats,
+        )
+        t_c_lamb64 = None
+        if status["c_kernel_available"]:
+            got_cl64 = lamb_vector_batch(u_phys, omega64, backend="c_kernel", precision="f64")
+            assert float(np.max(np.abs(got_cl64["lamb"] - ref_lamb64["lamb"]))) < 1e-12
+            t_c_lamb64 = _time_callable(
+                lambda: lamb_vector_batch(u_phys, omega64, backend="c_kernel", precision="f64"),
+                repeats,
+            )
+
+        ref_lamb32 = lamb_vector_batch(u32, omega32, backend="numpy", precision="f32")
+        t_np_lamb32 = _time_callable(
+            lambda: lamb_vector_batch(u32, omega32, backend="numpy", precision="f32"),
+            repeats,
+        )
+        t_z8_lamb32 = None
+        diff_z8_lamb32 = None
+        if status["z8_jit_available"]:
+            got_zl32 = lamb_vector_batch(u32, omega32, backend="z8_jit", precision="f32")
+            diff_z8_lamb32 = float(np.max(np.abs(got_zl32["lamb"] - ref_lamb32["lamb"])))
+            t_z8_lamb32 = _time_callable(
+                lambda: lamb_vector_batch(u32, omega32, backend="z8_jit", precision="f32"),
+                repeats,
+            )
+
+        # 4. End-to-end spectral strain+curl + DeWitt-Betchov (f64)
+        t_e2e_np = _time_callable(
+            lambda: dewitt_betchov_diagnostics(
+                *spectral_vorticity_and_strain(vhat, sp, backend="numpy")[:2],
+                backend="numpy",
+                precision="f64",
+            ),
+            repeats,
+        )
+        t_e2e_c = None
+        if status["c_kernel_available"]:
+            t_e2e_c = _time_callable(
+                lambda: dewitt_betchov_diagnostics(
+                    *spectral_vorticity_and_strain(vhat, sp, backend="c_kernel")[:2],
+                    backend="c_kernel",
+                    precision="f64",
+                    return_fields=False,
+                ),
+                repeats,
+            )
+
+        rows.append(
+            {
+                "grid": n,
+                "points": n ** 3,
+                "evolve_steps": steps,
+                "evolve_with_monitor_ms": evolve_ms,
+                "invariants": {
+                    "max_stretching_efficiency": ref64["max_stretching_efficiency"],
+                    "dewitt_ceiling": DEWITT_CEILING,
+                    "dewitt_bound_satisfied": ref64["dewitt_bound_satisfied"],
+                    "max_betchov_ratio": ref64["max_betchov_ratio"],
+                    "betchov_ceiling": BETCHOV_CEILING,
+                    "betchov_bound_satisfied": ref64["betchov_bound_satisfied"],
+                    "betchov_integral_residual": ref64["betchov_integral_residual"],
+                },
+                "osgood_monitor": monitor.summary(),
+                "dewitt_betchov_f64": {
+                    "numpy": t_np_db64,
+                    "c_kernel": t_c_db64,
+                    "speedup_c_vs_numpy": (
+                        t_np_db64["median_ms"] / t_c_db64["median_ms"]
+                        if t_c_db64 and t_c_db64["median_ms"] > 0
+                        else None
+                    ),
+                    "diff_c_vs_numpy": diff_c_db64,
+                },
+                "dewitt_betchov_f32": {
+                    "numpy": t_np_db32,
+                    "c_kernel": t_c_db32,
+                    "z8_jit": t_z8_db32,
+                    "z8_jit_summary_only": t_z8_db32_summary,
+                    "speedup_z8_vs_numpy": (
+                        t_np_db32["median_ms"] / t_z8_db32["median_ms"]
+                        if t_z8_db32 and t_z8_db32["median_ms"] > 0
+                        else None
+                    ),
+                    "speedup_z8_summary_vs_numpy": (
+                        t_np_db32["median_ms"] / t_z8_db32_summary["median_ms"]
+                        if t_z8_db32_summary and t_z8_db32_summary["median_ms"] > 0
+                        else None
+                    ),
+                    "diff_z8_vs_numpy": diff_z8_db32,
+                },
+                "lamb_vector_f64": {
+                    "numpy": t_np_lamb64,
+                    "c_kernel": t_c_lamb64,
+                    "speedup_c_vs_numpy": (
+                        t_np_lamb64["median_ms"] / t_c_lamb64["median_ms"]
+                        if t_c_lamb64 and t_c_lamb64["median_ms"] > 0
+                        else None
+                    ),
+                },
+                "lamb_vector_f32": {
+                    "numpy": t_np_lamb32,
+                    "z8_jit": t_z8_lamb32,
+                    "speedup_z8_vs_numpy": (
+                        t_np_lamb32["median_ms"] / t_z8_lamb32["median_ms"]
+                        if t_z8_lamb32 and t_z8_lamb32["median_ms"] > 0
+                        else None
+                    ),
+                    "diff_z8_vs_numpy": diff_z8_lamb32,
+                },
+                "e2e_spectral_dewitt_f64": {
+                    "numpy": t_e2e_np,
+                    "c_kernel": t_e2e_c,
+                    "speedup_c_vs_numpy": (
+                        t_e2e_np["median_ms"] / t_e2e_c["median_ms"]
+                        if t_e2e_c and t_e2e_c["median_ms"] > 0
+                        else None
+                    ),
+                },
+            }
+        )
+
+    return {"status": status, "benchmarks": rows}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status", help="print backend availability")
+    b = sub.add_parser("bench", help="run paired Taylor-Green benchmark")
+    b.add_argument("--grids", type=int, nargs="+", default=[32, 64])
+    b.add_argument("--steps", type=int, default=4)
+    b.add_argument("--dt", type=float, default=0.01)
+    b.add_argument("--viscosity", type=float, default=0.05)
+    b.add_argument("--repeats", type=int, default=5)
+    args = parser.parse_args(argv)
+
+    if args.cmd == "status":
+        print(json.dumps(bridge_status(), indent=2))
+        return 0
+    report = run_paired_benchmark(
+        grids=tuple(args.grids),
+        steps=args.steps,
+        dt=args.dt,
+        viscosity=args.viscosity,
+        repeats=args.repeats,
+    )
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
