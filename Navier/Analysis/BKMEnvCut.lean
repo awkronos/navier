@@ -38,7 +38,7 @@ on the cylinder." This module lands that sentence as checked results:
 WHAT THIS MODULE DOES NOT PROVE: it does not discharge `VorticityRateBound
 (uSel aSel)` — the raw slice-jet envelope supplied to transport 3 is a live
 obligation (transport T1's missing low-stage table `hK`), and this module's
-crown corollaries are conditional on it. No status prose elsewhere is
+rate bounds are conditional on it. No status prose elsewhere is
 superseded by this file.
 -/
 import Navier.Analysis.BKMEnvAxis
@@ -762,120 +762,22 @@ theorem norm_iteratedFDeriv_slice_le {X : Type*} [NormedAddCommGroup X] [NormedS
           (fun _ : Fin n => ContinuousLinearMap.inr ℝ ℝ X)‖ := by rw [hcomp]
     _ ≤ ‖iteratedFDeriv ℝ n f (t, x)‖ := norm_compContinuousLinearMap_inr_le n _
 
-/-! ### Divergence crowns for the selected field
+/-! ### Selected-field rate bounds
 
-Lane 0C-NAVIER-11-1209 adds the four divergence crowns for the selected-field
-rate bounds of this module.  `vorticityRateBound_sel_of_cylSums` and
-`vorticityRateBound_sel_of_rawJets` previously had no crown consumer in the
-repository (the same gap lanes 0C-NAVIER-9-1209 and 0C-NAVIER-10-1209 closed
-for the `aB` route in `BKMEnvBoundedSchedule`): neither fed the generic
-`vorticity_integral_divergence_of_rate_bound` /
-`lintegral_vorticity_integral_divergence_of_rate_bound` theorems of
-`BKMProfileGronwallPair`.  Each crown below feeds the corresponding rate
-bound into the generic crown, discharging the smoothness hypothesis `hv` from
-the selected witness's candidate properties and keeping the remaining named
-hypotheses (slice smoothness and the cylinder-sup / raw-jet envelopes) live.
-Nothing here discharges those named hypotheses.
+Lane 0C-PURGE-NAVIER-1209 (2026-12-09) removed the four divergence-crown
+restatements of `vorticityRateBound_sel_of_cylSums` /
+`vorticityRateBound_sel_of_rawJets` from this module: they wrapped the
+generic `BKMProfileGronwallPair` divergence theorems and had no code
+consumer in the repository (only `#check` / `#print axioms` mentions).
+The rate bounds themselves are retained; nothing here discharges their
+named hypotheses.
 -/
 
-/-- **The `∫₀ᵗ V` crown for `uSel aSel` via cylinder sums.**  The selected
-field's peak-vorticity profile is not interval-integrable-bounded on `[0, 1]`,
-conditional only on the two named cylinder-sup power-law bounds and the two
-named slice-smoothness rows. -/
-theorem vorticity_integral_divergence_sel_of_cylSums
-    {β : ℝ} {c₁ c₂ : ℝ} (hc₁ : 0 ≤ c₁) (hc₂ : 0 ≤ c₂)
-    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hAs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => ASum aSel (t, x)) univ)
-    (hBs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => BSum aSel (t, x)) univ)
-    (hA : ∀ t ∈ Ico t₀ (1 : ℝ), ⨆ x ∈ Cyl,
-        ‖spatialCurl (SpatialLocalization.cutVelocity (ASum aSel)) (t, x)‖ ≤ c₁ * (1 - t) ^ (-β))
-    (hB : ∀ t ∈ Ico t₀ (1 : ℝ), ⨆ x ∈ Cyl,
-        ‖spatialCurl (SpatialLocalization.cutPotential (BSum aSel)) (t, x)‖ ≤ c₂ * (1 - t) ^ (-β)) :
-    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aSel) s ≤ B := by
-  obtain ⟨hS, _, _, _, forcing, hc, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hc)
-    (vorticityRateBound_sel_of_cylSums hc₁ hc₂ ht₀
-      (R3CompactCandidate.of_localized_fields hc).velocity_smooth hAs hBs hA hB)
-
-/-- **The `lintegral` crown for `uSel aSel` via cylinder sums.**  The same
-rate bound feeds
-`BKMProfileGronwallPair.lintegral_vorticity_integral_divergence_of_rate_bound`:
-the peak-vorticity profile of the selected compact candidate is not
-integrable on `[0, 1]` in the `lintegral` sense, conditional only on the
-same named rows. -/
-theorem lintegral_vorticity_divergence_sel_of_cylSums
-    {β : ℝ} {c₁ c₂ : ℝ} (hc₁ : 0 ≤ c₁) (hc₂ : 0 ≤ c₂)
-    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hAs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => ASum aSel (t, x)) univ)
-    (hBs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => BSum aSel (t, x)) univ)
-    (hA : ∀ t ∈ Ico t₀ (1 : ℝ), ⨆ x ∈ Cyl,
-        ‖spatialCurl (SpatialLocalization.cutVelocity (ASum aSel)) (t, x)‖ ≤ c₁ * (1 - t) ^ (-β))
-    (hB : ∀ t ∈ Ico t₀ (1 : ℝ), ⨆ x ∈ Cyl,
-        ‖spatialCurl (SpatialLocalization.cutPotential (BSum aSel)) (t, x)‖ ≤ c₂ * (1 - t) ^ (-β)) :
-    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aSel) t) = ⊤ := by
-  obtain ⟨hS, _, _, _, forcing, hc, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact lintegral_vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hc)
-    (vorticityRateBound_sel_of_cylSums hc₁ hc₂ ht₀
-      (R3CompactCandidate.of_localized_fields hc).velocity_smooth hAs hBs hA hB)
-
-/-- **The `∫₀ᵗ V` crown for `uSel aSel` via raw slice jets.**  The transport-T3
-route: the two named raw-jet envelopes at orders `≤ 2` feed
-`vorticityRateBound_sel_of_rawJets`, which feeds the generic
-`∫₀ᵗ V` crown.  Conditional only on the two raw-jet rows and the two
-slice-smoothness rows. -/
-theorem vorticity_integral_divergence_sel_of_rawJets
-    {β c : ℝ} (hc : 0 ≤ c) {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hAs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => ASum aSel (t, x)) univ)
-    (hBs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => BSum aSel (t, x)) univ)
-    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ⨆ x ∈ Cyl,
-        ‖iteratedFDeriv ℝ k (fun x : ESpace => ASum aSel (t, x)) x‖ ≤ c * (1 - t) ^ (-β))
-    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ⨆ x ∈ Cyl,
-        ‖iteratedFDeriv ℝ k (fun x : ESpace => BSum aSel (t, x)) x‖ ≤ c * (1 - t) ^ (-β)) :
-    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aSel) s ≤ B := by
-  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hcand)
-    (vorticityRateBound_sel_of_rawJets hc ht₀
-      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hAs hBs hjetA hjetB)
-
-/-- **The `lintegral` crown for `uSel aSel` via raw slice jets.**  The same
-transport-T3 rate bound feeds the `lintegral` crown: the peak-vorticity
-profile of the selected compact candidate is not integrable on `[0, 1]` in the
-`lintegral` sense, conditional only on the same named rows. -/
-theorem lintegral_vorticity_divergence_sel_of_rawJets
-    {β c : ℝ} (hc : 0 ≤ c) {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hAs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => ASum aSel (t, x)) univ)
-    (hBs : ∀ t ∈ Ico t₀ (1 : ℝ), ContDiffOn ℝ ∞
-      (fun x : ESpace => BSum aSel (t, x)) univ)
-    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ⨆ x ∈ Cyl,
-        ‖iteratedFDeriv ℝ k (fun x : ESpace => ASum aSel (t, x)) x‖ ≤ c * (1 - t) ^ (-β))
-    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ⨆ x ∈ Cyl,
-        ‖iteratedFDeriv ℝ k (fun x : ESpace => BSum aSel (t, x)) x‖ ≤ c * (1 - t) ^ (-β)) :
-    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aSel) t) = ⊤ := by
-  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact lintegral_vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hcand)
-    (vorticityRateBound_sel_of_rawJets hc ht₀
-      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hAs hBs hjetA hjetB)
-
-/-! ### Spacetime-jet crowns for the selected field
+/-! ### Spacetime-jet rate bound for the selected field
 
 Lane 0C-NAVIER-12-1209 adds the spacetime-jet route for `uSel aSel`, mirroring
 lane 0C-NAVIER-10-1209's `vorticityRateBound_aB_of_spaceJets` in
-`BKMEnvBoundedSchedule`.  The raw-jet crowns above consume slice jets of the
+`BKMEnvBoundedSchedule`.  The raw-jet rate bound above consumes slice jets of the
 slices `fun x => ASum aSel (t, x)`; the envelope producer
 `CSPotentialSumEnvelope` emits spacetime jets.  The two reductions below are the
 exact bridge: the slice jet is at most the spacetime jet
@@ -883,9 +785,10 @@ exact bridge: the slice jet is at most the spacetime jet
 supplies through `ThreeSmoothSums`), and the spacetime jet of `ASum aSel` /
 `BSum aSel` is the jet of the displayed "initial stage + positive-stage sum"
 (`MixedDiagonalSchedule.physical_initial_split_jets`, whose `Tendsto` input the
-selected schedule also supplies).  The two crowns then rest on exactly the two
+selected schedule also supplies).  The rate bound then rests on exactly the two
 named spacetime-jet envelopes, in the producer's own format; nothing here proves
-them.
+them.  Lane 0C-PURGE-NAVIER-1209 removed its two divergence-crown restatements
+(no code consumer).
 -/
 
 /-- The concrete selected schedule is a `SelectedSchedule` (the witness record
@@ -1073,69 +976,6 @@ theorem vorticityRateBound_sel_of_spaceJets
     (fun t ht => ASum_aSel_slice_smooth ht.2) (fun t ht => BSum_aSel_slice_smooth ht.2)
     (rawJetsASum_of_spaceJets hjetA) (rawJetsBSum_of_spaceJets hjetB)
 
-/-- **The `∫₀ᵗ V` crown for `uSel aSel` via spacetime jets.**  The transport
-route above feeds the generic `∫₀ᵗ V` crown.  Conditional only on the two named
-spacetime-jet envelopes and the assembled field's smoothness. -/
-theorem vorticity_integral_divergence_sel_of_spaceJets
-    {β c : ℝ} (hc : 0 ≤ c) {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
-              ActualCandidateAssembly.selectedPotentialStages 0 z +
-              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-                (PhysicalWaveSum.physicalQ h)
-                (CutStageEstimates.positiveStages
-                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
-          c * (1 - t) ^ (-β))
-    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
-              ActualCandidateAssembly.selectedDirectStages 0 z +
-              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-                (PhysicalWaveSum.physicalQ h)
-                (CutStageEstimates.positiveStages
-                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
-          c * (1 - t) ^ (-β)) :
-    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aSel) s ≤ B := by
-  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hcand)
-    (vorticityRateBound_sel_of_spaceJets hc ht₀
-      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hjetA hjetB)
-
-/-- **The `lintegral` crown for `uSel aSel` via spacetime jets.**  The same
-transport route feeds the `lintegral` crown: the peak-vorticity profile of the
-selected compact candidate is not integrable on `[0, 1]` in the `lintegral`
-sense, conditional only on the same named rows. -/
-theorem lintegral_vorticity_divergence_sel_of_spaceJets
-    {β c : ℝ} (hc : 0 ≤ c) {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
-              ActualCandidateAssembly.selectedPotentialStages 0 z +
-              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-                (PhysicalWaveSum.physicalQ h)
-                (CutStageEstimates.positiveStages
-                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
-          c * (1 - t) ^ (-β))
-    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-            SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ)) (PhysicalWaveSum.physicalQ h)
-              ActualCandidateAssembly.selectedDirectStages 0 z +
-              SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-                (PhysicalWaveSum.physicalQ h)
-                (CutStageEstimates.positiveStages
-                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
-          c * (1 - t) ^ (-β)) :
-    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aSel) t) = ⊤ := by
-  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact lintegral_vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hcand)
-    (vorticityRateBound_sel_of_spaceJets hc ht₀
-      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth hjetA hjetB)
-
 /-! ### Split spacetime-jet envelopes for the selected field
 
 Lane 0C-NAVIER-13-1209 adds the split-jet route for `uSel aSel`, mirroring
@@ -1153,8 +993,10 @@ the same mechanisms behind `BKMEnvBoundedSchedule.cutStage_aB_contDiffOn` /
 `positiveSum_aB_contDiffOn` (stage smoothness from `StageEstimates`,
 zero-extension at the scale gap, local finiteness), replayed here for the
 selected schedule's fields because `BKMEnvBoundedSchedule` owns the `aB`
-versions and itself imports this module.  The rate bound and the two crowns
-then rest on exactly four named summand envelopes; nothing here proves them.
+versions and itself imports this module.  The rate bound then rests on
+exactly four named summand envelopes; nothing here proves them.  Lane
+0C-PURGE-NAVIER-1209 removed its two divergence-crown restatements (no code
+consumer).
 -/
 
 /-- Fourth field of `aSel_selected`. -/
@@ -1403,89 +1245,6 @@ theorem vorticityRateBound_sel_of_splitSpaceJets
       selectedDirectStages_smooth_physicalSublevel hB0 hB1) t ht k hk x).trans
       (mul_le_mul_of_nonneg_right hle hrp)
 
-/-- **The `∫₀ᵗ V` crown for `uSel aSel` via split spacetime jets.**  The
-transport-route above feeds the generic `∫₀ᵗ V` crown.  Conditional only on
-the four named summand spacetime-jet envelopes and the assembled field's
-smoothness. -/
-theorem vorticity_integral_divergence_sel_of_splitSpaceJets
-    {β : ℝ} {c₀ c₁ d₀ d₁ : ℝ} (hc₀ : 0 ≤ c₀) (hc₁ : 0 ≤ c₁) (hd₀ : 0 ≤ d₀) (hd₁ : 0 ≤ d₁)
-    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hA0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            ActualCandidateAssembly.selectedPotentialStages 0 z) (t, x)‖ ≤
-              c₀ * (1 - t) ^ (-β))
-    (hA1 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            (CutStageEstimates.positiveStages
-              ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
-              c₁ * (1 - t) ^ (-β))
-    (hB0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            ActualCandidateAssembly.selectedDirectStages 0 z) (t, x)‖ ≤
-              d₀ * (1 - t) ^ (-β))
-    (hB1 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            (CutStageEstimates.positiveStages
-              ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
-              d₁ * (1 - t) ^ (-β)) :
-    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aSel) s ≤ B := by
-  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hcand)
-    (vorticityRateBound_sel_of_splitSpaceJets hc₀ hc₁ hd₀ hd₁ ht₀
-      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth
-      hA0 hA1 hB0 hB1)
-
-/-- **The `lintegral` crown for `uSel aSel` via split spacetime jets.**  The
-same transport route feeds the `lintegral` crown, conditional only on the
-same named rows. -/
-theorem lintegral_vorticity_divergence_sel_of_splitSpaceJets
-    {β : ℝ} {c₀ c₁ d₀ d₁ : ℝ} (hc₀ : 0 ≤ c₀) (hc₁ : 0 ≤ c₁) (hd₀ : 0 ≤ d₀) (hd₁ : 0 ≤ d₁)
-    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
-    (hA0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            ActualCandidateAssembly.selectedPotentialStages 0 z) (t, x)‖ ≤
-              c₀ * (1 - t) ^ (-β))
-    (hA1 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            (CutStageEstimates.positiveStages
-              ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
-              c₁ * (1 - t) ^ (-β))
-    (hB0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.cutStage (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            ActualCandidateAssembly.selectedDirectStages 0 z) (t, x)‖ ≤
-              d₀ * (1 - t) ^ (-β))
-    (hB1 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ESpace,
-        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
-          SolenoidalDiagonal.potentialSum (fun j => (aSel j : ℝ))
-            (PhysicalWaveSum.physicalQ h)
-            (CutStageEstimates.positiveStages
-              ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
-              d₁ * (1 - t) ^ (-β)) :
-    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aSel) t) = ⊤ := by
-  obtain ⟨hS, _, _, _, forcing, hcand, _⟩ :=
-    Classical.choose_spec ActualCandidateAssembly.selected_witness
-  exact lintegral_vorticity_integral_divergence_of_rate_bound
-    (R3CompactCandidate.of_localized_fields hcand)
-    (vorticityRateBound_sel_of_splitSpaceJets hc₀ hc₁ hd₀ hd₁ ht₀
-      (R3CompactCandidate.of_localized_fields hcand).velocity_smooth
-      hA0 hA1 hB0 hB1)
-
 end Navier.Analysis.BKMEnvCut
 
 #check @Navier.Analysis.BKMEnvCut.slice_eq_late
@@ -1510,14 +1269,6 @@ end Navier.Analysis.BKMEnvCut
 #print axioms Navier.Analysis.BKMEnvCut.norm_compContinuousLinearMap_inr_le
 #check @Navier.Analysis.BKMEnvCut.norm_iteratedFDeriv_slice_le
 #print axioms Navier.Analysis.BKMEnvCut.norm_iteratedFDeriv_slice_le
-#check @Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_cylSums
-#print axioms Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_cylSums
-#check @Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_cylSums
-#print axioms Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_cylSums
-#check @Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_rawJets
-#print axioms Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_rawJets
-#check @Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_rawJets
-#print axioms Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_rawJets
 #check @Navier.Analysis.BKMEnvCut.aSel_selected
 #print axioms Navier.Analysis.BKMEnvCut.aSel_selected
 #check @Navier.Analysis.BKMEnvCut.ASum_aSel_slice_smooth
@@ -1530,10 +1281,6 @@ end Navier.Analysis.BKMEnvCut
 #print axioms Navier.Analysis.BKMEnvCut.rawJetsBSum_of_spaceJets
 #check @Navier.Analysis.BKMEnvCut.vorticityRateBound_sel_of_spaceJets
 #print axioms Navier.Analysis.BKMEnvCut.vorticityRateBound_sel_of_spaceJets
-#check @Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_spaceJets
-#print axioms Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_spaceJets
-#check @Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_spaceJets
-#print axioms Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_spaceJets
 #check @Navier.Analysis.BKMEnvCut.selectedPotentialStages_smooth_physicalSublevel
 #print axioms Navier.Analysis.BKMEnvCut.selectedPotentialStages_smooth_physicalSublevel
 #check @Navier.Analysis.BKMEnvCut.selectedDirectStages_smooth_physicalSublevel
@@ -1546,7 +1293,3 @@ end Navier.Analysis.BKMEnvCut
 #print axioms Navier.Analysis.BKMEnvCut.rawJetsBSum_of_splitSpaceJets
 #check @Navier.Analysis.BKMEnvCut.vorticityRateBound_sel_of_splitSpaceJets
 #print axioms Navier.Analysis.BKMEnvCut.vorticityRateBound_sel_of_splitSpaceJets
-#check @Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_splitSpaceJets
-#print axioms Navier.Analysis.BKMEnvCut.vorticity_integral_divergence_sel_of_splitSpaceJets
-#check @Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_splitSpaceJets
-#print axioms Navier.Analysis.BKMEnvCut.lintegral_vorticity_divergence_sel_of_splitSpaceJets
