@@ -92,6 +92,13 @@ Lane 0C-NAVIER-9-1209 (2026-12-09) adds the two divergence crowns for
 rate bound `vorticityRateBound_aB_of_stageZero` previously had no crown
 consumer in the repository.  Both crowns rest on exactly the same two
 transport-T2 stage-zero rows; nothing here discharges them.
+
+Lane 0C-NAVIER-10-1209 (2026-12-09) adds the two divergence crowns for the
+spacetime-jet route (`vorticity_integral_divergence_aB_of_spaceJets`,
+`lintegral_vorticity_divergence_aB_of_spaceJets`): `vorticityRateBound_aB_of_spaceJets`
+was the last `aB` rate bound with no crown consumer in the repository, so
+the bounded-schedule chain now has every route crowned.  Both crowns rest
+on exactly the same two spacetime-jet rows; nothing here discharges them.
 -/
 import Mathlib.Order.Filter.Finite
 import Navier.Analysis.BKMEnvCut
@@ -1316,6 +1323,71 @@ theorem lintegral_vorticity_divergence_aB_of_stageZero
     (R3CompactCandidate.of_localized_fields hc)
     (vorticityRateBound_aB_of_stageZero hc₀ hd₀ ht₀ hA0 hB0)
 
+/-- **The `∫₀ᵗ V` crown for `uSel aB` via spacetime jets.**  `vorticityRateBound_aB_of_spaceJets`
+feeds `BKMProfileGronwallPair.vorticity_integral_divergence_of_rate_bound`:
+the peak-vorticity profile of the compact candidate built on the bounded
+schedule is not interval-integrable-bounded on `[0, 1]`.  Conditional only on
+the two spacetime-jet rows. -/
+theorem vorticity_integral_divergence_aB_of_spaceJets
+    {β : ℝ} {c : ℝ} (hc : 0 ≤ c)
+    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aB j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β))
+    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aB j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aB) s ≤ B := by
+  obtain ⟨forcing, hcand⟩ := aB_candidate
+  exact vorticity_integral_divergence_of_rate_bound
+    (R3CompactCandidate.of_localized_fields hcand)
+    (vorticityRateBound_aB_of_spaceJets hc ht₀ hjetA hjetB)
+
+/-- **The `lintegral` crown for `uSel aB` via spacetime jets.**  The same
+rate bound feeds
+`BKMProfileGronwallPair.lintegral_vorticity_integral_divergence_of_rate_bound`:
+the peak-vorticity profile of the compact candidate built on the bounded
+schedule is not integrable on `[0, 1]` in the `lintegral` sense.
+Conditional only on the two spacetime-jet rows. -/
+theorem lintegral_vorticity_divergence_aB_of_spaceJets
+    {β : ℝ} {c : ℝ} (hc : 0 ≤ c)
+    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hjetA : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedPotentialStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aB j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedPotentialStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β))
+    (hjetB : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun z : ProblemStatement.SpaceTime =>
+            SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+              ActualCandidateAssembly.selectedDirectStages 0 z +
+              SolenoidalDiagonal.potentialSum (fun j => (aB j : ℝ))
+                (PhysicalWaveSum.physicalQ h)
+                (CutStageEstimates.positiveStages
+                  ActualCandidateAssembly.selectedDirectStages) z) (t, x)‖ ≤
+          c * (1 - t) ^ (-β)) :
+    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aB) t) = ⊤ := by
+  obtain ⟨forcing, hcand⟩ := aB_candidate
+  exact lintegral_vorticity_integral_divergence_of_rate_bound
+    (R3CompactCandidate.of_localized_fields hcand)
+    (vorticityRateBound_aB_of_spaceJets hc ht₀ hjetA hjetB)
+
 end Navier.Analysis.BKMEnvBoundedSchedule
 
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.aB_selected
@@ -1373,3 +1445,5 @@ end Navier.Analysis.BKMEnvBoundedSchedule
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.vorticityRateBound_aB_of_stageZero
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.vorticity_integral_divergence_aB_of_stageZero
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.lintegral_vorticity_divergence_aB_of_stageZero
+#print axioms Navier.Analysis.BKMEnvBoundedSchedule.vorticity_integral_divergence_aB_of_spaceJets
+#print axioms Navier.Analysis.BKMEnvBoundedSchedule.lintegral_vorticity_divergence_aB_of_spaceJets
