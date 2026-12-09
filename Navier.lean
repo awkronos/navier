@@ -101,6 +101,7 @@ import Navier.Analysis.CriticalMildSelfMap
 import Navier.Analysis.CriticalMildSmallDataGlobal
 import Navier.Analysis.CriticalMildTrajectoryReality
 import Navier.Analysis.CriticalProfileAction
+import Navier.Analysis.CompactSupportHelicity
 import Navier.Analysis.CurlDerivativeBridge
 import Navier.Analysis.CurlIdentities
 import Navier.Analysis.CutoffEnstrophy
