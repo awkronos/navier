@@ -83,9 +83,14 @@ was absent from the record; now membership in the extended box carries it.
   (`ContinuousLeiLinMildAssemblyLeaves.sourceL1X1_congr_ae_time`, proved
   in this shard: agreement as functions `ES → ComplexSpace` at a.e. time is
   enough because the source reads each field only at the time).  The
-  class-level reading — agreement only `volume`-a.e. *in* `ξ`, the shape
-  `ContRepPinProdAe.pinProdAe` would feed, since convolution fibers depend
-  on whole frequency slices — is still NOT proved here.
+  class-level reading — agreement only `volume`-a.e. *in* `ξ` — is proved
+  for the witnessed non-degenerate class (`BoxX2ContinuousRepWitness`,
+  `continuousNavierBilinear_congr_ae`,
+  `sourceL1X1_congr_ae_spatial_time`,
+  `boxX2_sourceL1X1_of_continuousWitness`): a pinned continuous field with
+  uniform `X⁰` and time-integrable `X²` budgets transfers `SourceL1X1` to
+  the crown representative, with the time-dependent modulated supplier
+  (`boxX2Modulated`, `boxX2Modulated_sourceL1X1`) as a nonzero member.
 * The whole-space global regularity crown stays OPEN.  Nothing in this file
   closes a crown.
 -/
@@ -1112,6 +1117,571 @@ noncomputable def boxX2Constant (ν : ℝ≥0) (T : ℝ) (u₀ : SchwartzVelocit
           exact aestronglyMeasurable_const)
         (fun t _ => le_refl _)⟩⟩
 
+/-! ## The witnessed non-degenerate class -/
+
+/-- **Spatial a.e.-invariance of the Navier bilinear symbol.**  If two
+frequency profiles agree `volume`-a.e., their self-convolutions agree as
+functions: the symbol is built from Mathlib `⋆[ContinuousLinearMap.mul ℂ ℂ,
+volume]` convolutions (`rawNavierConvection`) under a pointwise Leray map, and
+`convolution_congr` gives function equality from per-coordinate a.e. equality.
+This is the class-level transfer the module's honest scope named as missing. -/
+theorem continuousNavierBilinear_congr_ae (u v : ES → ComplexSpace)
+    (h : u =ᵐ[volume] v) :
+    continuousNavierBilinear u u = continuousNavierBilinear v v := by
+  have hu : ∀ i : Fin 3, (fun η : ES => u η i) =ᵐ[volume] fun η : ES => v η i := by
+    intro i
+    exact h.mono fun ξ hξ => congrFun hξ i
+  funext ξ
+  have hraw : rawNavierConvection u u ξ = rawNavierConvection v v ξ := by
+    funext i
+    apply Finset.sum_congr rfl
+    intro j _
+    rw [convolution_congr (ContinuousLinearMap.mul ℂ ℂ) (hu j) (hu i)]
+  unfold continuousNavierBilinear
+  rw [hraw]
+
+/-- **`SourceL1X1` transfers across spatial a.e. agreement at a.e. time.**
+The mirror of `sourceL1X1_congr_ae_time` with the agreement read `volume`-a.e.
+in `ξ` at each good time, via `continuousNavierBilinear_congr_ae`; the product
+pullback is the same `quasiMeasurePreserving_snd` step. -/
+theorem sourceL1X1_congr_ae_spatial_time (T : ℝ) (v w : ℝ → ES → ComplexSpace)
+    (h : ∀ᵐ t ∂leiLinTimeMeasure T, v t =ᵐ[volume] w t) :
+    SourceL1X1 T v → SourceL1X1 T w := by
+  intro hv i
+  have h1 : ∀ᵐ s ∂volume.restrict (Icc (0 : ℝ) T), ∀ ξ : ES,
+      ‖ξ‖ * ‖continuousNavierSource v v s ξ i‖ =
+        ‖ξ‖ * ‖continuousNavierSource w w s ξ i‖ := by
+    filter_upwards [h] with s hs ξ
+    have heq : continuousNavierSource v v s = continuousNavierSource w w s := by
+      change continuousNavierBilinear (v s) (v s) =
+        continuousNavierBilinear (w s) (w s)
+      exact continuousNavierBilinear_congr_ae (v s) (w s) hs
+    rw [heq]
+  have hp : ∀ᵐ p : ES × ℝ ∂(volume.prod (volume.restrict (Icc (0 : ℝ) T))),
+      (fun q : ES × ℝ => ‖q.1‖ * ‖continuousNavierSource v v q.2 q.1 i‖) p =
+        (fun q : ES × ℝ => ‖q.1‖ * ‖continuousNavierSource w w q.2 q.1 i‖) p := by
+    filter_upwards [(Measure.quasiMeasurePreserving_snd
+      (μ := (volume : Measure ES)) (ν := volume.restrict (Icc (0 : ℝ) T))).ae h1]
+      with p hp
+    exact hp p.1
+  exact (hv i).congr hp
+
+/-- **The witnessed non-degenerate class (the non-degeneracy hypothesis,
+stated explicitly).**  An extended box element carries a continuous
+representative `v` — jointly continuous coordinates, per-time `X⁰`/`X²`
+integrability, a uniform `X⁰` mass `U0` on `[0, T]`, and a time-integrable
+`X²` moment — pinned `volume`-a.e. in frequency to the crown representative
+`everywhereRawRepresentative` at a.e. time.  The uniform/`L¹` moment budgets
+are the uniform shell control: the shell-cascade falsification witness has
+unbounded degree-2 mass and lies in no finite `B3` box, so it cannot carry
+this witness.  The class is strictly broader than the zero/constant
+suppliers: any box whose record admits such a pinned continuous field
+qualifies, with no condition on the `AEEqFun.cast` chosen representative. -/
+def BoxX2ContinuousRepWitness (ν : ℝ≥0) (T B1 B2 B3 : ℝ)
+    (b : ActualLinkedBoxX2 ν T B1 B2 B3) : Prop :=
+  ∃ v : ℝ → ES → ComplexSpace,
+    (∀ j : Fin 3, Continuous (fun p : ES × ℝ => v p.2 p.1 j)) ∧
+    (∀ s : ℝ, ∀ j : Fin 3, Integrable (fun η : ES => ‖v s η j‖)) ∧
+    (∀ s : ℝ, ∀ j : Fin 3, Integrable (fun η : ES => ‖η‖ ^ 2 * ‖v s η j‖)) ∧
+    (∃ U0 : ℝ, ∀ s ∈ Icc (0 : ℝ) T, coordinateMomentMass 0 (v s) ≤ U0) ∧
+    Integrable (fun s => coordinateMomentMass 2 (v s))
+      (volume.restrict (Icc (0 : ℝ) T)) ∧
+    (∀ᵐ t ∂leiLinTimeMeasure T,
+      v t =ᵐ[volume] everywhereRawRepresentative ν T b.1.1 t)
+
+/-- **The broadened `SourceL1X1` closure.**  Every extended box element with
+an explicit continuous-representative witness satisfies the crown input
+`SourceL1X1 T (everywhereRawRepresentative ν T b.1.1)`: the moment-bound
+provider supplies the budget for the continuous field, and
+`sourceL1X1_congr_ae_spatial_time` transfers it across the a.e.-in-`ξ` pin.
+No hypothesis on the gated `boxX2RawRepresentative`'s joint continuity
+(the carrier-bound `hv`) is taken. -/
+theorem boxX2_sourceL1X1_of_continuousWitness (ν : ℝ≥0) (_hν : 0 < ν)
+    (T B1 B2 B3 : ℝ) (b : ActualLinkedBoxX2 ν T B1 B2 B3)
+    (hw : BoxX2ContinuousRepWitness ν T B1 B2 B3 b) :
+    SourceL1X1 T (everywhereRawRepresentative ν T b.1.1) := by
+  obtain ⟨v, hcont, h0, h2, ⟨U0, hbdd⟩, hX2, hagree⟩ := hw
+  exact sourceL1X1_congr_ae_spatial_time T v
+      (everywhereRawRepresentative ν T b.1.1) hagree
+    (Navier.Analysis.ContinuousLeiLinSourceX1MomentBound.sourceL1X1_of_continuous_uniformX0_integrableX2
+      T v U0 hcont h0 h2 hbdd hX2)
+
+/-! ## The time-dependent modulated supplier -/
+
+/-- The scalar-modulated Fourier datum: a genuinely time-dependent raw field
+whose every time section is a scalar multiple of the Schwartz datum. -/
+def modulatedRawField (c : ℝ → ℝ) (u₀ : SchwartzVelocity) :
+    ℝ → ES → ComplexSpace :=
+  fun t ξ i => (c t : ℂ) * fourierDatum u₀ ξ i
+
+theorem coordinateMomentMass_modulatedRawField (k : ℕ) (c : ℝ → ℝ)
+    (u₀ : SchwartzVelocity) (t : ℝ) :
+    coordinateMomentMass k (modulatedRawField c u₀ t) =
+      |c t| * coordinateMomentMass k (fourierDatum u₀) := by
+  unfold coordinateMomentMass modulatedRawField
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  filter_upwards [] with η
+  simp only [modulatedRawField, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
+
+theorem coordinateXm1Mass_modulatedRawField (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) :
+    coordinateXm1Mass (modulatedRawField c u₀ t) =
+      |c t| * coordinateXm1Mass (fourierDatum u₀) := by
+  unfold coordinateXm1Mass normXm1 modulatedRawField
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  filter_upwards [] with η
+  simp only [modulatedRawField, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
+
+theorem coordinateX1Mass_modulatedRawField (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) :
+    coordinateX1Mass (modulatedRawField c u₀ t) =
+      |c t| * coordinateX1Mass (fourierDatum u₀) := by
+  unfold coordinateX1Mass normX1 modulatedRawField
+  rw [Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [← integral_const_mul]
+  apply integral_congr_ae
+  filter_upwards [] with η
+  simp only [modulatedRawField, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
+
+theorem modulatedRawField_aestronglyMeasurable (c : ℝ → ℝ)
+    (u₀ : SchwartzVelocity) (t : ℝ) (i : Fin 3) :
+    AEStronglyMeasurable (fun ξ : ES => modulatedRawField c u₀ t ξ i) volume :=
+  (fourierDatum_aestronglyMeasurable u₀ i).const_mul (c t : ℂ)
+
+theorem modulatedRawField_integrable_Xm1 (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) (i : Fin 3) :
+    Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖modulatedRawField c u₀ t ξ i‖) := by
+  have h := (fourierDatum_integrable_Xm1 u₀ i).const_mul |c t|
+  apply h.congr
+  filter_upwards [] with ξ
+  simp only [modulatedRawField, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
+
+theorem modulatedRawField_integrable_X1 (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) (i : Fin 3) :
+    Integrable (fun ξ : ES => ‖ξ‖ * ‖modulatedRawField c u₀ t ξ i‖) := by
+  have h := (fourierDatum_integrable_X1 u₀ i).const_mul |c t|
+  apply h.congr
+  filter_upwards [] with ξ
+  simp only [modulatedRawField, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
+
+theorem modulatedRawField_integrable_X2 (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) (i : Fin 3) :
+    Integrable (fun ξ : ES => ‖ξ‖ ^ 2 * ‖modulatedRawField c u₀ t ξ i‖) := by
+  have h := (constRawX2_coordInt u₀ t i).const_mul |c t|
+  apply h.congr
+  filter_upwards [] with ξ
+  simp only [modulatedRawField, norm_mul, Complex.norm_real, Real.norm_eq_abs]
+  ring
+
+theorem modulatedRawField_integrable_X0 (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) (i : Fin 3) :
+    Integrable (fun ξ : ES => ‖modulatedRawField c u₀ t ξ i‖) := by
+  have h : Integrable (fun ξ : ES => ‖(𝓕 (euclidComponent u₀ i) : SchwartzMap ES ℂ) ξ‖)
+      volume := (SchwartzMap.integrable _).norm
+  have h2 := h.const_mul |c t|
+  apply h2.congr
+  filter_upwards [] with ξ
+  simp [modulatedRawField, fourierDatum, Complex.norm_real, Real.norm_eq_abs]
+
+theorem modulatedRawField_continuous (c : ℝ → ℝ) (hc : Continuous c)
+    (u₀ : SchwartzVelocity) (j : Fin 3) :
+    Continuous (fun p : ES × ℝ => modulatedRawField c u₀ p.2 p.1 j) := by
+  have hfun : (fun p : ES × ℝ => modulatedRawField c u₀ p.2 p.1 j) =
+      fun p => (c p.2 : ℂ) *
+        (𝓕 (euclidComponent u₀ j) : SchwartzMap ES ℂ) p.1 := by
+    funext p
+    rfl
+  rw [hfun]
+  exact (Complex.continuous_ofReal.comp (hc.comp continuous_snd)).mul
+    ((𝓕 (euclidComponent u₀ j) : SchwartzMap ES ℂ).continuous.comp continuous_fst)
+
+theorem coordinateL1_modulatedRawField (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) :
+    coordinateL1 (modulatedRawField c u₀ t) =
+      (c t : ℂ) • coordinateL1 (fourierDatum u₀) := by
+  funext ξ
+  exact WithLp.toLp_smul (p := 1) (c t : ℂ) (fourierDatum u₀ ξ)
+
+theorem toXm1Spatial_modulatedRawField (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) :
+    toXm1Spatial (modulatedRawField c u₀ t)
+        (modulatedRawField_aestronglyMeasurable c u₀ t)
+        (modulatedRawField_integrable_Xm1 c u₀ t) =
+      (c t : ℂ) • toXm1Spatial (fourierDatum u₀)
+        (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+        (fun i => fourierDatum_integrable_Xm1 u₀ i) := by
+  exact MemLp.toLp_const_smul (c t : ℂ)
+    (memLp_one_iff_integrable.mpr (coordinateL1_xm1_integrable (fourierDatum u₀)
+      (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+      (fun i => fourierDatum_integrable_Xm1 u₀ i)))
+
+theorem toViscousX1Spatial_modulatedRawField (ν : ℝ≥0) (c : ℝ → ℝ)
+    (u₀ : SchwartzVelocity) (t : ℝ) :
+    toViscousX1Spatial ν (modulatedRawField c u₀ t)
+        (modulatedRawField_aestronglyMeasurable c u₀ t)
+        (modulatedRawField_integrable_X1 c u₀ t) =
+      (c t : ℂ) • toViscousX1Spatial ν (fourierDatum u₀)
+        (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+        (fun i => fourierDatum_integrable_X1 u₀ i) := by
+  exact MemLp.toLp_const_smul (c t : ℂ)
+    (memLp_one_iff_integrable.mpr (coordinateL1_viscousX1_integrable ν
+      (fourierDatum u₀) (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+      (fun i => fourierDatum_integrable_X1 u₀ i)))
+
+theorem toX2Spatial_modulatedRawField (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (t : ℝ) :
+    toX2Spatial (modulatedRawField c u₀ t)
+        (modulatedRawField_aestronglyMeasurable c u₀ t)
+        (modulatedRawField_integrable_X2 c u₀ t) =
+      (c t : ℂ) • toX2Spatial (fourierDatum u₀)
+        (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+        (fun i => (constRawX2_coordInt u₀ t i)) := by
+  exact MemLp.toLp_const_smul (c t : ℂ)
+    (memLp_one_iff_integrable.mpr (coordinateL1_x2_integrable (fourierDatum u₀)
+      (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+      (fun i => constRawX2_coordInt u₀ 0 i)))
+
+theorem xm1Section_modulatedRawField_aestronglyMeasurable (c : ℝ → ℝ)
+    (hc : Continuous c) (u₀ : SchwartzVelocity) (T : ℝ) :
+    AEStronglyMeasurable (xm1Section (modulatedRawField c u₀)
+      (modulatedRawField_aestronglyMeasurable c u₀)
+      (modulatedRawField_integrable_Xm1 c u₀)) (leiLinTimeMeasure T) := by
+  have hsec : xm1Section (modulatedRawField c u₀)
+        (modulatedRawField_aestronglyMeasurable c u₀)
+        (modulatedRawField_integrable_Xm1 c u₀) =
+      fun t => (c t : ℂ) • toXm1Spatial (fourierDatum u₀)
+        (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+        (fun i => fourierDatum_integrable_Xm1 u₀ i) := by
+    funext t
+    exact toXm1Spatial_modulatedRawField c u₀ t
+  rw [hsec]
+  exact ((Complex.continuous_ofReal.comp hc).aestronglyMeasurable).smul
+    aestronglyMeasurable_const
+
+theorem viscousX1Section_modulatedRawField_aestronglyMeasurable (ν : ℝ≥0)
+    (c : ℝ → ℝ) (hc : Continuous c) (u₀ : SchwartzVelocity) (T : ℝ) :
+    AEStronglyMeasurable (viscousX1Section (modulatedRawField c u₀)
+      (modulatedRawField_aestronglyMeasurable c u₀)
+      (modulatedRawField_integrable_X1 c u₀) ν) (leiLinTimeMeasure T) := by
+  have hsec : viscousX1Section (modulatedRawField c u₀)
+        (modulatedRawField_aestronglyMeasurable c u₀)
+        (modulatedRawField_integrable_X1 c u₀) ν =
+      fun t => (c t : ℂ) • toViscousX1Spatial ν (fourierDatum u₀)
+        (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+        (fun i => fourierDatum_integrable_X1 u₀ i) := by
+    funext t
+    exact toViscousX1Spatial_modulatedRawField ν c u₀ t
+  rw [hsec]
+  exact ((Complex.continuous_ofReal.comp hc).aestronglyMeasurable).smul
+    aestronglyMeasurable_const
+
+theorem x2Section_modulatedRawField_aestronglyMeasurable (c : ℝ → ℝ)
+    (hc : Continuous c) (u₀ : SchwartzVelocity) (T : ℝ) :
+    AEStronglyMeasurable (x2Section (modulatedRawField c u₀)
+      (modulatedRawField_aestronglyMeasurable c u₀)
+      (modulatedRawField_integrable_X2 c u₀)) (leiLinTimeMeasure T) := by
+  have hsec : x2Section (modulatedRawField c u₀)
+        (modulatedRawField_aestronglyMeasurable c u₀)
+        (modulatedRawField_integrable_X2 c u₀) =
+      fun t => (c t : ℂ) • toX2Spatial (fourierDatum u₀)
+        (fun i => fourierDatum_aestronglyMeasurable u₀ i)
+        (fun i => constRawX2_coordInt u₀ 0 i) := by
+    funext t
+    exact toX2Spatial_modulatedRawField c u₀ t
+  rw [hsec]
+  exact ((Complex.continuous_ofReal.comp hc).aestronglyMeasurable).smul
+    aestronglyMeasurable_const
+
+theorem modulatedRawField_xm1_bound (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (T Rbound : ℝ) (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    ∀ t ∈ Icc (0 : ℝ) T,
+      coordinateXm1Mass (modulatedRawField c u₀ t) ≤
+        Rbound * coordinateXm1Mass (fourierDatum u₀) := by
+  intro t ht
+  rw [coordinateXm1Mass_modulatedRawField]
+  have hnn : 0 ≤ coordinateXm1Mass (fourierDatum u₀) := by
+    unfold coordinateXm1Mass normXm1
+    exact Finset.sum_nonneg fun _ _ => integral_nonneg fun ξ =>
+      mul_nonneg (inv_nonneg.mpr (norm_nonneg ξ)) (norm_nonneg _)
+  exact mul_le_mul_of_nonneg_right (hRbound t ht) hnn
+
+theorem modulatedRawField_x2_bound (c : ℝ → ℝ) (u₀ : SchwartzVelocity)
+    (T Rbound : ℝ) (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    ∀ t ∈ Icc (0 : ℝ) T,
+      coordinateMomentMass 2 (modulatedRawField c u₀ t) ≤
+        Rbound * coordinateMomentMass 2 (fourierDatum u₀) := by
+  intro t ht
+  rw [coordinateMomentMass_modulatedRawField]
+  exact mul_le_mul_of_nonneg_right (hRbound t ht)
+    (coordinateMomentMass_nonneg 2 (fourierDatum u₀))
+
+theorem modulatedRawField_x1_integrable_time (c : ℝ → ℝ) (hc : Continuous c)
+    (u₀ : SchwartzVelocity) (T : ℝ) :
+    Integrable (fun t => coordinateX1Mass (modulatedRawField c u₀ t))
+      (leiLinTimeMeasure T) := by
+  have hcont : Continuous fun t => |c t| * coordinateX1Mass (fourierDatum u₀) :=
+    hc.abs.mul_const _
+  have hInt : Integrable (fun t => |c t| * coordinateX1Mass (fourierDatum u₀))
+      (volume.restrict (Icc (0 : ℝ) T)) :=
+    hcont.integrableOn_Icc
+  apply hInt.congr
+  filter_upwards [] with t
+  rw [coordinateX1Mass_modulatedRawField]
+
+theorem modulatedRawField_x2_integrable_time (c : ℝ → ℝ) (hc : Continuous c)
+    (u₀ : SchwartzVelocity) (T : ℝ) :
+    Integrable (fun t => coordinateMomentMass 2 (modulatedRawField c u₀ t))
+      (volume.restrict (Icc (0 : ℝ) T)) := by
+  have hcont : Continuous fun t =>
+      |c t| * coordinateMomentMass 2 (fourierDatum u₀) :=
+    hc.abs.mul_const _
+  have hInt : Integrable (fun t =>
+      |c t| * coordinateMomentMass 2 (fourierDatum u₀))
+      (volume.restrict (Icc (0 : ℝ) T)) :=
+    hcont.integrableOn_Icc
+  apply hInt.congr
+  filter_upwards [] with t
+  rw [coordinateMomentMass_modulatedRawField]
+
+/-- The modulated `X⁻¹` slot. -/
+noncomputable def modulatedXm1Slot (T : ℝ) (c : ℝ → ℝ) (hc : Continuous c)
+    (u₀ : SchwartzVelocity) (Rbound : ℝ)
+    (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    Xm1TimeSlot T :=
+  toXm1TimeSlot (modulatedRawField c u₀)
+    (modulatedRawField_aestronglyMeasurable c u₀)
+    (modulatedRawField_integrable_Xm1 c u₀) T
+    (Rbound * coordinateXm1Mass (fourierDatum u₀))
+    (xm1Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+    (modulatedRawField_xm1_bound c u₀ T Rbound hRbound)
+
+/-- The modulated viscous `X¹` slot. -/
+noncomputable def modulatedX1Slot (ν : ℝ≥0) (T : ℝ) (c : ℝ → ℝ)
+    (hc : Continuous c) (u₀ : SchwartzVelocity) :
+    ViscousX1TimeSlot ν T :=
+  toViscousX1TimeSlot (modulatedRawField c u₀)
+    (modulatedRawField_aestronglyMeasurable c u₀)
+    (modulatedRawField_integrable_X1 c u₀) ν T
+    (viscousX1Section_modulatedRawField_aestronglyMeasurable ν c hc u₀ T)
+    (modulatedRawField_x1_integrable_time c hc u₀ T)
+
+/-- The modulated `X²` slot. -/
+noncomputable def modulatedX2Slot (T : ℝ) (c : ℝ → ℝ) (hc : Continuous c)
+    (u₀ : SchwartzVelocity) (Rbound : ℝ)
+    (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    X2TimeSlot T :=
+  toX2TimeSlot (modulatedRawField c u₀)
+    (modulatedRawField_aestronglyMeasurable c u₀)
+    (modulatedRawField_integrable_X2 c u₀) T
+    (Rbound * coordinateMomentMass 2 (fourierDatum u₀))
+    (x2Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+    (modulatedRawField_x2_bound c u₀ T Rbound hRbound)
+
+/-- **The time-dependent modulated supplier.**  For a continuous scalar
+modulation `c` bounded by `Rbound` on `[0, T]`, the modulated Fourier datum
+inhabits a concrete extended box whose three radii are the constructed slot
+norms — exactly the `boxX2Constant` pattern, with the constant field replaced
+by the time-dependent `modulatedRawField c u₀`.  The linkage is the same raw
+field `realized_x2_time_slots_eq_of_raw` computation. -/
+noncomputable def boxX2Modulated (ν : ℝ≥0) (T : ℝ) (c : ℝ → ℝ)
+    (hc : Continuous c) (u₀ : SchwartzVelocity) (Rbound : ℝ)
+    (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    ActualLinkedBoxX2 ν T
+      ‖modulatedXm1Slot T c hc u₀ Rbound hRbound‖
+      ‖modulatedX1Slot ν T c hc u₀‖
+      ‖modulatedX2Slot T c hc u₀ Rbound hRbound‖ :=
+  ⟨⟨⟨actualLinkedOfRaw ν T (Rbound * coordinateXm1Mass (fourierDatum u₀))
+      (modulatedRawField c u₀)
+      (modulatedRawField_aestronglyMeasurable c u₀)
+      (modulatedRawField_integrable_Xm1 c u₀)
+      (modulatedRawField_integrable_X1 c u₀)
+      (xm1Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+      (viscousX1Section_modulatedRawField_aestronglyMeasurable ν c hc u₀ T)
+      (modulatedRawField_xm1_bound c u₀ T Rbound hRbound)
+      (modulatedRawField_x1_integrable_time c hc u₀ T),
+    ⟨le_refl _, le_refl _⟩⟩,
+    modulatedX2Slot T c hc u₀ Rbound hRbound⟩,
+    ⟨le_refl _,
+      realized_x2_time_slots_eq_of_raw ν T
+        (Rbound * coordinateXm1Mass (fourierDatum u₀))
+        (Rbound * coordinateMomentMass 2 (fourierDatum u₀))
+        (modulatedRawField c u₀)
+        (modulatedRawField_aestronglyMeasurable c u₀)
+        (modulatedRawField_integrable_Xm1 c u₀)
+        (modulatedRawField_integrable_X2 c u₀)
+        (xm1Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+        (modulatedRawField_xm1_bound c u₀ T Rbound hRbound)
+        (x2Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+        (modulatedRawField_x2_bound c u₀ T Rbound hRbound)⟩⟩
+
+/-- The modulated supplier's crown representative is a.e. the modulated raw
+field: `everywhereRawRepresentative` equals the canonical `X⁻¹` raw
+representative at a.e. time, whose slot is `coeFn_toXm1TimeSlot`-a.e. the
+`xm1Section` of the modulated field, whose spatial class is
+`coeFn_toXm1Spatial`-a.e. the modulated profile (transported to `volume`
+along `volume ≪ xm1FrequencyMeasure`). -/
+theorem boxX2Modulated_agree_ae (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ) (c : ℝ → ℝ)
+    (hc : Continuous c) (u₀ : SchwartzVelocity) (Rbound : ℝ)
+    (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    ∀ᵐ t ∂leiLinTimeMeasure T,
+      modulatedRawField c u₀ t =ᵐ[volume]
+        everywhereRawRepresentative ν T
+          (boxX2Modulated ν T c hc u₀ Rbound hRbound).1.1 t := by
+  have hac : volume ≪ xm1FrequencyMeasure :=
+    (volume_absolutelyContinuous_commonFrequencyMeasure ν hν).trans
+      (Measure.absolutelyContinuous_of_le (commonFrequencyMeasure_le_xm1 ν))
+  filter_upwards [everywhereRawRepresentative_eq_xm1_ae ν hν T
+      (boxX2Modulated ν T c hc u₀ Rbound hRbound).1.1,
+    coeFn_toXm1TimeSlot (modulatedRawField c u₀)
+      (modulatedRawField_aestronglyMeasurable c u₀)
+      (modulatedRawField_integrable_Xm1 c u₀) T
+      (Rbound * coordinateXm1Mass (fourierDatum u₀))
+      (xm1Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+      (modulatedRawField_xm1_bound c u₀ T Rbound hRbound)]
+    with t hEq hSlot
+  rw [hEq]
+  change modulatedRawField c u₀ t =ᵐ[volume] fun ξ =>
+    ((toXm1TimeSlot (modulatedRawField c u₀)
+      (modulatedRawField_aestronglyMeasurable c u₀)
+      (modulatedRawField_integrable_Xm1 c u₀) T
+      (Rbound * coordinateXm1Mass (fourierDatum u₀))
+      (xm1Section_modulatedRawField_aestronglyMeasurable c hc u₀ T)
+      (modulatedRawField_xm1_bound c u₀ T Rbound hRbound) t : Xm1Spatial) ξ :
+      FourierCoordinateL1).ofLp
+  rw [hSlot]
+  show modulatedRawField c u₀ t =ᵐ[volume] fun ξ =>
+    ((toXm1Spatial (modulatedRawField c u₀ t)
+      (modulatedRawField_aestronglyMeasurable c u₀ t)
+      (modulatedRawField_integrable_Xm1 c u₀ t) ξ : FourierCoordinateL1).ofLp)
+  filter_upwards [hac.ae_eq (coeFn_toXm1Spatial (modulatedRawField c u₀ t)
+      (modulatedRawField_aestronglyMeasurable c u₀ t)
+      (modulatedRawField_integrable_Xm1 c u₀ t))] with ξ hξ
+  rw [hξ]
+  simp [coordinateL1]
+
+/-- **The modulated supplier carries the witness.**  The modulated raw field
+itself is the pinned continuous representative: joint continuity is
+`modulatedRawField_continuous`, the per-time integrabilities are the
+modulated integrability lemmas, the uniform `X⁰` bound and the time-integrable
+`X²` moment are the scaled Schwartz budgets, and the a.e. pin is
+`boxX2Modulated_agree_ae`. -/
+theorem boxX2Modulated_witness (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ) (c : ℝ → ℝ)
+    (hc : Continuous c) (u₀ : SchwartzVelocity) (Rbound : ℝ)
+    (hRbound : ∀ t ∈ Icc (0 : ℝ) T, |c t| ≤ Rbound) :
+    BoxX2ContinuousRepWitness ν T
+      ‖modulatedXm1Slot T c hc u₀ Rbound hRbound‖
+      ‖modulatedX1Slot ν T c hc u₀‖
+      ‖modulatedX2Slot T c hc u₀ Rbound hRbound‖
+      (boxX2Modulated ν T c hc u₀ Rbound hRbound) := by
+  refine ⟨modulatedRawField c u₀,
+    fun j => modulatedRawField_continuous c hc u₀ j,
+    fun s j => modulatedRawField_integrable_X0 c u₀ s j,
+    fun s j => modulatedRawField_integrable_X2 c u₀ s j, ?_,
+    modulatedRawField_x2_integrable_time c hc u₀ T,
+    boxX2Modulated_agree_ae ν hν T c hc u₀ Rbound hRbound⟩
+  refine ⟨Rbound * coordinateMomentMass 0 (fourierDatum u₀), fun s hs => ?_⟩
+  rw [coordinateMomentMass_modulatedRawField]
+  exact mul_le_mul_of_nonneg_right (hRbound s hs)
+    (coordinateMomentMass_nonneg 0 (fourierDatum u₀))
+
+/-- **The broadened class is non-degenerate: a genuinely time-dependent
+nonzero member.**  With `c t = 1 + t` (continuous, `c 0 = 1`, nonconstant)
+and the explicit horizon bound `1 + |T|`, the modulated supplier carries the
+witness, hence `SourceL1X1` for its crown representative — a nonzero,
+time-dependent trajectory outside the zero/constant suppliers. -/
+theorem boxX2Modulated_sourceL1X1 (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ)
+    (u₀ : SchwartzVelocity) :
+    SourceL1X1 T (everywhereRawRepresentative ν T
+      (boxX2Modulated ν T (fun t => 1 + t)
+        (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+          intro t ht
+          have ht0 : (0 : ℝ) ≤ t := ht.1
+          have htT : t ≤ T := ht.2
+          have hpos : (0 : ℝ) < 1 + t := by linarith
+          rw [abs_of_pos hpos]
+          have : t ≤ |T| := le_trans htT (le_abs_self T)
+          linarith)).1.1) := by
+  exact boxX2_sourceL1X1_of_continuousWitness ν hν T _ _ _
+    (boxX2Modulated ν T (fun t => 1 + t)
+      (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+        intro t ht
+        have ht0 : (0 : ℝ) ≤ t := ht.1
+        have htT : t ≤ T := ht.2
+        have hpos : (0 : ℝ) < 1 + t := by linarith
+        rw [abs_of_pos hpos]
+        have : t ≤ |T| := le_trans htT (le_abs_self T)
+        linarith))
+    (boxX2Modulated_witness ν hν T (fun t => 1 + t)
+      (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+        intro t ht
+        have ht0 : (0 : ℝ) ≤ t := ht.1
+        have htT : t ≤ T := ht.2
+        have hpos : (0 : ℝ) < 1 + t := by linarith
+        rw [abs_of_pos hpos]
+        have : t ≤ |T| := le_trans htT (le_abs_self T)
+        linarith))
+
+/-- The witness gives `SourceL1X1` for every witnessed box element. -/
+theorem boxX2Modulated_nondegenerate (ν : ℝ≥0) (hν : 0 < ν) (T : ℝ)
+    (u₀ : SchwartzVelocity) :
+    ∃ b : ActualLinkedBoxX2 ν T
+        ‖modulatedXm1Slot T (fun t => 1 + t)
+          (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+          intro t ht
+          have ht0 : (0 : ℝ) ≤ t := ht.1
+          have htT : t ≤ T := ht.2
+          have hpos : (0 : ℝ) < 1 + t := by linarith
+          rw [abs_of_pos hpos]
+          have : t ≤ |T| := le_trans htT (le_abs_self T)
+          linarith)‖
+        ‖modulatedX1Slot ν T (fun t => 1 + t)
+          (continuous_const.add continuous_id) u₀‖
+        ‖modulatedX2Slot T (fun t => 1 + t)
+          (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+          intro t ht
+          have ht0 : (0 : ℝ) ≤ t := ht.1
+          have htT : t ≤ T := ht.2
+          have hpos : (0 : ℝ) < 1 + t := by linarith
+          rw [abs_of_pos hpos]
+          have : t ≤ |T| := le_trans htT (le_abs_self T)
+          linarith)‖,
+      BoxX2ContinuousRepWitness ν T _ _ _ b ∧
+      SourceL1X1 T (everywhereRawRepresentative ν T b.1.1) := by
+  refine ⟨boxX2Modulated ν T (fun t => 1 + t)
+      (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+        intro t ht
+        have ht0 : (0 : ℝ) ≤ t := ht.1
+        have htT : t ≤ T := ht.2
+        have hpos : (0 : ℝ) < 1 + t := by linarith
+        rw [abs_of_pos hpos]
+        have : t ≤ |T| := le_trans htT (le_abs_self T)
+        linarith),
+    boxX2Modulated_witness ν hν T (fun t => 1 + t)
+      (continuous_const.add continuous_id) u₀ (1 + |T|) (by
+        intro t ht
+        have ht0 : (0 : ℝ) ≤ t := ht.1
+        have htT : t ≤ T := ht.2
+        have hpos : (0 : ℝ) < 1 + t := by linarith
+        rw [abs_of_pos hpos]
+        have : t ≤ |T| := le_trans htT (le_abs_self T)
+        linarith),
+    boxX2Modulated_sourceL1X1 ν hν T u₀⟩
+
 end Navier.Analysis.LinkedBoxX2Carrier
 
 set_option pp.fullNames true in
@@ -1149,3 +1719,23 @@ set_option pp.fullNames true in
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2GoodAt_ae
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2RawRepresentative_eq_everywhere_ae
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2RawRepresentative_x2_integrable
+
+#check @Navier.Analysis.LinkedBoxX2Carrier.continuousNavierBilinear_congr_ae
+#check @Navier.Analysis.LinkedBoxX2Carrier.sourceL1X1_congr_ae_spatial_time
+#check @Navier.Analysis.LinkedBoxX2Carrier.BoxX2ContinuousRepWitness
+#check @Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceL1X1_of_continuousWitness
+#check @Navier.Analysis.LinkedBoxX2Carrier.modulatedRawField
+#check @Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated
+#check @Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_agree_ae
+#check @Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_witness
+#check @Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_sourceL1X1
+#check @Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_nondegenerate
+
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.continuousNavierBilinear_congr_ae
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.sourceL1X1_congr_ae_spatial_time
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceL1X1_of_continuousWitness
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_agree_ae
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_witness
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_sourceL1X1
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2Modulated_nondegenerate
