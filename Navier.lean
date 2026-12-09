@@ -367,6 +367,7 @@ import Navier.Analysis.OsgoodBlowupRates
 import Navier.Construction.BoundedScheduleWitness
 import Navier.Construction.HnumFalsification
 import Navier.Analysis.BKMEnvBoundedSchedule
+import Navier.Analysis.BKMEnvStageZeroDirect
 
 -- Import-closure repair (lane NAVIER-RED-1122, measured at trunk ed32cd8).
 -- These ten modules had landed sorry-free with no import leg, so
