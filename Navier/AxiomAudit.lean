@@ -746,6 +746,11 @@ domination hypotheses: `EnstrophyLimit.enstrophyDifferentialInequality` and
 #print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.forcedDataRapidDecay_parabolicScaled
 #print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.isClassicalSolution_parabolicScaled
 #print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.wholeSpaceBreakdown_deadlineT
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.contDiff_nativeForce
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.contDiff_viscosityScaledForce
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.contDiff_parabolicScaledForce
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.deadlineForce_globallySmooth
+#print axioms Navier.Breakdown.DeadlineParameterizedWholeSpaceBreakdown.nativeDeadlineProfile
 
 -- 2026-09-11 fold: unconditional small-data global mild continuation on the
 -- periodic lattice carrier (Lane C). The module self-audits all 71 public

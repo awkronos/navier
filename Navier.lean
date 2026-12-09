@@ -195,6 +195,7 @@ import Navier.Analysis.PeriodicMildOfficialEquation
 import Navier.Analysis.PeriodicMildTimeDerivativeReconstruction
 import Navier.Analysis.PeriodicNativeEnergyBalance
 import Navier.Analysis.PeriodicNonlinearFourierReconstruction
+import Navier.Analysis.PeriodicOffZeroGraphResidual
 import Navier.Analysis.PeriodicPressureEllipticGain
 import Navier.Analysis.PeriodicQuotientBridge
 import Navier.Analysis.PeriodicRealizationSchwartzObstruction
@@ -378,6 +379,7 @@ import Navier.Analysis.MildTimeLeafX1CascadeFalsification
 import Navier.Analysis.RestartAgreementOpen
 import Navier.Analysis.SourceX1HeatKernelBound
 import Navier.Analysis.WienerH3DampedProducer
+import Navier.Analysis.WienerH3PieceBalance
 import Navier.Transfer.MildSelfMapDefectBudget
 import Navier.Transfer.MildSelfMapTransport
 -- Import leg for the carrier-time-continuity obstruction
