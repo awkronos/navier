@@ -11,6 +11,12 @@ import importlib.util as _ilu
 import os as _os
 
 _PATH = _os.path.expanduser("~/reality/solvers/navier/navier_accel.py")
+if not _os.path.isfile(_PATH):
+    raise ModuleNotFoundError(
+        f"reality solver checkout absent: {_PATH} not found",
+        name="navier_accel",
+        path=_PATH,
+    )
 _SPEC = _ilu.spec_from_file_location("navier_accel", _PATH)
 _MODULE = _ilu.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(_MODULE)
