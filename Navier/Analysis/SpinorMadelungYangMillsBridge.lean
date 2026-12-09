@@ -462,3 +462,129 @@ end Navier.Analysis.SpinorMadelungYangMillsBridge
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.curl_eq_berryCurvature_at_origin
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicity_eq_cherSimons
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.scalar_impossible_spinor_possible_at_core
+
+/-! ## Dynamical vorticity / helicity evolution (appended slice, 2026-12-09)
+
+Instantaneous algebraic identities are proved unconditionally.  The
+time-derivative step is *not* proved here: it is isolated as the named
+conditional producer hypothesis `helicityEvolutionLaw`, traced to the
+(pde, velocity-evolution) producer that must supply it.  No regularity,
+no solution transport, and no claim that the spinor Hopf field solves
+any PDE is made. -/
+
+namespace Navier.Analysis.SpinorMadelungYangMillsBridge
+
+open Navier
+open Navier.Analysis.Vorticity
+open scoped BigOperators
+
+/-- General helicity density `u · ω` with `ω = staticCurl u`, for an
+arbitrary (time-independent) velocity field `u`. -/
+def helicityDensityOf (u : VelocityField) (x : Space) : ℝ :=
+  ∑ i : Fin 3, u x i * staticCurl u x i
+
+/-- Chern--Simons density for a general field, with `A = u` and
+`F = curl A = ω`. -/
+def chernSimonsDensityOf (u : VelocityField) (x : Space) : ℝ :=
+  ∑ i : Fin 3, u x i * staticCurl u x i
+
+/-- **Helicity density = Chern--Simons density, for every field and
+point**, by the identifications `A = u`, `F = ω`. -/
+theorem helicityDensityOf_eq_chernSimons (u : VelocityField) (x : Space) :
+    helicityDensityOf u x = chernSimonsDensityOf u x :=
+  rfl
+
+/-- The spinor helicity density is the general helicity density of its
+decoded field. -/
+theorem helicityDensityOf_spinorFieldLam (lam : ℝ) (x : Space) :
+    helicityDensityOf (spinorFieldLam lam) x = helicityDensity lam x :=
+  rfl
+
+/-- `ω · curl ω` density: `∑ i, ωᵢ (curl ω)ᵢ` with `ω = staticCurl u`
+and `curl ω = staticCurl (staticCurl u)`. -/
+def curlCurlDensity (u : VelocityField) (x : Space) : ℝ :=
+  ∑ i : Fin 3, staticCurl u x i * staticCurl (staticCurl u) x i
+
+/-- Viscous helicity dissipation density `-2ν ω·(curl ω)`. -/
+def viscousHelicityDissipationDensity (nu : ℝ) (u : VelocityField) (x : Space) : ℝ :=
+  -2 * nu * curlCurlDensity u x
+
+/-- **Dissipation integrand identity**: the viscous helicity
+dissipation density is exactly `-2ν` times `ω·(curl ω)`. -/
+theorem viscousHelicityDissipationDensity_eq (nu : ℝ) (u : VelocityField) (x : Space) :
+    viscousHelicityDissipationDensity nu u x
+      = -2 * nu * (∑ i : Fin 3, staticCurl u x i * staticCurl (staticCurl u) x i) :=
+  rfl
+
+/-- **Euler case**: at `ν = 0` the dissipation density vanishes
+identically, for every field and point. -/
+theorem viscousHelicityDissipationDensity_euler_zero (u : VelocityField) (x : Space) :
+    viscousHelicityDissipationDensity 0 u x = 0 := by
+  simp [viscousHelicityDissipationDensity]
+
+/-- Named conditional producer hypothesis (NOT proved in this slice):
+for a velocity evolution `u`, the time derivative of total helicity
+equals the integrated viscous dissipation density.  The producer is
+the PDE time-evolution / integration-by-parts argument for `u`; this
+file supplies only the instantaneous integrand identities above and
+the conditional consequences below.  Smoothness / decay hypotheses
+needed for the producer's integration by parts are part of this
+named hypothesis, not discharged here. -/
+def helicityEvolutionLaw (u : VelocityEvolution) (nu : ℝ) (t : ℝ) : Prop :=
+  deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
+    = ∫ x : Space, viscousHelicityDissipationDensity nu (u t) x
+
+/-- Conditional helicity time evolution, traced to
+`helicityEvolutionLaw`: under that producer hypothesis, `dH/dt` is
+the integrated dissipation. -/
+theorem helicity_time_derivative_of_law (u : VelocityEvolution) (nu : ℝ) (t : ℝ)
+    (h : helicityEvolutionLaw u nu t) :
+    deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
+      = ∫ x : Space, viscousHelicityDissipationDensity nu (u t) x :=
+  h
+
+/-- **Euler helicity conservation (conditional)**: under the producer
+hypothesis at `ν = 0`, `dH/dt = 0`, since the dissipation integrand
+vanishes identically. -/
+theorem euler_helicity_time_derivative_zero_of_law (u : VelocityEvolution) (t : ℝ)
+    (h : helicityEvolutionLaw u 0 t) :
+    deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t = 0 := by
+  rw [helicity_time_derivative_of_law u 0 t h]
+  have hzero : (fun x : Space => viscousHelicityDissipationDensity 0 (u t) x)
+      = fun _ => (0 : ℝ) :=
+    funext fun x => viscousHelicityDissipationDensity_euler_zero (u t) x
+  rw [hzero]
+  exact MeasureTheory.integral_zero _ _
+
+/-- **Navier--Stokes viscous helicity dissipation (conditional)**:
+under the producer hypothesis, `dH/dt = -2ν ∫ ω·(curl ω)`. -/
+theorem viscous_helicity_time_derivative_of_law (u : VelocityEvolution) (nu : ℝ) (t : ℝ)
+    (h : helicityEvolutionLaw u nu t) :
+    deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
+      = -2 * nu * ∫ x : Space, curlCurlDensity (u t) x := by
+  rw [helicity_time_derivative_of_law u nu t h]
+  unfold viscousHelicityDissipationDensity
+  rw [MeasureTheory.integral_const_mul]
+
+/-- **The contrast is the theorem (conditional)**: Euler (`ν = 0`)
+conserves helicity, Navier--Stokes (`ν ≠ 0`) dissipates it at rate
+`-2ν ∫ ω·(curl ω)` — both from the same producer hypothesis, with
+the unconditional integrand identity
+`dissipation = -2ν ω·(curl ω)` and its `ν = 0` vanishing. -/
+theorem helicity_euler_vs_viscous_contrast (u : VelocityEvolution) (nu : ℝ) (t : ℝ)
+    (h0 : helicityEvolutionLaw u 0 t) (hnu : helicityEvolutionLaw u nu t) :
+    deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t = 0
+      ∧ deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
+        = -2 * nu * ∫ x : Space, curlCurlDensity (u t) x :=
+  ⟨euler_helicity_time_derivative_zero_of_law u t h0,
+   viscous_helicity_time_derivative_of_law u nu t hnu⟩
+
+end Navier.Analysis.SpinorMadelungYangMillsBridge
+
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf_eq_chernSimons
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity_eq
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity_euler_zero
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicity_time_derivative_of_law
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.euler_helicity_time_derivative_zero_of_law
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscous_helicity_time_derivative_of_law
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicity_euler_vs_viscous_contrast
