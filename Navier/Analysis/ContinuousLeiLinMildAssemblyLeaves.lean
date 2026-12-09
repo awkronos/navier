@@ -3108,6 +3108,42 @@ theorem mildPolarizationLeaves_actualBox (ν : ℝ≥0) (hν : 0 < ν) (T R : �
   hXmDiff := l6d4_hXmDiff ν hν T R hT a
   hX1Diff := l6d4_hX1Diff ν hν T R hT a haR
 
+/-! ## S7: the full assembly record under `SourceL1X1`
+
+The record-level closure the S5 time leaves point at: with the polarization
+leaves closed unconditionally (S6) and the time leaves closed under the
+single named input `SourceL1X1` on every box representative, the full
+`MildAssemblyLeaves` record — the exact premise consumed by
+`actual_existsUnique_mildFixedPoint`
+(`ContinuousLeiLinMildFixedPoint.lean`) — is derived, not postulated.
+The input is satisfiable (the zero box has zero source), and it is an
+estimate on the *source*, not a restatement of the image-level record
+fields. -/
+
+/-- **Full `MildAssemblyLeaves` under `SourceL1X1`.**  Every actual-box datum
+whose everywhere representatives carry the `X¹` source budget assembles a
+complete `MildAssemblyLeaves` record at the consumed threshold
+`R ≤ ν/16`: the time sub-record comes from `mildAssemblyTimeLeaves_of_sourceL1X1`
+(2c/2e under `SourceL1X1`, the other four fields unconditionally), the
+polarization sub-record from `mildPolarizationLeaves_actualBox`, and
+`mildAssemblyLeaves_of_namedLeaves` joins them with the three closed
+joint-source leaves.  This is the named consumer step: a box element
+satisfying `SourceL1X1` now feeds the mild fixed-point assembly
+unconditionally on the record side. -/
+theorem mildAssemblyLeaves_of_sourceL1X1 (ν : ℝ≥0) (hν : 0 < ν) (T R : ℝ)
+    (hT : 0 ≤ T) (a : ES → ComplexSpace)
+    (haM : ∀ i : Fin 3, AEStronglyMeasurable (fun ξ : ES => a ξ i) volume)
+    (ha : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖⁻¹ * ‖a ξ i‖))
+    (ha1 : ∀ i : Fin 3, Integrable (fun ξ : ES => ‖ξ‖ * ‖a ξ i‖))
+    (haR : coordinateXm1Mass a ≤ R)
+    (hRν : R ≤ (ν : ℝ) / 16)
+    (H : ∀ x : ActualLinkedBox ν T (2 * R) (2 * R),
+        SourceL1X1 T (everywhereRawRepresentative ν T x.1)) :
+    MildAssemblyLeaves ν hν T R hT a haM ha ha1 haR :=
+  mildAssemblyLeaves_of_namedLeaves ν hν T R hT a haM ha ha1 haR hRν
+    (mildAssemblyTimeLeaves_of_sourceL1X1 ν hν T R hT a haM ha ha1 haR H)
+    (mildPolarizationLeaves_actualBox ν hν T R hT a haM ha ha1 haR)
+
 -- Receipts: every new top-level declaration with its elaborated type and raw axioms.
 #check @eventually_of_eventually_of_ac
 #print axioms eventually_of_eventually_of_ac
@@ -3174,4 +3210,6 @@ theorem mildPolarizationLeaves_actualBox (ν : ℝ≥0) (hν : 0 < ν) (T R : �
 #print axioms mildTimeLeaf_hmX1Time_of_sourceL1X1_actualBox
 #check @mildAssemblyTimeLeaves_of_sourceL1X1
 #print axioms mildAssemblyTimeLeaves_of_sourceL1X1
+#check @mildAssemblyLeaves_of_sourceL1X1
+#print axioms mildAssemblyLeaves_of_sourceL1X1
 end Navier.Analysis.ContinuousLeiLinMildAssemblyLeaves
