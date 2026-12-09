@@ -84,6 +84,14 @@ counterparts from `CS_PotentialSumEnvelopeGrowth` (the `_free` rows and
 `vorticityRateBound_aB_of_stageZero`) were already the live route and are
 unchanged.  Nothing in the repository referenced the removed rows from
 outside this file.
+
+Lane 0C-NAVIER-9-1209 (2026-12-09) adds the two divergence crowns for
+`uSel aB` (`vorticity_integral_divergence_aB_of_stageZero`,
+`lintegral_vorticity_divergence_aB_of_stageZero`): the `aSel` crowns of
+`BKMEnvAxis` consume `vorticityRateBound_sel_of_polyUpper`, and the `aB`
+rate bound `vorticityRateBound_aB_of_stageZero` previously had no crown
+consumer in the repository.  Both crowns rest on exactly the same two
+transport-T2 stage-zero rows; nothing here discharges them.
 -/
 import Mathlib.Order.Filter.Finite
 import Navier.Analysis.BKMEnvCut
@@ -1256,6 +1264,58 @@ theorem vorticityRateBound_aB_of_stageZero
       (le_of_lt hd₁) ((le_max_right βA βB).trans (le_max_right β₀ (max βA βB)))
       (fun m _w hw hgt => aB_potentialSum_vanishing m hw hgt) henvB)
 
+/-- **First divergence crown for `uSel aB`.**  With `aB`'s candidate
+properties from `aB_candidate`, the rate bound of
+`vorticityRateBound_aB_of_stageZero` feeds
+`BKMProfileGronwallPair.vorticity_integral_divergence_of_rate_bound`:
+the time integral of the peak vorticity of the compact candidate built
+on the bounded schedule is unbounded on `[0, 1)`.  Conditional only on
+the two transport-T2 stage-zero rows — the same hypotheses as the rate
+bound, so the `aB` frontier is now terminal: rate bound and both crowns
+stand or fall on T2 together. -/
+theorem vorticity_integral_divergence_aB_of_stageZero
+    {β₀ : ℝ} {c₀ d₀ : ℝ} (hc₀ : 0 ≤ c₀) (hd₀ : 0 ≤ d₀)
+    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hA0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun x : ProblemStatement.Space =>
+          SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+            ActualCandidateAssembly.selectedPotentialStages 0 (t, x)) x‖ ≤
+              c₀ * (1 - t) ^ (-β₀))
+    (hB0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun x : ProblemStatement.Space =>
+          SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+            ActualCandidateAssembly.selectedDirectStages 0 (t, x)) x‖ ≤
+              d₀ * (1 - t) ^ (-β₀)) :
+    ¬ ∃ B : ℝ, ∀ t ∈ Ico (0 : ℝ) 1, ∫ s in (0 : ℝ)..t, V (uSel aB) s ≤ B := by
+  obtain ⟨forcing, hc⟩ := aB_candidate
+  exact vorticity_integral_divergence_of_rate_bound
+    (R3CompactCandidate.of_localized_fields hc)
+    (vorticityRateBound_aB_of_stageZero hc₀ hd₀ ht₀ hA0 hB0)
+
+/-- **The `lintegral` crown for `uSel aB`.**  The same rate bound feeds
+`BKMProfileGronwallPair.lintegral_vorticity_integral_divergence_of_rate_bound`:
+the peak-vorticity profile of the compact candidate built on the bounded
+schedule is not integrable on `[0, 1]` in the `lintegral` sense.
+Conditional only on the two transport-T2 stage-zero rows. -/
+theorem lintegral_vorticity_divergence_aB_of_stageZero
+    {β₀ : ℝ} {c₀ d₀ : ℝ} (hc₀ : 0 ≤ c₀) (hd₀ : 0 ≤ d₀)
+    {t₀ : ℝ} (ht₀ : t₀ ∈ Ico (3 / 4 : ℝ) (1 : ℝ))
+    (hA0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun x : ProblemStatement.Space =>
+          SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+            ActualCandidateAssembly.selectedPotentialStages 0 (t, x)) x‖ ≤
+              c₀ * (1 - t) ^ (-β₀))
+    (hB0 : ∀ t ∈ Ico t₀ (1 : ℝ), ∀ k ≤ 2, ∀ x : ProblemStatement.Space,
+        ‖iteratedFDeriv ℝ k (fun x : ProblemStatement.Space =>
+          SolenoidalDiagonal.cutStage (fun j => (aB j : ℝ)) (PhysicalWaveSum.physicalQ h)
+            ActualCandidateAssembly.selectedDirectStages 0 (t, x)) x‖ ≤
+              d₀ * (1 - t) ^ (-β₀)) :
+    ∫⁻ t in Icc (0 : ℝ) 1, ENNReal.ofReal (V (uSel aB) t) = ⊤ := by
+  obtain ⟨forcing, hc⟩ := aB_candidate
+  exact lintegral_vorticity_integral_divergence_of_rate_bound
+    (R3CompactCandidate.of_localized_fields hc)
+    (vorticityRateBound_aB_of_stageZero hc₀ hd₀ ht₀ hA0 hB0)
+
 end Navier.Analysis.BKMEnvBoundedSchedule
 
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.aB_selected
@@ -1311,3 +1371,5 @@ end Navier.Analysis.BKMEnvBoundedSchedule
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.negPowerEnvelope_aB_potential_free
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.negPowerEnvelope_aB_direct_free
 #print axioms Navier.Analysis.BKMEnvBoundedSchedule.vorticityRateBound_aB_of_stageZero
+#print axioms Navier.Analysis.BKMEnvBoundedSchedule.vorticity_integral_divergence_aB_of_stageZero
+#print axioms Navier.Analysis.BKMEnvBoundedSchedule.lintegral_vorticity_divergence_aB_of_stageZero
