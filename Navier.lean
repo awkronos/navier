@@ -396,6 +396,7 @@ import Navier.Transfer.MildSelfMapTransport
 -- P1, against ledger `F-026`/`F-027`: a jointly `C^∞`, incompressible, uniformly finite-energy,
 -- pointwise right-continuous-at-start evolution whose slices do NOT converge to the initial slice
 -- in `L²`.  `tools/module-closure-check.py` refuses a module with no leg into this root.
+import Navier.Analysis.TorusHelicityTransport
 import Navier.Analysis.CarrierTimeContinuityObstruction
 
 /-!
