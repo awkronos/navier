@@ -195,6 +195,8 @@ import Navier.Analysis.PeriodicMildOfficialEquation
 import Navier.Analysis.PeriodicMildTimeDerivativeReconstruction
 import Navier.Analysis.PeriodicNativeEnergyBalance
 import Navier.Analysis.PeriodicNonlinearFourierReconstruction
+import Navier.Analysis.PeriodicOffZeroGraphResidual
+import Navier.Analysis.PeriodicGraphObligationDecomposition
 import Navier.Analysis.PeriodicPressureEllipticGain
 import Navier.Analysis.PeriodicQuotientBridge
 import Navier.Analysis.PeriodicRealizationSchwartzObstruction
