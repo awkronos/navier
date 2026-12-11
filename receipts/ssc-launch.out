@@ -1,0 +1,1 @@
+{"name": "ssc-RSI-PRESSURE-1207-NAVIER-1796680735", "pid": 52876, "dir": "/Users/schizodactyl/.claude/cache/detached/ssc-RSI-PRESSURE-1207-NAVIER-1796680735", "log": "/Users/schizodactyl/.claude/cache/detached/ssc-RSI-PRESSURE-1207-NAVIER-1796680735/log", "next": "detached-run.py wait ssc-RSI-PRESSURE-1207-NAVIER-1796680735 --timeout 240"}

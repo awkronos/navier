@@ -1,0 +1,1 @@
+{"fleet_compile_gate": "refused", "host": "studio", "class": "lean", "reason": "seat_absent_on_host", "detail": "/Users/schizodactyl/seats/RSI-PRESSURE-1207/navier", "next": "studio-seat-compile.py --seat <seat> --lane <LANE> --modules ..."}
