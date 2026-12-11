@@ -1,5 +1,7 @@
 mod construction;
 mod convention;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod e8_kernel;
 mod core;
 mod gpu;
 

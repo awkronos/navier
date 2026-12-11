@@ -1,0 +1,715 @@
+// NEDO-NAVIER-E8: unified spectral IFRK4 step for the periodic Navier-Stokes solver.
+// Origin: lane NEDO-NAVIER-E8 (2026-12-11). Named consumer:
+// ~/navier/solver/tests/fourier_convention.rs + the native cargo test suite.
+//
+// This file is the ONE verified spectral kernel uniting the three divergent
+// implementations (CPU src/core.rs f64, WebGPU src/gpu.rs f32 rounding,
+// WASM exports): one integrating-factor RK4 step (dealiased rotational
+// product + Leray projection) over the stored convention
+//   U(k) = N^3 u-hat(k)   (unnormalized forward DFT: forward = sum x_j
+//   exp(-i 2 pi j k / N) unscaled; inverse = sum x_j exp(+i 2 pi j k / N)
+//   scaled by 1/N^3 — exactly rustfft's plan_fft_forward/plan_fft_inverse
+//   with the caller's 1/len inverse scaling in core.rs transform_scalar).
+// It mirrors solver/src/core.rs `step_internal` / `nonlinear_hat_into` /
+// `scaled_rhs_into` / `project` operation for operation, with no forcing
+// term (step_with_forcing is a Rust-side wrapper this kernel does not touch).
+//
+// PRECISION: e8c has no f64 (scalar types are u64/i64/u32/i32/f32/bool/void;
+// measured: `fn probe_f64(x: f64)` refuses `unknown type 'f64'`, f32
+// compiles). Every complex quantity is therefore a double-single (two f32
+// words hi+lo, Dekker/Knuth form): ~48 bits of mantissa, the f64 slot's 53
+// bits up to the double-single rounding unit (2^-48). Transcendentals and
+// divisions stay where they are in Rust: E_full = exp(-nu k^2 dt),
+// E_half = exp(-nu k^2 dt/2), Leray inverse |k|^-2 and DFT twiddles
+// exp(-i 2 pi p / N) are precomputed from f64 by the Rust twin and handed in
+// as double-single tables; all arithmetic — including the DFT sums and the
+// IFRK4 combines — is performed here.
+//
+// ACCESS LAW: E8 `write` views can never be read and `inout` views satisfy
+// neither `read` nor `write` parameters (both measured on e8c at probe
+// time), so every working buffer is declared `inout` in every function
+// that touches it; only true inputs (tables, state) are `read` and only the
+// final state sink is `write`.
+//
+// LAYOUT: every complex buffer is f32[m], 4 floats per entry
+// [re_hi, re_lo, im_hi, im_lo], entry e at floats 4e..4e+3, component-major
+// (e = comp*len + q, len = n^3). Real double-single tables are f32[m] with
+// pairs [hi, lo] at q*2. DFT scratch is 2*n complex entries (in/out line).
+
+// ---------------------------------------------------------------- DS core --
+fn two_sum_e(a: f32, b: f32, s: f32) -> f32 {
+  let bb = s - a;
+  return (a - (s - bb)) + (b - bb);
+}
+fn ds_add_e(ah: f32, al: f32, bh: f32, bl: f32) -> f32 {
+  let s = ah + bh;
+  let e = two_sum_e(ah, bh, s);
+  let e2 = e + al;
+  return e2 + bl;
+}
+fn ds_add_hi(ah: f32, al: f32, bh: f32, bl: f32) -> f32 {
+  let s = ah + bh;
+  let e = ds_add_e(ah, al, bh, bl);
+  return s + e;
+}
+fn ds_add_lo(ah: f32, al: f32, bh: f32, bl: f32) -> f32 {
+  let s = ah + bh;
+  let e = ds_add_e(ah, al, bh, bl);
+  let h = s + e;
+  return e - (h - s);
+}
+fn split_hi(a: f32) -> f32 {
+  let c = 4097.0 * a;
+  return c - (c - a);
+}
+fn split_lo(a: f32) -> f32 {
+  let c = 4097.0 * a;
+  return a - (c - (c - a));
+}
+fn two_prod_e(a: f32, b: f32, p: f32) -> f32 {
+  let ah = split_hi(a);
+  let al = split_lo(a);
+  let bh = split_hi(b);
+  let bl = split_lo(b);
+  let e = ((ah * bh - p) + ah * bl + al * bh) + al * bl;
+  return e;
+}
+fn ds_mul_e(ah: f32, al: f32, bh: f32, bl: f32, p: f32) -> f32 {
+  let e = two_prod_e(ah, bh, p);
+  let e2 = e + ah * bl;
+  return e2 + al * bh;
+}
+fn ds_mul_hi(ah: f32, al: f32, bh: f32, bl: f32) -> f32 {
+  let p = ah * bh;
+  let e = ds_mul_e(ah, al, bh, bl, p);
+  return p + e;
+}
+fn ds_mul_lo(ah: f32, al: f32, bh: f32, bl: f32) -> f32 {
+  let p = ah * bh;
+  let e = ds_mul_e(ah, al, bh, bl, p);
+  let h = p + e;
+  return e - (h - p);
+}
+
+// ------------------------------------------------- complex DS on buffers --
+// Entry layout [re_hi, re_lo, im_hi, im_lo] at float offset 4*entry.
+fn c_add(out: inout[f32, m, 1], a: inout[f32, m, 1], b: inout[f32, m, 1], m: u64,
+         oo: u64, ao: u64, bo: u64) -> u64 {
+  store(out, oo * 4, ds_add_hi(a[ao * 4], a[ao * 4 + 1], b[bo * 4], b[bo * 4 + 1]));
+  store(out, oo * 4 + 1, ds_add_lo(a[ao * 4], a[ao * 4 + 1], b[bo * 4], b[bo * 4 + 1]));
+  store(out, oo * 4 + 2, ds_add_hi(a[ao * 4 + 2], a[ao * 4 + 3], b[bo * 4 + 2], b[bo * 4 + 3]));
+  store(out, oo * 4 + 3, ds_add_lo(a[ao * 4 + 2], a[ao * 4 + 3], b[bo * 4 + 2], b[bo * 4 + 3]));
+  return 0;
+}
+fn c_mul_real(out: inout[f32, m, 1], a: inout[f32, m, 1], m: u64,
+              oo: u64, ao: u64, rh: f32, rl: f32) -> u64 {
+  store(out, oo * 4, ds_mul_hi(a[ao * 4], a[ao * 4 + 1], rh, rl));
+  store(out, oo * 4 + 1, ds_mul_lo(a[ao * 4], a[ao * 4 + 1], rh, rl));
+  store(out, oo * 4 + 2, ds_mul_hi(a[ao * 4 + 2], a[ao * 4 + 3], rh, rl));
+  store(out, oo * 4 + 3, ds_mul_lo(a[ao * 4 + 2], a[ao * 4 + 3], rh, rl));
+  return 0;
+}
+fn c_zero(out: inout[f32, m, 1], m: u64, oo: u64) -> u64 {
+  store(out, oo * 4, 0.0);
+  store(out, oo * 4 + 1, 0.0);
+  store(out, oo * 4 + 2, 0.0);
+  store(out, oo * 4 + 3, 0.0);
+  return 0;
+}
+fn c_copy(out: inout[f32, m, 1], a: inout[f32, m, 1], m: u64, oo: u64, ao: u64) -> u64 {
+  store(out, oo * 4, a[ao * 4]);
+  store(out, oo * 4 + 1, a[ao * 4 + 1]);
+  store(out, oo * 4 + 2, a[ao * 4 + 2]);
+  store(out, oo * 4 + 3, a[ao * 4 + 3]);
+  return 0;
+}
+
+// --------------------------------------------------------------- wave ops --
+fn freq_of(n: u64, idx: u64) -> f32 {
+  let half = n / 2;
+  if (idx < half) { return f32(idx); }
+  return f32(idx) - f32(n);
+}
+fn dealias_of(n: u64, fx: f32, fy: f32, fz: f32) -> bool {
+  let cut = f32(n) / 3.0;
+  return abs(fx) < cut && abs(fy) < cut && abs(fz) < cut;
+}
+
+// ------------------------------------------------------------ DFT (n=16) --
+// One 1-D DFT line of complex entries start + j*stride, j=0..n-1, via
+// scratch[0..n) (gather) and scratch[n..2n) (transformed), scattered back
+// times `scale` (1.0 forward, 1/n^3 inverse). twid holds forward exp(-i p).
+fn dft_line(buf: inout[f32, m, 1], twid: read[f32, m, 1], scr: inout[f32, m, 1],
+            m: u64, n: u64, start: u64, stride: u64, sgn: f32, scaleh: f32, scalel: f32) -> u64 {
+  let gj = 0;
+  while (gj < n) {
+    let ge = start + gj * stride;
+    store(scr, gj * 4, buf[ge * 4]);
+    store(scr, gj * 4 + 1, buf[ge * 4 + 1]);
+    store(scr, gj * 4 + 2, buf[ge * 4 + 2]);
+    store(scr, gj * 4 + 3, buf[ge * 4 + 3]);
+    gj = gj + 1;
+  }
+  let dk = 0;
+  while (dk < n) {
+    let acrh = 0.0;
+    let acrl = 0.0;
+    let acih = 0.0;
+    let acil = 0.0;
+    let dj = 0;
+    while (dj < n) {
+      let dp = (dk * dj) % n;
+      let wre = twid[dp * 4];
+      let wrelo = twid[dp * 4 + 1];
+      let wim = sgn * twid[dp * 4 + 2];
+      let wimlo = sgn * twid[dp * 4 + 3];
+      let are = scr[dj * 4];
+      let arelo = scr[dj * 4 + 1];
+      let aim = scr[dj * 4 + 2];
+      let aimlo = scr[dj * 4 + 3];
+      // term.re = are*wre - aim*wim ; term.im = are*wim + aim*wre
+      let t1h = ds_mul_hi(are, arelo, wre, wrelo);
+      let t1l = ds_mul_lo(are, arelo, wre, wrelo);
+      let t2h = ds_mul_hi(aim, aimlo, wim, wimlo);
+      let t2l = ds_mul_lo(aim, aimlo, wim, wimlo);
+      let trh = ds_add_hi(t1h, t1l, -t2h, -t2l);
+      let trl = ds_add_lo(t1h, t1l, -t2h, -t2l);
+      let t3h = ds_mul_hi(are, arelo, wim, wimlo);
+      let t3l = ds_mul_lo(are, arelo, wim, wimlo);
+      let t4h = ds_mul_hi(aim, aimlo, wre, wrelo);
+      let t4l = ds_mul_lo(aim, aimlo, wre, wrelo);
+      let tih = ds_add_hi(t3h, t3l, t4h, t4l);
+      let til = ds_add_lo(t3h, t3l, t4h, t4l);
+      let narh = ds_add_hi(acrh, acrl, trh, trl);
+      let narl = ds_add_lo(acrh, acrl, trh, trl);
+      acrh = narh;
+      acrl = narl;
+      let naih = ds_add_hi(acih, acil, tih, til);
+      let nail = ds_add_lo(acih, acil, tih, til);
+      acih = naih;
+      acil = nail;
+      dj = dj + 1;
+    }
+    store(scr, (n + dk) * 4, ds_mul_hi(acrh, acrl, scaleh, scalel));
+    store(scr, (n + dk) * 4 + 1, ds_mul_lo(acrh, acrl, scaleh, scalel));
+    store(scr, (n + dk) * 4 + 2, ds_mul_hi(acih, acil, scaleh, scalel));
+    store(scr, (n + dk) * 4 + 3, ds_mul_lo(acih, acil, scaleh, scalel));
+    dk = dk + 1;
+  }
+  let st = 0;
+  while (st < n) {
+    let se = start + st * stride;
+    store(buf, se * 4, scr[(n + st) * 4]);
+    store(buf, se * 4 + 1, scr[(n + st) * 4 + 1]);
+    store(buf, se * 4 + 2, scr[(n + st) * 4 + 2]);
+    store(buf, se * 4 + 3, scr[(n + st) * 4 + 3]);
+    st = st + 1;
+  }
+  return 0;
+}
+
+// axis 0 = k (stride 1), axis 1 = j (stride n), axis 2 = i (stride n*n)
+fn dft_axis(buf: inout[f32, m, 1], twid: read[f32, m, 1], scr: inout[f32, m, 1],
+            m: u64, n: u64, axis: u64, sgn: f32, scaleh: f32, scalel: f32) -> u64 {
+  let len = n * n * n;
+  let comp = 0;
+  while (comp < 3) {
+    let coff = comp * len;
+    if (axis == 0) {
+      let i = 0;
+      while (i < n) {
+        let j = 0;
+        while (j < n) {
+          let start = coff + (i * n + j) * n;
+          let r0b = dft_line(buf, twid, scr, m, n, start, 1, sgn, scaleh, scalel);
+          j = j + 1;
+        }
+        i = i + 1;
+      }
+    } else {
+      if (axis == 1) {
+        let i = 0;
+        while (i < n) {
+          let k = 0;
+          while (k < n) {
+            let start = coff + (i * n) * n + k;
+            let r1b = dft_line(buf, twid, scr, m, n, start, n, sgn, scaleh, scalel);
+            k = k + 1;
+          }
+          i = i + 1;
+        }
+      } else {
+        let j = 0;
+        while (j < n) {
+          let k = 0;
+          while (k < n) {
+            let start = coff + j * n + k;
+            let r2b = dft_line(buf, twid, scr, m, n, start, n * n, sgn, scaleh, scalel);
+            k = k + 1;
+          }
+          j = j + 1;
+        }
+      }
+    }
+    comp = comp + 1;
+  }
+  return 0;
+}
+
+fn dft3(buf: inout[f32, m, 1], twid: read[f32, m, 1], scr: inout[f32, m, 1],
+        m: u64, n: u64, sgn: f32, scaleh: f32, scalel: f32) -> u64 {
+  // core.rs transform_scalar applies the inverse 1/n^3 ONCE after all axes;
+  // axes 0/1 are unscaled and the scale lands on the last axis.
+  let r0 = dft_axis(buf, twid, scr, m, n, 0, sgn, 1.0, 0.0);
+  let r1 = dft_axis(buf, twid, scr, m, n, 1, sgn, 1.0, 0.0);
+  let r2 = dft_axis(buf, twid, scr, m, n, 2, sgn, scaleh, scalel);
+  return r0 + r1 + r2;
+}
+
+// ------------------------------------------------------- Leray projection --
+// o -= k (k . o) / |k|^2 across the three components at each q (core.rs
+// `project`). Zero mode (invk2 == 0) is left untouched, as in Rust.
+fn project(buf: inout[f32, m, 1], invk2: read[f32, m, 1], m: u64, n: u64) -> u64 {
+  let len = n * n * n;
+  let q = 0;
+  while (q < len) {
+    let invh = invk2[q * 2];
+    let invl = invk2[q * 2 + 1];
+    if (invh != 0.0) {
+      let kk = q % n;
+      let jj = (q / n) % n;
+      let ii = q / (n * n);
+      let fx = freq_of(n, ii);
+      let fy = freq_of(n, jj);
+      let fz = freq_of(n, kk);
+      let e0 = q;
+      let e1 = len + q;
+      let e2 = 2 * len + q;
+      // Hoist every buffer read before any store: a store-then-read of
+      // buf[e*4] would recompute the DS lo residual against the NEW hi,
+      // the classic store-to-load-forwarding ulp error (measured 2^-30).
+      let o0rh = buf[e0 * 4];
+      let o0rl = buf[e0 * 4 + 1];
+      let o0ih = buf[e0 * 4 + 2];
+      let o0il = buf[e0 * 4 + 3];
+      let o1rh = buf[e1 * 4];
+      let o1rl = buf[e1 * 4 + 1];
+      let o1ih = buf[e1 * 4 + 2];
+      let o1il = buf[e1 * 4 + 3];
+      let o2rh = buf[e2 * 4];
+      let o2rl = buf[e2 * 4 + 1];
+      let o2ih = buf[e2 * 4 + 2];
+      let o2il = buf[e2 * 4 + 3];
+      // dot = fx*o0 + fy*o1 + fz*o2, each term a DS mul by exact freq
+      let t0rh = ds_mul_hi(fx, 0.0, o0rh, o0rl);
+      let t0rl = ds_mul_lo(fx, 0.0, o0rh, o0rl);
+      let t1rh = ds_mul_hi(fy, 0.0, o1rh, o1rl);
+      let t1rl = ds_mul_lo(fy, 0.0, o1rh, o1rl);
+      let t2rh = ds_mul_hi(fz, 0.0, o2rh, o2rl);
+      let t2rl = ds_mul_lo(fz, 0.0, o2rh, o2rl);
+      let drh = ds_add_hi(ds_add_hi(t0rh, t0rl, t1rh, t1rl), ds_add_lo(t0rh, t0rl, t1rh, t1rl), t2rh, t2rl);
+      let drl = ds_add_lo(ds_add_hi(t0rh, t0rl, t1rh, t1rl), ds_add_lo(t0rh, t0rl, t1rh, t1rl), t2rh, t2rl);
+      let t0ih = ds_mul_hi(fx, 0.0, o0ih, o0il);
+      let t0il = ds_mul_lo(fx, 0.0, o0ih, o0il);
+      let t1ih = ds_mul_hi(fy, 0.0, o1ih, o1il);
+      let t1il = ds_mul_lo(fy, 0.0, o1ih, o1il);
+      let t2ih = ds_mul_hi(fz, 0.0, o2ih, o2il);
+      let t2il = ds_mul_lo(fz, 0.0, o2ih, o2il);
+      let dih = ds_add_hi(ds_add_hi(t0ih, t0il, t1ih, t1il), ds_add_lo(t0ih, t0il, t1ih, t1il), t2ih, t2il);
+      let dil = ds_add_lo(ds_add_hi(t0ih, t0il, t1ih, t1il), ds_add_lo(t0ih, t0il, t1ih, t1il), t2ih, t2il);
+      let srh = ds_mul_hi(drh, drl, invh, invl);
+      let srl = ds_mul_lo(drh, drl, invh, invl);
+      let sih = ds_mul_hi(dih, dil, invh, invl);
+      let sil = ds_mul_lo(dih, dil, invh, invl);
+      // o0 -= fx*scale ; o1 -= fy*scale ; o2 -= fz*scale
+      let s0rh = ds_mul_hi(fx, 0.0, srh, srl);
+      let s0rl = ds_mul_lo(fx, 0.0, srh, srl);
+      store(buf, e0 * 4, ds_add_hi(o0rh, o0rl, -s0rh, -s0rl));
+      store(buf, e0 * 4 + 1, ds_add_lo(o0rh, o0rl, -s0rh, -s0rl));
+      let s0ih = ds_mul_hi(fx, 0.0, sih, sil);
+      let s0il = ds_mul_lo(fx, 0.0, sih, sil);
+      store(buf, e0 * 4 + 2, ds_add_hi(o0ih, o0il, -s0ih, -s0il));
+      store(buf, e0 * 4 + 3, ds_add_lo(o0ih, o0il, -s0ih, -s0il));
+      let s1rh = ds_mul_hi(fy, 0.0, srh, srl);
+      let s1rl = ds_mul_lo(fy, 0.0, srh, srl);
+      store(buf, e1 * 4, ds_add_hi(o1rh, o1rl, -s1rh, -s1rl));
+      store(buf, e1 * 4 + 1, ds_add_lo(o1rh, o1rl, -s1rh, -s1rl));
+      let s1ih = ds_mul_hi(fy, 0.0, sih, sil);
+      let s1il = ds_mul_lo(fy, 0.0, sih, sil);
+      store(buf, e1 * 4 + 2, ds_add_hi(o1ih, o1il, -s1ih, -s1il));
+      store(buf, e1 * 4 + 3, ds_add_lo(o1ih, o1il, -s1ih, -s1il));
+      let s2rh = ds_mul_hi(fz, 0.0, srh, srl);
+      let s2rl = ds_mul_lo(fz, 0.0, srh, srl);
+      store(buf, e2 * 4, ds_add_hi(o2rh, o2rl, -s2rh, -s2rl));
+      store(buf, e2 * 4 + 1, ds_add_lo(o2rh, o2rl, -s2rh, -s2rl));
+      let s2ih = ds_mul_hi(fz, 0.0, sih, sil);
+      let s2il = ds_mul_lo(fz, 0.0, sih, sil);
+      store(buf, e2 * 4 + 2, ds_add_hi(o2ih, o2il, -s2ih, -s2il));
+      store(buf, e2 * 4 + 3, ds_add_lo(o2ih, o2il, -s2ih, -s2il));
+    }
+    q = q + 1;
+  }
+  return 0;
+}
+
+// ------------------------------------------------- nonlinear RHS (scaled) --
+// out = -dt * P_L[(curl vel) x vel]((curl spectral) u), mirroring
+// nonlinear_hat_into + scaled_rhs_into (no forcing). vel/curl/prod are
+// scratch: vel holds the dealiased state, curl the spectral vorticity,
+// prod the product hat; scr is the DFT line scratch.
+fn rhs_eval(u: inout[f32, m, 1], vel: inout[f32, m, 1], curl: inout[f32, m, 1],
+            prod: inout[f32, m, 1], out: inout[f32, m, 1], twid: read[f32, m, 1],
+            invk2: read[f32, m, 1], scr: inout[f32, m, 1], m: u64, n: u64,
+            negdth: f32, negdtl: f32, invlenh: f32, invlenl: f32) -> u64 {
+  let len = n * n * n;
+  let q = 0;
+  while (q < len) {
+    let kk = q % n;
+    let jj = (q / n) % n;
+    let ii = q / (n * n);
+    let fx = freq_of(n, ii);
+    let fy = freq_of(n, jj);
+    let fz = freq_of(n, kk);
+    let e0 = q;
+    let e1 = len + q;
+    let e2 = 2 * len + q;
+    if (dealias_of(n, fx, fy, fz)) {
+      let c0 = c_copy(vel, u, m, e0, e0);
+      let c1 = c_copy(vel, u, m, e1, e1);
+      let c2 = c_copy(vel, u, m, e2, e2);
+      // curl = i (k x u): t0 = ky*uz - kz*uy, t1 = kz*ux - kx*uz,
+      // t2 = kx*uy - ky*ux; w = (-t.im, t.re)
+      let t0rh = ds_add_hi(ds_mul_hi(fy, 0.0, u[e2 * 4], u[e2 * 4 + 1]), ds_mul_lo(fy, 0.0, u[e2 * 4], u[e2 * 4 + 1]),
+                           -ds_mul_hi(fz, 0.0, u[e1 * 4], u[e1 * 4 + 1]), -ds_mul_lo(fz, 0.0, u[e1 * 4], u[e1 * 4 + 1]));
+      let t0rl = ds_add_lo(ds_mul_hi(fy, 0.0, u[e2 * 4], u[e2 * 4 + 1]), ds_mul_lo(fy, 0.0, u[e2 * 4], u[e2 * 4 + 1]),
+                           -ds_mul_hi(fz, 0.0, u[e1 * 4], u[e1 * 4 + 1]), -ds_mul_lo(fz, 0.0, u[e1 * 4], u[e1 * 4 + 1]));
+      let t0ih = ds_add_hi(ds_mul_hi(fy, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]), ds_mul_lo(fy, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]),
+                           -ds_mul_hi(fz, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]), -ds_mul_lo(fz, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]));
+      let t0il = ds_add_lo(ds_mul_hi(fy, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]), ds_mul_lo(fy, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]),
+                           -ds_mul_hi(fz, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]), -ds_mul_lo(fz, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]));
+      let t1rh = ds_add_hi(ds_mul_hi(fz, 0.0, u[e0 * 4], u[e0 * 4 + 1]), ds_mul_lo(fz, 0.0, u[e0 * 4], u[e0 * 4 + 1]),
+                           -ds_mul_hi(fx, 0.0, u[e2 * 4], u[e2 * 4 + 1]), -ds_mul_lo(fx, 0.0, u[e2 * 4], u[e2 * 4 + 1]));
+      let t1rl = ds_add_lo(ds_mul_hi(fz, 0.0, u[e0 * 4], u[e0 * 4 + 1]), ds_mul_lo(fz, 0.0, u[e0 * 4], u[e0 * 4 + 1]),
+                           -ds_mul_hi(fx, 0.0, u[e2 * 4], u[e2 * 4 + 1]), -ds_mul_lo(fx, 0.0, u[e2 * 4], u[e2 * 4 + 1]));
+      let t1ih = ds_add_hi(ds_mul_hi(fz, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]), ds_mul_lo(fz, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]),
+                           -ds_mul_hi(fx, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]), -ds_mul_lo(fx, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]));
+      let t1il = ds_add_lo(ds_mul_hi(fz, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]), ds_mul_lo(fz, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]),
+                           -ds_mul_hi(fx, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]), -ds_mul_lo(fx, 0.0, u[e2 * 4 + 2], u[e2 * 4 + 3]));
+      let t2rh = ds_add_hi(ds_mul_hi(fx, 0.0, u[e1 * 4], u[e1 * 4 + 1]), ds_mul_lo(fx, 0.0, u[e1 * 4], u[e1 * 4 + 1]),
+                           -ds_mul_hi(fy, 0.0, u[e0 * 4], u[e0 * 4 + 1]), -ds_mul_lo(fy, 0.0, u[e0 * 4], u[e0 * 4 + 1]));
+      let t2rl = ds_add_lo(ds_mul_hi(fx, 0.0, u[e1 * 4], u[e1 * 4 + 1]), ds_mul_lo(fx, 0.0, u[e1 * 4], u[e1 * 4 + 1]),
+                           -ds_mul_hi(fy, 0.0, u[e0 * 4], u[e0 * 4 + 1]), -ds_mul_lo(fy, 0.0, u[e0 * 4], u[e0 * 4 + 1]));
+      let t2ih = ds_add_hi(ds_mul_hi(fx, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]), ds_mul_lo(fx, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]),
+                           -ds_mul_hi(fy, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]), -ds_mul_lo(fy, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]));
+      let t2il = ds_add_lo(ds_mul_hi(fx, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]), ds_mul_lo(fx, 0.0, u[e1 * 4 + 2], u[e1 * 4 + 3]),
+                           -ds_mul_hi(fy, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]), -ds_mul_lo(fy, 0.0, u[e0 * 4 + 2], u[e0 * 4 + 3]));
+      store(curl, e0 * 4, -t0ih);
+      store(curl, e0 * 4 + 1, -t0il);
+      store(curl, e0 * 4 + 2, t0rh);
+      store(curl, e0 * 4 + 3, t0rl);
+      store(curl, e1 * 4, -t1ih);
+      store(curl, e1 * 4 + 1, -t1il);
+      store(curl, e1 * 4 + 2, t1rh);
+      store(curl, e1 * 4 + 3, t1rl);
+      store(curl, e2 * 4, -t2ih);
+      store(curl, e2 * 4 + 1, -t2il);
+      store(curl, e2 * 4 + 2, t2rh);
+      store(curl, e2 * 4 + 3, t2rl);
+    } else {
+      let z0 = c_zero(vel, m, e0);
+      let z1 = c_zero(vel, m, e1);
+      let z2 = c_zero(vel, m, e2);
+      let w0 = c_zero(curl, m, e0);
+      let w1 = c_zero(curl, m, e1);
+      let w2 = c_zero(curl, m, e2);
+    }
+    q = q + 1;
+  }
+  // physical fields: inverse DFT (conj twiddle, 1/n^3 scale)
+  let d0 = dft3(vel, twid, scr, m, n, -1.0, invlenh, invlenl);
+  let d1 = dft3(curl, twid, scr, m, n, -1.0, invlenh, invlenl);
+  // rotational cross product on real parts only (core.rs uses .re)
+  let c = 0;
+  while (c < len) {
+    let x0 = c;
+    let x1 = len + c;
+    let x2 = 2 * len + c;
+    let uxh = vel[x0 * 4];
+    let uxl = vel[x0 * 4 + 1];
+    let uyh = vel[x1 * 4];
+    let uyl = vel[x1 * 4 + 1];
+    let uzh = vel[x2 * 4];
+    let uzl = vel[x2 * 4 + 1];
+    let wxh = curl[x0 * 4];
+    let wxl = curl[x0 * 4 + 1];
+    let wyh = curl[x1 * 4];
+    let wyl = curl[x1 * 4 + 1];
+    let wzh = curl[x2 * 4];
+    let wzl = curl[x2 * 4 + 1];
+    store(prod, x0 * 4, ds_add_hi(ds_mul_hi(wyh, wyl, uzh, uzl), ds_mul_lo(wyh, wyl, uzh, uzl), -ds_mul_hi(wzh, wzl, uyh, uyl), -ds_mul_lo(wzh, wzl, uyh, uyl)));
+    store(prod, x0 * 4 + 1, ds_add_lo(ds_mul_hi(wyh, wyl, uzh, uzl), ds_mul_lo(wyh, wyl, uzh, uzl), -ds_mul_hi(wzh, wzl, uyh, uyl), -ds_mul_lo(wzh, wzl, uyh, uyl)));
+    store(prod, x0 * 4 + 2, 0.0);
+    store(prod, x0 * 4 + 3, 0.0);
+    store(prod, x1 * 4, ds_add_hi(ds_mul_hi(wzh, wzl, uxh, uxl), ds_mul_lo(wzh, wzl, uxh, uxl), -ds_mul_hi(wxh, wxl, uzh, uzl), -ds_mul_lo(wxh, wxl, uzh, uzl)));
+    store(prod, x1 * 4 + 1, ds_add_lo(ds_mul_hi(wzh, wzl, uxh, uxl), ds_mul_lo(wzh, wzl, uxh, uxl), -ds_mul_hi(wxh, wxl, uzh, uzl), -ds_mul_lo(wxh, wxl, uzh, uzl)));
+    store(prod, x1 * 4 + 2, 0.0);
+    store(prod, x1 * 4 + 3, 0.0);
+    store(prod, x2 * 4, ds_add_hi(ds_mul_hi(wxh, wxl, uyh, uyl), ds_mul_lo(wxh, wxl, uyh, uyl), -ds_mul_hi(wyh, wyl, uxh, uxl), -ds_mul_lo(wyh, wyl, uxh, uxl)));
+    store(prod, x2 * 4 + 1, ds_add_lo(ds_mul_hi(wxh, wxl, uyh, uyl), ds_mul_lo(wxh, wxl, uyh, uyl), -ds_mul_hi(wyh, wyl, uxh, uxl), -ds_mul_lo(wyh, wyl, uxh, uxl)));
+    store(prod, x2 * 4 + 2, 0.0);
+    store(prod, x2 * 4 + 3, 0.0);
+    c = c + 1;
+  }
+  let d2 = dft3(prod, twid, scr, m, n, 1.0, 1.0, 0.0);
+  // fused dealias + Leray (core.rs nonlinear_hat_into tail): zero aliased
+  // modes, project the rest (zero mode kept: invk2 == 0 skips projection).
+  let q2 = 0;
+  while (q2 < len) {
+    let kk2 = q2 % n;
+    let jj2 = (q2 / n) % n;
+    let ii2 = q2 / (n * n);
+    let fx2 = freq_of(n, ii2);
+    let fy2 = freq_of(n, jj2);
+    let fz2 = freq_of(n, kk2);
+    let y0 = q2;
+    let y1 = len + q2;
+    let y2 = 2 * len + q2;
+    if (dealias_of(n, fx2, fy2, fz2)) {
+      let invh = invk2[q2 * 2];
+      let invl = invk2[q2 * 2 + 1];
+      if (invh != 0.0) {
+        // project this triad in place (same algebra as project());
+        // reads hoisted before any store (store-then-read ulp bug, see
+        // project()): every prod[...] value is loaded into a local first.
+        let p0rh = prod[y0 * 4];
+        let p0rl = prod[y0 * 4 + 1];
+        let p0ih = prod[y0 * 4 + 2];
+        let p0il = prod[y0 * 4 + 3];
+        let p1rh = prod[y1 * 4];
+        let p1rl = prod[y1 * 4 + 1];
+        let p1ih = prod[y1 * 4 + 2];
+        let p1il = prod[y1 * 4 + 3];
+        let p2rh = prod[y2 * 4];
+        let p2rl = prod[y2 * 4 + 1];
+        let p2ih = prod[y2 * 4 + 2];
+        let p2il = prod[y2 * 4 + 3];
+        let v0rh = ds_mul_hi(fx2, 0.0, p0rh, p0rl);
+        let v0rl = ds_mul_lo(fx2, 0.0, p0rh, p0rl);
+        let v1rh = ds_mul_hi(fy2, 0.0, p1rh, p1rl);
+        let v1rl = ds_mul_lo(fy2, 0.0, p1rh, p1rl);
+        let v2rh = ds_mul_hi(fz2, 0.0, p2rh, p2rl);
+        let v2rl = ds_mul_lo(fz2, 0.0, p2rh, p2rl);
+        let drh = ds_add_hi(ds_add_hi(v0rh, v0rl, v1rh, v1rl), ds_add_lo(v0rh, v0rl, v1rh, v1rl), v2rh, v2rl);
+        let drl = ds_add_lo(ds_add_hi(v0rh, v0rl, v1rh, v1rl), ds_add_lo(v0rh, v0rl, v1rh, v1rl), v2rh, v2rl);
+        let v0ih = ds_mul_hi(fx2, 0.0, p0ih, p0il);
+        let v0il = ds_mul_lo(fx2, 0.0, p0ih, p0il);
+        let v1ih = ds_mul_hi(fy2, 0.0, p1ih, p1il);
+        let v1il = ds_mul_lo(fy2, 0.0, p1ih, p1il);
+        let v2ih = ds_mul_hi(fz2, 0.0, p2ih, p2il);
+        let v2il = ds_mul_lo(fz2, 0.0, p2ih, p2il);
+        let dih = ds_add_hi(ds_add_hi(v0ih, v0il, v1ih, v1il), ds_add_lo(v0ih, v0il, v1ih, v1il), v2ih, v2il);
+        let dil = ds_add_lo(ds_add_hi(v0ih, v0il, v1ih, v1il), ds_add_lo(v0ih, v0il, v1ih, v1il), v2ih, v2il);
+        let srh = ds_mul_hi(drh, drl, invh, invl);
+        let srl = ds_mul_lo(drh, drl, invh, invl);
+        let sih = ds_mul_hi(dih, dil, invh, invl);
+        let sil = ds_mul_lo(dih, dil, invh, invl);
+        let u0rh = ds_mul_hi(fx2, 0.0, srh, srl);
+        let u0rl = ds_mul_lo(fx2, 0.0, srh, srl);
+        store(prod, y0 * 4, ds_add_hi(p0rh, p0rl, -u0rh, -u0rl));
+        store(prod, y0 * 4 + 1, ds_add_lo(p0rh, p0rl, -u0rh, -u0rl));
+        let u0ih = ds_mul_hi(fx2, 0.0, sih, sil);
+        let u0il = ds_mul_lo(fx2, 0.0, sih, sil);
+        store(prod, y0 * 4 + 2, ds_add_hi(p0ih, p0il, -u0ih, -u0il));
+        store(prod, y0 * 4 + 3, ds_add_lo(p0ih, p0il, -u0ih, -u0il));
+        let u1rh = ds_mul_hi(fy2, 0.0, srh, srl);
+        let u1rl = ds_mul_lo(fy2, 0.0, srh, srl);
+        store(prod, y1 * 4, ds_add_hi(p1rh, p1rl, -u1rh, -u1rl));
+        store(prod, y1 * 4 + 1, ds_add_lo(p1rh, p1rl, -u1rh, -u1rl));
+        let u1ih = ds_mul_hi(fy2, 0.0, sih, sil);
+        let u1il = ds_mul_lo(fy2, 0.0, sih, sil);
+        store(prod, y1 * 4 + 2, ds_add_hi(p1ih, p1il, -u1ih, -u1il));
+        store(prod, y1 * 4 + 3, ds_add_lo(p1ih, p1il, -u1ih, -u1il));
+        let u2rh = ds_mul_hi(fz2, 0.0, srh, srl);
+        let u2rl = ds_mul_lo(fz2, 0.0, srh, srl);
+        store(prod, y2 * 4, ds_add_hi(p2rh, p2rl, -u2rh, -u2rl));
+        store(prod, y2 * 4 + 1, ds_add_lo(p2rh, p2rl, -u2rh, -u2rl));
+        let u2ih = ds_mul_hi(fz2, 0.0, sih, sil);
+        let u2il = ds_mul_lo(fz2, 0.0, sih, sil);
+        store(prod, y2 * 4 + 2, ds_add_hi(p2ih, p2il, -u2ih, -u2il));
+        store(prod, y2 * 4 + 3, ds_add_lo(p2ih, p2il, -u2ih, -u2il));
+      }
+    } else {
+      let zz0 = c_zero(prod, m, y0);
+      let zz1 = c_zero(prod, m, y1);
+      let zz2 = c_zero(prod, m, y2);
+    }
+    q2 = q2 + 1;
+  }
+  // scaled_rhs: out = -dt * prod  (negdt handed in as a DS pair)
+  let s = 0;
+  while (s < 3 * len) {
+    let r = c_mul_real(out, prod, m, s, s, negdth, negdtl);
+    s = s + 1;
+  }
+  return d0 + d1 + d2;
+}
+
+// --------------------------------------------------------- IFRK4 stages ----
+// stage = E_half * (u + 0.5*ra)  (stage 2 input, step_internal)
+fn stage_a(dst: inout[f32, m, 1], u: inout[f32, m, 1], ra: inout[f32, m, 1],
+           ehalf: read[f32, m, 1], m: u64, n: u64) -> u64 {
+  let len = n * n * n;
+  let s = 0;
+  while (s < 3 * len) {
+    let q = s % len;
+    let eh = ehalf[q * 2];
+    let el = ehalf[q * 2 + 1];
+    // t = u + 0.5*ra : 0.5 is exact, so t_hi/lo = u + ra*0.5 componentwise
+    let trh = ds_add_hi(u[s * 4], u[s * 4 + 1], ra[s * 4] * 0.5, ra[s * 4 + 1] * 0.5);
+    let trl = ds_add_lo(u[s * 4], u[s * 4 + 1], ra[s * 4] * 0.5, ra[s * 4 + 1] * 0.5);
+    let tih = ds_add_hi(u[s * 4 + 2], u[s * 4 + 3], ra[s * 4 + 2] * 0.5, ra[s * 4 + 3] * 0.5);
+    let til = ds_add_lo(u[s * 4 + 2], u[s * 4 + 3], ra[s * 4 + 2] * 0.5, ra[s * 4 + 3] * 0.5);
+    store(dst, s * 4, ds_mul_hi(trh, trl, eh, el));
+    store(dst, s * 4 + 1, ds_mul_lo(trh, trl, eh, el));
+    store(dst, s * 4 + 2, ds_mul_hi(tih, til, eh, el));
+    store(dst, s * 4 + 3, ds_mul_lo(tih, til, eh, el));
+    s = s + 1;
+  }
+  return 0;
+}
+
+// stage = E_half*u + 0.5*rbc  (stage 3 input)
+fn stage_b(dst: inout[f32, m, 1], u: inout[f32, m, 1], rbc: inout[f32, m, 1],
+           ehalf: read[f32, m, 1], m: u64, n: u64) -> u64 {
+  let len = n * n * n;
+  let s = 0;
+  while (s < 3 * len) {
+    let q = s % len;
+    let eh = ehalf[q * 2];
+    let el = ehalf[q * 2 + 1];
+    let arh = ds_mul_hi(eh, el, u[s * 4], u[s * 4 + 1]);
+    let arl = ds_mul_lo(eh, el, u[s * 4], u[s * 4 + 1]);
+    store(dst, s * 4, ds_add_hi(arh, arl, rbc[s * 4] * 0.5, rbc[s * 4 + 1] * 0.5));
+    store(dst, s * 4 + 1, ds_add_lo(arh, arl, rbc[s * 4] * 0.5, rbc[s * 4 + 1] * 0.5));
+    let aih = ds_mul_hi(eh, el, u[s * 4 + 2], u[s * 4 + 3]);
+    let ail = ds_mul_lo(eh, el, u[s * 4 + 2], u[s * 4 + 3]);
+    store(dst, s * 4 + 2, ds_add_hi(aih, ail, rbc[s * 4 + 2] * 0.5, rbc[s * 4 + 3] * 0.5));
+    store(dst, s * 4 + 3, ds_add_lo(aih, ail, rbc[s * 4 + 2] * 0.5, rbc[s * 4 + 3] * 0.5));
+    s = s + 1;
+  }
+  return 0;
+}
+
+// stage = E_full*u + E_half*rcd ; rbc += rcd  (stage 4 input + accumulation)
+fn stage_c(dst: inout[f32, m, 1], u: inout[f32, m, 1], rcd: inout[f32, m, 1],
+           rbc: inout[f32, m, 1], efull: read[f32, m, 1], ehalf: read[f32, m, 1],
+           m: u64, n: u64) -> u64 {
+  let len = n * n * n;
+  let s = 0;
+  while (s < 3 * len) {
+    let q = s % len;
+    let efh = efull[q * 2];
+    let efl = efull[q * 2 + 1];
+    let eh = ehalf[q * 2];
+    let el = ehalf[q * 2 + 1];
+    let arh = ds_mul_hi(efh, efl, u[s * 4], u[s * 4 + 1]);
+    let arl = ds_mul_lo(efh, efl, u[s * 4], u[s * 4 + 1]);
+    let brh = ds_mul_hi(eh, el, rcd[s * 4], rcd[s * 4 + 1]);
+    let brl = ds_mul_lo(eh, el, rcd[s * 4], rcd[s * 4 + 1]);
+    store(dst, s * 4, ds_add_hi(arh, arl, brh, brl));
+    store(dst, s * 4 + 1, ds_add_lo(arh, arl, brh, brl));
+    let aih = ds_mul_hi(efh, efl, u[s * 4 + 2], u[s * 4 + 3]);
+    let ail = ds_mul_lo(efh, efl, u[s * 4 + 2], u[s * 4 + 3]);
+    let bih = ds_mul_hi(eh, el, rcd[s * 4 + 2], rcd[s * 4 + 3]);
+    let bil = ds_mul_lo(eh, el, rcd[s * 4 + 2], rcd[s * 4 + 3]);
+    store(dst, s * 4 + 2, ds_add_hi(aih, ail, bih, bil));
+    store(dst, s * 4 + 3, ds_add_lo(aih, ail, bih, bil));
+    // rbc += rcd in place (no repeated view per the disjoint-views law)
+    let cbrh = ds_add_hi(rbc[s * 4], rbc[s * 4 + 1], rcd[s * 4], rcd[s * 4 + 1]);
+    let cbrl = ds_add_lo(rbc[s * 4], rbc[s * 4 + 1], rcd[s * 4], rcd[s * 4 + 1]);
+    store(rbc, s * 4, cbrh);
+    store(rbc, s * 4 + 1, cbrl);
+    let cbih = ds_add_hi(rbc[s * 4 + 2], rbc[s * 4 + 3], rcd[s * 4 + 2], rcd[s * 4 + 3]);
+    let cbil = ds_add_lo(rbc[s * 4 + 2], rbc[s * 4 + 3], rcd[s * 4 + 2], rcd[s * 4 + 3]);
+    store(rbc, s * 4 + 2, cbih);
+    store(rbc, s * 4 + 3, cbil);
+    s = s + 1;
+  }
+  return 0;
+}
+
+// out = E_full*u + (E_full*ra + 2*E_half*rbc + rcd) / 6  (final combine)
+fn final_combine(out: inout[f32, m, 1], u: inout[f32, m, 1], ra: inout[f32, m, 1],
+                 rbc: inout[f32, m, 1], rcd: inout[f32, m, 1], efull: read[f32, m, 1],
+                 ehalf: read[f32, m, 1], m: u64, n: u64, o6h: f32, o6l: f32) -> u64 {
+  let len = n * n * n;
+  let s = 0;
+  while (s < 3 * len) {
+    let q = s % len;
+    let efh = efull[q * 2];
+    let efl = efull[q * 2 + 1];
+    let eh = ehalf[q * 2];
+    let el = ehalf[q * 2 + 1];
+    // re: t1 = ef*ra.re ; t2 = 2*eh*rbc.re ; sum + rcd.re ; * (1/6) ; + ef*u.re
+    let t1rh = ds_mul_hi(efh, efl, ra[s * 4], ra[s * 4 + 1]);
+    let t1rl = ds_mul_lo(efh, efl, ra[s * 4], ra[s * 4 + 1]);
+    let t2rh = ds_mul_hi(2.0 * eh, 2.0 * el, rbc[s * 4], rbc[s * 4 + 1]);
+    let t2rl = ds_mul_lo(2.0 * eh, 2.0 * el, rbc[s * 4], rbc[s * 4 + 1]);
+    let shr = ds_add_hi(ds_add_hi(t1rh, t1rl, t2rh, t2rl), ds_add_lo(t1rh, t1rl, t2rh, t2rl), rcd[s * 4], rcd[s * 4 + 1]);
+    let srl = ds_add_lo(ds_add_hi(t1rh, t1rl, t2rh, t2rl), ds_add_lo(t1rh, t1rl, t2rh, t2rl), rcd[s * 4], rcd[s * 4 + 1]);
+    let wrh = ds_mul_hi(shr, srl, o6h, o6l);
+    let wrl = ds_mul_lo(shr, srl, o6h, o6l);
+    let urh = ds_mul_hi(efh, efl, u[s * 4], u[s * 4 + 1]);
+    let url = ds_mul_lo(efh, efl, u[s * 4], u[s * 4 + 1]);
+    store(out, s * 4, ds_add_hi(urh, url, wrh, wrl));
+    store(out, s * 4 + 1, ds_add_lo(urh, url, wrh, wrl));
+    let t1ih = ds_mul_hi(efh, efl, ra[s * 4 + 2], ra[s * 4 + 3]);
+    let t1il = ds_mul_lo(efh, efl, ra[s * 4 + 2], ra[s * 4 + 3]);
+    let t2ih = ds_mul_hi(2.0 * eh, 2.0 * el, rbc[s * 4 + 2], rbc[s * 4 + 3]);
+    let t2il = ds_mul_lo(2.0 * eh, 2.0 * el, rbc[s * 4 + 2], rbc[s * 4 + 3]);
+    let shi = ds_add_hi(ds_add_hi(t1ih, t1il, t2ih, t2il), ds_add_lo(t1ih, t1il, t2ih, t2il), rcd[s * 4 + 2], rcd[s * 4 + 3]);
+    let sil = ds_add_lo(ds_add_hi(t1ih, t1il, t2ih, t2il), ds_add_lo(t1ih, t1il, t2ih, t2il), rcd[s * 4 + 2], rcd[s * 4 + 3]);
+    let wih = ds_mul_hi(shi, sil, o6h, o6l);
+    let wil = ds_mul_lo(shi, sil, o6h, o6l);
+    let uih = ds_mul_hi(efh, efl, u[s * 4 + 2], u[s * 4 + 3]);
+    let uil = ds_mul_lo(efh, efl, u[s * 4 + 2], u[s * 4 + 3]);
+    store(out, s * 4 + 2, ds_add_hi(uih, uil, wih, wil));
+    store(out, s * 4 + 3, ds_add_lo(uih, uil, wih, wil));
+    s = s + 1;
+  }
+  return 0;
+}
+
+// --------------------------------------------------------- one IFRK4 step --
+// u: state U(k) (6-entry table views must share extent m >= 12*len).
+// out receives the stepped state; tables are read-only constants; every
+// working buffer is inout. negdt = -dt as a DS pair, o6 = 1/6 as a DS pair.
+fn spectral_step(u: inout[f32, m, 1], out: write[f32, m, 1],
+                 stage: inout[f32, m, 1], ra: inout[f32, m, 1],
+                 rbc: inout[f32, m, 1], rcd: inout[f32, m, 1],
+                 vel: inout[f32, m, 1], curl: inout[f32, m, 1],
+                 prod: inout[f32, m, 1], twid: read[f32, m, 1],
+                 invk2: read[f32, m, 1], efull: read[f32, m, 1],
+                 ehalf: read[f32, m, 1], scr: inout[f32, m, 1],
+                 m: u64, n: u64, negdth: f32, negdtl: f32,
+                 o6h: f32, o6l: f32, invlenh: f32, invlenl: f32) -> u64 {
+  let r1 = rhs_eval(u, vel, curl, prod, ra, twid, invk2, scr, m, n, negdth, negdtl, invlenh, invlenl);
+  let s1 = stage_a(stage, u, ra, ehalf, m, n);
+  let r2 = rhs_eval(stage, vel, curl, prod, rbc, twid, invk2, scr, m, n, negdth, negdtl, invlenh, invlenl);
+  let s2 = stage_b(stage, u, rbc, ehalf, m, n);
+  let r3 = rhs_eval(stage, vel, curl, prod, rcd, twid, invk2, scr, m, n, negdth, negdtl, invlenh, invlenl);
+  let s3 = stage_c(stage, u, rcd, rbc, efull, ehalf, m, n);
+  let r4 = rhs_eval(stage, vel, curl, prod, rcd, twid, invk2, scr, m, n, negdth, negdtl, invlenh, invlenl);
+  // Final combine into `stage` (free by now), final Leray projection of the
+  // stepped state (core.rs step_internal tail), then copy onto the `write`
+  // sink `out` (write views are never read in E8).
+  let f = final_combine(stage, u, ra, rbc, rcd, efull, ehalf, m, n, o6h, o6l);
+  let p = project(stage, invk2, m, n);
+  let len = n * n * n;
+  let t = 0;
+  while (t < 12 * len) {
+    store(out, t, stage[t]);
+    t = t + 1;
+  }
+  return r1 + s1 + r2 + s2 + r3 + s3 + r4 + f + p;
+}
