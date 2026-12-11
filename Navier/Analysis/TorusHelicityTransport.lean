@@ -389,6 +389,142 @@ theorem wholeSpace_helicity_integral_eq_zero {w : VelocityField}
   rw [integral_congr_ae hzero]
   exact integral_zero _ _
 
+/-! ## Sharpening the measure gap: exact constant `1` and two-sided enclosure
+
+Before this section the fundamental-domain picture was exact only in the
+identification `torusHelicity = torusIntegral` and in the junk diagnosis
+`wholeSpace = 0`.  No integrability witness and no size bound was proved, so
+consumers had no way to control `|torusHelicity|` (the whole-space surrogate
+error is the full `|torusHelicity|`, i.e. 100% relative error).  The section
+below pins the multiplicative constant of the theory — the volume of the
+fundamental domain, exactly `1` — and proves the two-sided enclosure
+`-|U| ≤ torusHelicity ≤ |U|` with `U = ∫_cube ‖density‖`, hence
+`|torusHelicity| ≤ M` whenever the density is bounded by `M` on the cube:
+sharp, since constant densities attain equality. -/
+
+/-- The closed unit cube `[0, 1]³`: the compact hull of the fundamental
+domain, used to bound and integrate continuous densities. -/
+def closedUnitCube : Set Space := Set.pi Set.univ (fun _ => Set.Icc (0 : ℝ) 1)
+
+theorem unitCube_subset_closedUnitCube : unitCube ⊆ closedUnitCube :=
+  Set.pi_mono (fun _ _ => Set.Ico_subset_Icc_self)
+
+theorem isCompact_closedUnitCube : IsCompact closedUnitCube :=
+  isCompact_univ_pi (fun _ => isCompact_Icc)
+
+/-- **Pinned constant.**  The volume of the fundamental domain is exactly
+`1` (each side has length `1`, in three dimensions). -/
+theorem volume_unitCube : (volume : Measure Space) unitCube = 1 := by
+  rw [unitCube, Real.volume_pi_Ico]
+  simp
+
+theorem measureReal_unitCube : (volume : Measure Space).real unitCube = 1 := by
+  rw [MeasureTheory.Measure.real_def, volume_unitCube]
+  simp
+
+theorem volume_unitCube_lt_top : (volume : Measure Space) unitCube < ⊤ := by
+  rw [volume_unitCube]
+  exact ENNReal.one_lt_top
+
+/-- A continuous scalar density is integrable on the unit cube: it is
+integrable on the compact closed hull and the cube is a subset. -/
+theorem integrableOn_unitCube_of_continuous {F : Space → ℝ} (hF : Continuous F) :
+    IntegrableOn F unitCube (volume : Measure Space) :=
+  (hF.continuousOn.integrableOn_compact isCompact_closedUnitCube).mono_set
+    unitCube_subset_closedUnitCube
+
+/-- The helicity density of a `C¹` field is integrable on the torus,
+genuinely (not by junk). -/
+theorem integrableOn_helicityDensityOf {w : VelocityField} (hcont : ContDiff ℝ 1 w) :
+    IntegrableOn (Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w)
+      unitCube (volume : Measure Space) :=
+  integrableOn_unitCube_of_continuous (continuous_helicityDensityOf hcont)
+
+/-- The torus integral of a constant is the constant itself:
+`torusIntegral (fun _ => c) = c * 1 = c`, error exactly `0`. -/
+theorem torusIntegral_const (c : ℝ) : torusIntegral (fun _ => c) = c := by
+  unfold torusIntegral
+  rw [MeasureTheory.setIntegral_const, MeasureTheory.Measure.real_def, volume_unitCube]
+  simp
+
+/-- **Two-sided enclosure (sharp form).**  The torus helicity is bounded by
+the `L¹` mass of its density on the cube. -/
+theorem torusHelicity_abs_le {w : VelocityField} :
+    |torusHelicity w| ≤
+      ∫ x in unitCube,
+        ‖Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x‖ := by
+  unfold torusHelicity
+  rw [← Real.norm_eq_abs]
+  exact norm_integral_le_integral_norm _
+
+/-- Two-sided form `L ≤ H ≤ U` with `L = -U`. -/
+theorem torusHelicity_enclosure {w : VelocityField} :
+    -(∫ x in unitCube,
+        ‖Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x‖)
+      ≤ torusHelicity w ∧
+    torusHelicity w ≤
+      ∫ x in unitCube,
+        ‖Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x‖ := by
+  exact abs_le.mp torusHelicity_abs_le
+
+/-- **Pinned-constant bound.**  If the helicity density is bounded by `M`
+on the cube, then `|torusHelicity w| ≤ M * 1 = M`, the constant being
+exactly the fundamental-domain volume `1` (sharp: attained by constant
+densities). -/
+theorem torusHelicity_abs_le_of_bound {w : VelocityField} {M : ℝ}
+    (hb : ∀ x ∈ unitCube,
+      ‖Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x‖ ≤ M) :
+    |torusHelicity w| ≤ M := by
+  have h := norm_setIntegral_le_of_norm_le_const_ae' (μ := (volume : Measure Space))
+    volume_unitCube_lt_top (f := fun x =>
+      Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x)
+    (ae_of_all _ fun x hx => hb x hx)
+  unfold torusHelicity
+  rw [← Real.norm_eq_abs] at *
+  calc |torusHelicity w| = ‖∫ x in unitCube,
+        Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x‖ :=
+      (Real.norm_eq_abs _).symm
+    _ ≤ M * (volume : Measure Space).real unitCube := h
+    _ = M := by rw [measureReal_unitCube, mul_one]
+
+/-- The same pinned-constant bound for a general descended density. -/
+theorem torusIntegral_abs_le_of_bound {Fbar : SpatialTorus → ℝ} {M : ℝ}
+    (hb : ∀ x ∈ unitCube, |Fbar (torusProjection x)| ≤ M) :
+    |torusIntegral Fbar| ≤ M := by
+  have h := norm_setIntegral_le_of_norm_le_const_ae' (μ := (volume : Measure Space))
+    volume_unitCube_lt_top (f := fun x => Fbar (torusProjection x))
+    (ae_of_all _ fun x hx => by
+      rw [Real.norm_eq_abs]
+      exact hb x hx)
+  unfold torusIntegral
+  rw [← Real.norm_eq_abs] at *
+  calc |torusIntegral Fbar| = ‖∫ x in unitCube, Fbar (torusProjection x)‖ :=
+      (Real.norm_eq_abs _).symm
+    _ ≤ M * (volume : Measure Space).real unitCube := h
+    _ = M := by rw [measureReal_unitCube, mul_one]
+
+/-- Every `C¹` helicity has a finite `M` (the compact bound on the closed
+hull) with `|torusHelicity w| ≤ M`: the torus theory is `O(1)`-controlled. -/
+theorem exists_torusHelicity_abs_le {w : VelocityField} (hcont : ContDiff ℝ 1 w) :
+    ∃ M : ℝ, 0 ≤ M ∧ |torusHelicity w| ≤ M := by
+  obtain ⟨M, hM⟩ := isCompact_closedUnitCube.exists_bound_of_continuousOn
+    (continuous_helicityDensityOf hcont).continuousOn
+  refine ⟨|M|, abs_nonneg M, ?_⟩
+  apply torusHelicity_abs_le_of_bound
+  intro x hx
+  exact (hM x (unitCube_subset_closedUnitCube hx)).trans (le_abs_self M)
+
+/-- **Error quantification.**  Replacing the torus helicity by the
+whole-space integral errs by the full `|torusHelicity w|`
+(`|H - 0| = |H|`); the torus integral errs by exactly `0`. -/
+theorem wholeSpace_helicity_error_eq_abs {w : VelocityField}
+    (hw : SpatiallyPeriodic w) (hcont : ContDiff ℝ 1 w)
+    (hne : torusHelicity w ≠ 0) :
+    |torusHelicity w -
+      ∫ x, Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf w x| =
+      |torusHelicity w| := by
+  rw [wholeSpace_helicity_integral_eq_zero hw hcont hne, sub_zero]
+
 #print axioms Navier.Analysis.TorusHelicityTransport.isAddFundamentalDomain_unitCube
 #print axioms Navier.Analysis.TorusHelicityTransport.lintegral_add_vadd_unitCube
 #print axioms Navier.Analysis.TorusHelicityTransport.eventuallyEq_zero_on_unitCube
@@ -401,5 +537,16 @@ theorem wholeSpace_helicity_integral_eq_zero {w : VelocityField}
 #print axioms Navier.Analysis.TorusHelicityTransport.torusHelicity_eq_torusIntegral
 #print axioms Navier.Analysis.TorusHelicityTransport.continuous_helicityDensityOf
 #print axioms Navier.Analysis.TorusHelicityTransport.wholeSpace_helicity_integral_eq_zero
+#print axioms Navier.Analysis.TorusHelicityTransport.volume_unitCube
+#print axioms Navier.Analysis.TorusHelicityTransport.measureReal_unitCube
+#print axioms Navier.Analysis.TorusHelicityTransport.integrableOn_unitCube_of_continuous
+#print axioms Navier.Analysis.TorusHelicityTransport.integrableOn_helicityDensityOf
+#print axioms Navier.Analysis.TorusHelicityTransport.torusIntegral_const
+#print axioms Navier.Analysis.TorusHelicityTransport.torusHelicity_abs_le
+#print axioms Navier.Analysis.TorusHelicityTransport.torusHelicity_enclosure
+#print axioms Navier.Analysis.TorusHelicityTransport.torusHelicity_abs_le_of_bound
+#print axioms Navier.Analysis.TorusHelicityTransport.torusIntegral_abs_le_of_bound
+#print axioms Navier.Analysis.TorusHelicityTransport.exists_torusHelicity_abs_le
+#print axioms Navier.Analysis.TorusHelicityTransport.wholeSpace_helicity_error_eq_abs
 
 end Navier.Analysis.TorusHelicityTransport
