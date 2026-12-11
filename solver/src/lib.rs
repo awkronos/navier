@@ -2,6 +2,7 @@ mod construction;
 mod convention;
 mod core;
 mod gpu;
+pub mod learned_opt;
 
 pub use construction::{
     AxisConstruction, AxisConstructionConfig, AxisConstructionCoordinates,
@@ -14,6 +15,7 @@ pub use core::{
     OsgoodBlowupMonitor, OsgoodObservation, SpectralSolver,
 };
 pub use gpu::{GpuDiagnostics, WebGpuSpectralSolver};
+pub use learned_opt::{LearnedScaleController, LearnedStepReport};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -102,6 +104,7 @@ struct Metadata<'a> {
 #[wasm_bindgen]
 pub struct NavierSolver {
     inner: SpectralSolver,
+    learned_controller: LearnedScaleController,
 }
 
 #[derive(serde::Serialize)]
@@ -126,26 +129,46 @@ impl NavierSolver {
     pub fn new(grid: usize, viscosity: f64) -> Result<NavierSolver, JsError> {
         Ok(Self {
             inner: SpectralSolver::new(grid, viscosity).map_err(|e| JsError::new(&e))?,
+            learned_controller: LearnedScaleController::new_zero(),
         })
     }
 
     #[wasm_bindgen(js_name = resetTaylorGreen)]
     pub fn reset_taylor_green(&mut self) {
         self.inner.reset_taylor_green();
+        self.learned_controller.reset();
     }
 
     #[wasm_bindgen(js_name = resetZero)]
     pub fn reset_zero(&mut self) {
         self.inner.reset_zero();
+        self.learned_controller.reset();
     }
 
     #[wasm_bindgen(js_name = resetShear)]
     pub fn reset_shear(&mut self, mode: usize) -> Result<(), JsError> {
-        self.inner.reset_shear(mode).map_err(|e| JsError::new(&e))
+        let result = self.inner.reset_shear(mode).map_err(|e| JsError::new(&e));
+        if result.is_ok() {
+            self.learned_controller.reset();
+        }
+        result
     }
 
     pub fn step(&mut self, dt: f64) -> Result<(), JsError> {
         self.inner.step(dt).map_err(|e| JsError::new(&e))
+    }
+
+    #[wasm_bindgen(js_name = stepWithLearnedScale)]
+    pub fn step_with_learned_scale(
+        &mut self,
+        base_dt: f64,
+        cfl: f64,
+    ) -> Result<JsValue, JsError> {
+        let report = self
+            .inner
+            .step_with_learned_scale(&mut self.learned_controller, base_dt, cfl)
+            .map_err(|e| JsError::new(&e))?;
+        serde_wasm_bindgen::to_value(&report).map_err(|e| JsError::new(&e.to_string()))
     }
 
     #[wasm_bindgen(js_name = stepMany)]
