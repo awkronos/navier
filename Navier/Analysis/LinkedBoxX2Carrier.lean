@@ -49,13 +49,11 @@ For `b : ActualLinkedBoxX2 ν T B1 B2 B3`, the gated raw field
 * `boxX2_hX2` — time-integrability of the degree-2 moment mass;
 * `boxX2_hv0` — per-time unweighted coordinate integrability.
 
-Together these are the four non-continuity legs of the provider
-`ContinuousLeiLinSourceX1MomentBound.sourceL1X1_of_continuous_uniformX0_integrableX2`;
-the fifth, joint continuity `hv`, is a regularity of the representative, not a
-radius datum.  `boxX2_sourceL1X1` consumes the provider: given `hv` for the
-gated field, `SourceL1X1 T (boxX2RawRepresentative ν T B1 B2 B3 b)` holds —
-the restart premise shape, now read off three numbers `(B1, B2, B3)` plus the
-linkage.
+The linked time slot yields a joint measurable version of the gated field.
+`boxX2_sourceL1X1` combines that version with the four moment controls to give
+the spacetime source budget for every extended box element.
+`boxX2_sourceL1X1_restart` transfers the budget to the everywhere
+representative used by the mild-assembly leaves.
 
 ## The falsification STILL STANDS
 
@@ -110,6 +108,9 @@ open Navier.Analysis.ContinuousLeiLinTrajectoryLift
 open Navier.Analysis.ContinuousLeiLinCommonRepresentative
 open Navier.Analysis.ContinuousLeiLinRepresentativeIntegrability
 open Navier.Analysis.ContinuousLeiLinEverywhereRepresentative
+open Navier.Analysis.ComplexLerayNorm
+open Navier.Analysis.ContinuousLeiLinRecentTailMoment
+open Navier.Analysis.ContinuousLeiLinRecentTailJoint
 open Navier.Analysis.ContinuousLeiLinRecentTailInputs
 open Navier.Analysis.ContinuousLeiLinMildAssemblyLeaves
 open Navier.Analysis.WholeSpaceRestartX2BudgetWiring
@@ -767,6 +768,78 @@ theorem boxX2_hX2 (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : ℝ)
     rw [← norm_x2Spatial_eq]
   exact h2.congr hcae.symm
 
+/-- The degree-two box supplies the degree-one spacetime moment of its
+nonlinear source. The joint measurable version comes from the linked time
+slot, and the integrable scalar bound is (4 (B₁+B₃) X²(s)). -/
+theorem boxX2_sourceL1X1 (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : ℝ)
+    (b : ActualLinkedBoxX2 ν T B1 B2 B3) :
+    SourceL1X1 T (boxX2RawRepresentative ν T B1 B2 B3 b) := by
+  let v := boxX2RawRepresentative ν T B1 B2 B3 b
+  let μ := leiLinTimeMeasure T
+  let R := max B1 B2 / 2
+  have hR : 2 * R = max B1 B2 := by dsimp [R]; ring
+  let x : ActualLinkedBox ν T (2 * R) (2 * R) :=
+    ⟨b.1.1.1, ⟨b.1.1.2.1.trans (by rw [hR]; exact le_max_left _ _),
+      b.1.1.2.2.trans (by rw [hR]; exact le_max_right _ _)⟩⟩
+  obtain ⟨w, hw, hsec⟩ := exists_jointVersion_everywhereRawRepresentative ν hν T R x
+  have hgate := boxX2RawRepresentative_eq_everywhere_ae ν hν T B1 B2 B3 b
+  have hpin : ∀ᵐ s ∂μ, (fun ξ : ES => (w (ξ, s) : Fin 3 → ℂ)) =ᵐ[volume] v s := by
+    filter_upwards [hsec, hgate] with s hs hg
+    change (fun ξ : ES => (w (ξ, s) : Fin 3 → ℂ)) =ᵐ[volume]
+      boxX2RawRepresentative ν T B1 B2 B3 b s
+    rw [hg]
+    exact hs
+  have hjoint := continuousNavierSource_joint_aestronglyMeasurable_of_jointProxies
+    T v v w w hw hw hpin hpin
+  let F : ES × ℝ → ℝ := fun p =>
+    ‖p.1‖ * complexEuclideanNorm (continuousNavierSource v v p.2 p.1)
+  have hweight : AEStronglyMeasurable (fun p : ES × ℝ => ‖p.1‖)
+      (volume.prod μ) := by fun_prop
+  have hFmeas : AEStronglyMeasurable F (volume.prod μ) :=
+    hweight.mul (by simpa [complexEuclideanNorm] using hjoint.norm)
+  have hFnonneg (p : ES × ℝ) : 0 ≤ F p :=
+    mul_nonneg (norm_nonneg _) (norm_nonneg _)
+  have hM := boxX2RawRepresentative_aestronglyMeasurable ν hν T B1 B2 B3 b
+  have h0 := boxX2_hv0 ν hν T B1 B2 B3 b
+  have h2 := boxX2RawRepresentative_x2_integrable ν T B1 B2 B3 b
+  have hvec : Integrable F (volume.prod μ) := by
+    apply (integrable_prod_iff' hFmeas).2
+    constructor
+    · exact Filter.Eventually.of_forall fun s => by
+        simpa only [F, pow_one] using
+          integrable_pow_norm_continuousNavierSource 1 v v s
+            (hM s) (hM s) (h0 s) (h0 s) (h2 s) (h2 s)
+    · have hdom : Integrable (fun s => 4 * (B1 + B3) * coordinateMomentMass 2 (v s)) μ :=
+        (boxX2_hX2 ν hν T B1 B2 B3 b).const_mul _
+      refine hdom.mono' hFmeas.norm.prod_swap.integral_prod_right' ?_
+      filter_upwards [ae_restrict_mem isClosed_Icc.measurableSet] with s hs
+      have heq : (∫ ξ : ES, ‖F (ξ, s)‖) = ∫ ξ : ES, F (ξ, s) :=
+        integral_congr_ae (Filter.Eventually.of_forall fun ξ =>
+          Real.norm_of_nonneg (hFnonneg (ξ, s)))
+      rw [Real.norm_of_nonneg (integral_nonneg fun ξ => norm_nonneg (F (ξ, s))), heq]
+      have hslice := integral_pow_norm_continuousNavierSource_le 1 v v s
+        (hM s) (hM s) (h0 s) (h0 s) (h2 s) (h2 s)
+      rw [sourceMomentMajorant_eq_coordinateMomentMass] at hslice
+      simp only [pow_one] at hslice
+      calc
+        (∫ ξ : ES, F (ξ, s)) ≤
+            2 * (coordinateMomentMass 2 (v s) * coordinateMomentMass 0 (v s) +
+              coordinateMomentMass 0 (v s) * coordinateMomentMass 2 (v s)) := hslice
+        _ = 4 * (coordinateMomentMass 2 (v s) * coordinateMomentMass 0 (v s)) := by ring
+        _ ≤ 4 * (coordinateMomentMass 2 (v s) * (B1 + B3)) :=
+          mul_le_mul_of_nonneg_left
+            (mul_le_mul_of_nonneg_left (boxX2_hbdd ν hν T B1 B2 B3 b s hs)
+              (coordinateMomentMass_nonneg 2 (v s))) (by norm_num)
+        _ = 4 * (B1 + B3) * coordinateMomentMass 2 (v s) := by ring
+  intro i
+  refine hvec.mono' (hweight.mul
+    (continuousNavierSource_coord_aestronglyMeasurable v v 0 T hjoint i).norm) ?_
+  filter_upwards with p
+  rw [Real.norm_of_nonneg (mul_nonneg (norm_nonneg p.1) (norm_nonneg _))]
+  exact mul_le_mul_of_nonneg_left
+    (Navier.Analysis.ContinuousLeiLinSelfMap.norm_coord_le_complexEuclideanNorm
+      (continuousNavierSource v v p.2 p.1) i) (norm_nonneg p.1)
+
 /-- **The extended record supplies the `X⁰·X²` budget** once the single
 remaining leg — joint continuity of the gated representative — is granted.
 Three of the four budget legs (`hbdd`, `hv2`, `hX2`) are now theses about the
@@ -781,48 +854,33 @@ theorem boxX2_sourceX2Budget_of_hv (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : �
     boxX2RawRepresentative_x2_integrable ν T B1 B2 B3 b,
     boxX2_hX2 ν hν T B1 B2 B3 b⟩
 
-/-- **The extended record plus joint continuity gives `SourceL1X1`** through
-the existing moment-bound provider.  Compare
-`sourceL1X1_of_box_sourceX2Budget`, which needed the full `SourceX2Budget` as
-a hypothesis; here the record itself constructs the budget from its `X²` slot. -/
+/-- Compatibility entry point for the continuous-representative budget. -/
 theorem boxX2_sourceL1X1_of_hv (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : ℝ)
     (b : ActualLinkedBoxX2 ν T B1 B2 B3)
-    (hv : ∀ j : Fin 3,
+    (_hv : ∀ j : Fin 3,
       Continuous (fun p : ES × ℝ =>
         boxX2RawRepresentative ν T B1 B2 B3 b p.2 p.1 j)) :
-    SourceL1X1 T (boxX2RawRepresentative ν T B1 B2 B3 b) := by
-  obtain ⟨U0, hv', hbdd, hv2, hX2⟩ :=
-    boxX2_sourceX2Budget_of_hv ν hν T B1 B2 B3 b hv
-  exact Navier.Analysis.ContinuousLeiLinSourceX1MomentBound.sourceL1X1_of_continuous_uniformX0_integrableX2 T
-    (boxX2RawRepresentative ν T B1 B2 B3 b) U0 hv'
-    (boxX2_hv0 ν hν T B1 B2 B3 b) hv2 hbdd hX2
+    SourceL1X1 T (boxX2RawRepresentative ν T B1 B2 B3 b) :=
+  boxX2_sourceL1X1 ν hν T B1 B2 B3 b
 
-/-- **The transfer this module's honest scope named, now proved.**  The
-`X¹` source budget of the gated field `boxX2RawRepresentative` transfers
-across the time-null set of
-`boxX2RawRepresentative_eq_everywhere_ae` to the crown's
-`everywhereRawRepresentative` — the representative the mild-assembly leaves
-actually consume (`mildTimeLeaf_hmX1_of_sourceL1X1_actualBox`,
-`mildTimeLeaf_hmX1Time_of_sourceL1X1_actualBox` and
-`mildAssemblyTimeLeaves_of_sourceL1X1` all take
-`SourceL1X1 T (everywhereRawRepresentative ν T x.1)` as their named input
-`H`).  The transfer primitive is
-`ContinuousLeiLinMildAssemblyLeaves.sourceL1X1_congr_ae_time`; the
-hypothesis shape is unchanged from `boxX2_sourceL1X1_of_hv` (the same joint
-continuity `hv` of the gated field), so nothing new is assumed about the
-box.  What remains open is exactly what was open before: the `hv` leg
-itself, and the class-level (a.e.-in-`ξ`) reading of the transfer, which
-`ContRepPinProdAe.pinProdAe` would feed. -/
-theorem boxX2_sourceL1X1_everywhere (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : ℝ)
-    (b : ActualLinkedBoxX2 ν T B1 B2 B3)
-    (hv : ∀ j : Fin 3,
-      Continuous (fun p : ES × ℝ =>
-        boxX2RawRepresentative ν T B1 B2 B3 b p.2 p.1 j)) :
+/-- The mild-assembly leaves use the base box's everywhere representative.
+The source bound transfers to that field across the exceptional time set. -/
+theorem boxX2_sourceL1X1_restart (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : ℝ)
+    (b : ActualLinkedBoxX2 ν T B1 B2 B3) :
     SourceL1X1 T (everywhereRawRepresentative ν T b.1.1) :=
   (sourceL1X1_congr_ae_time T (boxX2RawRepresentative ν T B1 B2 B3 b)
     (everywhereRawRepresentative ν T b.1.1)
     (boxX2RawRepresentative_eq_everywhere_ae ν hν T B1 B2 B3 b))
-    (boxX2_sourceL1X1_of_hv ν hν T B1 B2 B3 b hv)
+    (boxX2_sourceL1X1 ν hν T B1 B2 B3 b)
+
+/-- Compatibility entry point for callers with continuity of the gated field. -/
+theorem boxX2_sourceL1X1_everywhere (ν : ℝ≥0) (hν : 0 < ν) (T B1 B2 B3 : ℝ)
+    (b : ActualLinkedBoxX2 ν T B1 B2 B3)
+    (_hv : ∀ j : Fin 3,
+      Continuous (fun p : ES × ℝ =>
+        boxX2RawRepresentative ν T B1 B2 B3 b p.2 p.1 j)) :
+    SourceL1X1 T (everywhereRawRepresentative ν T b.1.1) :=
+  boxX2_sourceL1X1_restart ν hν T B1 B2 B3 b
 
 /-! ## Slot construction and suppliers -/
 
@@ -1710,6 +1768,8 @@ set_option pp.fullNames true in
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_hbdd
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_hX2
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceX2Budget_of_hv
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceL1X1
+#print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceL1X1_restart
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceL1X1_of_hv
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.boxX2_sourceL1X1_everywhere
 #print axioms Navier.Analysis.LinkedBoxX2Carrier.spatial_x2_realizations_eq
