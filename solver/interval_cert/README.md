@@ -61,3 +61,16 @@ harmonic_projection, class_records, mint_projected_certificate`; pass the
 `sigma_axis=0`; merge `cert["grids"].update(mint_projected_certificate(W, ...))`
 and read `class_misses_budget` per shell. SYNTHETIC convention: minted
 grids are verifier-test data, not PDE solutions.
+
+## HODGENS-1213: Lamb–Hodge class filter (2026-12-13)
+
+| file | role |
+| --- | --- |
+| `lamb_class.py` | the Lamb-vector Hodge class filter on the estate lattice: exact per-mode `P_df` via the scalar-symbol Δ_k machinery (eigensolve-free; same symbol conventions as `laplacian_symbol`), the measured KEY IDENTITY `‖P_df((u·∇)u) + P_df(u×ω)‖ ≤ 1e-16` on every family, and the class sweep — single-mode shear m=1..4 (F≈0), true ABC Beltrami (F≈0), σ-modulated Beltrami (F=0.30–0.37), 2-D stream steady vs general (F≈0 vs 1.513 — the corrected classical slogan), Taylor–Green family (F=0.10–0.38, r=F/arm ≤ 0.265), self-similar ABC cascade (per-shell r decay 0.280→0.153, K41) — all EXCLUDED at the pinned chain targets (I_target=9.988e-3, budget=2.648e-3, exact Fractions); survival scale-window roots and defect-at-floor factors (103–233×) computed. `python3 solver/interval_cert/lamb_class.py --json out.json` |
+| `test_lamb_class.py` | 8 tests: identity sign/norm on five families, machine-zero kernel classes, non-kernel sustained Lamb, every family below the survival ratio at N=32, exact-Fraction pin re-derivation (filter floor 48641/500000), 5-decimal sqrt floor tightness, exact Pythagorean split (1e-9), harmonic/zero-mode orthogonality |
+
+Class map and verdicts: `docs/NS_REMAINING_CLASSES_1213.md`. Formal side:
+`Navier/Transfer/LambHodgeClassFilter.lean` (kernel identity, wall
+corollaries, lattice steady-NS triviality, cascade dominance skeleton). DEC
+cross-check: sciplane reactor `topo/hodge`, full-closed torus 2-skeleton,
+job `7ca6871729e04045` (β₁=3, curl-share exact on the kernel class).
