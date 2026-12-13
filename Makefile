@@ -24,7 +24,7 @@ proof:
 # ever ran it. A test that no run executes pins nothing.
 # tests/test_battery_schedule.py fails if a unittest test file lands in a root
 # missing from this list, or if CI stops calling `make test`.
-TEST_ROOTS ?= tests scripts
+TEST_ROOTS ?= tests scripts solver/interval_cert/ab15/tests
 TEST_PATTERN ?= test_*.py
 
 test:
