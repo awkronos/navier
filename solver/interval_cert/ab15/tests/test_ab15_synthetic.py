@@ -11,6 +11,19 @@ from __future__ import annotations
 
 from fractions import Fraction
 
+if __package__ in (None, ""):
+    # make test loads this file via `unittest discover -s <this dir>`, which
+    # gives it no package context; the sibling-package imports below would die
+    # with "attempted relative import with no known parent package" (navier CI
+    # run 49075009605). Bind the package explicitly so BOTH loaders work:
+    # pytest keeps its own package context; the battery gets this shim.
+    # (cure landed on PROVSCIM-1213, 2026-12-13.)
+    import pathlib
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
+    __spec__ = None
+    __package__ = "ab15.tests"
+
 from ..arbcore import A, set_precision
 from ..chain import check_chain, chain_values
 from ..spec import run_field

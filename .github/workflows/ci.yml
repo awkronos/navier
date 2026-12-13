@@ -130,7 +130,7 @@ jobs:
         # runs under make test, whose unittest discover loader still IMPORTS the module,
         # so a missing import pytest at line 15 becomes a discovery ERROR (run 48303294330),
         # not a skip. Installing pytest lets the import succeed.
-        run: python -m pip install --disable-pip-version-check numpy scipy pytest
+        run: python -m pip install --disable-pip-version-check numpy scipy pytest python-flint  # python-flint: the ab15 battery root (TEST_ROOTS) runs on arb balls via flint.arb; same class of reason as pytest above -- a scheduled member must import, not discovery-ERROR (cure landed on PROVSCIM-1213, run 49075009605)
       - name: Run Python checks
         run: |
           set -eo pipefail
