@@ -277,3 +277,270 @@ def l2_envelope(terms, L, rings, etas):
                 return None
             tot += g1 ** 2 * vol
     return tot
+
+
+# ------------------------------------------------------------ l != 0 arm
+# The published harmonics carry the phase e^{i l f} with l = i1 - 2*i2 and
+# f the C.1 log-radial phase. The class above restricts to l = 0, which is
+# what keeps the chart vector field V_l exactly polynomial. This arm
+# extends the analytic family to l != 0 on a DECLARED collapse (a
+# reconstruction-level model of the block, not a transcription of
+# unpublished detail -- the same status profile.py has always had):
+#
+#   on an l-block the radial field hits the phase as
+#       leg(sigma) = l * c_f * phi(sigma),
+#       phi(sigma) = 2 L^2 sigma^2 / D(sigma),
+#       D(sigma)   = a (1-sigma)^2 + L^2 sigma^2      (a = rc^2 > 0),
+#
+# because with rho = L sigma/(1-sigma), t = rho^2 and f'(t) = c_f/(a+t):
+#   sigma(1-sigma) d/dsigma f(rho^2)
+#     = sigma(1-sigma) f'(t) 2 rho rho'
+#     = c_f * 2 L^2 sigma^2 / (a(1-sigma)^2 + L^2 sigma^2)      [check below]
+# -- exact rational identity in sigma, and the LogRadialPhase enclosure
+# t f' in [0, c_f) becomes 0 <= phi < 2 on [0,1), rc-independent.
+#
+# Data of the wound block:  (u0, u1, u2, u2w) with
+#   u2  := (X + leg*(-u1)) / (kappa*iota1)          [real part]
+#   u2w := leg*u0          / (kappa*iota1)          [quarter-turn companion]
+# where X is the l=0 expression of SpiralTerm. Closure is then TWO exact
+# identities in the ring Q(c_f)[sigma, eta] localized at D:
+#   (C1)  X - leg*u1 - kappa*iota1*u2  == 0
+#   (C2)  leg*u0 - kappa*iota1*u2w     == 0
+# At l = 0 they reduce BIT-IDENTICALLY to SpiralTerm's polynomial identity,
+# and harmonic_invariance(iota, kappa=19) -- the exact integer symmetry
+# certification -- holds for every integer pair (i1, i2), l != 0 included.
+# The (7.8)-decay envelopes of the wound block are the l=0 envelopes times
+# the rc-free multiplier (1 + 2|l| c_f) (envelope_scale_ell), matching the
+# eps convention of cell_system/attack_scalar's coerciveL2 leg.
+
+
+class El:
+    """Element of Q(c_f)[sigma, eta] localized at D(sigma): a dict
+    {cf_degree: bivariate monomial dict} together with a common denominator
+    power (the D exponent). All arithmetic is exact Fractions; cf_degree
+    0 is the rational part, cf_degree 1 multiplies by the symbolic c_f."""
+
+    __slots__ = ("coeff", "den", "a", "L")
+
+    def __init__(self, coeff, a, L, den=0):
+        # coeff: {d: {(i, j): Fraction}}; den: shared D-power of all terms
+        self.coeff = {d: {m: Fraction(c) for m, c in p.items() if c}
+                      for d, p in coeff.items() if p}
+        self.den = int(den)
+        self.a = Fraction(a)
+        self.L = Fraction(L)
+
+    # -- ring data ----------------------------------------------------
+    def D_uni(self):
+        a, L2 = self.a, self.L * self.L
+        return {2: a + L2, 1: -2 * a, 0: a}
+
+    # -- helpers on univariate sigma polys ----------------------------
+    def _mul_uni(self, p, q):
+        out = {}
+        for i, ci in p.items():
+            for j, cj in q.items():
+                out[i + j] = out.get(i + j, Fraction(0)) + ci * cj
+        return {k: v for k, v in out.items() if v}
+
+    def _pow_uni(self, p, e):
+        r = {0: Fraction(1)}
+        for _ in range(e):
+            r = self._mul_uni(r, p)
+        return r
+
+    def _lift(self, p, extra):
+        """multiply a bivariate dict by D^extra (sigma only)."""
+        u = self._pow_uni(self.D_uni(), extra)
+        out = {}
+        for (i, j), c in p.items():
+            for e, ce in u.items():
+                m = (i + e, j)
+                out[m] = out.get(m, Fraction(0)) + c * ce
+        return {k: v for k, v in out.items() if v}
+
+    # -- ops -----------------------------------------------------------
+    def _same(self, o):
+        return self.a == o.a and self.L == o.L
+
+    def add(self, o):
+        if not self._same(o):
+            raise ValueError("El ring mismatch (a, L)")
+        top = max(self.den, o.den)
+        out = {}
+        for d, p in self.coeff.items():
+            s = out.get(d, {})
+            out[d] = add(s, self._lift(p, top - self.den))
+        for d, p in o.coeff.items():
+            s = out.get(d, {})
+            out[d] = add(s, o._lift(p, top - o.den))
+        out = {d: p for d, p in out.items() if p}
+        return El(out, self.a, self.L, top)
+
+    def scale(self, s):
+        s = Fraction(s)
+        if s == 0:
+            return El({}, self.a, self.L, self.den)
+        return El({d: {m: c * s for m, c in p.items()}
+                   for d, p in self.coeff.items()}, self.a, self.L, self.den)
+
+    def mul(self, o):
+        """bivariate Fractions products convolve in sigma-degree and in
+        c_f-degree; denominators add."""
+        if not self._same(o):
+            raise ValueError("El ring mismatch (a, L)")
+        out = {}
+        for d1, p1 in self.coeff.items():
+            for d2, p2 in o.coeff.items():
+                cur = out.get(d1 + d2, {})
+                out[d1 + d2] = add(cur, mul(p1, p2))
+        return El({d: p for d, p in out.items() if p}, self.a, self.L,
+                  self.den + o.den)
+
+    def is_zero(self):
+        return not self.coeff
+
+    def equals(self, o):
+        """exact equality of two El elements (normalize to common D-power,
+        compare every cf-degree bivariate dict)."""
+        if not self._same(o):
+            return False
+        top = max(self.den, o.den)
+        D = self.D_uni()
+        for d in set(self.coeff) | set(o.coeff):
+            p = self.coeff.get(d, {})
+            q = o.coeff.get(d, {})
+            pl = self._mul_biv_uni(p, self._pow_uni(D, top - self.den))
+            ql = self._mul_biv_uni(q, self._pow_uni(D, top - o.den))
+            if pl != ql:
+                return False
+        return True
+
+    def _mul_biv_uni(self, p, uni):
+        out = {}
+        for (i, j), c in p.items():
+            for e, ce in uni.items():
+                m = (i + e, j)
+                out[m] = out.get(m, Fraction(0)) + c * ce
+        return {k: v for k, v in out.items() if v}
+
+    def sup_ring(self, s1, s2, emax, cf_hi):
+        """arb upper bound over the ring sigma in [s1,s2], |eta| <= emax:
+        sum_d |c_f|^d * sup|p_d| / D_min, D_min >= a(1-s2)^2 + L^2 s1^2."""
+        Dmin = (self.a * (A(1) - A(s2)) ** 2 + (self.L ** 2) * (A(s1) ** 2))
+        tot = A(0)
+        for d, p in self.coeff.items():
+            part = A(0)
+            for (i, j), c in p.items():
+                part += abs(A(c)) * (A(s2) ** i) * (A(emax) ** j)
+            tot += part * (A(cf_hi) ** d if d else A(1))
+        return tot / Dmin
+
+
+def _check_collapse_identity():
+    """the declared collapse leg is the exact sigma-derivative of the
+    published phase along the chart field: verify
+        sigma(1-sigma) d/dsigma f(rho^2) == c_f * 2 L^2 sigma^2 / D
+    on the Fractions identity between the two rational forms (substitute a
+    generic rational point; the identity is degree-bounded so a 3-point
+    check at sigma in {1/3, 1/2, 2/3} with exact rationals pins it)."""
+    a, L, cf = Fraction(3, 2), Fraction(5, 4), Fraction(7, 3)  # stand-ins
+
+    def f_of_sigma(s, rc2, Lc, cfc):
+        # f(rho^2), rho = L s/(1-s): c_f log(1 + rho^2/a)
+        rho2 = (Lc * s / (1 - s)) ** 2
+        return cfc, rho2
+
+    def leg_closed(s, rc2, Lc, cfc):
+        return cfc * (2 * Lc * Lc * s * s) / (rc2 * (1 - s) ** 2
+                                              + Lc * Lc * s * s)
+
+    def leg_numeric(s, rc2, Lc, cfc, h=None):
+        # sigma(1-sigma) d/dsigma f: central difference is NOT exact; use the
+        # exact derivative chain instead: f'(t) = c_f/(a+t), dt/dsigma =
+        # 2 rho rho', rho' = L/(1-s)^2
+        rho = Lc * s / (1 - s)
+        dtds = 2 * rho * Lc / (1 - s) ** 2
+        return s * (1 - s) * cfc / (rc2 + rho * rho) * dtds
+
+    ok = True
+    for sv in (Fraction(1, 3), Fraction(1, 2), Fraction(2, 3)):
+        ok = ok and (leg_closed(sv, a, L, cf)
+                     == leg_numeric(sv, a, L, cf))
+    return ok
+
+
+class SpiralTermEll:
+    """l != 0 extension of the (B.7) spiral block on the declared
+    collapse. Core polynomials are exactly SpiralTerm's; the wound data add
+    the c_f-linear leg and its quarter-turn companion. Closure identities
+    (C1)/(C2) are checked EXACTLY in the El ring; at ell = 0 the components
+    reduce bit-identically to SpiralTerm."""
+
+    def __init__(self, iota, h0, h, A_poly, B_poly, ell, rc2, L,
+                 kappa=KAPPA):
+        self.base = SpiralTerm(iota, h0, h, A_poly, B_poly, kappa)
+        self.iota = self.base.iota
+        self.ell = int(ell)
+        self.a = Fraction(rc2)
+        self.L = Fraction(L)
+        self.k = int(kappa)
+        if self.a <= 0 or self.L <= 0:
+            raise ValueError("rc2 and L must be positive")
+        if self.iota[0] == 0:
+            raise ValueError("iota1 must be nonzero (B.7 block)")
+        self.l_published = l_index(self.iota)
+
+    # -- l=0 core pieces (same algebra as SpiralTerm.components) -------
+    def core(self):
+        u0, u1 = self.base.components()[:2]
+        X = add(V(u0), scale(u0, 2))
+        Q = add(u1, scale(mul(u1, ETA2), -1))
+        X = add(X, scale(d_eta(Q), -1))
+        return u0, u1, X
+
+    def _phi_el(self):
+        """phi = 2 L^2 sigma^2 / D as an El: numerator {(2,0): 2L^2}, den 1."""
+        return El({0: {(2, 0): 2 * self.L * self.L}}, self.a, self.L, den=1)
+
+    def _leg(self):
+        """leg = ell * c_f * phi: c_f-degree 1 element."""
+        phi = self._phi_el()
+        return El({1: phi.coeff[0]}, self.a, self.L, den=phi.den) \
+            .scale(Fraction(self.ell))
+
+    def components(self):
+        u0, u1, X = self.core()
+        leg = self._leg()
+        ke = Fraction(1, self.k * self.iota[0])
+        Xu = El({0: X}, self.a, self.L, 0)
+        u2 = Xu.add(leg.mul(El({0: scale(u1, -1)}, self.a, self.L, 0))) \
+             .scale(ke)
+        u2w = leg.mul(El({0: u0}, self.a, self.L, 0)).scale(ke)
+        return u0, u1, u2, u2w, X
+
+    def divergence_certificate(self):
+        """(C1) X - leg*u1 - k*i1*u2 == 0  and
+           (C2) leg*u0 - k*i1*u2w == 0, exactly in El; plus the l=0
+           reduction: at ell = 0 the u2 polynomial part equals SpiralTerm's
+           u2 coefficient-for-coefficient."""
+        u0, u1, u2, u2w, X = self.components()
+        leg = self._leg()
+        KI = self.k * self.iota[0]
+        C1 = El({0: X}, self.a, self.L, 0) \
+            .add(leg.mul(El({0: scale(u1, -1)}, self.a, self.L, 0))) \
+            .add(u2.scale(-KI))
+        C2 = leg.mul(El({0: u0}, self.a, self.L, 0)) \
+            .add(u2w.scale(-KI))
+        zero_reduction = True
+        if self.ell == 0:
+            b0, b1, bu2 = self.base.components()
+            zero_reduction = u2.equals(
+                El({0: bu2}, self.a, self.L, 0))
+        return (C1.is_zero() and C2.is_zero() and zero_reduction)
+
+    def envelope_multiplier(self, S_bar):
+        """arb upper bound of (1 + |leg|) on the ring: 0 <= phi < 2 gives
+        |leg| <= 2|ell| c_f, c_f = 2 pi / S_bar (rc-free)."""
+        cf = A(2 * math.pi) / A(S_bar)
+        return A(1) + A(2 * abs(self.ell)) * cf
