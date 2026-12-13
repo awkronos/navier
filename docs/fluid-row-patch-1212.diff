@@ -1,0 +1,48 @@
+$ git diff -- scripts/estate_code_understanding_status.py
+diff --git a/scripts/estate_code_understanding_status.py b/scripts/estate_code_understanding_status.py
+--- a/scripts/estate_code_understanding_status.py
++++ b/scripts/estate_code_understanding_status.py
+@@ DEFAULT_PATHS (lane/NEXUS-Z8JOINTS-1212, tip 20e2a4380212)
+     "fleet_bus": str(Path.home() / ".claude/cache/kagami-agent-bus-aggregate-state.json"),
++    # Z8FLUID-1212: the navier NS interval-certificate pipeline row.
++    # Producer: ~/navier/scripts/fluid_cert_status_tick.py
++    # (schema kagami.fluid-cert-status.v1; atomic write; typed pre-fold
++    # servedness states — never an absent-rendered-as-zero).
++    "fluid": "/tmp/kagami-fluid-cert-status.json",
+ }
+@@ DEFAULT_TTLS
+     "fleet_bus": 24 * 3600,
++    # on-demand emitter; age bounds the lie of "still answering"
++    "fluid": 24 * 3600,
+ }
+@@ _facts, before the ``return {}`` fallthrough (~L202)
++    if name == "fluid":
++        cert = doc.get("cert") or {}
++        node = doc.get("node") or {}
++        return {
++            "admission": cert.get("admission"),
++            "backend": cert.get("backend"),
++            "loader": cert.get("loader"),
++            "kernel_sha256": cert.get("kernel_sha256"),
++            "node_served": node.get("served"),
++        }
+     return {}
+
+
+NOTES FOR THE OWNING LANE (NEXUS-Z8JOINTS-1212):
+- Built from the tip's own shape: the build() loop appends a row for every
+  DEFAULT_PATHS entry automatically; `_surface()` gives state/reason/age.
+- `fluid` is deliberately NOT in the headline's `code_understanding_current`
+  conjunct (it is a joint, like z8_hotness); add it to `joints_live` if you
+  want the merged view to say so — one tuple entry at L241:
+      "joints_live": {k: states[k] for k in ("z8_hotness", "portal_consumers",
+-                                            "npu_placement")}
++                                            "npu_placement", "fluid")}
+- Do NOT add it to the edges-passthrough tuple unless the tick emits edges;
+  today it emits none.
+- The sidecar exists on M5 Max now and lands on Studio with the PR fold; a
+  host without it reports state=absent with reason file_absent — which is the
+  honest reading until the pipeline runs there.
+- Producer contract: scripts/fluid_cert_status_tick.py in awkronos/navier
+  (branch lane/Z8FLUID-NAVIER-1212B -> PR #19); env
+  KAGAMI_FLUID_CERT_SIDECAR overrides the path.

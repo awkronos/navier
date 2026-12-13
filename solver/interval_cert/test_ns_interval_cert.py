@@ -21,7 +21,14 @@ import sys
 import unittest
 from pathlib import Path
 
-import numpy as np
+import pytest
+
+try:
+    import numpy as np
+    _HAVE_NUMPY = True
+except ImportError:  # CI runners without numpy: battery imports, tests skip
+    np = None
+    _HAVE_NUMPY = False
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -51,6 +58,10 @@ def _load_kernel():
 _K, _K_STATE = _load_kernel()
 _REQUIRE = os.environ.get("Z8_REQUIRE") == "1"
 
+#: Module-level skip under pytest when numpy is absent (same runner class as
+#: test_float64_cert.py). Inert under the unittest runner.
+pytestmark = pytest.mark.skipif(not _HAVE_NUMPY, reason="numpy unavailable")
+
 
 def battery_values(seed: int = 20261212, per_scale: int = 2000) -> list[float]:
     vals: list[float] = []
@@ -71,6 +82,8 @@ def battery_values(seed: int = 20261212, per_scale: int = 2000) -> list[float]:
 
 class NextafterParity(unittest.TestCase):
     def setUp(self):
+        if not _HAVE_NUMPY:
+            self.skipTest("numpy unavailable on this runner")
         if _K is None:
             if _REQUIRE:
                 self.fail(f"z8 toolchain required but unavailable: {_K_STATE}")
@@ -93,6 +106,8 @@ class NextafterParity(unittest.TestCase):
 
 class IntervalOpParity(unittest.TestCase):
     def setUp(self):
+        if not _HAVE_NUMPY:
+            self.skipTest("numpy unavailable on this runner")
         if _K is None:
             if _REQUIRE:
                 self.fail(f"z8 toolchain required but unavailable: {_K_STATE}")
@@ -177,6 +192,8 @@ class IntervalOpParity(unittest.TestCase):
 
 class SeriesParity(unittest.TestCase):
     def setUp(self):
+        if not _HAVE_NUMPY:
+            self.skipTest("numpy unavailable on this runner")
         if _K is None:
             if _REQUIRE:
                 self.fail(f"z8 toolchain required but unavailable: {_K_STATE}")

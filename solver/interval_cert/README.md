@@ -29,3 +29,20 @@ unification directive the natural long-term home is
 `reality/solvers/navier/` with a shim — proposed in
 `docs/NS5-SOLVER-FINDINGS.md`, not acted (single-writer/consolidation call
 deferred to the root fold).
+
+## Z8FLUID-1212: E8 envelope kernel + certcheck pipeline (2026-12-12)
+
+| file | role |
+| --- | --- |
+| `ns_interval_cert.e8` | E8 f64 outward-rounded interval kernels: bit-exact `nextafter` rebuild from exact power-of-two arithmetic (no bit-cast needed), `i_add/i_sub/i_mul/i_div` pairs, and the two series walks (`energy_balance_series`, `cumulative_dissipation`). Soundness law: nearest- or inward-rounding is a violation, so parity is asserted on IEEE bit patterns |
+| `ns_cert_backend.py` | backend bridge — `z8.load` first, `e8_jit.JitCache` image fallback when the host receipt gate is mid-rebuild; identical bit-identity canary (every binade power, boundaries, signed zero, 56k random doubles) gates admission; typed states (`admitted|absent|load_failed|canary_*|identity_mismatch`); route is always named (`z8_jit`/`python`); `NAVIER_NS_Z8=0` pins the Python oracle |
+| `test_ns_interval_cert.py` | 68k-value bit-identity battery + per-op batteries + series parity vs `float64_cert.py` + planted inward negative controls (SYNTHETIC, test-local; the inward class must FAIL) |
+| `z8_contract_evidence_1212.json` | live `z8/contract.check|sample` receipts: verdict law PROVED, admission law PROVED, inward-verdict negative control REFUTED with counterexample, sampled arm with two-sided rate bounds |
+| `../../scripts/ns_certcheck.py` | JSON stdio certificate pipeline (schema `navier.ns-certcheck/v1`): cell-system parameter bytes in, interval-verified verdict + per-cell residual certificates + route disclosure out; served by sciplane node kind `fluid/ns-certcheck` |
+
+Measured on M5 Max (load1m 85–139 during sibling builds, min of 5 fresh
+repeats): energy-balance series 100k rows — Python 1255 ms vs z8 kernel
+**14.1 ms (89×)**, bit-identical endpoints and accumulators; cumulative
+dissipation 200k rates — 1264 ms vs **55.8 ms (22.7×)**. The kernel wins by
+replacing per-`Interval`-object Python overhead with one FFI crossing; both
+routes produce identical IEEE bits (canary + battery).

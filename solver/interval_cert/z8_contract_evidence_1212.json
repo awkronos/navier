@@ -1,0 +1,43 @@
+{
+ "schema": "navier.z8-contract-evidence/1",
+ "lane": "Z8FLUID-1212",
+ "recorded_at": "2026-12-13T03:22Z",
+ "service": "sciplane cohost z8/contract.check|sample (Provably layer, z3 portable model)",
+ "contracts": {
+  "ns_certcheck_verdict": {
+   "role": "certificate verdict law: pass => points_inside && ceiling_met && envelope_verified && finite_operands",
+   "status": "proved",
+   "contract_sha256": "72dbf8c7d180d18030ad8e199242714ff0a1ccb98d11e8257e74f16df972c6eb",
+   "vc_sha256": "0e885e5b76163a3ab376662f97ade05484a803fbd1afc9f26cdb655764d99160",
+   "sample_arm": {
+    "samples": 4096,
+    "eligible": 1023,
+    "violations": 0,
+    "cp_upper_rate": 0.003599449,
+    "wilson_upper_rate": 0.003741044,
+    "seed": 20261212,
+    "confidence": 0.95,
+    "bounds_schema": "z8.probably-bounds/1",
+    "certified": true
+   }
+  },
+  "ns_cert_backend_admission": {
+   "role": "z8 route served only when admitted and env gate not off",
+   "status": "proved",
+   "contract_sha256": "4bf1a24465e9055c7498a4791b826262591dc34e5f3814933bf55ae7d67d799a",
+   "vc_sha256": "cda92cbe56632c2aecaa9c39422a4f01faac68ed41165d9f26b1163595be96f9"
+  },
+  "ns_certcheck_verdict_negative_control": {
+   "role": "planted negative control: verdict ignoring points_inside",
+   "status": "refuted_with_counterexample",
+   "counterexample": {
+    "ceiling_met": true,
+    "envelope_verified": true,
+    "finite_operands": true,
+    "points_inside": false
+   },
+   "contract_sha256": "a4209ab04c99787f4c872324b26bf17fa8d3dc2a6eeaa3a7aaa51049c8f842de"
+  }
+ },
+ "outward_rounding_note": "The boolean contract layer proves the verdict/admission LAW shapes; the outward-rounding property of the E8 interval kernel itself is certified by bit-identity against Python math.nextafter over a structured battery (every binade power -1074..1023, mantissa maxima, boundaries, signed zero, 56k random doubles at 7 scales: 68,601 values, 0 mismatches, M5 Max) and by planted inward variants that the battery rejects (test_ns_interval_cert.py). An inward kernel is a soundness violation by the float64_cert.py monotone-rounding induction, not a tolerance."
+}
