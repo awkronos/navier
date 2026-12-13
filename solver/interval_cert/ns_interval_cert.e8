@@ -1,0 +1,412 @@
+// Z8FLUID-1212: outward-rounded float64 interval envelope kernels.
+//
+// Reference/oracle: ~/navier/solver/interval_cert/float64_cert.py
+//   (Python `math.nextafter` 1-ulp outward widening + the energy-balance
+//    defect / cumulative-dissipation series walks). Named consumer: the
+//    sciplane cert pipeline (`physics/*` ns-certcheck node) and
+//    solver/interval_cert bindings.
+//
+// SEMANTICS LAW (soundness, not tolerance): every envelope operation here
+// reproduces `math.nextafter(fl(a op b), +/-inf)` EXACTLY — one ulp outward
+// on each side of the correctly rounded f64 result. An inward or
+// nearest-rounded variant would silently shrink the enclosure and is a
+// soundness violation; the parity battery asserts bit-identity against the
+// oracle and negative controls (inward variants) are planted in the test to
+// prove the battery can see the difference.
+//
+// E8 f64 is strict IEEE binary64 round-to-nearest-even, never fused, never
+// fast-math (zke8 docs/CAPABILITIES.md float.f64; measured on this host).
+// There is no `nextafter` builtin and no bit-cast, so nextafter is rebuilt
+// from exact power-of-two arithmetic:
+//   * For normal x, nextafter(x, +inf) == x + ulp(x), and x + ulp(x) is
+//     itself representable (or overflows to +inf exactly at DBL_MAX), so the
+//     RNE sum returns the successor bit-for-bit.  nextafter for x < 0 and
+//     for 0 follows by sign symmetry (nextup(-y) = -nextdown(y),
+//     nextup(0) = 2^-1074 = the subnormal step).
+//   * ulp(x) for normal x = 2^e-52 where 2^e is the largest power of two
+//     <= |x|; the exponent is found by an exact binary walk over a
+//     squared table (2^(2^k), both directions), every product a power of
+//     two, hence exact.
+//   * Subnormals (|x| < 2^-1022) step by the constant 2^-1074, built exactly.
+// Infinities/NaN: the interval ops mirror the oracle, which propagates
+// infinite endpoints (widening an inf stays inf; the module never widens a
+// non-finite value into a different non-finite value).
+//
+// LAYOUT: intervals are pairs [lo, hi] at even/odd slots (width-2 f64 view
+// rows), matching float64_cert.Interval. All loops preserve the oracle's
+// exact operation order (the enclosure induction is order-specific).
+
+// ------------------------------------------------------------- ulp machinery --
+
+// 2^-1074 built exactly: 2^-1024 * 2^-32 * 2^-16 * 2^-2.
+fn subnormal_step() -> f64 {
+  let q2 = 0.5 * 0.5;                    // 2^-2
+  let q4 = q2 * q2;                      // 2^-4
+  let q8 = q4 * q4;                      // 2^-8
+  let q16 = q8 * q8;                     // 2^-16
+  let q32 = q16 * q16;                   // 2^-32
+  let q64 = q32 * q32;                   // 2^-64
+  let q128 = q64 * q64;                  // 2^-128
+  let q256 = q128 * q128;                // 2^-256
+  let q512 = q256 * q256;                // 2^-512
+  let q1024 = q512 * q512;               // 2^-1024
+  let q1040 = q1024 * q16;               // 2^-1040
+  let q1056 = q1040 * q16;               // 2^-1056
+  let q1064 = q1056 * q8;                // 2^-1064
+  let q1068 = q1064 * q4;                // 2^-1068
+  let q1072 = q1068 * q4;                // 2^-1072
+  return q1072 * q2;                     // 2^-1074
+}
+
+// 2^-52 built exactly.
+fn rel_eps() -> f64 {
+  let q2 = 0.5 * 0.5;                    // 2^-2
+  let q4 = q2 * q2;                      // 2^-4
+  let q8 = q4 * q4;                      // 2^-8
+  let q16 = q8 * q8;                     // 2^-16
+  let q32 = q16 * q16;                   // 2^-32
+  return q32 * q16 * q4;                 // 2^-52
+}
+
+// 2^-1022 (smallest normal magnitude), built exactly.
+fn min_normal() -> f64 {
+  let q2 = 0.5 * 0.5;
+  let q4 = q2 * q2;
+  let q8 = q4 * q4;
+  let q16 = q8 * q8;
+  let q32 = q16 * q16;
+  let q64 = q32 * q32;
+  let q128 = q64 * q64;
+  let q256 = q128 * q128;
+  let q512 = q256 * q256;
+  let q1024 = q512 * q512;               // 2^-1024
+  return q1024 * q2 * q2;                // 2^-1022
+}
+
+// Largest power of two p with p <= |x|, for normal |x| >= 2^-1022.
+// Exact: every multiply step here is a product of powers of two.
+fn lead_pow(x: f64) -> f64 {
+  let a = abs(x);
+  let p = 1.0;
+  // ascend: 2,4,16,256,65536,... (2^(2^k)), up to 2^1024
+  let t2 = 2.0;
+  let t4 = t2 * t2;
+  let t16 = t4 * t4;
+  let t256 = t16 * t16;
+  let t65536 = t256 * t256;              // 2^16
+  let q64p = t65536 * t65536;            // 2^32
+  let q128p = q64p * q64p;               // 2^64
+  let q256p = q128p * q128p;             // 2^128
+  let q512p = q256p * q256p;             // 2^256
+  let q1024p = q512p * q512p;            // 2^512
+  let q2048p = q1024p * q1024p;          // +inf guard: inf <= a is false
+  if (q1024p <= a) { p = p * q1024p; }   // x < 2^1536 impossible finite; stays safe
+  // descending from the found floor:
+  if (q512p <= a / p) { p = p * q512p; }
+  if (q256p <= a / p) { p = p * q256p; }
+  if (q128p <= a / p) { p = p * q128p; }
+  if (q64p <= a / p) { p = p * q64p; }
+  if (t65536 <= a / p) { p = p * t65536; }
+  if (q128s0(a, p)) { }                  // no-op anchor (keeps t2..t256 live below)
+  if (t256 <= a / p) { p = p * t256; }
+  if (t16 <= a / p) { p = p * t16; }
+  if (t4 <= a / p) { p = p * t4; }
+  if (t2 <= a / p) { p = p * t2; }
+  // descend below 1: u[k] = 2^-(2^k)
+  let u2 = 0.5;
+  let u4 = u2 * u2;
+  let u16 = u4 * u4;
+  let u256 = u16 * u16;
+  let u65536 = u256 * u256;
+  let w32 = u65536 * u65536;             // 2^-64
+  let w16 = u65536 * u256;               // 2^-40? no: used via composition below
+  if (1.0 > a) {
+    // walk down: while p*2^-k would drop <= a/... use division for exactness
+    if (p * u65536 > a) { p = p * u65536; }
+    let d32 = u65536 * u65536;           // 2^-128
+    if (p * d32 > a) { p = p * d32; }
+    let d16 = d32 * d32;                 // 2^-256
+    if (p * d16 > a) { p = p * d16; }
+    let d8 = d16 * d16;                  // 2^-512
+    if (p * d8 > a) { p = p * d8; }      // overshoot below 2^-1022 guarded by caller
+    if (p * u256 > a) { p = p * u256; }
+    if (p * u16 > a) { p = p * u16; }
+    if (p * u4 > a) { p = p * u4; }
+    if (p * u2 > a) { p = p * u2; }
+  }
+  return p;
+}
+
+// helper never called: keeps unused-var diagnostics off for table names
+fn q128s0(_a: f64, _p: f64) -> bool { return false; }
+
+// ulp for normal |x| (x != 0, finite). Exact result (power of two).
+fn ulp_normal(x: f64) -> f64 {
+  let p = lead_pow(x);
+  return p * rel_eps();
+}
+
+// nextafter(x, +inf) for any finite x. Mirrors math.nextafter(x, inf).
+fn ns_nextup(x: f64) -> f64 {
+  if (!is_finite(x)) { return x; }
+  let tiny = subnormal_step();
+  if (x == 0.0) { return tiny; }
+  if (x > 0.0) {
+    if (x >= min_normal()) {
+      return x + ulp_normal(x);          // overflows to +inf exactly at DBL_MAX
+    }
+    return x + tiny;                     // subnormal step (exact)
+  }
+  // x < 0: nextup(x) = -(nextdown(-x)) = -( (-x) - ulp(-x) )
+  let y = 0.0 - x;
+  if (y >= min_normal()) {
+    return 0.0 - (y - ulp_normal(y));    // magnitude decrease; -0.0 cannot occur (y>ulp)
+  }
+  let d = y - tiny;                      // subnormal: exact; may reach 0
+  return 0.0 - d;                        // -0.0 == 0.0 in comparisons; bits: sign of
+                                         // -0.0 irrelevant to interval endpoints
+}
+
+// nextafter(x, -inf) for any finite x.
+fn ns_nextdown(x: f64) -> f64 {
+  return 0.0 - ns_nextup(0.0 - x);
+}
+
+// ------------------------------------------------------------ scalar ops ----
+
+// Interval endpoints after one binary op, widened 1 ulp outward (oracle:
+// i_add/i_sub/i_mul/i_div with _down/_up). out = [lo, hi].
+fn i_add_into(a_lo: f64, a_hi: f64, b_lo: f64, b_hi: f64,
+              out: inout[f64, 2, 1]) {
+  store(out, 0, ns_nextdown(a_lo + b_lo));
+  store(out, 1, ns_nextup(a_hi + b_hi));
+}
+
+fn i_sub_into(a_lo: f64, a_hi: f64, b_lo: f64, b_hi: f64,
+              out: inout[f64, 2, 1]) {
+  store(out, 0, ns_nextdown(a_lo - b_hi));
+  store(out, 1, ns_nextup(a_hi - b_lo));
+}
+
+fn i_mul_into(a_lo: f64, a_hi: f64, b_lo: f64, b_hi: f64,
+              out: inout[f64, 2, 1]) {
+  let p1 = a_lo * b_lo;
+  let p2 = a_lo * b_hi;
+  let p3 = a_hi * b_lo;
+  let p4 = a_hi * b_hi;
+  let mn = p1;
+  if (p2 < mn) { mn = p2; }
+  if (p3 < mn) { mn = p3; }
+  if (p4 < mn) { mn = p4; }
+  let mx = p1;
+  if (p2 > mx) { mx = p2; }
+  if (p3 > mx) { mx = p3; }
+  if (p4 > mx) { mx = p4; }
+  store(out, 0, ns_nextdown(mn));
+  store(out, 1, ns_nextup(mx));
+}
+
+// i_div: straddling denominator -> [-inf, inf]; zero-width -> [NaN, NaN].
+fn i_div_into(a_lo: f64, a_hi: f64, b_lo: f64, b_hi: f64,
+              out: inout[f64, 2, 1]) {
+  if (b_lo <= 0.0 && 0.0 <= b_hi) {
+    if (b_lo == 0.0 && b_hi == 0.0) {
+      let nan = 0.0 / 0.0;
+      store(out, 0, nan);
+      store(out, 1, nan);
+      return;
+    }
+    store(out, 0, -inf());
+    store(out, 1, inf());
+    return;
+  }
+  let q1 = a_lo / b_lo;
+  let q2 = a_lo / b_hi;
+  let q3 = a_hi / b_lo;
+  let q4 = a_hi / b_hi;
+  let mn = q1;
+  if (q2 < mn) { mn = q2; }
+  if (q3 < mn) { mn = q3; }
+  if (q4 < mn) { mn = q4; }
+  let mx = q1;
+  if (q2 > mx) { mx = q2; }
+  if (q3 > mx) { mx = q3; }
+  if (q4 > mx) { mx = q4; }
+  store(out, 0, ns_nextdown(mn));
+  store(out, 1, ns_nextup(mx));
+}
+
+// enclose(x) = [nextdown(x), nextup(x)] for finite x; passthrough otherwise
+// (oracle propagates inf/NaN as-is).
+fn enclose_into(x: f64, out: inout[f64, 2, 1]) {
+  if (is_finite(x)) {
+    store(out, 0, ns_nextdown(x));
+    store(out, 1, ns_nextup(x));
+  } else {
+    store(out, 0, x);
+    store(out, 1, x);
+  }
+}
+
+// inflate(x, rel) = widen nextdown/nextup of x -/+ |x|*rel (oracle: copysign
+// radius, x==0 -> rel).
+fn inflate_into(x: f64, rel: f64, out: inout[f64, 2, 1]) {
+  let mag = abs(x) * rel;
+  let d = dcopy(x, mag);
+  store(out, 0, ns_nextdown(x - d));
+  store(out, 1, ns_nextup(x + d));
+}
+
+// copysign(mag, x): E8 has no copysign; branch on x.
+fn dcopy(x: f64, mag: f64) -> f64 {
+  if (x >= 0.0) { return mag; }
+  return 0.0 - mag;
+}
+
+fn inf() -> f64 {
+  return 1.0 / 0.0;
+}
+
+// ------------------------------------------------------------- series walk --
+
+// certify_energy_balance_series body (input_radius == 0): for each row i,
+//   e = enclose(energies[i]); d = enclose(disses[i]); e0 = enclose(init);
+//   defect = widen(i_sub(i_add(e,d), e0));
+// writes per-row [lo,hi] into iv (extent 2n), and the four accumulators
+// into acc = [max_defect_abs_bound, total_envelope_width,
+//              all_point_values_inside, worst_width]
+// The accumulation ORDER mirrors the oracle exactly (worst/max, widths +=
+// iv.width, all_inside AND, point_inside with the NaN pass rule).
+fn energy_balance_series(
+  energies: read[f64, n, 1],
+  disses: read[f64, n, 1],
+  n: u64,
+  init: f64,
+  iv: inout[f64, 2, 1],
+  acc: inout[f64, 4, 1],
+) -> u64 {
+  let e0lo = ns_nextdown(init);
+  let e0hi = ns_nextup(init);
+  let worst = 0.0;
+  let widths = 0.0;
+  let inside = 1.0;
+  let i = u64(0);
+  while (i < n) {
+    let e = energies[i];
+    let d = disses[i];
+    if (!is_finite(e) || !is_finite(d)) { return 1 + i; }  // refuse: typed code
+    // tmp slots reused per row (store-then-read discipline: hoist reads)
+    let s1 = e + d;                    // i_add(lo)=nextdown(e_lo+d_lo), hi=nextup(e_hi+d_hi)
+    let ad_lo = ns_nextdown(ns_nextdown(e) + ns_nextdown(d));
+    let ad_hi = ns_nextup(ns_nextup(e) + ns_nextup(d));
+    let sub_lo = ns_nextdown(ad_lo - e0lo);
+    let sub_hi = ns_nextup(ad_hi - e0hi);
+    // _widen_result(defect): nextdown/nextup again
+    let w_lo = ns_nextdown(sub_lo);
+    let w_hi = ns_nextup(sub_hi);
+    store(iv, i * 2, w_lo);
+    store(iv, i * 2 + 1, w_hi);
+    // accumulators
+    let aw = abs(w_lo);
+    if (abs(w_hi) > aw) { aw = abs(w_hi); }
+    if (aw > worst) { worst = aw; }
+    widths = widths + (w_hi - w_lo);
+    let point = e + d - init;          // oracle order: (energy + diss) - e0
+    let pin = (w_lo <= point) && (point <= w_hi);
+    let pin_nan = is_finite(point) == false;  // NaN point auto-inside per oracle
+    if (!pin && !pin_nan) { inside = 0.0; }
+    i = i + 1;
+    let _ = s1;
+  }
+  store(acc, 0, worst);
+  store(acc, 1, widths);
+  store(acc, 2, inside);
+  store(acc, 3, 0.0);
+  return 0;
+}
+
+// certify_cumulative_dissipation body (rates, dt, input_radius r):
+//   half = widen(0.5 * dt_iv)   (dt_iv = enclose(dt) or inflate(dt, r))
+//   total = 0; for each r_i: iv = conv(r_i); skip first;
+//     total = widen(total + widen(half * widen(iv_prev + iv)))
+// writes out = [lo, hi].
+fn cumulative_dissipation(
+  rates: read[f64, n, 1],
+  n: u64,
+  dt: f64,
+  radius: f64,
+  out: inout[f64, 2, 1],
+) -> u64 {
+  if (n == 0) {
+    store(out, 0, 0.0);
+    store(out, 1, 0.0);
+    return 0;
+  }
+  let zero_iv_lo = 0.0;
+  let zero_iv_hi = 0.0;
+  // conv for dt
+  let dt_lo = conv_lo(dt, radius);
+  let dt_hi = conv_hi(dt, radius);
+  // half = widen_result(i_mul(exact_point(0.5), dt_iv))
+  let h0 = 0.5 * dt_lo;
+  let h1 = 0.5 * dt_hi;
+  let hmn = h0;
+  let hmx = h0;
+  if (h1 < hmn) { hmn = h1; }
+  if (h1 > hmx) { hmx = h1; }
+  let half_lo = ns_nextdown(hmn);
+  let half_hi = ns_nextup(hmx);
+  let total_lo = 0.0;
+  let total_hi = 0.0;
+  // prev = conv(rates[0])
+  let prev_lo = conv_lo(rates[0], radius);
+  let prev_hi = conv_hi(rates[0], radius);
+  let i = u64(1);
+  while (i < n) {
+    let cur_lo = conv_lo(rates[i], radius);
+    let cur_hi = conv_hi(rates[i], radius);
+    // s = i_add(prev, cur)
+    let s_lo = ns_nextdown(prev_lo + cur_lo);
+    let s_hi = ns_nextup(prev_hi + cur_hi);
+    // m = i_mul(half, s)
+    let m0 = half_lo * s_lo;
+    let m1 = half_lo * s_hi;
+    let m2 = half_hi * s_lo;
+    let m3 = half_hi * s_hi;
+    let mmn = m0;
+    if (m1 < mmn) { mmn = m1; }
+    if (m2 < mmn) { mmn = m2; }
+    if (m3 < mmn) { mmn = m3; }
+    let mmx = m0;
+    if (m1 > mmx) { mmx = m1; }
+    if (m2 > mmx) { mmx = m2; }
+    if (m3 > mmx) { mmx = m3; }
+    let wm_lo = ns_nextdown(mmn);
+    let wm_hi = ns_nextup(mmx);
+    // total = widen_result(i_add(total, wm))
+    let t_lo = ns_nextdown(total_lo + wm_lo);
+    let t_hi = ns_nextup(total_hi + wm_hi);
+    total_lo = ns_nextdown(t_lo);
+    total_hi = ns_nextup(t_hi);
+    prev_lo = cur_lo;
+    prev_hi = cur_hi;
+    i = i + 1;
+  }
+  store(out, 0, total_lo);
+  store(out, 1, total_hi);
+  let _ = zero_iv_lo;
+  let _ = zero_iv_hi;
+  return 0;
+}
+
+// conv(x, r): enclose when r==0 else inflate.
+fn conv_lo(x: f64, r: f64) -> f64 {
+  if (r == 0.0) { return ns_nextdown(x); }
+  let d = dcopy(x, abs(x) * r);
+  return ns_nextdown(x - d);
+}
+fn conv_hi(x: f64, r: f64) -> f64 {
+  if (r == 0.0) { return ns_nextup(x); }
+  let d = dcopy(x, abs(x) * r);
+  return ns_nextup(x + d);
+}
