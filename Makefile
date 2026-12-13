@@ -24,7 +24,11 @@ proof:
 # ever ran it. A test that no run executes pins nothing.
 # tests/test_battery_schedule.py fails if a unittest test file lands in a root
 # missing from this list, or if CI stops calling `make test`.
-TEST_ROOTS ?= tests scripts
+# CELLATTACK-1213 (2026-12-13): solver/interval_cert added -- AB-DATA-1213
+# (#23) landed an unittest file at ab15/tests/ outside every scheduled root
+# (main red at d62c3c4); the root makes `make test` discover it with the
+# package context its relative imports need (top_level == start_dir).
+TEST_ROOTS ?= tests scripts solver/interval_cert
 TEST_PATTERN ?= test_*.py
 
 test:

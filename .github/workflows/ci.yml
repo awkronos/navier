@@ -130,7 +130,13 @@ jobs:
         # runs under make test, whose unittest discover loader still IMPORTS the module,
         # so a missing import pytest at line 15 becomes a discovery ERROR (run 48303294330),
         # not a skip. Installing pytest lets the import succeed.
-        run: python -m pip install --disable-pip-version-check numpy scipy pytest
+        run: |
+          python -m pip install --disable-pip-version-check numpy scipy pytest mpmath
+          # CELLATTACK-1213: both 15-field verifiers under the newly scheduled
+          # solver/interval_cert root import python-flint (arb balls, 128-bit);
+          # the discover loader IMPORTS those modules, so the dependency must be
+          # installed or discovery turns them into errors, not skips.
+          python -m pip install --disable-pip-version-check python-flint
       - name: Run Python checks
         run: |
           set -eo pipefail
