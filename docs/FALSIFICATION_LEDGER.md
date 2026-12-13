@@ -95,7 +95,9 @@ that checks the claim.
   L2*defect/(1-tl); nontrivial: I >= 4 size^2/w) gives a SCALE-FREE
   closure ceiling K <= sqrt(w)(1-tl)/(2*L2min) = 0.02605 — a factor-141
   wall at the favourable end c = 1/2 (their -zeta leg makes c >= 1; the
-  wall grows a fortiori). Mints at lattice modes m=1,2,3 through the
+  wall grows a fortiori), and the wall survives the large-period
+  localization limit (sigma-derivative leg -> 0 leaves K >= 2*sqrt(nu*c)
+  = 1.414, still 54x the ceiling). Mints at lattice modes m=1,2,3 through the
   full verifier: FAIL with measured defect 0.65/1.27/1.90 vs the
   2.60e-3 budget (250x/490x/733x), the failing clause chain confirmed
   clause-by-clause (defect_l2 carries the wall; small_second/third,
