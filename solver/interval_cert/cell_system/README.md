@@ -82,8 +82,28 @@ hand — not a continuum residual bound, not Lean proof evidence.
 | `fields.py` | the fifteen field checkers, clause-level receipts |
 | `verify.py` / `__main__.py` | one-command JSON verification + exit codes |
 | `attack_scalar.py` | witness-attack harness: scalar coupling web + single-mode-shear Pareto |
+| `attack_beltrami.py` | Beltrami/ABC class sweep: scale-free exclusion (class-min K = 3.689 vs closure ceiling 0.0261, 141x), verifier mints at lattice m=1..3 all FAIL on the defect chain |
 | `fixtures.py` | SYNTHETIC test certificates (algebraically consistent, not PDE data) |
 | `test_cell_system.py` | battery: good path, planted FAILs (pin/L2/small_first/frame/nontrivial), WIDE boundary, hash shift, refusals |
+
+## Beltrami/ABC class sweep (follow-up, 2026-12-13)
+
+`attack_beltrami.py` — scale-free exclusion of the sigma-modulated
+Beltrami/ABC class on the declared surrogate. The class's
+defect-per-energy factor `K(kappa) = sqrt(Omega^2 + (nu*kappa^2 + c)^2)/kappa`
+has infimum **3.689** over ALL kappa > 0 (its AM-GM optimum sits below the
+lattice floor; the lattice fundamental mode gives K = 6.44). The
+verifier's own chains (size >= L2*defect/(1-tl); nontrivial:
+I >= 4 size^2/w) combine into a **closure ceiling K <= 0.02605**
+(sqrt(w)(1-tl)/(2*L2min)) — a **factor-141 wall that no re-tuning of the
+certificate's bounds can cross** (c = 1/2 favourable end; their -zeta leg
+makes c >= 1 and the wall grows). Mints at lattice m = 1, 2, 3 run through
+the full verifier: **FAIL**, measured defect 0.65 / 1.27 / 1.90 against
+the 2.60e-3 budget (250x / 490x / 733x); the failing chain is
+defect_l2 -> small_second/small_third -> stiff/adjoint_inclusion, while
+nontrivial PASSES at the target energy (the wall is the defect arm, not
+the energy arm). Envelope law: 4-point grids are band-limited-exact at
+m=1 only; m>=2 mints use N = 4m grids with 1e-9/1e-12 envelopes.
 
 ## Attack status (2026-12-13)
 

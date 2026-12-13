@@ -77,12 +77,18 @@ Arb/FLINT interval checker with three-valued PASS/FAIL/WIDE verdicts, a
 64–256-bit precision ladder, exact-rational input parsing, sha256
 byte-binding and a negative-control test battery; zero upstream proof code
 reproduced (no license at `ad53419`). The witness attack against our own
-profile space measured the scalar coupling web: the fields force
+profile space measured the scalar coupling web, and the follow-up
+Beltrami/ABC sweep (same lane) excluded the sigma-modulated Beltrami
+class with a scale-free wall: the class's minimum defect-per-energy
+factor 3.689 exceeds the web's closure ceiling 0.0261 by 141x at the
+favourable scaling end, mints through the verifier FAIL at
+250x-733x the defect budget — the fields force
 coerciveL2 ≥ 16.667, coercivePin ≥ 129.099, sizeBound ≤ 0.04413 and a
 nontriviality-vs-defect target pair (energy ≥ 9.99e-3, defectMax ≤ 2.65e-3)
-that the single-mode shear family misses by a factor ~38 — outcome (c),
-decidable residue with numbers; the next armed attack is Beltrami /
-Euler-stationary profile families swept against these targets. Any
+that the single-mode shear family misses by a factor ~38, and — per the
+Beltrami exclusion above — the next armed attack is PARTIAL advection
+cancellation (Taylor-Green-class triads whose self-interaction balances
+the Laplacian arm) swept against the same targets. Any
 released certificate (theirs behind `3f7a335b…`, ours) runs through this
 surface in one command. See
 `reports/receipts/2026-12-13-cellattack-1213/`.

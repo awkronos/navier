@@ -85,6 +85,35 @@ that checks the claim.
   `685351ab411843a2`). Native A/B statuses unchanged; no estate
   declaration may cite their head as witness (F-033 stands as written).
 
+- F-033 Beltrami sweep LANDED (2026-12-13, same lane, follow-up): the
+  armed next attack executed. `cell_system/attack_beltrami.py` proves the
+  sigma-modulated Beltrami/ABC class (curl psi = kappa psi, P[(psi.grad)
+  psi] = 0 exactly) CANNOT satisfy the certificate web at the published
+  pins: the class's defect-per-energy factor K(kappa) =
+  sqrt(Omega^2 + (nu kappa^2 + c)^2)/kappa has infimum 3.689 over ALL
+  kappa > 0, while substituting the verifier's own chains (size >=
+  L2*defect/(1-tl); nontrivial: I >= 4 size^2/w) gives a SCALE-FREE
+  closure ceiling K <= sqrt(w)(1-tl)/(2*L2min) = 0.02605 — a factor-141
+  wall at the favourable end c = 1/2 (their -zeta leg makes c >= 1; the
+  wall grows a fortiori). Mints at lattice modes m=1,2,3 through the
+  full verifier: FAIL with measured defect 0.65/1.27/1.90 vs the
+  2.60e-3 budget (250x/490x/733x), the failing clause chain confirmed
+  clause-by-clause (defect_l2 carries the wall; small_second/third,
+  stiff_inclusion, adjoint_inclusion fire as the web's own couplings;
+  nontrivial passes at the target energy — the wall is the defect, not
+  the energy). Surrogate leg declared (unit-cell certificate domain;
+  y.grad absorbed by the frame data; envelope band-limiting law in the
+  module docstring; m>=2 aliases at 4-point grids — envelopes enlarged
+  accordingly). Reactor route check: `physics/fluid` job
+  `323695a95f1641f2` state ok (16x16 Beltrami-slice, steps 16; LBM
+  energy ratio 4.04 — the 16-point Lattice-Boltzmann box is NOT the
+  Beltrami continuum, kept only as route evidence). Terminal residue:
+  the whole published web is unsatisfiable by ANY profile whose nonlinearity
+  is killed by Beltrami cancellation; the remaining unfalsified structure
+  is profiles with PARTIAL advection cancellation whose Laplacian arm is
+  balanced by nonlinear self-interaction (Taylor-Green-class triads),
+  the next armed target.
+
 - F-001 formal side REALIZED (2026-07-14, `c411f27`):
   `Navier.EnergyObstruction.energy_not_scale_coercive` proves the obstruction
   kernel-clean — a rescaling whose `L²` energy is arbitrarily small while its

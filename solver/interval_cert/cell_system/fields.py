@@ -171,10 +171,11 @@ def _pi(prec: int) -> arb:
 
 
 def _sup_bound_factor(prec: int, w0: Fraction) -> arb:
-    """supBoundFactor(w0) = 1 / sqrt(2*pi*2*sqrt(w0)) as a ball."""
+    """supBoundFactor(w0) = 1 / sqrt(2*pi*(2*sqrt(w0))) as a ball
+    (published shape: 2*pi*2*sqrt(w0) under the root — measured via the
+    Beltrami sweep that the earlier sqrt(2w) reading was wrong)."""
     with ctx_prec(prec):
-        return 1 / (ball(2) * _pi(prec)
-                    * (ball(2) * ball(w0)).sqrt()).sqrt()
+        return 1 / (ball(4) * _pi(prec) * ball(w0).sqrt()).sqrt()
 
 
 # ---------------------------------------------------------------- field 1
