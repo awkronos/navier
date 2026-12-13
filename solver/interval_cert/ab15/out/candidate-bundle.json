@@ -1,0 +1,219 @@
+{
+ "k": 2,
+ "D.coercivity": "3/50",
+ "D.pinWeight": "1000",
+ "D.azimuthOrder": 19,
+ "D.givenLabels": [
+  [
+   0,
+   0
+  ],
+  [
+   2,
+   1
+  ],
+  [
+   -2,
+   -1
+  ]
+ ],
+ "X.rowWeightMax": "6553625/16384",
+ "cert.weight": "39/50",
+ "cert.weightFn_const": "39/50",
+ "cert.weightMax": "39/50",
+ "cert.coerciveL2": "[16.668438398273540688784372032418682877 +/- 2.82e-37]",
+ "cert.coercivePin": "[129.09944487458056283930884665941332036 +/- 2.61e-36]",
+ "cert.rowBound": "[81.649813827987816551548529625142247196 +/- 4.00e-37]",
+ "cert.coerciveTotal": "[100.01538589166080717543288609541747355 +/- 3.48e-36]",
+ "cert.gapSize": "[0.00017258968372126822727589077884038487544 +/- 3.39e-42]",
+ "cert.formShift": "[9.6987131278901402750662177560736085801e-5 +/- 8.5e-45]",
+ "cert.modelFormBound": "[0.65504907436157610435070658561023322766 +/- 1.97e-40]",
+ "cert.formBound": "[0.65514606249285500575345724778779396375 +/- 7.09e-40]",
+ "cert.multiplierWeight": "1",
+ "cert.periodMax": "0.37",
+ "cert.twist": 2,
+ "cert.symmetry_half": true,
+ "cert.actuatorBound": "[0.00010255870506876471795533832750822368422 +/- 3.35e-42]",
+ "cert.sizeBound": "[0.0066688816373385443872170711846146680404 +/- 2.89e-41]",
+ "cert.supBound": "[0.016654506641353680856490563132363656816 +/- 1.34e-40]",
+ "cert.defectBound_max": "0",
+ "cert.defectRowBound_max": "0",
+ "cert.defectMax": "0",
+ "cert.stiffRadius": "1",
+ "cert.stiffNorm": "1",
+ "cert.stiffOffset": "0",
+ "cert.stiffOffVec_max": "0",
+ "cert.scale": [
+  "1",
+  "1"
+ ],
+ "cert.radius": [
+  "0",
+  "1"
+ ],
+ "cert.adjointSet": [
+  0
+ ],
+ "cert.frame": [
+  [
+   1,
+   0
+  ],
+  [
+   0,
+   1
+  ]
+ ],
+ "cert.adjointQuad": [
+  "[0.33987883209895847616410360029478546160 +/- 2.59e-39]"
+ ],
+ "cert.adjointQuad_min": "[0.33987883109895847616410360029478546160 +/- 3.27e-39]",
+ "cert.adjointL2_min": "1.0000000000000000000000000000000000000",
+ "cert.adjointDefect_min": "0",
+ "N.epsSup": "[2.5639426267191179488834581877055921054e-5 +/- 9.19e-44]",
+ "N.epsGradSup": "[7.1240878082623920227776755366409034065e-5 +/- 3.36e-43]",
+ "N.ratio": "0",
+ "N.globalError": "0",
+ "N.centreSup": "[2.5639426267191179488834581877055921054e-5 +/- 9.19e-44]",
+ "N.centreGrad": "[7.1240878082623920227776755366409034065e-5 +/- 3.36e-43]",
+ "N.boxSup": "[2.5639426267191179488834581877055921054e-5 +/- 9.19e-44]",
+ "N.boxGrad": "[7.1240878082623920227776755366409034065e-5 +/- 3.36e-43]",
+ "pieces0.c\u03bc": "1/2",
+ "B.modelForm.strainLower": "[0.0010000000000000000000000000000000000000 +/- 3.04e-42]",
+ "B.modelForm.gradCubic": "[1.0000712408780826239202277767553664090 +/- 4.26e-38]",
+ "B.adjointQuad.sizeNum": [
+  "1.0000000000000000000000000000000000000",
+  "0"
+ ],
+ "B.adjointQuad.cubicForm": [
+  false,
+  false
+ ],
+ "B.profile.params.chartLength": "10.000000000000000000000000000000000000",
+ "B.profile.params.azimuthOrder": 19,
+ "B.profile.stepEdge": "1/2",
+ "B.profile.step": {
+  "breaks": [
+   "0",
+   "1/2",
+   "1"
+  ],
+  "piece": [
+   [
+    "0"
+   ],
+   [
+    "1",
+    "-8",
+    "24",
+    "-32",
+    "16"
+   ]
+  ]
+ },
+ "B.profile.centreOrigin": {
+  "poly": [
+   "1"
+  ],
+  "edge": "3/4",
+  "tail": "1"
+ },
+ "B.profile.centre.keys": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   2,
+   1,
+   0
+  ],
+  [
+   -2,
+   -1,
+   0
+  ]
+ ],
+ "B.profile.centre.amp": {
+  "0,0,0": {
+   "lowOrder": 2,
+   "highOrder": 1
+  },
+  "2,1,0": {
+   "lowOrder": 2,
+   "highOrder": 1
+  },
+  "-2,-1,0": {
+   "lowOrder": 2,
+   "highOrder": 1
+  }
+ },
+ "B.adjointFields.fields": [
+  {
+   "0,0,0": {
+    "highOrder": 3
+   }
+  }
+ ],
+ "O.freqCentre": "25/9",
+ "O.freqTangent": [
+  "0",
+  "0"
+ ],
+ "entries.centrePeriod": [
+  "9/25",
+  "9/25"
+ ],
+ "entries.periodRates": [
+  [
+   "0",
+   "0"
+  ]
+ ],
+ "entries.fittedSets": [
+  [],
+  []
+ ],
+ "offsetSum": [
+  "0",
+  "0"
+ ],
+ "cert.adjointOffset": [
+  "0",
+  "0"
+ ],
+ "bounds[0].harmonics": [
+  [
+   0,
+   0
+  ],
+  [
+   2,
+   1
+  ],
+  [
+   -2,
+   -1
+  ]
+ ],
+ "oracle": {
+  "radial_phase": "B1=[17.453292519943295088877574825245473120 +/- 9.40e-38],B2=[17.453292519943295088877574825245473120 +/- 9.40e-38],B3=[34.906585039886590177755149650490946240 +/- 1.88e-37]",
+  "divergence_free": true,
+  "symmetry_integer": true,
+  "centre_sup_margin": "[2.563942626719117948883458187705592105e-5 +/- 4.01e-42]",
+  "box_sup_margin": "[2.563942626719117948883458187705592105e-5 +/- 4.01e-42]",
+  "centre_grad_margin": "[7.12408780826239202277767553664090341e-5 +/- 5.32e-41]",
+  "box_grad_margin": "[7.12408780826239202277767553664090341e-5 +/- 5.32e-41]"
+ },
+ "notes": {
+  "candidate": "hand-built profile-family instance (l=0 sectors only, tiny rational amplitudes); the real certificate's cell/tree/assembly data are absent by design",
+  "divergence_free_identity_exact": true,
+  "harmonic_symmetry_exact": true,
+  "envelopes_C0_C1_C2": [
+   "[2.563942626719117948883458187705592105e-5 +/- 4.01e-42]",
+   "[7.12408780826239202277767553664090341e-5 +/- 5.32e-41]",
+   "[0.00580884907114495447141047545343811749 +/- 1.56e-39]"
+  ]
+ }
+}

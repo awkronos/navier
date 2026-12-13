@@ -1,0 +1,1701 @@
+{
+ "fields": {
+  "cell": "UNDECIDED",
+  "shape_valueSets": "UNDECIDED",
+  "entry_conditions": "UNDECIDED",
+  "enclosure_numbers": "UNDECIDED",
+  "coerciveL2_ge": "PASS",
+  "coercivePin_ge": "PASS",
+  "certificate": "UNDECIDED",
+  "instantiation": "STRUCT",
+  "offset_expansion": "UNDECIDED",
+  "shift_numbers": "PASS",
+  "frozen_form": "UNDECIDED",
+  "adjoint_quadratic": "UNDECIDED",
+  "adjoint_links": "STRUCT",
+  "potential_entries": "UNDECIDED",
+  "adjoint_defect": "UNDECIDED"
+ },
+ "leaves": [
+  {
+   "name": "cell.coercivity_eq",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "[0.060000000000000000000000000000000000000 +/- 3.24e-40]",
+   "rhs": "[0.060000000000000000000000000000000000000 +/- 3.24e-40]",
+   "margin": "0",
+   "width": "0",
+   "note": "CLC:5200 D.coercivity = 3/50 exact rational comparison"
+  },
+  {
+   "name": "cell.coercivity_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.060000000000000000000000000000000000000 +/- 3.24e-40]",
+   "margin": "[0.060000000000000000000000000000000000000 +/- 3.24e-40]",
+   "width": "[3.6734198463196484624023016788195177432e-40 +/- 1.67e-78]",
+   "note": ""
+  },
+  {
+   "name": "cell.pinWeight_eq",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "1000.0000000000000000000000000000000000",
+   "rhs": "1000.0000000000000000000000000000000000",
+   "margin": "0",
+   "width": "0",
+   "note": "CLC:5201 D.pinWeight = 1000 exact rational comparison"
+  },
+  {
+   "name": "cell.rowWeightMax_eq",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "400.00152587890625000000000000000000000",
+   "rhs": "400.00152587890625000000000000000000000",
+   "margin": "0",
+   "width": "0",
+   "note": "CLC:5195 X.rowWeightMax = 400(1+2^-18) exact rational comparison"
+  },
+  {
+   "name": "cell.weightFn_eq",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "margin": "0",
+   "width": "0",
+   "note": "CLC:5199 weightFn = fun _ => 39/50 exact rational comparison"
+  },
+  {
+   "name": "cell.azimuth_ge",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "3.0000000000000000000000000000000000000",
+   "rhs": "19.000000000000000000000000000000000000",
+   "margin": "16.000000000000000000000000000000000000",
+   "width": "0",
+   "note": "CLC:5197 3 <= azimuthOrder"
+  },
+  {
+   "name": "cell.azimuth_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "19.000000000000000000000000000000000000",
+   "margin": "19.000000000000000000000000000000000000",
+   "width": "0",
+   "note": "IsActuatorInstance.azimuth_pos"
+  },
+  {
+   "name": "cell.mode_class",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'cert.symmetry_generators'"
+  },
+  {
+   "name": "cell.rowBound_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[81.649813827987816551548529625142247196 +/- 4.47e-37]",
+   "margin": "[81.649813827987816551548529625142247196 +/- 4.47e-37]",
+   "width": "[1.5046327690525280101999827676444744676e-36 +/- 7.90e-75]",
+   "note": ""
+  },
+  {
+   "name": "cell.rowBound_ge",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[6666.6920979817708333333333333333333333 +/- 8.59e-35]",
+   "rhs": "[6666.692098145070460988308966436430393 +/- 3.28e-34]",
+   "margin": "[1.63299627654975633103097059e-7 +/- 5.62e-34]",
+   "width": "[1.9259299443872358530559779425849273185e-34 +/- 3.82e-72]",
+   "note": "tauMax/coercivity <= rowBound^2 (CLC:2343)"
+  },
+  {
+   "name": "cell.kappaCost_nonneg",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'R.kappaCost'"
+  },
+  {
+   "name": "cell.period_model",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'model.periodInverse'"
+  },
+  {
+   "name": "cell.instance_entry",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.cell_conditions",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.tree_conditions",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.pair_surrogate",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.credit_evaluations",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.continuum_conditions_given",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.bound_valueSets",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.given_shape",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "cell.box_uniform",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "structural/measure obligation (class D): discharged by construction in the Lean package, not numerically judgable"
+  },
+  {
+   "name": "shape_valueSets.weight_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "margin": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "width": "[5.8774717541114375398436826861112283891e-39 +/- 6.70e-78]",
+   "note": ""
+  },
+  {
+   "name": "shape_valueSets.weight_const",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "margin": "0",
+   "width": "0",
+   "note": "weightFn = fun _ => weight (constant weight form) exact rational comparison"
+  },
+  {
+   "name": "shape_valueSets.period_pos",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.period_range'"
+  },
+  {
+   "name": "shape_valueSets.harmonics_neg",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "closed under \u03b9\u21a6-\u03b9"
+  },
+  {
+   "name": "shape_valueSets.harmonics_zero",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "contains (0,0)"
+  },
+  {
+   "name": "shape_valueSets.harmonics_flip",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "closed under flipLabel (\u03b91,-\u03b92)"
+  },
+  {
+   "name": "shape_valueSets.labels_in",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "givenLabels \u2286 harmonics"
+  },
+  {
+   "name": "entry_conditions.exterior_stretch_const",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'Y.exterior.stretchConst'"
+  },
+  {
+   "name": "entry_conditions.far_field_given.chart",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'farField.*'"
+  },
+  {
+   "name": "entry_conditions.rows_gauge_blind",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'Y.assembly.rowMap, Y.gaugeDirs'"
+  },
+  {
+   "name": "entry_conditions.rows_head_blind",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'Y.assembly.rowMap, Y.headUnits'"
+  },
+  {
+   "name": "entry_conditions.tails.budget_holds",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'Y.tail.*'"
+  },
+  {
+   "name": "entry_conditions.tree_rows",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'T.globalLeaf'"
+  },
+  {
+   "name": "entry_conditions.charges_regular",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.charges_regular"
+  },
+  {
+   "name": "entry_conditions.leaves",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.leaves"
+  },
+  {
+   "name": "entry_conditions.potential",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.potential"
+  },
+  {
+   "name": "entry_conditions.pairing",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.pairing"
+  },
+  {
+   "name": "entry_conditions.rows",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.rows"
+  },
+  {
+   "name": "entry_conditions.row_functionals",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.row_functionals"
+  },
+  {
+   "name": "entry_conditions.top_block",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.top_block"
+  },
+  {
+   "name": "entry_conditions.elimination",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.elimination"
+  },
+  {
+   "name": "entry_conditions.pressure_blind",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.pressure_blind"
+  },
+  {
+   "name": "entry_conditions.off_mode_cover",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.off_mode_cover"
+  },
+  {
+   "name": "entry_conditions.exterior_cover",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.exterior_cover"
+  },
+  {
+   "name": "entry_conditions.far_field_given.enclose",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.far_field_given.enclose"
+  },
+  {
+   "name": "entry_conditions.gauge_keys",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.gauge_keys"
+  },
+  {
+   "name": "entry_conditions.real_keys",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.real_keys"
+  },
+  {
+   "name": "entry_conditions.gauge_transport",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "assembly/measurability obligation (class B/C/D): requires slot oracle.ec.gauge_transport"
+  },
+  {
+   "name": "enclosure_numbers.ratio_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "enclosure_numbers.eps_oneSided",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'pieces0.epsP, period'"
+  },
+  {
+   "name": "enclosure_numbers.mu_oneSided",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'pieces0.muP, period'"
+  },
+  {
+   "name": "enclosure_numbers.eps_sum_le",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.eps_wt_sum'"
+  },
+  {
+   "name": "enclosure_numbers.eps_grad_sum_le",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.eps_wtgrad_sum'"
+  },
+  {
+   "name": "enclosure_numbers.ampW_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.ampW_margin'"
+  },
+  {
+   "name": "enclosure_numbers.ampGradW_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.ampGradW_margin'"
+  },
+  {
+   "name": "enclosure_numbers.ampVort_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.ampVort_margin'"
+  },
+  {
+   "name": "enclosure_numbers.ampGradVort_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.ampGradVort_margin'"
+  },
+  {
+   "name": "enclosure_numbers.supVort_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.supVort_margin'"
+  },
+  {
+   "name": "enclosure_numbers.supGradVort_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.supGradVort_margin'"
+  },
+  {
+   "name": "enclosure_numbers.eps_speed_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.eps_speed_margin'"
+  },
+  {
+   "name": "enclosure_numbers.mu_speed_ge",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.mu_speed_margin'"
+  },
+  {
+   "name": "enclosure_numbers.mu_ratio",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.mu_ratio_margin'"
+  },
+  {
+   "name": "enclosure_numbers.conv_le",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.conv_margin'"
+  },
+  {
+   "name": "coerciveL2_ge.main",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[16.66843839727354068878437203241868288 +/- 4.04e-36]",
+   "rhs": "[16.668438398273540688784372032418682877 +/- 2.83e-37]",
+   "margin": "[1.00000000000000000000000000e-9 +/- 1.32e-36]",
+   "width": "[1.3165536729209620089249849216889151592e-36 +/- 4.31e-74]",
+   "note": "CLC:7034 sqrt((1+epsSup+epsGradSup/\u221aw)\u00b2/cov + ratio/c\u03bc)/\u221acov \u2264 coerciveL2"
+  },
+  {
+   "name": "coercivePin_ge.main",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[129.09944487358056283930884665941332036 +/- 1.88e-36]",
+   "rhs": "[129.09944487458056283930884665941332036 +/- 3.30e-36]",
+   "margin": "[1.0000000000000000000000000e-9 +/- 4.49e-36]",
+   "width": "[6.0185310762101120407999310705778978704e-36 +/- 3.16e-74]",
+   "note": "CLC:7035 sqrt(pinWeight/coercivity) \u2264 coercivePin; pinned values give the fixed bound sqrt(50000/3)"
+  },
+  {
+   "name": "certificate.stiffRadius_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "1.0000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.radius_nonneg[0]",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.scale_ne_zero[0]",
+   "relation": "ne",
+   "status": "PASS",
+   "lhs": "1.0000000000000000000000000000000000000",
+   "rhs": "0",
+   "margin": null,
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.scale_ne_zero[1]",
+   "relation": "ne",
+   "status": "PASS",
+   "lhs": "1.0000000000000000000000000000000000000",
+   "rhs": "0",
+   "margin": null,
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.weight_le_weightMax",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
+   "margin": "0",
+   "width": "0",
+   "note": "exact rational comparison"
+  },
+  {
+   "name": "certificate.multiplierWeight_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "1.0000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.coerciveL2_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[16.668438398273540688784372032418682877 +/- 2.83e-37]",
+   "margin": "[16.668438398273540688784372032418682877 +/- 2.83e-37]",
+   "width": "[7.5231638452626400509999138382223723380e-37 +/- 3.95e-75]",
+   "note": ""
+  },
+  {
+   "name": "certificate.coercivePin_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[129.09944487458056283930884665941332036 +/- 3.30e-36]",
+   "margin": "[129.09944487458056283930884665941332036 +/- 3.30e-36]",
+   "width": "[6.0185310762101120407999310705778978704e-36 +/- 3.16e-74]",
+   "note": ""
+  },
+  {
+   "name": "certificate.rowBound_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[81.649813827987816551548529625142247196 +/- 4.47e-37]",
+   "margin": "[81.649813827987816551548529625142247196 +/- 4.47e-37]",
+   "width": "[1.5046327690525280101999827676444744676e-36 +/- 7.90e-75]",
+   "note": ""
+  },
+  {
+   "name": "certificate.gapSize_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.00017258968372126822727589077884038487544 +/- 3.81e-42]",
+   "margin": "[0.00017258968372126822727589077884038487544 +/- 3.81e-42]",
+   "width": "[8.6095777648116760837553945597332447106e-42 +/- 1.41e-80]",
+   "note": ""
+  },
+  {
+   "name": "certificate.formShift_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[9.6987131278901402750662177560736085801e-5 +/- 2.57e-44]",
+   "margin": "[9.6987131278901402750662177560736085801e-5 +/- 2.57e-44]",
+   "width": "[7.1746481373430634031294954664443705922e-43 +/- 4.51e-81]",
+   "note": ""
+  },
+  {
+   "name": "certificate.actuatorBound_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.00010255870506876471795533832750822368422 +/- 3.58e-42]",
+   "margin": "[0.00010255870506876471795533832750822368422 +/- 3.58e-42]",
+   "width": "[7.1746481373430634031294954664443705922e-42 +/- 4.51e-80]",
+   "note": ""
+  },
+  {
+   "name": "certificate.modelFormBound_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.65504907436157610435070658561023322766 +/- 5.95e-40]",
+   "margin": "[0.65504907436157610435070658561023322766 +/- 5.95e-40]",
+   "width": "[5.8774717541114375398436826861112283891e-39 +/- 6.70e-78]",
+   "note": ""
+  },
+  {
+   "name": "certificate.sizeBound_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.0066688816373385443872170711846146680404 +/- 4.08e-41]",
+   "margin": "[0.0066688816373385443872170711846146680404 +/- 4.08e-41]",
+   "width": "[9.1835496157991211560057541970487943580e-41 +/- 4.17e-79]",
+   "note": ""
+  },
+  {
+   "name": "certificate.stiffNorm_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "1.0000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.supBound_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.016654506641353680856490563132363656816 +/- 2.19e-40]",
+   "margin": "[0.016654506641353680856490563132363656816 +/- 2.19e-40]",
+   "width": "[3.6734198463196484624023016788195177432e-40 +/- 1.67e-78]",
+   "note": ""
+  },
+  {
+   "name": "certificate.transfer_lt",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "[0.016968716055758323413358241467825790374 +/- 7.78e-40]",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "[0.98303128394424167658664175853217420963 +/- 8.13e-39]",
+   "width": "[1.2856969462118769618408055875868312101e-39 +/- 1.42e-77]",
+   "note": "transferLoss=(coerciveL2+rowBound)\u00b7gapSize < 1"
+  },
+  {
+   "name": "certificate.coerciveTotal_ge",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[98.318252226261357240332901657560930073 +/- 7.30e-37]",
+   "rhs": "[98.31825320725811793728315294937257623 +/- 8.88e-36]",
+   "margin": "[9.8099676069695025129181164616e-7 +/- 6.61e-36]",
+   "width": "[9.0277966143151680611998966058668468056e-36 +/- 4.74e-74]",
+   "note": ""
+  },
+  {
+   "name": "certificate.coerciveTotal_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[100.01538589166080717543288609541747355 +/- 3.67e-36]",
+   "margin": "[100.01538589166080717543288609541747355 +/- 3.67e-36]",
+   "width": "[7.5231638452626400509999138382223723380e-36 +/- 3.95e-74]",
+   "note": ""
+  },
+  {
+   "name": "certificate.formBound_ge",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.65514606149285500575345724778779396375 +/- 7.67e-39]",
+   "rhs": "[0.65514606249285500575345724778779396375 +/- 2.13e-39]",
+   "margin": "[1.00000000000000000000000000000e-9 +/- 8.38e-39]",
+   "width": "[1.1754943508222875079687365372222456778e-38 +/- 1.87e-76]",
+   "note": ""
+  },
+  {
+   "name": "certificate.period_le",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'cert.periodMax/oracle.period_range'"
+  },
+  {
+   "name": "certificate.twist_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "2.0000000000000000000000000000000000000",
+   "margin": "2.0000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.twist_mem",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "twist=2 needs a (Q,1/2) symmetry"
+  },
+  {
+   "name": "certificate.actuator_norm",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (\u03a3_i \u2016actuator_i\u2016_L2 \u2264 actuatorBound)"
+  },
+  {
+   "name": "certificate.defect_le",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.defect_l2",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (sup_q L2(defect q) \u2264 defectBound(q) \u2264 defectBound_max)"
+  },
+  {
+   "name": "certificate.defect_rows",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (rows(defect q) bound)"
+  },
+  {
+   "name": "certificate.size",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.targetGap_norm + cert slots'"
+  },
+  {
+   "name": "certificate.small_first",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "[0.9999999999399561919500561057483205588 +/- 9.11e-38]",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "[6.00438080499438942516794412e-11 +/- 9.11e-38]",
+   "width": "[1.3518185034456306341640470178055825295e-37 +/- 8.54e-76]",
+   "note": "2\u00b7coerciveTotal\u00b7c_w\u00b7supBound < 1 ((7.25) face)"
+  },
+  {
+   "name": "certificate.small_second",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.0002718592608003836820731443700358733711 +/- 4.67e-41]",
+   "rhs": "[0.00027737259146689386322755839343180846725 +/- 7.56e-42]",
+   "margin": "[5.5133306665101811544140233959350962e-6 +/- 3.24e-41]",
+   "width": "[2.2958874039497802890014385492621985895e-41 +/- 1.05e-79]",
+   "note": "CLC:6946 ((7.26) face)"
+  },
+  {
+   "name": "certificate.small_third",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.0002715302039597259762144604281477858535 +/- 1.88e-41]",
+   "rhs": "[0.00027737259146689386322755839343180846725 +/- 7.56e-42]",
+   "margin": "[5.8423875071678870130979652840226138e-6 +/- 5.90e-41]",
+   "width": "[2.2958874039497802890014385492621985895e-41 +/- 1.05e-79]",
+   "note": "CLC:6950 ((7.27) face)"
+  },
+  {
+   "name": "certificate.frame_unit",
+   "relation": "ne",
+   "status": "PASS",
+   "lhs": "1.0000000000000000000000000000000000000",
+   "rhs": "0",
+   "margin": null,
+   "width": "0",
+   "note": "exact rational det != 0"
+  },
+  {
+   "name": "certificate.adjoint_l2",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (sup L2(adjoint j q \u03c3) \u2264 adjointL2(j))"
+  },
+  {
+   "name": "certificate.adjointL2_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "1.0000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.adjointDefect_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.adjointQuad_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.33987883109895847616410360029478546160 +/- 3.92e-39]",
+   "margin": "[0.33987883109895847616410360029478546160 +/- 3.92e-39]",
+   "width": "[8.8162076311671563097655240291668425836e-39 +/- 4.01e-77]",
+   "note": ""
+  },
+  {
+   "name": "certificate.adjoint_inclusion",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'cert.adjoint_inclusion slots'"
+  },
+  {
+   "name": "certificate.stiff_offset",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "certificate.stiff_inclusion",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.013337763274677088774434142369229336081 +/- 2.82e-40]",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "[0.98666223672532291122556585763077066392 +/- 6.42e-39]",
+   "width": "[1.8367099231598242312011508394097588716e-40 +/- 8.34e-79]",
+   "note": "CLC:6962"
+  },
+  {
+   "name": "certificate.nontrivial",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (STRICT: 4\u00b7sizeBound\u00b2/weight < inf_q \u222b\u2016\u2207profile\u2016\u00b2)"
+  },
+  {
+   "name": "instantiation.chartLength_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "10.000000000000000000000000000000000000",
+   "margin": "10.000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.azimuthOrder_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "19.000000000000000000000000000000000000",
+   "margin": "19.000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.azimuth_eq",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "19.000000000000000000000000000000000000",
+   "rhs": "19.000000000000000000000000000000000000",
+   "margin": "0",
+   "width": "0",
+   "note": "R.params.azimuthOrder = D.azimuthOrder exact rational comparison"
+  },
+  {
+   "name": "instantiation.origin.edge_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0.75000000000000000000000000000000000000",
+   "margin": "0.75000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.origin.edge_le",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0.75000000000000000000000000000000000000",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "0.25000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.origin.at_zero",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "1.0000000000000000000000000000000000000",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "0",
+   "width": "0",
+   "note": "g.poly(0)=1 exactly"
+  },
+  {
+   "name": "instantiation.origin.joins.value",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "1.0000000000000000000000000000000000000",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "0",
+   "width": "0",
+   "note": "g(edge)=tail"
+  },
+  {
+   "name": "instantiation.origin.joins.der1",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": "g'(edge)=0"
+  },
+  {
+   "name": "instantiation.origin.joins.der2",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": "g''(edge)=0"
+  },
+  {
+   "name": "instantiation.step.sorted",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "strictly increasing breaks"
+  },
+  {
+   "name": "instantiation.step.first",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.step.last",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "1.0000000000000000000000000000000000000",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "0",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.step.edge_mem",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "edge \u2208 breaks"
+  },
+  {
+   "name": "instantiation.step.edge_pos",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "0.50000000000000000000000000000000000000",
+   "margin": "0.50000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.step.edge_lt",
+   "relation": "lt",
+   "status": "PASS",
+   "lhs": "0.50000000000000000000000000000000000000",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "0.50000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "instantiation.step.joins",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "C\u00b2 joins at every internal break (exact rationals)"
+  },
+  {
+   "name": "instantiation.radial_phase",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "C\u00b3 smooth by closed form; scaled bounds B=B1=[17.453292519943295088877574825245473120 +/- 9.40e-38],B2=[17.453292519943295088877574825245473120 +/- 9.40e-38],B3=[34.906585039886590177755149650490946240 +/- 1.88e-37] certified"
+  },
+  {
+   "name": "instantiation.keys_neg",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "keys closed under negKey"
+  },
+  {
+   "name": "instantiation.keys_flip",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "keys closed under flipKey (labelFlip, same phase)"
+  },
+  {
+   "name": "instantiation.lowOrder_ge",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "label.1\u22600 \u21d2 lowOrder \u2265 2 (CLC:2876)"
+  },
+  {
+   "name": "instantiation.highOrder_pos",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "highOrder \u2265 1"
+  },
+  {
+   "name": "instantiation.adjoint_highOrder_ge",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "3 \u2264 highOrder on adjoint fields (h\u22653 decay, B.1)"
+  },
+  {
+   "name": "instantiation.profile_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: discharged by construction of the shape entries (the checker's profile IS the data), class D"
+  },
+  {
+   "name": "instantiation.profileSecondDeriv_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: discharged by construction of the shape entries (the checker's profile IS the data), class D"
+  },
+  {
+   "name": "instantiation.pressureGrad_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: discharged by construction of the shape entries (the checker's profile IS the data), class D"
+  },
+  {
+   "name": "instantiation.adjoint_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: discharged by construction of the shape entries (the checker's profile IS the data), class D"
+  },
+  {
+   "name": "offset_expansion.period_eq",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'oracle.period_range'"
+  },
+  {
+   "name": "offset_expansion.offset_eq[0]",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'cert.adjointOffset[0]'"
+  },
+  {
+   "name": "offset_expansion.offset_eq[1]",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'cert.adjointOffset[1]'"
+  },
+  {
+   "name": "offset_expansion.centre_close",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (ballPairing/tail enclosure obligation)"
+  },
+  {
+   "name": "offset_expansion.linear_close",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (ballPairing/tail enclosure obligation)"
+  },
+  {
+   "name": "offset_expansion.quad_close",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (ballPairing/tail enclosure obligation)"
+  },
+  {
+   "name": "offset_expansion.far_defect",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (ballPairing/tail enclosure obligation)"
+  },
+  {
+   "name": "offset_expansion.far_adjoint",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (ballPairing/tail enclosure obligation)"
+  },
+  {
+   "name": "shift_numbers.centreSup_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[2.5639426267191179488834581877055921054e-5 +/- 9.63e-44]",
+   "margin": "[2.5639426267191179488834581877055921054e-5 +/- 9.63e-44]",
+   "width": "[3.5873240686715317015647477332221852961e-43 +/- 2.26e-81]",
+   "note": ""
+  },
+  {
+   "name": "shift_numbers.centreGrad_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[7.1240878082623920227776755366409034065e-5 +/- 3.83e-43]",
+   "margin": "[7.1240878082623920227776755366409034065e-5 +/- 3.83e-43]",
+   "width": "[1.4349296274686126806258990932888741184e-42 +/- 3.10e-80]",
+   "note": ""
+  },
+  {
+   "name": "shift_numbers.boxSup_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[2.5639426267191179488834581877055921054e-5 +/- 9.63e-44]",
+   "margin": "[2.5639426267191179488834581877055921054e-5 +/- 9.63e-44]",
+   "width": "[3.5873240686715317015647477332221852961e-43 +/- 2.26e-81]",
+   "note": ""
+  },
+  {
+   "name": "shift_numbers.boxGrad_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[7.1240878082623920227776755366409034065e-5 +/- 3.83e-43]",
+   "margin": "[7.1240878082623920227776755366409034065e-5 +/- 3.83e-43]",
+   "width": "[1.4349296274686126806258990932888741184e-42 +/- 3.10e-80]",
+   "note": ""
+  },
+  {
+   "name": "shift_numbers.centre_sup",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[2.563942626719117948883458187705592105e-5 +/- 4.08e-42]",
+   "margin": "[2.563942626719117948883458187705592105e-5 +/- 4.08e-42]",
+   "width": "[8.2508453579445229135989197864110261810e-42 +/- 2.19e-80]",
+   "note": "sup/L2 enclosure margin certified"
+  },
+  {
+   "name": "shift_numbers.box_sup",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[2.563942626719117948883458187705592105e-5 +/- 4.08e-42]",
+   "margin": "[2.563942626719117948883458187705592105e-5 +/- 4.08e-42]",
+   "width": "[8.2508453579445229135989197864110261810e-42 +/- 2.19e-80]",
+   "note": "sup/L2 enclosure margin certified"
+  },
+  {
+   "name": "shift_numbers.centre_grad",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[7.12408780826239202277767553664090341e-5 +/- 5.36e-41]",
+   "margin": "[7.12408780826239202277767553664090341e-5 +/- 5.36e-41]",
+   "width": "[1.0690225724641164470662948245002112182e-40 +/- 3.11e-78]",
+   "note": "sup/L2 enclosure margin certified"
+  },
+  {
+   "name": "shift_numbers.box_grad",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[7.12408780826239202277767553664090341e-5 +/- 5.36e-41]",
+   "margin": "[7.12408780826239202277767553664090341e-5 +/- 5.36e-41]",
+   "width": "[1.0690225724641164470662948245002112182e-40 +/- 3.11e-78]",
+   "note": "sup/L2 enclosure margin certified"
+  },
+  {
+   "name": "shift_numbers.gap_sum",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.00017258968272126822727589077884038487544 +/- 6.58e-42]",
+   "rhs": "[0.00017258968372126822727589077884038487544 +/- 3.81e-42]",
+   "margin": "[1.0000000000000000000000000000e-12 +/- 9.97e-42]",
+   "width": "[1.1479437019748901445007192746310992947e-41 +/- 4.48e-79]",
+   "note": "gapGradCoeff(w,false)\u00b7centreGrad + centreSup/\u221aw + gapGradCoeff(w,true)\u00b7boxGrad + boxSup/\u221aw \u2264 gapSize (CLC:6991)"
+  },
+  {
+   "name": "shift_numbers.shift_sum",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[9.698713027890140275066217756073608580e-5 +/- 4.48e-42]",
+   "rhs": "[9.6987131278901402750662177560736085801e-5 +/- 2.57e-44]",
+   "margin": "[1.00000000000000000000000000000e-12 +/- 5.50e-42]",
+   "width": "[6.4571833236087570628165459197999335329e-42 +/- 3.95e-80]",
+   "note": "CLC:6997"
+  },
+  {
+   "name": "frozen_form.strainLower_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[0.0010000000000000000000000000000000000000 +/- 8.47e-42]",
+   "margin": "[0.0010000000000000000000000000000000000000 +/- 8.47e-42]",
+   "width": "[2.2958874039497802890014385492621985895e-41 +/- 1.05e-79]",
+   "note": ""
+  },
+  {
+   "name": "frozen_form.gradCubic_nonneg",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "[1.0000712408780826239202277767553664090 +/- 4.55e-38]",
+   "margin": "[1.0000712408780826239202277767553664090 +/- 4.55e-38]",
+   "width": "[9.4039548065783000637498922977779654225e-38 +/- 4.94e-76]",
+   "note": ""
+  },
+  {
+   "name": "frozen_form.sum_le",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.6550490733615761043507065856102332276 +/- 6.24e-38]",
+   "rhs": "[0.65504907436157610435070658561023322766 +/- 5.95e-40]",
+   "margin": "[1.0000000000000000000000000000e-9 +/- 9.22e-38]",
+   "width": "[9.4039548065783000637498922977779654225e-38 +/- 4.94e-76]",
+   "note": "strainLower/w + (2/\u221a3)\u00b7gradCubic/(2\u221aw) \u2264 modelFormBound (CLC:3730)"
+  },
+  {
+   "name": "frozen_form.strain",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (pointwise: inner(D(model)u,u) \u2265 -strainLower\u2016u\u2016\u00b2)"
+  },
+  {
+   "name": "frozen_form.grad_cubic",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (sup_q,\u03c3 L3_y(D model) \u2264 gradCubic)"
+  },
+  {
+   "name": "adjoint_quadratic.sizeNum_nonneg[0]",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "0",
+   "rhs": "1.0000000000000000000000000000000000000",
+   "margin": "1.0000000000000000000000000000000000000",
+   "width": "0",
+   "note": ""
+  },
+  {
+   "name": "adjoint_quadratic.coeff_le[0]",
+   "relation": "le",
+   "status": "PASS",
+   "lhs": "[0.3398788310989584761641036002947854616 +/- 1.98e-38]",
+   "rhs": "[0.33987883209895847616410360029478546160 +/- 3.31e-39]",
+   "margin": "[1.0000000000000000000000000000e-9 +/- 2.31e-38]",
+   "width": "[1.7632415262334312619531048058333685167e-38 +/- 2.80e-76]",
+   "note": "adjointQuadCoeff(weight,cubic)\u00b7sizeNum \u2264 adjointQuad (CLC:3749)"
+  },
+  {
+   "name": "adjoint_quadratic.size_bound",
+   "relation": "integral",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": "[1.0000000000000000000000000000000000000e-10 +/- 1.28e-49]",
+   "note": "no enclosure supplied (sup_{q,\u03c3} L2/L3_y(adjoint j q \u03c3) \u2264 sizeNum(j))"
+  },
+  {
+   "name": "adjoint_links.fitted_empty",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "r.j.fittedSet = \u2205 for j \u2208 adjointSet (CLC:4020)"
+  },
+  {
+   "name": "adjoint_links.centrePeriod_eq[0]",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
+   "rhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
+   "margin": "0",
+   "width": "0",
+   "note": "1/centrePeriod = freqCentre (exact rational) exact rational comparison"
+  },
+  {
+   "name": "adjoint_links.centrePeriod_eq[1]",
+   "relation": "eq",
+   "status": "PASS",
+   "lhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
+   "rhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
+   "margin": "0",
+   "width": "0",
+   "note": "1/centrePeriod = freqCentre (exact rational) exact rational comparison"
+  },
+  {
+   "name": "adjoint_links.periodRate_eq[0]",
+   "relation": "struct",
+   "status": "PASS",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "r.j.periodRate = O.freqTangent"
+  },
+  {
+   "name": "adjoint_links.field_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: by construction of the shape entries, class D"
+  },
+  {
+   "name": "adjoint_links.coupling_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: by construction of the shape entries, class D"
+  },
+  {
+   "name": "adjoint_links.centre_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: by construction of the shape entries, class D"
+  },
+  {
+   "name": "adjoint_links.free_eq",
+   "relation": "struct",
+   "status": "STRUCT",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "continuum function identity: by construction of the shape entries, class D"
+  },
+  {
+   "name": "potential_entries",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'B.potentials'"
+  },
+  {
+   "name": "adjoint_defect[0]",
+   "relation": "le",
+   "status": "UNDECIDED",
+   "lhs": null,
+   "rhs": null,
+   "margin": null,
+   "width": null,
+   "note": "missing certificate slot 'defect[0]'"
+  }
+ ]
+}
