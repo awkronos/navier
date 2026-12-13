@@ -7,6 +7,12 @@
 
 use serde::Serialize;
 
+/// Computation-domain extents (not verdict thresholds): the axis profile is
+/// realized and sampled on `Y <= 3.2`, `|eta| <= 0.8`, staying away from the
+/// evaluator's chart boundary — the window and its role are documented in
+/// docs/COMPUTED_AXIS_CONSTRUCTION.md ("`|eta| <= 0.8` and `Y <= 3.2`, away
+/// from the evaluator's chart boundary"). Provenance note: PROVSCIM-1213;
+/// values unchanged.
 const Y_LIMIT: f64 = 3.2;
 const ETA_LIMIT: f64 = 0.8;
 
@@ -290,6 +296,13 @@ fn simpson<F: Fn(f64) -> f64>(start: f64, end: f64, intervals: usize, f: F) -> f
 
 /// The exact Appendix-A schedule used in (A.21), evaluated by deterministic
 /// midpoint quadrature after analytically integrating its two infinite tails.
+///
+/// Every numeric literal below (`8.0`, `e^-5`, `16.0`, `+10.0`, `60.0`,
+/// `13.0`, `30.0`, `4.0`, …) is a transcription of the manuscript's own
+/// schedule parameters (class: derived-from-spec, re-audited PROVSCIM-1213,
+/// values unchanged); none is a locally tuned decision constant. Changing
+/// one here silently changes WHICH construction is being realized, so they
+/// must be edited only against the manuscript.
 fn build_pressure_axis(
     eta: &[f64],
     h: f64,
@@ -846,6 +859,11 @@ impl AxisConstruction {
         let q = 0.5 * (lo + hi);
         let (value, nonlinear) = equation(q);
         let scale = q.abs().max(nonlinear.abs()).max(tau);
+        // Residual tripwire at a small multiple of ulp on the equation scale
+        // (16 u ~ 3.6e-15 relative): loose against accumulation at this
+        // iteration depth, tight enough that a missed root overshoots it.
+        // Not a fitted tolerance; values from the original numerical audit
+        // (PROVSCIM-1213 note, constants unchanged).
         if value.is_finite() && value.abs() <= 16.0 * f64::EPSILON * scale {
             if tau <= 32.0 * f64::EPSILON * scale {
                 Err("tau is below floating-point resolution at the similarity root".into())
