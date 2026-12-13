@@ -1282,7 +1282,7 @@ class WorldSenseConsumerContractTest(unittest.TestCase):
 
     #: The landed owner ref this mirror was cut against, so a future reader can
     #: diff the mirror against an object rather than against somebody's memory.
-    OWNER_REF = "e9c73add653530ed86d95684644928c71eb4cce9"
+    OWNER_REF = "b71cd6aa0566b004188c8c4057656bb6e7c9fc0c"
     OWNER_MODULE = "packages/kagami/core/omni/worldsense_scientific_flow.py"
     #: The sibling owner module that mints the proof-word vocabulary this gate
     #: refuses against. Named rather than spelled inline so the ``git show`` ref and
@@ -1290,7 +1290,7 @@ class WorldSenseConsumerContractTest(unittest.TestCase):
     OWNER_WEAVE_MODULE = "packages/kagami/core/omni/closed_loop_research_weave.py"
 
     #: ``kagami.core.omni.worldsense_scientific_flow._DOMAIN_MARKERS``, in order
-    #: (most specific first; the first substring hit wins). 53 pairs at the ref
+    #: (most specific first; the first substring hit wins). 54 pairs at the ref
     #: above, up from the 16 this mirror carried.
     DOMAIN_MARKERS: Tuple[Tuple[str, str], ...] = (
         ("provably-notary", "lean_kernel_notary"),
@@ -1315,6 +1315,7 @@ class WorldSenseConsumerContractTest(unittest.TestCase):
         ("reimann", "reimann"),
         ("riemann", "reimann"),
         ("zeta", "reimann"),
+        ("polya_imo", "imo2026"),
         ("imo2026", "imo2026"),
         ("antichain", "imo2026"),
         ("selfapproach", "selfapproach"),
@@ -1491,7 +1492,7 @@ class WorldSenseConsumerContractTest(unittest.TestCase):
         """A marker ahead of ``navier`` in that table would steal the bare-row bucket.
 
         ``[:6]`` here was the count of entries ahead of navier in the 16-pair
-        mirror. The landed table has 53 pairs and navier sits at the same index,
+        mirror. The landed table has 54 pairs and navier still sits at index 6,
         so the slice still happened to be right -- a coincidence held by a
         literal. The bound is now derived from where ``navier`` actually is, so
         inserting a marker ahead of it fails this leg instead of passing it.
