@@ -219,6 +219,21 @@ on open theorems (`isAdmissibleWeak_of_isAdmissible`,
 patched package was not rebuilt, there is at this moment no machine-checked
 path from their head as published.
 
+The 2026-12-13 recheck (lane `AB-UNFORCED-VERIFY-1212`) supplies the missing
+machine leg against that head: the package was rebuilt on the estate's
+Studio gate route at pinned `ad53419de079eb8f95f60313473374624a348546`
+(Lean v4.33.1, Mathlib `0df444a360e…`, verified an upstream mathlib4
+commit) — rc 0, `Build completed successfully (10987 jobs)`, compiler sorry
+scan exactly the 24 designed statement-file holes and none in the library —
+and their `scripts/PrintAxioms.lean` ran
+over the `Solution` theorems: all 27 prints, including the three cell-layer
+theorems, report exactly `[propext, Classical.choice, Quot.sound]`. The rebuild checks the
+implications; it does not touch the premise half — the certificate bytes
+behind the paper's hash `3f7a335b…22c5` and the Arb/FLINT interval verifier
+remain unreleased at this date, and the repository still carries no license,
+so reference-by-hash remains the estate posture. Receipt:
+`reports/receipts/2026-12-12-alpoge-buckmaster-recheck/` (local report).
+
 The lineage, which settles the identity question: zero lines of their PDF
 and zero lines of their 2,271 `.lean` files mention OpenAI, Korotkin,
 Mrowka, or Pavlović. Their paper states at section 1.6 (p.10): "We used

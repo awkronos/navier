@@ -41,6 +41,35 @@ zero-force conclusions. Rebuilding the implications alone does not discharge
 the certificate premise. Until then, the native A/B statuses and
 `formalization.yaml` are unchanged.
 
+Rechecked 2026-12-12 at their pinned
+[`ad53419de079eb8f95f60313473374624a348546`][ab-pin] (the repository has had
+no commit, tag or release since 20 November 2026): every conclusion-reaching
+declaration of `BreakdownOnSpace`/`BreakdownOnTorus` — all twenty-five, statement
+files and library — carries a hypothesis (`PeriodicSimilarityProfileExists`,
+`WeakPeriodicSimilarityProfileExists`, `TorusBlowup`, or the fifteen-field
+`CellSystemCondition` over seven data families); none is instantiated with
+data. The certificate bytes behind the paper's hash
+`3f7a335b84b6c7631742cacc5343dfcd11cf72f5221ff79b2b9268790b4b22c5` remain
+unreleased, and the 128-bit Arb/FLINT interval verifier is outside the
+package by the authors' own README. The package also carries **no license**
+(no LICENSE file; `NOTICE` is descriptive), which gates vendoring: the
+estate position is reference-by-hash, not adaptation. Build and axiom audit
+of the rebuilt package at the pin: the estate's Studio gate route built the
+full patched package green — `Build completed successfully (10987 jobs)`,
+rc 0, Lean v4.33.1 at `ad53419…`, compiler-reported sorry warnings exactly
+the 24 designed statement-file holes and zero from the 2,271-file library
+(gate row 2026-12-13T03:43Z) — full evidence in the
+2026-12-12 recheck receipt (local report:
+`reports/receipts/2026-12-12-alpoge-buckmaster-recheck/`; ledger row F-033).
+The direction of their own torus step is ℝ³→𝕋³ by large-period localization
+(`u_per(t,x) = L·u(L²t,Lx)`), so even a validated certificate would refute A
+and B **directly** rather than by supplying the missing lattice→whole-space
+transfer of ledger F-008; the F-008 ban and the F-021 pressure-periodicity
+contract stand, and their nonexistence classes are supersets of the native A
+and B solution classes, which is the exact content of the named consumption
+bridges in the receipt.
+
+[ab-pin]: https://github.com/tristanbuckmaster/navier-stokes/tree/ad53419de079eb8f95f60313473374624a348546
 [ab-release]: https://github.com/tristanbuckmaster/navier-stokes
 [ab-lean]: https://github.com/tristanbuckmaster/navier-stokes/blob/main/lean/README.md
 
