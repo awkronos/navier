@@ -231,6 +231,36 @@ fn projected_triad_identity() {
 }
 
 #[test]
+fn step_e8_matches_step() {
+    // Convergence consumer (Z8FLUID-1212): the solver's own opt-in E8
+    // route must agree with the production rustfft step on the same
+    // field, and must refuse typed (never silently fall back) when the
+    // bridge is not admitted.
+    let _guard = bridge_guard();
+    let n = 8usize;
+    let (viscosity, dt) = (0.1f64, 0.002f64);
+    let field = random_hermitian_field(n, 0xA11CE8D1B54A32);
+    let projected = reference_project(&field, n);
+    let mut via_step = SpectralSolver::new(n, viscosity).expect("solver");
+    via_step.set_state_hat(projected.clone()).expect("set_state_hat");
+    via_step.step(dt).expect("step");
+    let mut via_e8 = SpectralSolver::new(n, viscosity).expect("solver");
+    via_e8.set_state_hat(projected).expect("set_state_hat");
+    match via_e8.step_e8(dt) {
+        Ok(()) => {
+            let diff = max_abs_diff(&via_step.state_hat(), via_e8.state_hat());
+            eprintln!("step vs step_e8 max abs diff = {diff:.3e}");
+            assert!(diff < 1e-9, "step_e8 diverged from step: {diff:e}");
+            assert_eq!(via_e8.steps(), 1);
+        }
+        Err(e) => {
+            eprintln!("step_e8 refused (typed): {e}");
+            assert!(!require_e8(), "E8_REQUIRE=1 but step_e8 refused: {e}");
+        }
+    }
+}
+
+#[test]
 fn reference_matches_spectral_solver() {
     let n = 8usize;
     let (viscosity, dt) = (0.1f64, 0.002f64);

@@ -731,6 +731,11 @@ pub mod bridge {
 
     /// The E8 twin bridge. Holds the dlopen handle for the process lifetime
     /// (deliberately never closed: one mapped library per process).
+    ///
+    /// SAFETY: the raw handle is only dereferenced through the `f` function
+    /// pointer while the bridge is exclusively borrowed (the process-wide
+    /// cache lock in `crate::core` serializes all dispatches), so moving a
+    /// bridge between threads never races the mapped image.
     pub struct E8Bridge {
         f: SpectralStepFn,
         #[allow(dead_code)]
@@ -741,6 +746,10 @@ pub mod bridge {
         pub admitted_dispatches: u64,
         pub revalidations: u64,
     }
+
+    // SAFETY: see the E8Bridge doc note — exclusive borrow under the
+    // process-wide cache lock is the only use.
+    unsafe impl Send for E8Bridge {}
 
     impl E8Bridge {
         /// Load + identity-gate the compiled twin. `Ok` means admitted;

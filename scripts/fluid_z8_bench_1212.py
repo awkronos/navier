@@ -138,60 +138,134 @@ def arm_exp_crossover_walk(iters: int) -> dict:
 
 
 # --------------------------------------------------------------------------
-# numpy spectral core (reality canonical via navier shim)
+# Z8 paired arms (z8_navier_bridge via e8_jit; C/NumPy are the oracles)
 # --------------------------------------------------------------------------
+# Each arm measures min-of-5 on identical data, same process, and reports
+# speedup_z8_vs_oracle + a digest check against the oracle. Arms skip
+# with a typed row when the Z8 JIT is unavailable (never faked).
 
-def arm_numpy_spectral(n: int, steps: int) -> dict:
-    def run():
-        import importlib.util as ilu
-        path = HOME / "reality" / "solvers" / "navier" / "navier_spectral_core.py"
-        spec = ilu.spec_from_file_location("navier_spectral_core", path)
-        mod = ilu.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        names = [x for x in dir(mod) if "spectral" in x.lower() or "Solver" in x]
-        cls = None
-        for cand in ("SpectralCore", "NavierSpectralCore", "PseudoSpectralSolver"):
-            if hasattr(mod, cand):
-                cls = getattr(mod, cand)
-                break
-        if cls is None:
-            for x in names:
-                o = getattr(mod, x)
-                if isinstance(o, type) and hasattr(o, "step"):
-                    cls = o
-                    break
-        if cls is None:
-            raise RuntimeError(f"no step-capable class in {names}")
-        solver = cls(n) if "viscosity" not in (cls.__init__.__code__.co_varnames or ()) else cls(n, 0.05)
-        for _ in range(steps):
-            try:
-                solver.step(0.005)
-            except TypeError:
-                solver.step(dt=0.005)
-        return 1
-    return _bench("numpy_spectral.step", run, reps=5, work=f"N={n} steps={steps}")
+def _z8_bridge():
+    import z8_navier_bridge as bridge  # noqa: E402
+    status = bridge.bridge_status()
+    return bridge, status
 
 
-# --------------------------------------------------------------------------
-# kagami simulate-fluid (the sciplane-served E7 op) — CLI cold path
-# --------------------------------------------------------------------------
+def _z8_row(arm: str, work: str, fn, oracle_fn, digest_fn=None) -> dict:
+    bridge, status = _z8_bridge()
+    if not status["z8_jit_available"]:
+        return {"arm": arm, "work": work, "host": os.uname().nodename,
+                "status": f"skipped:z8_jit_unavailable:{status['z8_jit_reason']}",
+                "load1m": _loadavg()}
+    def _time(fn_):
+        times = []
+        for _ in range(5):
+            t0 = time.perf_counter()
+            fn_()
+            times.append((time.perf_counter() - t0) * 1e3)
+        return round(min(times), 3)
+    z8_ms = _time(fn)
+    or_ms = _time(oracle_fn)
+    row = {"arm": arm, "work": work, "host": os.uname().nodename,
+           "z8_min_ms": z8_ms, "oracle_min_ms": or_ms,
+           "speedup_z8_vs_oracle": round(or_ms / z8_ms, 3) if z8_ms > 0 else None,
+           "load1m": _loadavg()}
+    if digest_fn is not None:
+        row["digest_max_abs"] = digest_fn()
+    return row
 
-def arm_kagami_simulate_fluid(grid: int) -> dict:
-    def run():
-        payload = {
-            "density": [[1.0 + 0.01 * (i % 3) for i in range(grid)] for _ in range(grid)],
-            "velocity": [[[0.1, 0.0] for _ in range(grid)] for _ in range(grid)],
-            "tau": 0.01,
-            "steps": 2,
-        }
-        proc = subprocess.run(
-            [sys.executable, str(HOME / "projects" / "kagami" / "scripts" / "kernel_workflows.py"),
-             "simulate-fluid", json.dumps(payload)],
-            capture_output=True, text=True, timeout=120,
-        )
-        return proc.returncode
-    return _bench("kagami.simulate_fluid_cli", run, reps=3,
-                  work=f"grid={grid} steps=2 (cold process)")
+
+def arm_z8_dewitt(n: int) -> dict:
+    import numpy as np
+    bridge, _ = _z8_bridge()
+    rng = np.random.default_rng(1212)
+    N = n ** 3
+    omega = rng.standard_normal((3, N)).astype(np.float32).reshape(3, n, n, n)
+    strain = (rng.standard_normal((6, N)).astype(np.float32) * 0.1).reshape(6, n, n, n)
+    return _z8_row(
+        "z8.dewitt_betchov_f32", f"N={n} random fields",
+        lambda: bridge.dewitt_betchov_diagnostics(omega, strain, backend="z8_jit", precision="f32"),
+        lambda: bridge.dewitt_betchov_diagnostics(omega, strain, backend="numpy", precision="f32"),
+        lambda: float(np.max(np.abs(
+            bridge.dewitt_betchov_diagnostics(omega, strain, backend="z8_jit", precision="f32")["eff"]
+            - bridge.dewitt_betchov_diagnostics(omega, strain, backend="numpy", precision="f32")["eff"]))),
+    )
+
+
+def arm_z8_lamb(n: int) -> dict:
+    import numpy as np
+    bridge, _ = _z8_bridge()
+    rng = np.random.default_rng(1213)
+    N = n ** 3
+    u = rng.standard_normal((3, N)).astype(np.float32).reshape(3, n, n, n)
+    omega = rng.standard_normal((3, N)).astype(np.float32).reshape(3, n, n, n)
+    return _z8_row(
+        "z8.lamb_vector_f32", f"N={n} random fields",
+        lambda: bridge.lamb_vector_batch(u, omega, backend="z8_jit", precision="f32"),
+        lambda: bridge.lamb_vector_batch(u, omega, backend="numpy", precision="f32"),
+        lambda: float(np.max(np.abs(
+            bridge.lamb_vector_batch(u, omega, backend="z8_jit", precision="f32")["lamb"]
+            - bridge.lamb_vector_batch(u, omega, backend="numpy", precision="f32")["lamb"]))),
+    )
+
+
+def arm_z8_heat(kmax: int = 400, pts: int = 64) -> dict:
+    bridge, _ = _z8_bridge()
+    def z8_run():
+        tot = 0.0
+        for at_i in range(pts):
+            at = 0.25 + 1.9 * at_i / max(1, pts - 1)
+            tot += bridge.heat_trace_two_sided(
+                4.0 * math.pi * math.pi * 0.05 / (2.0 * math.pi) ** 2, at, kmax,
+                backend="z8_jit")["partial_sum"]
+        return tot
+    def py_run():
+        a = 4.0 * math.pi * math.pi * 0.05 / (2.0 * math.pi) ** 2
+        tot = 0.0
+        for at_i in range(pts):
+            at = 0.25 + 1.9 * at_i / max(1, pts - 1)
+            s = 0.0
+            for k2 in range(1, kmax + 1):
+                s += math.exp(-a * at * k2)
+            tot += s
+        return tot
+    return _z8_row("z8.heat_trace_two_sided", f"kmax={kmax} pts={pts}", z8_run, py_run)
+
+
+def arm_z8_laplace(ns: int = 512, nt: int = 2048) -> dict:
+    import numpy as np
+    bridge, _ = _z8_bridge()
+    # Sources on a jittered grid, targets offset so no near-coincidences
+    # (f32 catastrophic cancellation otherwise dominates the digest).
+    rng = np.random.default_rng(1214)
+    side = int(math.ceil(math.sqrt(ns)))
+    gx, gy = np.meshgrid(np.linspace(-1, 1, side), np.linspace(-1, 1, side))
+    sources = np.stack([gx.ravel(), gy.ravel()], axis=1)[:ns]
+    sources = (sources + 0.01 * rng.standard_normal(sources.shape)).astype(np.float32)
+    charges = rng.standard_normal(ns).astype(np.float32)
+    targets = (rng.standard_normal((nt, 2)) * 0.8 + 0.01).astype(np.float32)
+    d = np.min(np.sum((targets[:, None, :] - sources[None, :, :]) ** 2, axis=2), axis=1)
+    targets[d < 0.0004] += 0.05
+    return _z8_row(
+        "z8.laplace_direct", f"{ns}src->{nt}tgt",
+        lambda: bridge.laplace_direct_batch(sources, charges, targets, backend="z8_jit"),
+        lambda: bridge.laplace_direct_batch(sources, charges, targets, backend="numpy"),
+        lambda: float(np.max(np.abs(
+            bridge.laplace_direct_batch(sources, charges, targets, backend="z8_jit")["gradients"]
+            - bridge.laplace_direct_batch(sources, charges, targets, backend="numpy")["gradients"]))),
+    )
+
+
+def arm_spectral_step() -> dict:
+    """Rust paired step bench (ns_kernels_bench example): core vs e8_step."""
+    proc = subprocess.run(
+        ["cargo", "run", "--release", "--example", "ns_kernels_bench", "--", "steps"],
+        cwd=str(REPO / "solver"), capture_output=True, text=True, timeout=900,
+    )
+    for line in proc.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            print(line)
+    return json.loads(proc.stdout.splitlines()[-2]) if proc.stdout else {"arm": "spectral_step", "error": "no output"}
 
 
 def main() -> int:
@@ -199,22 +273,33 @@ def main() -> int:
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--arms", default="", help="comma list of arm substrings")
     args = ap.parse_args()
-    reps_small = 3 if args.quick else 5
     rows = [
-        arm_interval_cert(10_000),
-        arm_interval_cert(100_000),
-        arm_cumulative_dissipation(50_000),
-        arm_nextafter_envelope(200_000),
-        arm_heat_trace(400, 64),
-        arm_exp_crossover_walk(200),
-        arm_numpy_spectral(32, 4),
-        arm_kagami_simulate_fluid(16),
+        ("interval_cert", lambda: arm_interval_cert(10_000)),
+        ("interval_cert", lambda: arm_interval_cert(100_000)),
+        ("cumulative_dissipation", lambda: arm_cumulative_dissipation(50_000)),
+        ("nextafter_envelope", lambda: arm_nextafter_envelope(200_000)),
+        ("heat_trace", lambda: arm_heat_trace(400, 64)),
+        ("exp_crossover", lambda: arm_exp_crossover_walk(200)),
+        ("z8.dewitt", lambda: arm_z8_dewitt(64)),
+        ("z8.lamb", lambda: arm_z8_lamb(64)),
+        ("z8.heat", lambda: arm_z8_heat(400, 64)),
+        ("z8.laplace", lambda: arm_z8_laplace(512, 2048)),
+        ("numpy_spectral", lambda: arm_numpy_spectral(32, 4)),
+        ("kagami_fmm", lambda: arm_kagami_fmm(1024)),
+        ("kagami_simulate_fluid", lambda: arm_kagami_simulate_fluid(16)),
     ]
     want = [w for w in args.arms.split(",") if w.strip()]
-    for r in rows:
-        if want and not any(w in r["arm"] for w in want):
+    for tag, mk in rows:
+        if want and not any(w in tag for w in want):
+            continue
+        try:
+            r = mk()
+        except Exception as exc:  # noqa: BLE001 - report, keep measuring
+            print(json.dumps({"arm": "<failed>", "work": tag, "error": str(exc)[:160]}))
+            sys.stdout.flush()
             continue
         print(json.dumps(r))
+        sys.stdout.flush()
     return 0
 
 

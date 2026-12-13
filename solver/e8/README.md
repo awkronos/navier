@@ -51,6 +51,21 @@ and admits the compiled kernel only through an identity canary vs the
 f64 reference (reactor_jit pattern). Cache entries are manifest-checked
 (ABI + schema + library size + library sha256) before dlopen.
 
+## Production routing (Z8FLUID-1212)
+
+`SpectralSolver::step_e8` (native only) dispatches one step through the
+admitted twin; it refuses with the typed bridge state when the twin is
+not admitted and never falls back silently. `SpectralSolver::step`
+(rustfft) stays the default: the E8 DFT here is a naive O(n^4) line
+transform while rustfft is O(n^3 log n), so `step_e8` is opt-in for
+consumers that name the E8 route (parity at `tests/e8_parity.rs`
+`step_e8_matches_step`, max abs diff < 1e-9 at N=8). WebGPU keeps its
+WGSL f32 kernels (no dlopen in the browser); convergence across
+CPU/WebGPU/WASM is at the algorithm/convention level — this file is the
+single definition. `step_with_forcing` stays on the rustfft path (the
+E8 kernel carries no forcing term); FMM forcing evaluation itself is
+plan-hoisted (`src/fmm.rs::fft_forward_plan`).
+
 Typed refusal states (never prose): `absent:e8c:<path>`,
 `compile_failed:<stage>:<detail>`, `abi_mismatch:<detail>`,
 `identity_mismatch:canary_diff_<diff>`.

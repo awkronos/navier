@@ -261,6 +261,39 @@ def test_osgood_blowup_monitor_bkm_and_critical_mild():
     assert abs(summary["final_bkm_t_star_estimate"] - t_star) < 1e-12
 
 
+def test_heat_trace_two_sided_encloses_oracle():
+    status = bridge.bridge_status()
+    if not status["z8_jit_available"]:
+        pytest.skip(f"z8_jit unavailable in this environment ({status['z8_jit_reason']})")
+    for a, t in [(0.05, 0.5), (0.1, 1.0), (0.4, 2.0)]:
+        z8 = bridge.heat_trace_two_sided(a, t, 400, backend="z8_jit")
+        np_res = bridge.heat_trace_two_sided(a, t, 400, backend="numpy")
+        assert z8["encloses_oracle"] is True
+        assert abs(z8["partial_sum"] - np_res["partial_sum"]) < 1e-4
+        assert z8["lower"] <= np_res["partial_sum"] <= z8["upper"] + 1e-4
+
+
+def test_laplace_direct_matches_numpy():
+    status = bridge.bridge_status()
+    if not status["z8_jit_available"]:
+        pytest.skip(f"z8_jit unavailable in this environment ({status['z8_jit_reason']})")
+    rng = np.random.default_rng(7)
+    # Grid sources + offset targets: fully random pairs create
+    # near-coincidences whose f32 cancellation dominates the digest.
+    side = int(math.ceil(math.sqrt(128)))
+    gx, gy = np.meshgrid(np.linspace(-1, 1, side), np.linspace(-1, 1, side))
+    sources = (np.stack([gx.ravel(), gy.ravel()], axis=1)[:128]
+               + 0.01 * rng.standard_normal((128, 2))).astype(np.float32)
+    charges = rng.standard_normal(128).astype(np.float32)
+    targets = (rng.standard_normal((256, 2)) * 0.8 + 0.01).astype(np.float32)
+    d = np.min(np.sum((targets[:, None, :] - sources[None, :, :]) ** 2, axis=2), axis=1)
+    targets[d < 0.0004] += 0.05
+    z8 = bridge.laplace_direct_batch(sources, charges, targets, backend="z8_jit")
+    ref = bridge.laplace_direct_batch(sources, charges, targets, backend="numpy")
+    assert z8["backend"] == "z8_jit"
+    assert float(np.max(np.abs(z8["gradients"] - ref["gradients"]))) < 1e-4
+
+
 def test_z8_jit_live_execution_when_available():
     status = bridge.bridge_status()
     if not status["z8_jit_available"]:

@@ -694,6 +694,66 @@ impl SpectralSolver {
         self.step_internal(dt, Some(&forcing))
     }
 
+    /// One IFRK4 step through the unified E8 spectral kernel
+    /// (`e8/spectral_step.e8`, double-single f32 arithmetic with
+    /// transcendentals/divisions as f64-derived DS tables), admitted only
+    /// through the identity gate in `crate::e8_kernel::bridge`.
+    ///
+    /// Convergence contract (Z8FLUID-1212): this is the ONE spectral
+    /// step uniting the CPU f64 (rustfft), WebGPU f32 (WGSL) and WASM
+    /// paths at the algorithm/convention level. Production default
+    /// remains `step` (rustfft): the E8 DFT is a naive O(n^4) line
+    /// transform vs rustfft's O(n^3 log n), so `step_e8` is opt-in for
+    /// parity/consumers that name the E8 route, never a silent swap.
+    /// Native-only (no dlopen on wasm32); no forcing (the E8 kernel
+    /// carries no forcing term — use `step_with_forcing` for that).
+    /// Refuses with the typed bridge state when the twin is not
+    /// admitted; never falls back silently.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn step_e8(&mut self, dt: f64) -> Result<(), String> {
+        use crate::e8_kernel::bridge::{load_bridge, Backend, E8Bridge};
+        if !dt.is_finite() || dt <= 0.0 {
+            return Err("dt must be finite and positive".into());
+        }
+        let next_time = self.time + dt;
+        if !next_time.is_finite() || next_time == self.time {
+            return Err("dt cannot be represented at the current time".into());
+        }
+        static CACHE: std::sync::OnceLock<
+            std::sync::Mutex<Option<E8Bridge>>,
+        > = std::sync::OnceLock::new();
+        let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
+        let mut guard = cache
+            .lock()
+            .map_err(|_| "e8 bridge cache lock poisoned".to_string())?;
+        if guard.is_none() {
+            *guard = load_bridge().bridge;
+        }
+        let bridge = guard
+            .as_mut()
+            .ok_or_else(|| "e8 bridge not admitted".to_string())?;
+        let outcome = bridge.try_step(&self.state, self.n, self.viscosity, dt);
+        if outcome.backend != Backend::E8 {
+            return Err(format!(
+                "e8 bridge fell back to reference: {}",
+                bridge.state_str()
+            ));
+        }
+        if outcome
+            .state
+            .iter()
+            .any(|z| !z.re.is_finite() || !z.im.is_finite())
+        {
+            return Err("non-finite spectral state produced".into());
+        }
+        self.state = outcome.state;
+        self.time = next_time;
+        self.steps += 1;
+        self.update_resolution_warning();
+        self.energy_budget.invalidate();
+        Ok(())
+    }
+
     fn step_internal(
         &mut self,
         dt: f64,

@@ -330,11 +330,33 @@ pub fn laplace_fmm(
     Ok(FmmResult { potentials, gradients, nearfield_pairs, farfield_pairs })
 }
 
+/// Process-wide forward-plan cache: plan construction cost is hoisted
+/// out of the per-call path (same medicine as reality-fft's plan-backed
+/// dispatch, `crates/reality-fft/src/plan.rs`, which measured plan
+/// rebuild at 30-44% of one transform at these sizes). Plans are
+/// content-identical per length, so sharing is byte-safe.
+fn fft_forward_plan(n: usize) -> Arc<dyn Fft<f64>> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static PLANS: OnceLock<Mutex<HashMap<usize, Arc<dyn Fft<f64>>>>> =
+        OnceLock::new();
+    let plans = PLANS.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(plan) = plans.lock().unwrap_or_else(|e| e.into_inner()).get(&n) {
+        return Arc::clone(plan);
+    }
+    let mut planner = FftPlanner::<f64>::new();
+    let plan = planner.plan_fft_forward(n);
+    plans
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(n, Arc::clone(&plan));
+    plan
+}
+
 /// Forward (unnormalized) 3D FFT of a real field, matching the solver's
 /// `transform_scalar` convention (rustfft forward, no scaling on forward).
 fn forward_fft_3d(field: &mut [Complex64], n: usize) {
-    let mut planner = FftPlanner::<f64>::new();
-    let fft: Arc<dyn Fft<f64>> = planner.plan_fft_forward(n);
+    let fft = fft_forward_plan(n);
     let n2 = n * n;
     // k axis (stride 1)
     for row in field.chunks_exact_mut(n) {

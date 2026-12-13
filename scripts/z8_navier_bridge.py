@@ -68,6 +68,8 @@ class _Z8Handle:
     lamb_fn: Any
     cross_fn: Any
     sqrt_fn: Any
+    heat_fn: Any
+    laplace_fn: Any
     zke8_root: Path
     cache_key: str
 
@@ -145,6 +147,8 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
         lamb_fn = mod.function("ns_lamb_vector_batch")
         cross_fn = mod.function("ns_rotational_cross_batch")
         sqrt_fn = mod.function("f32_sqrt")
+        heat_fn = mod.function("heat_trace_sum")
+        laplace_fn = mod.function("laplace_direct_gradients")
         handle = _Z8Handle(
             module=mod,
             dewitt_fn=dewitt_fn,
@@ -152,6 +156,8 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
             lamb_fn=lamb_fn,
             cross_fn=cross_fn,
             sqrt_fn=sqrt_fn,
+            heat_fn=heat_fn,
+            laplace_fn=laplace_fn,
             zke8_root=root,
             cache_key=str(getattr(mod, "key", "")),
         )
@@ -278,6 +284,17 @@ def _dptr(arr: np.ndarray):
 
 def _fptr(arr: np.ndarray):
     return arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+
+
+_DEWITT_TEMPS: list[np.ndarray] = []
+
+
+def _dewitt_temps(n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Cached phase-split temps (regrown when n exceeds capacity)."""
+    while len(_DEWITT_TEMPS) < 3 or len(_DEWITT_TEMPS[0]) < n:
+        _DEWITT_TEMPS.clear()
+        _DEWITT_TEMPS.extend(np.empty(max(n, 1), dtype=np.float32) for _ in range(3))
+    return _DEWITT_TEMPS[0], _DEWITT_TEMPS[1], _DEWITT_TEMPS[2]
 
 
 def bridge_status(*, force_reload_z8: bool = False) -> dict[str, Any]:
@@ -444,6 +461,7 @@ def dewitt_betchov_diagnostics(
         z8, _ = _ensure_z8()
         assert z8 is not None
         summary_arr = np.zeros(8, dtype=np.float32)
+        _t1, _t2, _t3 = _dewitt_temps(n)
         if return_fields:
             stretch = np.empty(n, dtype=np.float32)
             eff = np.empty(n, dtype=np.float32)
@@ -463,6 +481,9 @@ def dewitt_betchov_diagnostics(
                 _fptr(eff),
                 _fptr(betchov),
                 _fptr(strain_frob),
+                _fptr(_t1),
+                _fptr(_t2),
+                _fptr(_t3),
                 _fptr(summary_arr),
                 ctypes.c_uint64(n),
                 ctypes.c_uint64(8),
@@ -473,6 +494,10 @@ def dewitt_betchov_diagnostics(
                 raise RuntimeError(f"z8_jit ns_dewitt_betchov_diagnostics returned {ret}, expected {n}")
         else:
             stretch = eff = betchov = strain_frob = None
+            _sf = np.empty(n, dtype=np.float32)
+            _st = np.empty(n, dtype=np.float32)
+            _ef = np.empty(n, dtype=np.float32)
+            _bt = np.empty(n, dtype=np.float32)
             ret = z8.dewitt_summary_fn(
                 _fptr(w_flat[0]),
                 _fptr(w_flat[1]),
@@ -483,6 +508,13 @@ def dewitt_betchov_diagnostics(
                 _fptr(s_flat[3]),
                 _fptr(s_flat[4]),
                 _fptr(s_flat[5]),
+                _fptr(_sf),
+                _fptr(_t1),
+                _fptr(_t2),
+                _fptr(_t3),
+                _fptr(_st),
+                _fptr(_ef),
+                _fptr(_bt),
                 _fptr(summary_arr),
                 ctypes.c_uint64(n),
                 ctypes.c_uint64(8),
@@ -867,6 +899,128 @@ class OsgoodBlowupMonitor:
             "min_dt_osgood": min(o.dt_osgood for o in self.observations),
             "final_dt_osgood": last.dt_osgood,
         }
+
+
+# ---------------------------------------------------------------------------
+# Kernel 3: heat-kernel two-sided decay evaluator (Z8FLUID-1212)
+# ---------------------------------------------------------------------------
+
+
+def heat_trace_two_sided(
+    a: float,
+    t: float,
+    kmax: int,
+    *,
+    backend: str = "z8_jit",
+) -> dict[str, Any]:
+    """Two-sided bounds on sum_{j>=1} exp(-a*t*j) (heat-trace excess form,
+    ``j`` = |k|^2 index, matching ``heat_trace_excess_direct`` in the
+    ratchet crosscheck and the ``fluid_z8_bench_1212`` oracle).
+
+    Partial sum to ``kmax`` is evaluated on the requested backend; the tail
+    beyond ``kmax`` is bounded by the geometric series with ratio
+    ``r = exp(-a*t)`` (successive terms decrease by exactly ``r``):
+    tail <= exp(-a*t*kmax) * r / (1 - r).
+    Returns lower/upper bounds plus the f64 oracle value for the partial
+    sum so callers can check the enclosure.
+    """
+    if backend == "z8_jit":
+        z8, reason = _ensure_z8()
+        if z8 is None:
+            raise RuntimeError(f"z8_jit backend requested but unavailable: {reason}")
+        ks = np.arange(kmax + 1, dtype=np.float64)
+        decay = np.exp(-a * t * ks).astype(np.float32)
+        out = np.zeros(1, dtype=np.float32)
+        ret = z8.heat_fn(
+            _fptr(decay),
+            _fptr(out),
+            ctypes.c_uint64(kmax),
+            ctypes.c_uint64(kmax + 1),
+            ctypes.c_uint64(1),
+        )
+        if int(ret) != kmax:
+            raise RuntimeError(f"z8_jit heat_trace_sum returned {ret}, expected {kmax}")
+        partial = float(out[0])
+        chosen = "z8_jit"
+    elif backend == "numpy":
+        ks = np.arange(1, kmax + 1, dtype=np.float64)
+        partial = float(np.exp(-a * t * ks * ks).sum())
+        chosen = "numpy"
+    else:
+        raise ValueError(f"heat_trace_two_sided supports z8_jit/numpy, got {backend!r}")
+    r = math.exp(-a * t)
+    tail = math.exp(-a * t * kmax) * r / (1.0 - r) if r < 1.0 else math.inf
+    oracle = float(
+        np.exp(-a * t * np.arange(1, kmax + 1, dtype=np.float64)).sum()
+    )
+    return {
+        "backend": chosen,
+        "partial_sum": partial,
+        "lower": partial,
+        "upper": partial + tail,
+        "tail_bound": tail,
+        "oracle_partial_f64": oracle,
+        "encloses_oracle": partial - 1e-5 <= oracle <= partial + tail + 1e-5,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Kernel 4: Laplace direct gradient evaluation (FMM nearfield kernel)
+# ---------------------------------------------------------------------------
+
+
+def laplace_direct_batch(
+    sources: np.ndarray,
+    charges: np.ndarray,
+    targets: np.ndarray,
+    *,
+    backend: str = "z8_jit",
+) -> dict[str, Any]:
+    """Direct pair-sum Laplace gradient ``sum_j q_j (t_i - s_j)/|t_i - s_j|^2``.
+
+    This is the FMM nearfield kernel and the independent oracle the
+    quadtree FMM (`solver/src/fmm.rs::direct_laplace`) is measured
+    against; the Z8 arm evaluates it in ``heat``-free plain f32.
+    """
+    src = np.asarray(sources, dtype=np.float32, order="C")
+    chg = np.asarray(charges, dtype=np.float32, order="C")
+    tgt = np.asarray(targets, dtype=np.float32, order="C")
+    if src.shape != (len(src), 2) or tgt.shape != (len(tgt), 2) or len(chg) != len(src):
+        raise ValueError("sources/targets must be (M,2)/(N,2), charges (M,)")
+    ns, nt = len(src), len(tgt)
+    if backend == "z8_jit":
+        z8, reason = _ensure_z8()
+        if z8 is None:
+            raise RuntimeError(f"z8_jit backend requested but unavailable: {reason}")
+        gx = np.empty(nt, dtype=np.float32)
+        gy = np.empty(nt, dtype=np.float32)
+        # Column views of (M,2) arrays are strided; the kernel reads
+        # stride-1, so pass contiguous copies (measured: strided views
+        # silently compute garbage gradients).
+        sx = np.ascontiguousarray(src[:, 0])
+        sy = np.ascontiguousarray(src[:, 1])
+        tx = np.ascontiguousarray(tgt[:, 0])
+        ty = np.ascontiguousarray(tgt[:, 1])
+        ret = z8.laplace_fn(
+            _fptr(sx), _fptr(sy), _fptr(chg),
+            _fptr(tx), _fptr(ty),
+            _fptr(gx), _fptr(gy),
+            ctypes.c_uint64(ns), ctypes.c_uint64(nt),
+        )
+        if int(ret) != nt:
+            raise RuntimeError(f"z8_jit laplace_direct_gradients returned {ret}")
+        grads = np.stack([gx, gy], axis=1)
+        chosen = "z8_jit"
+    elif backend == "numpy":
+        dx = tgt[:, None, 0] - src[None, :, 0]
+        dy = tgt[:, None, 1] - src[None, :, 1]
+        r2 = dx * dx + dy * dy
+        w = np.where(r2 > 0, chg[None, :] / np.where(r2 > 0, r2, 1.0), 0.0)
+        grads = np.stack([(w * dx).sum(axis=1), (w * dy).sum(axis=1)], axis=1).astype(np.float32)
+        chosen = "numpy"
+    else:
+        raise ValueError(f"laplace_direct_batch supports z8_jit/numpy, got {backend!r}")
+    return {"backend": chosen, "points": nt, "sources": ns, "gradients": grads}
 
 
 # ---------------------------------------------------------------------------
