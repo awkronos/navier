@@ -57,7 +57,8 @@ CI = REPO / ".github" / "workflows" / "ci.yml"
 
 # Directories that never hold repository tests.
 SKIP_DIRS = frozenset(
-    {".git", ".lake", ".venv", "node_modules", "__pycache__", ".codex", ".mypy_cache"}
+    {".git", ".lake", ".venv", "node_modules", "__pycache__", ".codex", ".mypy_cache",
+     ".worktrees"}
 )
 
 # Files under a root the unittest battery cannot run, each with the command that
@@ -79,6 +80,9 @@ def repo_test_files() -> list[pathlib.Path]:
     """Every tracked-shape ``test_*.py`` in the tree, roots excluded."""
     out: list[pathlib.Path] = []
     for path in sorted(REPO.rglob(_TEST_GLOB)):
+        # ``.worktrees``: lane seats checked out inside the repo (a hazard of
+        # their own, measured 2026-12-12 by the FUSION fold) are sibling trees,
+        # never this repo's test battery.
         if SKIP_DIRS & set(path.relative_to(REPO).parts):
             continue
         out.append(path)
@@ -178,7 +182,7 @@ class BatterySchedule(unittest.TestCase):
                 continue
             if not is_unittest_file(path):
                 continue
-            if rel.split("/", 1)[0] not in roots:
+            if not any(rel == r or rel.startswith(r + "/") for r in roots):
                 unscheduled.append(rel)
         self.assertEqual(
             unscheduled,
