@@ -64,6 +64,17 @@ below floating-point resolution at the root. It evaluates the radial series by H
 `eta` with a four-point cubic formula. The displayed domain stays inside
 `|eta| <= 0.8` and `Y <= 3.2`, away from the evaluator's chart boundary.
 
+The [similarity-coordinate residual bounds](../Navier/Construction/PositiveRepresentatives.lean)
+connect an exact residual to the error in the root. For `a = 2h`,
+`F(x) = x - z² x^a`, and `F(q) = tau`, a positive trial `x` with
+`F(x) >= 0` satisfies
+`|F(x) - tau| <= |x - q| <= |F(x) - tau| / (1 - a)`.
+In particular, an exact residual enclosure `|F(x) - tau| <= ε <= tau`
+certifies the branch condition and bounds the root error by `ε / (1 - a)`.
+The solver's current floating-point tripwire measures the residual with
+rounded operations. Applying the theorem to a computed value requires
+an enclosure of the exact residual.
+
 ## Axis fixed-point map
 
 At each of 257 equally spaced nodes on `-1 <= eta <= 1`, the implementation

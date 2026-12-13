@@ -124,6 +124,78 @@ theorem forwardScalar_hasDerivAt {a z q : ℝ} (hq : q ≠ 0) :
   convert! hd using 1
   simp [scalarSlope, mul_assoc]
 
+private theorem forwardScalar_sub_bounds {a z q r : ℝ} (ha : 0 ≤ a) (ha1 : a ≤ 1)
+    (hq : 0 < q) (hFq : 0 ≤ forwardScalar a z q) (hqr : q ≤ r) :
+    (1 - a) * (r - q) ≤ forwardScalar a z r - forwardScalar a z q ∧
+      forwardScalar a z r - forwardScalar a z q ≤ r - q := by
+  rcases hqr.eq_or_lt with rfl | hqr
+  · simp
+  have hd (s : ℝ) (hs : s ∈ Icc q r) :=
+    forwardScalar_hasDerivAt (a := a) (z := z) (hq.trans_le hs.1).ne'
+  obtain ⟨c, hc, hsecant⟩ := exists_hasDerivAt_eq_slope
+    (forwardScalar a z) (scalarSlope a z) hqr
+    (fun s hs => (hd s hs).continuousAt.continuousWithinAt)
+    (fun s hs => hd s (Ioo_subset_Icc_self hs))
+  have he : scalarSlope a z c * (r - q) = forwardScalar a z r - forwardScalar a z q :=
+    (eq_div_iff (sub_ne_zero.mpr hqr.ne')).mp hsecant
+  have hlow : 1 - a ≤ scalarSlope a z c :=
+    (scalarSlope_lower_of_nonnegative ha hq hFq).trans
+      (scalarSlope_mono ha ha1 hq hc.1.le)
+  have hhigh : scalarSlope a z c ≤ 1 := by
+    unfold scalarSlope
+    exact sub_le_self _ (mul_nonneg (mul_nonneg (sq_nonneg z) ha)
+      (Real.rpow_nonneg (hq.trans hc.1).le _))
+  rw [← he]
+  exact ⟨mul_le_mul_of_nonneg_right hlow (sub_nonneg.mpr hqr.le),
+    (mul_le_mul_of_nonneg_right hhigh (sub_nonneg.mpr hqr.le)).trans_eq (one_mul _)⟩
+
+/-- The exact forward residual on the nonnegative branch measures the
+distance to the construction's positive similarity root, up to the inverse
+slope factor `1 / (1 - a)`. -/
+theorem coordinateQ_residual_bounds {a τ z q : ℝ} (ha : 0 < a) (ha1 : a < 1)
+    (hτ : 0 < τ) (hq : 0 < q) (hFq : 0 ≤ forwardScalar a z q) :
+    |forwardScalar a z q - τ| ≤ |q - coordinateQ a (τ, z)| ∧
+      |q - coordinateQ a (τ, z)| ≤ |forwardScalar a z q - τ| / (1 - a) := by
+  let root := coordinateQ a (τ, z)
+  obtain ⟨hroot, hFroot⟩ := coordinateQ_spec ha ha1 (p := (τ, z)) hτ
+  change 0 < root at hroot
+  change forwardScalar a z root = τ at hFroot
+  change |forwardScalar a z q - τ| ≤ |q - root| ∧
+    |q - root| ≤ |forwardScalar a z q - τ| / (1 - a)
+  have hd := sub_pos.mpr ha1
+  rcases le_total root q with hrq | hqr
+  · obtain ⟨hlow, hhigh⟩ := forwardScalar_sub_bounds ha.le ha1.le hroot
+      (by rw [hFroot]; exact hτ.le) hrq
+    rw [hFroot] at hlow hhigh
+    have hpos := (mul_nonneg hd.le (sub_nonneg.mpr hrq)).trans hlow
+    rw [abs_of_nonneg hpos, abs_of_nonneg (sub_nonneg.mpr hrq)]
+    exact ⟨hhigh, (le_div_iff₀ hd).mpr (by linarith only [hlow])⟩
+  · obtain ⟨hlow, hhigh⟩ := forwardScalar_sub_bounds ha.le ha1.le hq hFq hqr
+    rw [hFroot] at hlow hhigh
+    have hpos := (mul_nonneg hd.le (sub_nonneg.mpr hqr)).trans hlow
+    rw [abs_sub_comm (forwardScalar a z q) τ, abs_sub_comm q root,
+      abs_of_nonneg hpos, abs_of_nonneg (sub_nonneg.mpr hqr)]
+    exact ⟨hhigh, (le_div_iff₀ hd).mpr (by linarith only [hlow])⟩
+
+/-- Both slope constants are attained on the closed nonnegative branch.
+The lower slope occurs at its boundary, while the upper slope occurs on axis. -/
+theorem scalarSlope_endpoint_values (a : ℝ) :
+    forwardScalar a 1 1 = 0 ∧ scalarSlope a 1 1 = 1 - a ∧
+      forwardScalar a 0 1 = 1 ∧ scalarSlope a 0 1 = 1 := by
+  simp [forwardScalar, scalarSlope]
+
+/-- An exact residual enclosure no wider than the target itself certifies the
+branch condition and supplies an enclosure for the coordinate error. -/
+theorem coordinateQ_error_le_of_residual_le {a τ z q ε : ℝ}
+    (ha : 0 < a) (ha1 : a < 1) (hτ : 0 < τ) (hq : 0 < q)
+    (herr : |forwardScalar a z q - τ| ≤ ε) (hε : ε ≤ τ) :
+    |q - coordinateQ a (τ, z)| ≤ ε / (1 - a) := by
+  have hsign : 0 ≤ forwardScalar a z q := by
+    have hneg := neg_le_abs (forwardScalar a z q - τ)
+    linarith only [hneg, herr, hε]
+  exact (coordinateQ_residual_bounds ha ha1 hτ hq hsign).2.trans
+    (div_le_div_of_nonneg_right herr (sub_nonneg.mpr ha1.le))
+
 theorem forwardScalar_lt_on_stable {a z q r : ℝ} (ha : 0 ≤ a) (ha1 : a ≤ 1)
     (hq : 0 < q) (hm : 0 < scalarSlope a z q) (hqr : q < r) :
     forwardScalar a z q < forwardScalar a z r := by
