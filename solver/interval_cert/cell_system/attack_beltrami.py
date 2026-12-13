@@ -102,8 +102,17 @@ def selfconsistent_barrier(c: float = C_SCALING, nu: float = NU) -> dict:
     # K(kappa) = sqrt(Omega^2 + (nu k^2 + c)^2)/kappa, minimize numerically
     best = min(((math.sqrt(OMEGA ** 2 + (nu * k * k + c) ** 2) / k, k)
                 for k in [i / 100 for i in range(1, 3000)]))
+    # localization limit: large-period rescaling u_per = L u(L^2 t, L x)
+    # drives the sigma-derivative leg OMEGA -> OMEGA/L^2 -> 0 while
+    # kappa -> kappa/L; K's floor without the a' leg is
+    # inf_kappa (nu kappa^2 + c)/kappa = 2 sqrt(nu c) = sqrt(2) at
+    # c = 1/2 — still 54x the ceiling, so the exclusion survives the
+    # large-period endpoint route as well.
+    k_min_no_sigma = 2 * math.sqrt(nu * c)
     return {"closure_ceiling_K": ceiling,
             "class_min_K": best[0], "kappa_at_min": best[1],
+            "localization_limit_K": k_min_no_sigma,
+            "localization_margin": k_min_no_sigma / ceiling,
             "lattice_K_m1": math.sqrt(OMEGA ** 2 + (NU * (2 * math.pi) ** 2
                                                    + C_SCALING) ** 2)
             / (2 * math.pi),
