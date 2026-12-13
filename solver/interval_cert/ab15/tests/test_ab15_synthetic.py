@@ -160,3 +160,22 @@ def selftest():
 
 if __name__ == "__main__":
     raise SystemExit(0 if selftest() else 1)
+
+
+import unittest
+
+
+class AB15SyntheticTest(unittest.TestCase):
+    """unittest-discoverable wrapper for the plain functions above."""
+
+    def test_all(self):
+        from ..arbcore import set_precision
+        set_precision()
+        for fn in (test_chain_known_true, test_chain_mutation_caught,
+                   test_pin_leaf_teeth, test_small_first_teeth,
+                   test_missing_slot_is_undecided_not_true,
+                   test_divergence_identity_exact,
+                   test_harmonic_symmetry_integer,
+                   test_radial_phase_bounds):
+            with self.subTest(fn.__name__):
+                fn()

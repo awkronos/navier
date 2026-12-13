@@ -219,6 +219,8 @@ def main(argv=None):
     ap.add_argument("--selftest", action="store_true",
                     help="known-true / known-false synthetic checks")
     ap.add_argument("--out", help="write full JSON verdict here")
+    ap.add_argument("--dump-bundle", action="store_true",
+                    help="with --candidate: also write the bundle JSON to --out")
     args = ap.parse_args(argv)
     set_precision()
 
@@ -242,7 +244,10 @@ def main(argv=None):
     if args.candidate:
         bundle = build_candidate_bundle()
         table, leaves = run(bundle, "candidate profile-family bundle")
-        _write(args.out, table, leaves)
+        if args.dump_bundle and args.out:
+            json.dump(bundle, open(args.out, "w"), indent=1, default=str)
+        else:
+            _write(args.out, table, leaves)
         return 0
 
     if args.bundle:
