@@ -66,18 +66,15 @@ def projectedTriadEnergyMajorant
     (u : WeightedLatticeBanach) (ij : LatticeMode × LatticeMode) : ℝ :=
   ‖u‖ * ‖u ij.1‖ * ‖u ij.2‖
 
-/-- The actual projected triad energy is bounded by the product majorant. -/
-theorem abs_projectedPhysicalTriadEnergy_le_majorant
+/-- Keep the exact output test coefficient when bounding the projected triad. -/
+theorem abs_projectedPhysicalTriadEnergy_le_outputCoefficient
     (u : WeightedLatticeBanach) (hdiv : LatticeDivergenceFree u)
     (i j : LatticeMode) :
     |projectedPhysicalTriadEnergy u i j| ≤
-      projectedTriadEnergyMajorant u (i, j) := by
+      complexEuclideanNorm (weightedLatticeCoefficient u (i + j)) *
+        (‖u i‖ * ‖u j‖) := by
   rw [projectedPhysicalTriadEnergy_eq u hdiv i j]
-  unfold physicalTriadEnergy projectedTriadEnergyMajorant
-  have hout : complexEuclideanNorm
-      (weightedLatticeCoefficient u (i + j)) ≤ ‖u‖ :=
-    (complexEuclideanNorm_weightedLatticeCoefficient_le_eval u (i + j)).trans
-      (norm_weightedLattice_eval_le u (i + j))
+  unfold physicalTriadEnergy
   have hi := complexEuclideanNorm_weightedLatticeCoefficient_le_eval u i
   have hj := frequency_mul_coefficient_le_eval u j
   calc
@@ -106,7 +103,8 @@ theorem abs_projectedPhysicalTriadEnergy_le_majorant
         (CriticalMildDuhamel.complexEuclideanNorm_spectralTransport_le
           (latticeFrequency j) (weightedLatticeCoefficient u i)
             (weightedLatticeCoefficient u j)) (norm_nonneg _)
-    _ ≤ ‖u‖ * (‖u i‖ * ‖u j‖) := by
+    _ ≤ complexEuclideanNorm (weightedLatticeCoefficient u (i + j)) *
+        (‖u i‖ * ‖u j‖) := by
       have hmiddle : ‖complexFrequency (latticeFrequency j)‖ *
             complexEuclideanNorm (weightedLatticeCoefficient u i) *
             complexEuclideanNorm (weightedLatticeCoefficient u j) ≤
@@ -125,21 +123,20 @@ theorem abs_projectedPhysicalTriadEnergy_le_majorant
               (mul_nonneg (norm_nonneg _) (norm_nonneg _))
           _ ≤ ‖u i‖ * ‖u j‖ :=
             mul_le_mul_of_nonneg_left hj (norm_nonneg _)
-      calc
-        complexEuclideanNorm (weightedLatticeCoefficient u (i + j)) *
-            (‖complexFrequency (latticeFrequency j)‖ *
-              complexEuclideanNorm (weightedLatticeCoefficient u i) *
-              complexEuclideanNorm (weightedLatticeCoefficient u j)) ≤
-          ‖u‖ *
-            (‖complexFrequency (latticeFrequency j)‖ *
-              complexEuclideanNorm (weightedLatticeCoefficient u i) *
-              complexEuclideanNorm (weightedLatticeCoefficient u j)) :=
-            mul_le_mul_of_nonneg_right hout
-              (mul_nonneg (mul_nonneg (norm_nonneg _) (norm_nonneg _))
-                (norm_nonneg _))
-        _ ≤ ‖u‖ * (‖u i‖ * ‖u j‖) :=
-          mul_le_mul_of_nonneg_left hmiddle (norm_nonneg _)
-    _ = ‖u‖ * ‖u i‖ * ‖u j‖ := by ring
+      exact mul_le_mul_of_nonneg_left hmiddle (norm_nonneg _)
+
+/-- The actual projected triad energy is bounded by the product majorant. -/
+theorem abs_projectedPhysicalTriadEnergy_le_majorant
+    (u : WeightedLatticeBanach) (hdiv : LatticeDivergenceFree u)
+    (i j : LatticeMode) :
+    |projectedPhysicalTriadEnergy u i j| ≤
+      projectedTriadEnergyMajorant u (i, j) := by
+  have hout := (complexEuclideanNorm_weightedLatticeCoefficient_le_eval u (i + j)).trans
+    (norm_weightedLattice_eval_le u (i + j))
+  have hbound := mul_le_mul_of_nonneg_right hout
+    (mul_nonneg (norm_nonneg (u i)) (norm_nonneg (u j)))
+  simpa only [projectedTriadEnergyMajorant, mul_assoc] using
+    (abs_projectedPhysicalTriadEnergy_le_outputCoefficient u hdiv i j).trans hbound
 
 /-- The cubic product majorant is summable on all ordered lattice pairs. -/
 theorem summable_projectedTriadEnergyMajorant

@@ -21,7 +21,9 @@ noncomputable section
 namespace Navier.Analysis.PhysicalPeriodicHighTailFlux
 
 open Navier
+open Navier.Analysis.ComplexLerayNorm
 open Navier.Analysis.CriticalMildSeries
+open Navier.Analysis.CriticalMildWeightedSpace
 open Navier.Analysis.CriticalMildWeightedBanach
 open Navier.Analysis.CriticalMildDuhamelBochner
 open Navier.Analysis.LeiLinCoerciveTerminal
@@ -109,6 +111,63 @@ theorem abs_rawHighFrequencyEnergyFlux_path_le
     |rawHighFrequencyEnergyFlux N (u t)| ≤
       2 * ‖u t‖ ^ 2 * carrierHighTail (N / 2) (u t) :=
   abs_rawHighFrequencyEnergyFlux_le_movingTail N (u t) (hdiv t)
+
+/-- On a high output mode the decoded coefficient is controlled by the
+weighted mass in that same tail, divided by the minimum decoding weight. -/
+theorem outputCoefficient_le_carrierHighTail_div
+    (N : ℝ) (hN : 0 ≤ N) (u : WeightedLatticeBanach) (k : LatticeMode)
+    (hk : N ≤ latticeModeSize k) :
+    complexEuclideanNorm (weightedLatticeCoefficient u k) ≤
+      carrierHighTail N u / (1 + N) := by
+  have htail := (summable_carrierHighTail N u).le_tsum k (fun j _ => by
+    split_ifs <;> positivity)
+  simp only [hk, ↓reduceIte] at htail
+  have hdecode := latticeWeightedAmplitude_coefficient u k
+  change (1 + latticeModeSize k) *
+    complexEuclideanNorm (weightedLatticeCoefficient u k) = ‖u k‖ at hdecode
+  apply (le_div_iff₀ (show 0 < 1 + N by linarith)).2
+  rw [mul_comm]
+  calc
+    (1 + N) * complexEuclideanNorm (weightedLatticeCoefficient u k) ≤
+      (1 + latticeModeSize k) * complexEuclideanNorm (weightedLatticeCoefficient u k) :=
+      mul_le_mul_of_nonneg_right (by linarith) (norm_nonneg _)
+    _ = ‖u k‖ := hdecode
+    _ ≤ carrierHighTail N u := htail
+
+/-- Unlike the global output norm, the retained coefficient supplies a
+second tail factor. One tail comes from the high test mode and the other
+from excluding low–low inputs. -/
+theorem abs_rawHighFrequencyEnergyFlux_le_inputOutputTails
+    (N : ℝ) (hN : 0 ≤ N) (u : WeightedLatticeBanach) (hdiv : LatticeDivergenceFree u) :
+    |rawHighFrequencyEnergyFlux N u| ≤
+      (carrierHighTail N u / (1 + N)) * (2 * ‖u‖ * carrierHighTail (N / 2) u) := by
+  let C := carrierHighTail N u / (1 + N)
+  have hC : 0 ≤ C := by
+    unfold C carrierHighTail
+    exact div_nonneg (tsum_nonneg (fun k => by split_ifs <;> positivity)) (by linarith)
+  have hflux := summable_projectedHighTriadEnergy N u hdiv
+  have hmass := summable_highOutputPairMass N u u
+  have hpoint : ∀ ij : LatticeMode × LatticeMode,
+      ‖projectedHighTriadEnergy N u ij‖ ≤ C * highOutputPairMass N u u ij := by
+    intro ij
+    rw [Real.norm_eq_abs]
+    unfold projectedHighTriadEnergy highOutputPairMass
+    split_ifs with hk
+    · exact (abs_projectedPhysicalTriadEnergy_le_outputCoefficient u hdiv ij.1 ij.2).trans
+        (mul_le_mul_of_nonneg_right (outputCoefficient_le_carrierHighTail_div N hN u _ hk)
+          (mul_nonneg (norm_nonneg _) (norm_nonneg _)))
+    · simp only [abs_zero, mul_zero, le_refl]
+  have hpairs := tsum_highOutputPairMass_le_highInputTails N u u
+  calc
+    |rawHighFrequencyEnergyFlux N u| = ‖∑' ij, projectedHighTriadEnergy N u ij‖ := by
+      rw [Real.norm_eq_abs, rawHighFrequencyEnergyFlux]
+    _ ≤ ∑' ij, ‖projectedHighTriadEnergy N u ij‖ := norm_tsum_le_tsum_norm hflux.norm
+    _ ≤ ∑' ij, C * highOutputPairMass N u u ij :=
+      hflux.norm.tsum_le_tsum hpoint (hmass.mul_left C)
+    _ = C * ∑' ij, highOutputPairMass N u u ij := tsum_mul_left
+    _ ≤ C * (carrierHighTail (N / 2) u * ‖u‖ + ‖u‖ * carrierHighTail (N / 2) u) :=
+      mul_le_mul_of_nonneg_left hpairs hC
+    _ = C * (2 * ‖u‖ * carrierHighTail (N / 2) u) := by ring
 
 /-! ## Viscous coercivity on the same moving high region -/
 

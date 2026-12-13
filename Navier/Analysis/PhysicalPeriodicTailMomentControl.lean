@@ -10,6 +10,10 @@ explicit inverse-cutoff bound.  Combining the two statements gives a
 damped high-energy generator inequality whose source is suppressed by one
 additional power of the cutoff.
 
+Retaining the output test coefficient produces a second tail factor and an
+additional inverse decoding weight. This improves the source from
+`O(N⁻¹)` to `O(N⁻³)` at fixed carrier norm and moment.
+
 The final scalar lemma records the exact comparison for a damped differential
 inequality.  Once the evolving high-energy series has been differentiated,
 it turns local uniform carrier and half-generator bounds into a quantitative
@@ -113,6 +117,52 @@ theorem highEnergyGenerator_le_damping_add_halfGeneratorMoment
       add_le_add_right hsource _
     _ = -(2 * mu * N ^ 2) * rawHighSpectralEnergy N u +
           (8 / N) * ‖u‖ ^ 2 * heatHalfGeneratorMoment u := by ring
+
+/-- Retaining the high output coefficient gains one power from its tail
+moment and one from its decoding weight. The damping constant is unchanged. -/
+theorem highEnergyGenerator_le_damping_add_inputOutputMoments
+    (mu N : ℝ) (hmu : 0 ≤ mu) (hN : 0 < N)
+    (u : WeightedLatticeBanach) (hdiv : LatticeDivergenceFree u)
+    (hhalf : Summable fun k : LatticeMode =>
+      ‖complexFrequency (latticeFrequency k)‖ * ‖u k‖) :
+    2 * rawHighFrequencyEnergyFlux N u -
+        2 * mu * rawHighSpectralDissipation N u ≤
+      -(2 * mu * N ^ 2) * rawHighSpectralEnergy N u +
+        (8 / (N ^ 2 * (1 + N))) * ‖u‖ * heatHalfGeneratorMoment u ^ 2 := by
+  let H := heatHalfGeneratorMoment u
+  have hH : 0 ≤ H := heatHalfGeneratorMoment_nonneg u
+  have hout := carrierHighTail_le_inv_mul_halfGeneratorMoment N hN u hhalf
+  have hin := carrierHighTail_half_le_two_div_mul_halfGeneratorMoment N hN u hhalf
+  have htail : 0 ≤ carrierHighTail (N / 2) u := by
+    unfold carrierHighTail
+    exact tsum_nonneg (fun k => by split_ifs <;> positivity)
+  have hleft : carrierHighTail N u / (1 + N) ≤ (N⁻¹ * H) / (1 + N) :=
+    div_le_div_of_nonneg_right hout (by linarith)
+  have hright : 2 * ‖u‖ * carrierHighTail (N / 2) u ≤
+      2 * ‖u‖ * ((2 / N) * H) :=
+    mul_le_mul_of_nonneg_left hin (by positivity)
+  have hflux := (le_abs_self (rawHighFrequencyEnergyFlux N u)).trans
+    (abs_rawHighFrequencyEnergyFlux_le_inputOutputTails N hN.le u hdiv)
+  have hflux' := hflux.trans
+    (mul_le_mul hleft hright (mul_nonneg (by positivity) htail)
+      (div_nonneg (mul_nonneg (inv_nonneg.mpr hN.le) hH) (by linarith)))
+  have hdamp := cutoff_sq_mul_highEnergy_le_highDissipation N hN.le u
+  have heq : 2 * ((N⁻¹ * H) / (1 + N) * (2 * ‖u‖ * ((2 / N) * H))) =
+      (8 / (N ^ 2 * (1 + N))) * ‖u‖ * H ^ 2 := by
+    have hNp : (1 + N) ≠ 0 := by linarith
+    field_simp [hN.ne', hNp]
+    <;> ring
+  calc
+    2 * rawHighFrequencyEnergyFlux N u - 2 * mu * rawHighSpectralDissipation N u ≤
+        2 * ((N⁻¹ * H) / (1 + N) * (2 * ‖u‖ * ((2 / N) * H))) -
+          2 * mu * (N ^ 2 * rawHighSpectralEnergy N u) :=
+      sub_le_sub (mul_le_mul_of_nonneg_left hflux' (by norm_num))
+        (mul_le_mul_of_nonneg_left hdamp (by positivity))
+    _ = -(2 * mu * N ^ 2) * rawHighSpectralEnergy N u +
+          (8 / (N ^ 2 * (1 + N))) * ‖u‖ * heatHalfGeneratorMoment u ^ 2 := by
+      rw [heq]
+      dsimp [H]
+      ring
 
 /-! ## Scalar damped comparison -/
 

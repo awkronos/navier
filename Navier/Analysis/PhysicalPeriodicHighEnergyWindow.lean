@@ -94,6 +94,78 @@ theorem damped_affine_apriori_Icc
   linarith
 
 /-- Actual high-frequency energy comparison on a positive-time mild window.
+The exact finite-window forcing factor uses the better of the two checked
+source bounds. The second gives cutoff order `N⁻⁵` at fixed `R` and `H`. -/
+theorem mild_highEnergy_le_damped_window_min
+    (mu : ℝ) (hmu : 0 < mu) (a0 : WeightedLatticeBanach)
+    (ha0 : LatticeDivergenceFree a0)
+    (A : ℝ → WeightedLatticeBanach) (hAc : Continuous A)
+    (hdiv : ∀ s, LatticeDivergenceFree (A s))
+    {R H delta T N : ℝ}
+    (hR : 0 ≤ R) (hdelta : 0 < delta)
+    (hdeltaT : delta ≤ T) (hN : 0 < N)
+    (hbound : ∀ s ∈ Ioc (0 : ℝ) T, ‖A s‖ ≤ R)
+    (hmild : ∀ s (hs : s ∈ Icc (0 : ℝ) T),
+      A s = criticalMildImage mu hmu a0 A hdiv s hs.1)
+    (hhalf : ∀ s ∈ Icc delta T, Summable fun k : LatticeMode =>
+      ‖complexFrequency (latticeFrequency k)‖ * ‖A s k‖)
+    (hmoment : ∀ s ∈ Icc delta T,
+      heatHalfGeneratorMoment (A s) ≤ H)
+    (henergyContinuous : ContinuousOn
+      (fun s => rawHighSpectralEnergy N (A s)) (Icc delta T)) :
+    ∀ t ∈ Icc delta T,
+      rawHighSpectralEnergy N (A t) ≤
+        Real.exp (-(2 * mu * N ^ 2) * (t - delta)) *
+            rawHighSpectralEnergy N (A delta) +
+          ((min ((8 / N) * R ^ 2 * H)
+            ((8 / (N ^ 2 * (1 + N))) * R * H ^ 2)) / (2 * mu * N ^ 2)) *
+            (1 - Real.exp (-(2 * mu * N ^ 2) * (t - delta))) := by
+  let Y : ℝ → ℝ := fun s => rawHighSpectralEnergy N (A s)
+  let Y' : ℝ → ℝ := fun s =>
+    2 * rawHighFrequencyEnergyFlux N (A s) -
+      2 * mu * rawHighSpectralDissipation N (A s)
+  let c : ℝ := 2 * mu * N ^ 2
+  let B₁ : ℝ := (8 / N) * R ^ 2 * H
+  let B₂ : ℝ := (8 / (N ^ 2 * (1 + N))) * R * H ^ 2
+  have hc : 0 < c := by dsimp [c]; positivity
+  have hderiv : ∀ s ∈ Ioo delta T, HasDerivAt Y (Y' s) s := by
+    intro s hs
+    have hs0T : s ∈ Ioo (0 : ℝ) T := ⟨hdelta.trans hs.1, hs.2⟩
+    exact hasDerivAt_mild_highEnergy_flux_dissipation
+      mu hmu a0 ha0 A hAc hdiv hR hN.le hs0T hbound hmild
+  have hdiff : ∀ s ∈ Ioo delta T, Y' s ≤ -c * Y s + min B₁ B₂ := by
+    intro s hs
+    have hsclosed : s ∈ Icc delta T := ⟨hs.1.le, hs.2.le⟩
+    have hgen := highEnergyGenerator_le_damping_add_halfGeneratorMoment
+      mu N hmu.le hN (A s) (hdiv s) (hhalf s hsclosed)
+    have hgen' := highEnergyGenerator_le_damping_add_inputOutputMoments
+      mu N hmu.le hN (A s) (hdiv s) (hhalf s hsclosed)
+    have hs0T : s ∈ Ioc (0 : ℝ) T := ⟨hdelta.trans hs.1, hs.2.le⟩
+    have hnorm := hbound s hs0T
+    have hnormsq : ‖A s‖ ^ 2 ≤ R ^ 2 := by nlinarith [norm_nonneg (A s)]
+    have hmoment0 := heatHalfGeneratorMoment_nonneg (A s)
+    have hsource : (8 / N) * ‖A s‖ ^ 2 *
+        heatHalfGeneratorMoment (A s) ≤ (8 / N) * R ^ 2 * H := by
+      have hfactor : 0 ≤ 8 / N := by positivity
+      exact mul_le_mul
+        (mul_le_mul_of_nonneg_left hnormsq hfactor)
+        (hmoment s hsclosed) hmoment0
+        (mul_nonneg hfactor (sq_nonneg R))
+    have hmomentSq := pow_le_pow_left₀ hmoment0 (hmoment s hsclosed) 2
+    have hsource' : (8 / (N ^ 2 * (1 + N))) * ‖A s‖ *
+        heatHalfGeneratorMoment (A s) ^ 2 ≤ B₂ := by
+      have hfactor : 0 ≤ 8 / (N ^ 2 * (1 + N)) := by positivity
+      exact mul_le_mul (mul_le_mul_of_nonneg_left hnorm hfactor) hmomentSq
+        (sq_nonneg _) (mul_nonneg hfactor hR)
+    have h₁ : Y' s ≤ -c * Y s + B₁ :=
+      hgen.trans (add_le_add_right hsource _)
+    have h₂ : Y' s ≤ -c * Y s + B₂ :=
+      hgen'.trans (add_le_add_right hsource' _)
+    have hmin : Y' s + c * Y s ≤ min B₁ B₂ := le_min (by linarith) (by linarith)
+    linarith
+  exact damped_affine_apriori_Icc hdeltaT hc henergyContinuous hderiv hdiff
+
+/-- Actual high-frequency energy comparison on a positive-time mild window.
 The source constant uses only the common carrier bound `R` and common
 half-generator bound `H` on that window. -/
 theorem mild_highEnergy_le_damped_window
@@ -119,37 +191,17 @@ theorem mild_highEnergy_le_damped_window
             rawHighSpectralEnergy N (A delta) +
           (((8 / N) * R ^ 2 * H) / (2 * mu * N ^ 2)) *
             (1 - Real.exp (-(2 * mu * N ^ 2) * (t - delta))) := by
-  let Y : ℝ → ℝ := fun s => rawHighSpectralEnergy N (A s)
-  let Y' : ℝ → ℝ := fun s =>
-    2 * rawHighFrequencyEnergyFlux N (A s) -
-      2 * mu * rawHighSpectralDissipation N (A s)
-  let c : ℝ := 2 * mu * N ^ 2
-  let B : ℝ := (8 / N) * R ^ 2 * H
-  have hc : 0 < c := by dsimp [c]; positivity
-  have hderiv : ∀ s ∈ Ioo delta T, HasDerivAt Y (Y' s) s := by
-    intro s hs
-    have hs0T : s ∈ Ioo (0 : ℝ) T := ⟨hdelta.trans hs.1, hs.2⟩
-    exact hasDerivAt_mild_highEnergy_flux_dissipation
-      mu hmu a0 ha0 A hAc hdiv hR hN.le hs0T hbound hmild
-  have hdiff : ∀ s ∈ Ioo delta T, Y' s ≤ -c * Y s + B := by
-    intro s hs
-    have hsclosed : s ∈ Icc delta T := ⟨hs.1.le, hs.2.le⟩
-    have hgen := highEnergyGenerator_le_damping_add_halfGeneratorMoment
-      mu N hmu.le hN (A s) (hdiv s) (hhalf s hsclosed)
-    have hs0T : s ∈ Ioc (0 : ℝ) T := ⟨hdelta.trans hs.1, hs.2.le⟩
-    have hnorm := hbound s hs0T
-    have hnormsq : ‖A s‖ ^ 2 ≤ R ^ 2 := by nlinarith [norm_nonneg (A s)]
-    have hmoment0 := heatHalfGeneratorMoment_nonneg (A s)
-    have hsource : (8 / N) * ‖A s‖ ^ 2 *
-        heatHalfGeneratorMoment (A s) ≤ (8 / N) * R ^ 2 * H := by
-      have hfactor : 0 ≤ 8 / N := by positivity
-      exact mul_le_mul
-        (mul_le_mul_of_nonneg_left hnormsq hfactor)
-        (hmoment s hsclosed) hmoment0
-        (mul_nonneg hfactor (sq_nonneg R))
-    dsimp [Y, Y', c, B]
-    exact hgen.trans (add_le_add_right hsource _)
-  exact damped_affine_apriori_Icc hdeltaT hc henergyContinuous hderiv hdiff
+  intro t ht
+  have hstrong := mild_highEnergy_le_damped_window_min mu hmu a0 ha0 A hAc hdiv
+    hR hdelta hdeltaT hN hbound hmild hhalf hmoment henergyContinuous t ht
+  have hc : 0 ≤ 2 * mu * N ^ 2 := by positivity
+  have hexp : Real.exp (-(2 * mu * N ^ 2) * (t - delta)) ≤ 1 :=
+    Real.exp_le_one_iff.mpr
+      (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr hc) (sub_nonneg.mpr ht.1))
+  have hsource := div_le_div_of_nonneg_right
+    (min_le_left ((8 / N) * R ^ 2 * H) ((8 / (N ^ 2 * (1 + N))) * R * H ^ 2)) hc
+  exact hstrong.trans (add_le_add_right
+    (mul_le_mul_of_nonneg_right hsource (sub_nonneg.mpr hexp)) _)
 
 /-- The same trajectory estimate with the forcing convolution bounded by its
 equilibrium value.  The residual scale is `4 R² H / (mu N³)`. -/
