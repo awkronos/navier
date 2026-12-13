@@ -243,6 +243,7 @@ import Navier.Analysis.SourceL1X1BoxFalsification
 import Navier.Analysis.SpinorMadelungYangMillsBridge
 import Navier.Analysis.TriadUnitarySymmetry
 import Navier.Analysis.TypedCoordinateEndpoints
+import Navier.Analysis.UnifiedDimCriticalityBridge
 import Navier.Analysis.UniformDecayDominated
 import Navier.Analysis.VacuityAudit
 import Navier.Analysis.VectorCalculus
