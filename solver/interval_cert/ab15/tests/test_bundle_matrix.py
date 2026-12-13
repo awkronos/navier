@@ -5,9 +5,8 @@ cell_system (`--bundle DIR --matrix ... --clauses ...` from
 solver/interval_cert) and pins the RERUN LAW: re-minting the three
 CELLATTACK-1213 sigma-modulated Beltrami candidates (m=1,2,3) and running
 them through the directory harness must reproduce the FAIL rows of the
-recorded sweep (`/tmp/cell-beltrami-sweep.json`, lane CELLATTACK-1213,
-2026-12-13) BIT-IDENTICALLY — every interval ball string, field status and
-bundle verdict.
+recorded sweep for the fixed scalar checks. Missing parameter coverage
+leaves the old sampled defect row unresolved.
 
 SYNTHETIC note: the minted certificates are the same test-surface Beltrami
 candidate data as the recorded sweep (grid data minted to exercise the
@@ -31,7 +30,7 @@ _INTERVAL_CERT = "certificate"
 
 # Golden, measured 2026-12-13 by lane CELLATTACK-1213
 # (/tmp/cell-beltrami-sweep.json "mints" block, verbatim ball strings).
-# Bit-identity of these strings across a re-mint + re-verify is the law.
+# Fixed scalar balls are pinned exactly.
 GOLDEN = {
     "m1.json": {
         "verdict": "FAIL",
@@ -41,8 +40,6 @@ GOLDEN = {
                              "[0.00961971603358 +/- 4.28e-15]"),
             "small_third": ("[0.0106567744946 +/- 3.83e-15]",
                             "[0.00961971603358 +/- 4.28e-15]"),
-            "defect_l2": ("[0.650136996957 +/- 4.78e-13]",
-                          "[0.00260100000000 +/- 3e-19]"),
             "stiff_inclusion": ("[0.276533501089 +/- 1.89e-13]",
                                 "[0.00100000000000 +/- 3e-19]"),
         },
@@ -55,8 +52,6 @@ GOLDEN = {
                              "[0.00961971603358 +/- 4.28e-15]"),
             "small_third": ("[0.0105910640579 +/- 4.59e-14]",
                             "[0.00961971603358 +/- 4.28e-15]"),
-            "defect_l2": ("[1.27345843306 +/- 4.18e-12]",
-                          "[0.00260100000000 +/- 3e-19]"),
             "stiff_inclusion": ("[0.276533501089 +/- 1.89e-13]",
                                 "[0.00100000000000 +/- 3e-19]"),
         },
@@ -69,8 +64,6 @@ GOLDEN = {
                              "[0.00961971603358 +/- 4.28e-15]"),
             "small_third": ("[0.0105691605791 +/- 4.02e-14]",
                             "[0.00961971603358 +/- 4.28e-15]"),
-            "defect_l2": ("[1.90563708231 +/- 2.13e-12]",
-                          "[0.00260100000000 +/- 3e-19]"),
             "stiff_inclusion": ("[0.276533501089 +/- 1.89e-13]",
                                 "[0.00100000000000 +/- 3e-19]"),
         },
@@ -89,7 +82,7 @@ def _mint_dir(tmp: Path) -> Path:
 
 
 class BundleMatrixTests(unittest.TestCase):
-    def test_directory_mode_reproduces_recorded_sweep_bit_identically(self):
+    def test_directory_mode_reproduces_recorded_sweep_verdicts(self):
         from cell_system.__main__ import main as cli_main
         from cell_system.matrix import (CLAUSE_HEADER, MATRIX_HEADER,
                                         candidate_paths)
@@ -125,8 +118,8 @@ class BundleMatrixTests(unittest.TestCase):
                            if r["status"] in ("FAIL", "WIDE", "ERROR")}
                 self.assertEqual(adverse, {_INTERVAL_CERT: "FAIL"}, name)
 
-            # clause detail: every recorded failing clause reproduces its
-            # exact ball strings, both sides
+            # Retain the scalar failures and refuse to use a sampled defect
+            # as a uniform statement over all parameters.
             for name, gold in GOLDEN.items():
                 for clause, (lhs, rhs) in gold["clauses"].items():
                     hit = [r for r in crows
@@ -137,6 +130,10 @@ class BundleMatrixTests(unittest.TestCase):
                     self.assertEqual(hit[0]["status"], "FAIL", f"{name}/{clause}")
                     self.assertEqual(hit[0]["lhs"], lhs, f"{name}/{clause} lhs")
                     self.assertEqual(hit[0]["rhs"], rhs, f"{name}/{clause} rhs")
+                defect = next(r for r in crows if r["bundle"] == name
+                              and r["field"] == _INTERVAL_CERT
+                              and r["clause"] == "defect_l2")
+                self.assertEqual(defect["status"], "NOT_PROVIDED", name)
 
     def test_refusals_are_typed_rows_not_drops(self):
         from cell_system.matrix import classify_dir

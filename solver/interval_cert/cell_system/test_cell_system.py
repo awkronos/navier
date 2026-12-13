@@ -199,3 +199,89 @@ def test_receipt_shape():
     assert [f["field"] for f in r["fields"]][:3] == \
         ["cell", "shape_valueSets", "entry_conditions"]
     assert "scope" in r["disclosure"]
+
+
+def test_euclidean_l3_and_per_component_sup():
+    from fractions import Fraction
+
+    from cell_system.ball import FAIL, WIDE, ball, leq
+    from cell_system.fixtures import block
+    from cell_system.integrals import lp_enclosure, sup_norm
+    from cell_system.schema import _load_grid
+
+    def grid(radius):
+        return _load_grid("constant", block("vector", [(1, 1, 1)],
+                          shape=(1, 1, 1, 1), pointwise=radius))
+
+    assert leq(lp_enclosure(grid("0"), 3), ball("3/2")) == FAIL
+    maximum = ball(Fraction(11, 10)) * ball(3).sqrt()
+    assert sup_norm(grid("1/10")).contains(maximum)
+    assert leq(sup_norm(grid("1/10")), ball("15/8")) == WIDE
+
+
+def test_spatial_l3_encloses_worst_sigma_slab():
+    from cell_system.ball import FAIL, ball, leq
+    from cell_system.fixtures import block
+    from cell_system.integrals import spatial_lp_sup
+    from cell_system.schema import _load_grid
+
+    rows = [(0, 0, 0), (1, 1, 1)]
+    data = block("vector", rows, shape=(2, 1, 1, 1), period="1/3")
+    grid = _load_grid("two_slabs", data)
+    assert leq(spatial_lp_sup(grid, 3), ball("3/2")) == FAIL
+    data["pointwise"] = "1"
+    assert spatial_lp_sup(_load_grid("two_slabs", data), 3).is_finite()
+
+
+def test_legacy_velocity_grids_cannot_discharge_gradient_clauses():
+    cert = build()
+    del cert["grids"]["shift_centre_grad"]
+    del cert["grids"]["shift_box_grad"]
+    cert["grids"]["model_grad"] = cert["grids"].pop("model_grad_uniform_q")
+    cert["grids"]["adjoint_0"] = cert["grids"].pop("adjoint_uniform_q_0")
+    r = verify_certificate(cert)
+    shift = _field(r, "shift_numbers")
+    assert _clause(shift, "centre_grad")["status"] == "NOT_PROVIDED"
+    assert _clause(shift, "box_grad")["status"] == "NOT_PROVIDED"
+    frozen = _field(r, "frozen_form")
+    assert _clause(frozen, "grad_cubic")["status"] == "NOT_PROVIDED"
+    certificate = _field(r, "certificate")
+    for name in ("adjoint_l2[0]", "actuator_norm", "defect_l2", "defect_rows"):
+        assert _clause(certificate, name)["status"] == "NOT_PROVIDED"
+
+
+def test_invalid_quadrature_radius_and_misaligned_difference_grids():
+    from cell_system.fixtures import block
+    from cell_system.integrals import diff_sup
+    from cell_system.schema import _load_grid
+
+    grid = block("scalar", [1], shape=(1, 1, 1, 1))
+    with pytest.raises(SchemaError, match="grid_envelope_negative"):
+        _load_grid("negative", dict(grid, quadrature="-1/64"))
+    with pytest.raises(ValueError, match="domains differ"):
+        diff_sup(_load_grid("a", grid),
+                 _load_grid("b", dict(grid, period="2")))
+
+
+def test_z8_reduction_encloses_exact_grid_and_refuses_overflow():
+    import math
+    import struct
+    from fractions import Fraction
+
+    from ns_cert_backend import ensure_loaded, grid_square_sum
+
+    state = ensure_loaded()
+    if state["backend"] != "z8_jit":
+        pytest.skip(f"native verifier unavailable: {state}")
+    x = [0, -0.0, -2.0, 1, math.ldexp(1.0, -537), math.ldexp(1.0, 480)]
+    # Exercise a radius opposite the conversion error at some magnitudes.
+    for radius in (Fraction(1, 10), Fraction(1, 3), Fraction(0)):
+        result = grid_square_sum(struct.pack("<6d", *x), radius)
+        assert result is not None
+        lo, hi = result
+        real = [abs(Fraction(v)) for v in x]
+        exact_lo = sum(max(v - radius, 0) ** 2 for v in real)
+        exact_hi = sum((v + radius) ** 2 for v in real)
+        assert lo <= exact_lo <= exact_hi <= hi
+    assert grid_square_sum(struct.pack("<d", 1e308), Fraction(0)) is None
+    assert grid_square_sum(struct.pack("<d", 0), Fraction(0)) == (0, 0)

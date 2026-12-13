@@ -463,3 +463,32 @@ fn cumulative_dissipation(
   store(ob, 1, total_hi);
   return 0;
 }
+
+// Two-sided enclosure of sum |x_i +/- radius|^2 over a binary64 grid.
+fn grid_square_sum(
+  xs: read[f64, n, 1], ob: write[f64, w, 1],
+  n: u64, w: u64, radius: f64
+) -> u64 {
+  if (w < 2 || radius < f64(0.0) || !is_finite(radius)) { return 1; }
+  let lo = f64(0.0);
+  let hi = f64(0.0);
+  let i = 0;
+  while (i < n) {
+    let x = abs(xs[i]);
+    if (!is_finite(x)) { return 1; }
+    if (x != f64(0.0) || radius != f64(0.0)) {
+      let lower = ns_nextdown(x - radius);
+      let upper = ns_nextup(x + radius);
+      if (lower > f64(0.0)) {
+        lo = ns_nextdown(lo + ns_nextdown(lower * lower));
+        if (lo < f64(0.0)) { lo = f64(0.0); }
+      }
+      hi = ns_nextup(hi + ns_nextup(upper * upper));
+      if (!is_finite(hi)) { return 2; }
+    }
+    i = i + 1;
+  }
+  store(ob, 0, lo);
+  store(ob, 1, hi);
+  return 0;
+}

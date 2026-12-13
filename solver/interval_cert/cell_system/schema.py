@@ -182,11 +182,12 @@ def _load_grid(name: str, g: dict) -> GridBlock:
     weight = (period / shape[0]) * (cell[0] / shape[1]) * \
              (cell[1] / shape[2]) * (cell[2] / shape[3])
     pw = _frac(g["pointwise"], f"{name}.pointwise")
-    if pw < 0:
+    q = _frac(g["quadrature"], f"{name}.quadrature")
+    if pw < 0 or q < 0:
         raise SchemaError("grid_envelope_negative", name)
     return GridBlock(
         name=name, kind=kind, period=period, shape=shape, cell=cell,
-        pointwise=pw, quadrature=_frac(g["quadrature"], f"{name}.quadrature"),
+        pointwise=pw, quadrature=q,
         values=vals, n_points=n, weight=weight, raw=raw)
 
 

@@ -26,6 +26,7 @@ import math
 import os
 import struct
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
@@ -98,6 +99,13 @@ def _load_via_e8_jit():
             a, pa = self._ptr(xs)
             b, pb = self._ptr(ob)
             return int(self._fn("nextdown_vec")(pa, pb, ctypes.c_uint64(int(n))))
+
+        def grid_square_sum(self, xs, out, n, w, radius):
+            x, px = self._ptr(xs)
+            y, py = self._ptr(out)
+            return int(self._fn("grid_square_sum")(
+                px, py, ctypes.c_uint64(int(n)), ctypes.c_uint64(int(w)),
+                ctypes.c_double(float(radius))))
 
         def nextup_of(self, x):
             return float(self._fn("nextup_of")(float(x)))
@@ -204,6 +212,18 @@ def ensure_loaded() -> dict[str, object]:
         _STATE = {"state": "identity_mismatch", "backend": "python",
                   "reason": "nextafter_bits_differ"}
         return dict(_STATE)
+    # End-to-end canary for the reduction, independent of E8's
+    # implementation of outward rounding.
+    grid = np.array([0.0, 0.5, -2.0, 2.0**-537, 8.0], dtype=np.float64)
+    radius = Fraction(1, 8)
+    sums = _grid_square_endpoints(loader, grid, float(radius))
+    magnitudes = [abs(Fraction(float(x))) for x in grid]
+    want_lo = sum(max(x - radius, 0) ** 2 for x in magnitudes)
+    want_hi = sum((x + radius) ** 2 for x in magnitudes)
+    if sums is None or not sums[0] <= want_lo <= want_hi <= sums[1]:
+        _STATE = {"state": "identity_mismatch", "backend": "python",
+                  "reason": "grid_square_sum_does_not_enclose_reference"}
+        return dict(_STATE)
     _KERNEL_OBJ = loader
     _STATE = {"state": "admitted", "backend": "z8_jit",
               "loader": loader_kind,
@@ -230,6 +250,42 @@ def _z8_enabled() -> bool:
         return False
     st = ensure_loaded()
     return st["state"] == "admitted"
+
+
+def _grid_square_endpoints(kernel, samples, radius):
+    out = np.empty(2, dtype=np.float64)
+    try:
+        rc = kernel.grid_square_sum(samples, out, len(samples), len(out), radius)
+    except (AttributeError, OverflowError, RuntimeError, TypeError, ValueError):
+        return None
+    if rc != 0:
+        return None
+    lo, hi = map(float, out)
+    if not 0 <= lo <= hi or not math.isfinite(hi):
+        return None
+    return Fraction(lo), Fraction(hi)
+
+
+def grid_square_sum(raw: bytes, radius: Fraction):
+    """Return Z8-enclosed exact rational endpoints, or None for exact fallback.
+
+    Radius is uniform per component. Upward conversion of a rational radius
+    covers the original box in both directions.
+    """
+    if len(raw) % 8 or radius < 0:
+        raise ValueError("invalid grid bytes or radius")
+    if not _z8_enabled():
+        return None
+    try:
+        upper_radius = float(radius)
+    except OverflowError:
+        return None
+    if Fraction(upper_radius) < radius:
+        upper_radius = math.nextafter(upper_radius, math.inf)
+    if not math.isfinite(upper_radius):
+        return None
+    samples = np.ascontiguousarray(np.frombuffer(raw, dtype="<f8"), dtype=np.float64)
+    return _grid_square_endpoints(_KERNEL_OBJ, samples, upper_radius)
 
 
 def energy_balance_series(energies, cumulative_dissipations, initial_energy,

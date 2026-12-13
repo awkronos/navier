@@ -28,7 +28,7 @@ from flint import arb
 
 from .ball import (FAIL, PASS, PRECISION_LADDER, WIDE, ball, ctx_prec,
                    fmt, leq, lt)
-from .integrals import (gershgorin_lambda_min_lower, l2, l3, sup_norm)
+from .integrals import l2, lp_enclosure, spatial_lp_sup, strain_infimum, sup_norm
 from .schema import CellCertificate
 
 NOT_PROVIDED = "NOT_PROVIDED"
@@ -527,38 +527,31 @@ def field_certificate(cert: CellCertificate) -> FieldReport:
                       "frame.inverse bytes absent (IsUnit witness)"))
 
     # actuator_norm / defect_l2 / defect_rows / adjoint_l2 / nontrivial
-    if "actuator_sum" in cert.grids:
-        blk = cert.grids["actuator_sum"]
-        cs.append(resolve("actuator_norm",
-                          lambda prec, blk=blk: (l2(blk, prec=prec)[0],
-                                                 ball(s["actuatorBound"]),
-                                                 leq)))
-    else:
-        cs.append(_np("actuator_norm", "grid 'actuator_sum' absent"))
-    if "defect_norm" in cert.grids:
-        blk = cert.grids["defect_norm"]
+    cs.append(_np("actuator_norm", "individual actuator L2 bounds absent"))
+    if "defect_uniform_q" in cert.grids:
+        blk = cert.grids["defect_uniform_q"]
         cs.append(resolve("defect_l2",
-                          lambda prec, blk=blk: (l2(blk, prec=prec)[0],
+                          lambda prec, blk=blk: (lp_enclosure(blk, 2, prec=prec),
                                                  ball(cert.param_sup.get(
                                                      "defectBound",
                                                      s["defectMax"])), leq)))
     else:
-        cs.append(_np("defect_l2", "grid 'defect_norm' absent"))
-    if "defect_rows" in cert.grids:
-        blk = cert.grids["defect_rows"]
+        cs.append(_np("defect_l2", "grid 'defect_uniform_q' absent"))
+    if "defect_rows_uniform_q" in cert.grids:
+        blk = cert.grids["defect_rows_uniform_q"]
         cs.append(resolve("defect_rows",
                           lambda prec, blk=blk: (sup_norm(blk, prec=prec),
                                                  ball(cert.param_sup.get(
                                                      "defectRowBound", 0)),
                                                  leq)))
     else:
-        cs.append(_np("defect_rows", "grid 'defect_rows' absent"))
+        cs.append(_np("defect_rows", "grid 'defect_rows_uniform_q' absent"))
     for j in sorted(adj):
-        bn = f"adjoint_{j}"
+        bn = f"adjoint_uniform_q_{j}"
         if bn in cert.grids:
             cs.append(resolve(f"adjoint_l2[{j}]",
                               lambda prec, blk=cert.grids[bn], j=j: (
-                                  l2(blk, prec=prec)[0],
+                                  spatial_lp_sup(blk, 2, prec=prec),
                                   ball(pa[j]["adjointL2"]), leq)))
         else:
             cs.append(_np(f"adjoint_l2[{j}]", f"grid '{bn}' absent"))
@@ -782,36 +775,25 @@ def field_shift(cert: CellCertificate) -> FieldReport:
             cs.append(resolve(f"{key}_nonneg",
                               lambda prec, key=key: (ball(0), ball(sh[key]),
                                                      leq)))
-    if "shift_centre_diff" in g:
-        blk = g["shift_centre_diff"]
-        if "centreSup" in sh:
-            cs.append(resolve("centre_sup",
-                              lambda prec, blk=blk: (sup_norm(blk, prec=prec),
-                                                     ball(sh["centreSup"]),
-                                                     leq)))
-        if "centreGrad" in sh:
-            cs.append(resolve("centre_grad",
-                              lambda prec, blk=blk: (l2(blk, prec=prec)[0],
-                                                     ball(sh["centreGrad"]),
-                                                     leq)))
-    else:
-        cs.append(_np("centre_sup", "grid 'shift_centre_diff' absent"))
-        cs.append(_np("centre_grad", "grid 'shift_centre_diff' absent"))
-    if "shift_box_diff" in g:
-        blk = g["shift_box_diff"]
-        if "boxSup" in sh:
-            cs.append(resolve("box_sup",
-                              lambda prec, blk=blk: (sup_norm(blk, prec=prec),
-                                                     ball(sh["boxSup"]),
-                                                     leq)))
-        if "boxGrad" in sh:
-            cs.append(resolve("box_grad",
-                              lambda prec, blk=blk: (l3(blk, prec=prec)[0],
-                                                     ball(sh["boxGrad"]),
-                                                     leq)))
-    else:
-        cs.append(_np("box_sup", "grid 'shift_box_diff' absent"))
-        cs.append(_np("box_grad", "grid 'shift_box_diff' absent"))
+    for family in ("centre", "box"):
+        sup_block = g.get(f"shift_{family}_diff")
+        grad_block = g.get(f"shift_{family}_grad")
+        sup_key, grad_key = f"{family}Sup", f"{family}Grad"
+        if sup_block is not None and sup_key in sh:
+            cs.append(resolve(f"{family}_sup",
+                              lambda prec, blk=sup_block, key=sup_key: (
+                                  sup_norm(blk, prec=prec), ball(sh[key]), leq)))
+        else:
+            cs.append(_np(f"{family}_sup", f"grid shift_{family}_diff or shift.{sup_key} absent"))
+        if grad_block is not None and grad_block.kind == "matrix" and grad_key in sh:
+            norm = (lambda blk, prec: lp_enclosure(blk, 2, prec=prec)) if family == "centre" else (
+                lambda blk, prec: spatial_lp_sup(blk, 3, prec=prec))
+            cs.append(resolve(f"{family}_grad",
+                              lambda prec, blk=grad_block, key=grad_key, norm=norm: (
+                                  norm(blk, prec), ball(sh[key]), leq)))
+        else:
+            cs.append(_np(f"{family}_grad",
+                          f"matrix grid shift_{family}_grad or shift.{grad_key} absent"))
     if all(n in sh for n in ("centreGrad", "centreSup", "boxGrad", "boxSup")):
         cs.append(resolve("gap_sum", lambda prec: _gap_shift(cert, prec,
                                                              "gap_sum")))
@@ -858,24 +840,23 @@ def field_frozen(cert: CellCertificate) -> FieldReport:
                       lambda prec: (ball(0), ball(fz["strainLower"]), leq)))
     cs.append(resolve("gradCubic_nonneg",
                       lambda prec: (ball(0), ball(fz["gradCubic"]), leq)))
-    if "model_jacob" in cert.grids:
-        blk = cert.grids["model_jacob"]
+    if "model_jacob_uniform_q" in cert.grids:
+        blk = cert.grids["model_jacob_uniform_q"]
         cs.append(resolve(
             "strain",
             lambda prec, blk=blk: (ball(-fz["strainLower"]),
-                                   gershgorin_lambda_min_lower(blk,
-                                                               prec=prec),
+                                   strain_infimum(blk, prec=prec),
                                    leq)))
     else:
-        cs.append(_np("strain", "grid 'model_jacob' (kind matrix) absent"))
-    if "model_grad" in cert.grids:
-        blk = cert.grids["model_grad"]
+        cs.append(_np("strain", "grid 'model_jacob_uniform_q' (kind matrix) absent"))
+    if "model_grad_uniform_q" in cert.grids and cert.grids["model_grad_uniform_q"].kind == "matrix":
+        blk = cert.grids["model_grad_uniform_q"]
         cs.append(resolve("grad_cubic",
-                          lambda prec, blk=blk: (l3(blk, prec=prec)[0],
+                          lambda prec, blk=blk: (spatial_lp_sup(blk, 3, prec=prec),
                                                  ball(fz["gradCubic"]),
                                                  leq)))
     else:
-        cs.append(_np("grad_cubic", "grid 'model_grad' absent"))
+        cs.append(_np("grad_cubic", "matrix grid model_grad_uniform_q absent"))
     cs.append(resolve(
         "sum_le",
         lambda prec: (ball(fz["strainLower"])
@@ -896,13 +877,13 @@ def field_adjoint_quadratic(cert: CellCertificate) -> FieldReport:
         cs.append(resolve(f"sizeNum_nonneg[{j}]",
                           lambda prec, q=q: (ball(0), ball(q["sizeNum"]),
                                              leq)))
-        bn = f"adjoint_quad_{j}"
+        bn = f"adjoint_quad_uniform_q_{j}"
         if bn in cert.grids:
             blk = cert.grids[bn]
             p = 3 if q["cubic"] else 2
             cs.append(resolve(f"size_bound[{j}]",
                               lambda prec, blk=blk, q=q, p=p: (
-                                  (l3 if p == 3 else l2)(blk, prec=prec)[0],
+                                  spatial_lp_sup(blk, p, prec=prec),
                                   ball(q["sizeNum"]), leq)))
         else:
             cs.append(_np(f"size_bound[{j}]", f"grid '{bn}' absent"))
@@ -949,7 +930,7 @@ def field_potential_entries(cert: CellCertificate) -> FieldReport:
                 blk = cert.grids[bn]
                 cs.append(resolve(f"theta_le[{j}]",
                                   lambda prec, blk=blk, pn=pn: (
-                                      l2(blk, prec=prec)[0],
+                                      lp_enclosure(blk, 2, prec=prec),
                                       ball(pn["theta"]), leq)))
         else:
             cs.append(_np(f"potential_numbers[{j}]",

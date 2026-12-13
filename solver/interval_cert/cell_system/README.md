@@ -48,6 +48,24 @@ python -m cell_system --bundle CANDDIR --matrix matrix.csv --clauses clauses.csv
   `quadrature` Q (grid sum ± Q encloses the period integral). The
   verifier checks the ALGEBRA; the enclosure claims are part of the
   bound data, pinned by the certificate hash.
+  Norms are Euclidean for vectors and Frobenius for matrices. L² on the
+  joint domain may use outward-rounded Z8 accumulation of exact binary64
+  samples. The exact-rational path handles an unavailable kernel,
+  non-finite output, or comparisons still inconclusive at 128 bits.
+* **Spatial norm suprema** use the spatial volume of each cell and the
+  worst sigma slab. The joint-domain quadrature radius cannot certify
+  these suprema. Gradient bounds require separate matrix blocks
+  `shift_centre_grad` and `shift_box_grad`. The model and adjoint spatial
+  bounds require `model_grad_uniform_q`, `adjoint_uniform_q_<j>`, and
+  `adjoint_quad_uniform_q_<j>`.
+  These blocks declare a per-component envelope valid for every admissible
+  parameter q. A single-parameter grid cannot supply that assertion.
+  The box gradient envelope must also hold over the full parameter box.
+  Strain and defect bounds require explicitly uniform blocks named
+  `model_jacob_uniform_q`, `defect_uniform_q`, and `defect_rows_uniform_q`.
+  A grid of the vector sum of actuators leaves the sum of their individual
+  L² norms unresolved.
+
 * **Hash binding**: the receipt's `certificate_sha256` is over the
   canonical certificate JSON excluding `binding`, so
   `binding.published_hash` pins the exact bytes a PASS refers to.
