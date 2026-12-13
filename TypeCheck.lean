@@ -1,0 +1,6 @@
+import Navier.Analysis.ContinuousLeiLinSelfMap
+import TopVarTest
+set_option pp.universes true in
+#check @Navier.Analysis.ContinuousLeiLinSelfMap.continuousMildImage_sub_coordinateXm1Mass_le_ball_modulus
+set_option pp.universes true in
+#check @Navier.Analysis.TopVarTest.continuousMildImage_sub_coordinateXm1Mass_le_ball_modulus
