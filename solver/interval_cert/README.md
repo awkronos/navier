@@ -6,8 +6,10 @@ permitted successor is interval certificates, which this is).
 
 | file | role |
 | --- | --- |
-| `float64_cert.py` | outward-rounded float64 interval arithmetic (1 ulp widening, `nextafter`-based) enclosing the periodic solver's energy-budget diagnostic score: defect `E + ∫D dt − E₀` and its relative form, with an optional caller-declared input radius for upstream (FFT/backend) uncertainty |
+| `float64_cert.py` | outward-rounded float64 interval arithmetic (1 ulp widening, `nextafter`-based) enclosing the periodic solver's energy-budget diagnostic score: defect `E + ∫D dt − E₀` and its relative form, with an optional caller-declared input radius for upstream (FFT/backend) uncertainty; mirrored bit-for-bit by `ns_interval_cert.e8` (E8 f64 kernel) |
 | `test_float64_cert.py` | enclosure verified two ways: mpmath exact re-evaluation (50 dps) of the same expression on the same float64 operands, and the fixed-order float64 evaluation itself; adversarial cancellation, non-finite refusal (`finite_certification` requires finite endpoints), and a different-order (`np.trapezoid`) caveat test |
+| `float32_cert.py` | f32 twin of `float64_cert.py`: outward-rounded float32 interval arithmetic (1 f32-ulp widening via `numpy.nextafter` at float32 precision, endpoints computed in float32) for the WebGPU f32 arm — the default verifier at each backend's precision |
+| `test_float32_cert.py` | f32 enclosure battery: point evaluation inside the envelope over 200 random operand triples, exact one-ulp widening (incl. the 2^-149 subnormal step at zero), envelope width at f32-ulp scale |
 | `energy_budget_demo.py` | live demo: Taylor–Green IFRK4 evolution through the `scripts/` unification shim into `~/reality/solvers/navier/navier_spectral_core.py` (canonical body), emitting a machine-readable certificate record |
 | `conditioning_probe.py` | measured `exp` crossover thresholds for the mild multiplier `exp(ν‖ξ‖²t)` truncation — a falsifiable inequality proposed to the formal side |
 
@@ -27,3 +29,20 @@ unification directive the natural long-term home is
 `reality/solvers/navier/` with a shim — proposed in
 `docs/NS5-SOLVER-FINDINGS.md`, not acted (single-writer/consolidation call
 deferred to the root fold).
+
+## Z8FLUID-1212: E8 envelope kernel + certcheck pipeline (2026-12-12)
+
+| file | role |
+| --- | --- |
+| `ns_interval_cert.e8` | E8 f64 outward-rounded interval kernels: bit-exact `nextafter` rebuild from exact power-of-two arithmetic (no bit-cast needed), `i_add/i_sub/i_mul/i_div` pairs, and the two series walks (`energy_balance_series`, `cumulative_dissipation`). Soundness law: nearest- or inward-rounding is a violation, so parity is asserted on IEEE bit patterns |
+| `ns_cert_backend.py` | backend bridge — `z8.load` first, `e8_jit.JitCache` image fallback when the host receipt gate is mid-rebuild; identical bit-identity canary (every binade power, boundaries, signed zero, 56k random doubles) gates admission; typed states (`admitted|absent|load_failed|canary_*|identity_mismatch`); route is always named (`z8_jit`/`python`); `NAVIER_NS_Z8=0` pins the Python oracle |
+| `test_ns_interval_cert.py` | 68k-value bit-identity battery + per-op batteries + series parity vs `float64_cert.py` + planted inward negative controls (SYNTHETIC, test-local; the inward class must FAIL) |
+| `z8_contract_evidence_1212.json` | live `z8/contract.check|sample` receipts: verdict law PROVED, admission law PROVED, inward-verdict negative control REFUTED with counterexample, sampled arm with two-sided rate bounds |
+| `../../scripts/ns_certcheck.py` | JSON stdio certificate pipeline (schema `navier.ns-certcheck/v1`): cell-system parameter bytes in, interval-verified verdict + per-cell residual certificates + route disclosure out; served by sciplane node kind `fluid/ns-certcheck` |
+
+Measured on M5 Max (load1m 85–139 during sibling builds, min of 5 fresh
+repeats): energy-balance series 100k rows — Python 1255 ms vs z8 kernel
+**14.1 ms (89×)**, bit-identical endpoints and accumulators; cumulative
+dissipation 200k rates — 1264 ms vs **55.8 ms (22.7×)**. The kernel wins by
+replacing per-`Interval`-object Python overhead with one FFI crossing; both
+routes produce identical IEEE bits (canary + battery).
