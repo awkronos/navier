@@ -146,18 +146,22 @@ def check_cell(b):
     enumerated; the deep combinatorics are checked when supplied."""
     out = []
     # fixed-constant identities the package itself pins
-    if gv(b, "D.coercivity") is not None:
-        out.append(eq("cell.coercivity_eq", gv(b, "D.coercivity"), COERCIVITY,
+    raw_cov = g(b, "D.coercivity", None)
+    if raw_cov is not None:
+        out.append(eq("cell.coercivity_eq", raw_cov, COERCIVITY,
                       note="CLC:5200 D.coercivity = 3/50"))
-        out.append(lt("cell.coercivity_pos", A(0), gv(b, "D.coercivity")))
-    if gv(b, "D.pinWeight") is not None:
-        out.append(eq("cell.pinWeight_eq", gv(b, "D.pinWeight"), PIN_WEIGHT,
+        out.append(lt("cell.coercivity_pos", A(0), A(raw_cov)))
+    raw_pw = g(b, "D.pinWeight", None)
+    if raw_pw is not None:
+        out.append(eq("cell.pinWeight_eq", raw_pw, PIN_WEIGHT,
                       note="CLC:5201 D.pinWeight = 1000"))
-    if gv(b, "X.rowWeightMax") is not None:
-        out.append(eq("cell.rowWeightMax_eq", gv(b, "X.rowWeightMax"), ROW_WEIGHT_MAX,
+    raw_rwm = g(b, "X.rowWeightMax", None)
+    if raw_rwm is not None:
+        out.append(eq("cell.rowWeightMax_eq", raw_rwm, ROW_WEIGHT_MAX,
                       note="CLC:5195 X.rowWeightMax = 400(1+2^-18)"))
-    if gv(b, "cert.weight") is not None and gv(b, "cert.weightFn_const") is not None:
-        out.append(eq("cell.weightFn_eq", gv(b, "cert.weightFn_const"), WEIGHT_STAR,
+    raw_wfc = g(b, "cert.weightFn_const", None)
+    if raw_wfc is not None:
+        out.append(eq("cell.weightFn_eq", raw_wfc, WEIGHT_STAR,
                       note="CLC:5199 weightFn = fun _ => 39/50"))
     if gv(b, "D.azimuthOrder") is not None:
         az = gv(b, "D.azimuthOrder")
@@ -309,9 +313,9 @@ def check_shape_valueSets(b):
     out = []
     if gv(b, "cert.weight") is not None:
         out.append(lt("shape_valueSets.weight_pos", A(0), gv(b, "cert.weight")))
-    if gv(b, "cert.weightFn_const") is not None and gv(b, "cert.weight") is not None:
-        out.append(eq("shape_valueSets.weight_const", gv(b, "cert.weightFn_const"),
-                      gv(b, "cert.weight"),
+    rw, rwc = g(b, "cert.weight", None), g(b, "cert.weightFn_const", None)
+    if rw is not None and rwc is not None:
+        out.append(eq("shape_valueSets.weight_const", rwc, rw,
                       note="weightFn = fun _ => weight (constant weight form)"))
     # period_pos over the params enclosure
     rng = orc(b, "period_range")()
@@ -544,9 +548,10 @@ def check_certificate(b):
     if scale:
         for j, s in enumerate(scale):
             out.append(ne(f"certificate.scale_ne_zero[{j}]", A(s)))
-    w, wmax = gv(b, "cert.weight"), gv(b, "cert.weightMax")
-    if w is not None and wmax is not None:
-        out.append(le("certificate.weight_le_weightMax", w, wmax))
+    w = gv(b, "cert.weight")
+    rw, rwmax = g(b, "cert.weight", None), g(b, "cert.weightMax", None)
+    if rw is not None and rwmax is not None:
+        out.append(le("certificate.weight_le_weightMax", rw, rwmax))
     mw = gv(b, "cert.multiplierWeight")
     if mw is not None:
         out.append(lt("certificate.multiplierWeight_pos", A(0), mw))
@@ -743,8 +748,10 @@ def check_instantiation(b):
         out.append(lt("instantiation.chartLength_pos", A(0), L))
     if az is not None:
         out.append(lt("instantiation.azimuthOrder_pos", A(0), az))
-        if gv(b, "D.azimuthOrder") is not None:
-            out.append(eq("instantiation.azimuth_eq", az, gv(b, "D.azimuthOrder"),
+        raz = g(b, "D.azimuthOrder", None)
+        if raz is not None:
+            out.append(eq("instantiation.azimuth_eq",
+                          g(b, "B.profile.params.azimuthOrder", None), raz,
                           note="R.params.azimuthOrder = D.azimuthOrder"))
     # OriginProfile g (IsOriginProfile CLC:2783): exact polynomial checks
     op = g(b, "B.profile.centreOrigin", None)
@@ -913,9 +920,9 @@ def check_offset_expansion(b):
     os = g(b, "offsetSum", None)
     if os is not None:
         for j, s in enumerate(os):
-            ao = gv(b, f"cert.adjointOffset[{j}]")
-            out.append(eq(f"offset_expansion.offset_eq[{j}]", ao, A(s),
-                           note="adjointOffset = offsetSum (CLC:7001)") if ao is not None
+            ao_raw = g(b, f"cert.adjointOffset[{j}]", None)
+            out.append(eq(f"offset_expansion.offset_eq[{j}]", ao_raw, s,
+                           note="adjointOffset = offsetSum (CLC:7001)") if ao_raw is not None
                            else und(f"offset_expansion.offset_eq[{j}]", f"cert.adjointOffset[{j}]"))
     else:
         out.append(und("offset_expansion.offset_eq", "offsetSum"))
@@ -1030,8 +1037,15 @@ def check_adjoint_links(b):
     if cp is not None and fc is not None:
         for j, p in enumerate(cp):
             if p:
-                out.append(eq(f"adjoint_links.centrePeriod_eq[{j}]",
-                              A(1) / A(p), fc, note="1/centrePeriod = freqCentre"))
+                fc_raw = g(b, "O.freqCentre", None)
+                try:
+                    out.append(eq(f"adjoint_links.centrePeriod_eq[{j}]",
+                                  1 / Fraction(str(p)),
+                                  Fraction(str(fc_raw)) if fc_raw is not None else fc,
+                                  note="1/centrePeriod = freqCentre (exact rational)"))
+                except (ValueError, ZeroDivisionError):
+                    out.append(eq(f"adjoint_links.centrePeriod_eq[{j}]",
+                                  A(1) / A(p), fc, note="1/centrePeriod = freqCentre"))
     else:
         out.append(und("adjoint_links.centrePeriod_eq", "entries.centrePeriod/O.freqCentre"))
     rt = g(b, "O.freqTangent", None)

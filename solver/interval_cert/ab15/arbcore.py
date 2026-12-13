@@ -73,11 +73,39 @@ class Leaf:
                 "note": self.note}
 
 
+def _exact(x):
+    """Fraction for exactly-given values (int/Fraction/plain numeric or
+    a/b decimal strings); None for balls/floats/unknown."""
+    if isinstance(x, bool):
+        return None
+    if isinstance(x, int):
+        return Fraction(x)
+    if isinstance(x, Fraction):
+        return x
+    if isinstance(x, str):
+        s = x.strip()
+        if s.startswith("["):
+            return None
+        try:
+            return Fraction(s)
+        except (ValueError, ZeroDivisionError):
+            return None
+    return None
+
+
 def width_of(x: arb) -> arb:
     return x.upper() - x.lower()
 
 
 def le(name: str, lhs, rhs, note: str = "", strict: bool = False) -> Leaf:
+    e1, e2 = _exact(lhs), _exact(rhs)
+    if e1 is not None and e2 is not None:
+        ok = (e1 < e2) if strict else (e1 <= e2)
+        return Leaf(name=name, lhs=A(e1), rhs=A(e2),
+                    relation="lt" if strict else "le",
+                    status="PASS" if ok else "FAIL",
+                    margin=A(e2 - e1), width=A(0),
+                    note=(note + " " if note else "") + "exact rational comparison")
     a, b = A(lhs), A(rhs)
     lf = Leaf(name=name, lhs=a, rhs=b, relation="lt" if strict else "le",
               note=note, width=max(width_of(a), width_of(b)))
@@ -93,6 +121,12 @@ def le(name: str, lhs, rhs, note: str = "", strict: bool = False) -> Leaf:
 
 
 def lt(name: str, lhs, rhs, note: str = "") -> Leaf:
+    e1, e2 = _exact(lhs), _exact(rhs)
+    if e1 is not None and e2 is not None:
+        ok = e1 < e2
+        return Leaf(name=name, lhs=A(e1), rhs=A(e2), relation="lt",
+                    status="PASS" if ok else "FAIL", margin=A(e2 - e1), width=A(0),
+                    note=(note + " " if note else "") + "exact rational comparison")
     a, b = A(lhs), A(rhs)
     lf = Leaf(name=name, lhs=a, rhs=b, relation="lt", note=note,
               width=max(width_of(a), width_of(b)))
@@ -108,6 +142,12 @@ def lt(name: str, lhs, rhs, note: str = "") -> Leaf:
 
 
 def eq(name: str, lhs, rhs, note: str = "") -> Leaf:
+    e1, e2 = _exact(lhs), _exact(rhs)
+    if e1 is not None and e2 is not None:
+        ok = e1 == e2
+        return Leaf(name=name, lhs=A(e1), rhs=A(e2), relation="eq",
+                    status="PASS" if ok else "FAIL", margin=A(0), width=A(0),
+                    note=(note + " " if note else "") + "exact rational comparison")
     a, b = A(lhs), A(rhs)
     lf = Leaf(name=name, lhs=a, rhs=b, relation="eq", note=note,
               width=max(width_of(a), width_of(b)))

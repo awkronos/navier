@@ -12,7 +12,7 @@
   "shift_numbers": "PASS",
   "frozen_form": "UNDECIDED",
   "adjoint_quadratic": "UNDECIDED",
-  "adjoint_links": "UNDECIDED",
+  "adjoint_links": "STRUCT",
   "potential_entries": "UNDECIDED",
   "adjoint_defect": "UNDECIDED"
  },
@@ -20,12 +20,12 @@
   {
    "name": "cell.coercivity_eq",
    "relation": "eq",
-   "status": "UNDECIDED",
+   "status": "PASS",
    "lhs": "[0.060000000000000000000000000000000000000 +/- 3.24e-40]",
    "rhs": "[0.060000000000000000000000000000000000000 +/- 3.24e-40]",
-   "margin": "[+/- 3.68e-40]",
-   "width": "[3.6734198463196484624023016788195177432e-40 +/- 1.67e-78]",
-   "note": "CLC:5200 D.coercivity = 3/50"
+   "margin": "0",
+   "width": "0",
+   "note": "CLC:5200 D.coercivity = 3/50 exact rational comparison"
   },
   {
    "name": "cell.coercivity_pos",
@@ -45,7 +45,7 @@
    "rhs": "1000.0000000000000000000000000000000000",
    "margin": "0",
    "width": "0",
-   "note": "CLC:5201 D.pinWeight = 1000"
+   "note": "CLC:5201 D.pinWeight = 1000 exact rational comparison"
   },
   {
    "name": "cell.rowWeightMax_eq",
@@ -55,17 +55,17 @@
    "rhs": "400.00152587890625000000000000000000000",
    "margin": "0",
    "width": "0",
-   "note": "CLC:5195 X.rowWeightMax = 400(1+2^-18)"
+   "note": "CLC:5195 X.rowWeightMax = 400(1+2^-18) exact rational comparison"
   },
   {
    "name": "cell.weightFn_eq",
    "relation": "eq",
-   "status": "UNDECIDED",
+   "status": "PASS",
    "lhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
    "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
-   "margin": "[+/- 5.88e-39]",
-   "width": "[5.8774717541114375398436826861112283891e-39 +/- 6.70e-78]",
-   "note": "CLC:5199 weightFn = fun _ => 39/50"
+   "margin": "0",
+   "width": "0",
+   "note": "CLC:5199 weightFn = fun _ => 39/50 exact rational comparison"
   },
   {
    "name": "cell.azimuth_ge",
@@ -240,12 +240,12 @@
   {
    "name": "shape_valueSets.weight_const",
    "relation": "eq",
-   "status": "UNDECIDED",
+   "status": "PASS",
    "lhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
    "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
-   "margin": "[+/- 5.88e-39]",
-   "width": "[5.8774717541114375398436826861112283891e-39 +/- 6.70e-78]",
-   "note": "weightFn = fun _ => weight (constant weight form)"
+   "margin": "0",
+   "width": "0",
+   "note": "weightFn = fun _ => weight (constant weight form) exact rational comparison"
   },
   {
    "name": "shape_valueSets.period_pos",
@@ -720,12 +720,12 @@
   {
    "name": "certificate.weight_le_weightMax",
    "relation": "le",
-   "status": "UNDECIDED",
+   "status": "PASS",
    "lhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
    "rhs": "[0.78000000000000000000000000000000000000 +/- 4.94e-39]",
-   "margin": null,
-   "width": "[5.8774717541114375398436826861112283891e-39 +/- 6.70e-78]",
-   "note": ""
+   "margin": "0",
+   "width": "0",
+   "note": "exact rational comparison"
   },
   {
    "name": "certificate.multiplierWeight_pos",
@@ -1105,7 +1105,7 @@
    "rhs": "19.000000000000000000000000000000000000",
    "margin": "0",
    "width": "0",
-   "note": "R.params.azimuthOrder = D.azimuthOrder"
+   "note": "R.params.azimuthOrder = D.azimuthOrder exact rational comparison"
   },
   {
    "name": "instantiation.origin.edge_pos",
@@ -1610,22 +1610,22 @@
   {
    "name": "adjoint_links.centrePeriod_eq[0]",
    "relation": "eq",
-   "status": "UNDECIDED",
-   "lhs": "[2.7777777777777777777777777777777777778 +/- 4.28e-38]",
+   "status": "PASS",
+   "lhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
    "rhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
-   "margin": "[+/- 4.67e-38]",
-   "width": "[4.7019774032891500318749461488889827113e-38 +/- 2.54e-76]",
-   "note": "1/centrePeriod = freqCentre"
+   "margin": "0",
+   "width": "0",
+   "note": "1/centrePeriod = freqCentre (exact rational) exact rational comparison"
   },
   {
    "name": "adjoint_links.centrePeriod_eq[1]",
    "relation": "eq",
-   "status": "UNDECIDED",
-   "lhs": "[2.7777777777777777777777777777777777778 +/- 4.28e-38]",
+   "status": "PASS",
+   "lhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
    "rhs": "[2.7777777777777777777777777777777777778 +/- 4.32e-38]",
-   "margin": "[+/- 4.67e-38]",
-   "width": "[4.7019774032891500318749461488889827113e-38 +/- 2.54e-76]",
-   "note": "1/centrePeriod = freqCentre"
+   "margin": "0",
+   "width": "0",
+   "note": "1/centrePeriod = freqCentre (exact rational) exact rational comparison"
   },
   {
    "name": "adjoint_links.periodRate_eq[0]",
