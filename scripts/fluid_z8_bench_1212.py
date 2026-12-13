@@ -24,6 +24,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 HOME = Path.home()
 REPO = Path(os.environ.get("NAVIER_REPO", str(HOME / "navier")))
 sys.path.insert(0, str(REPO / "solver" / "interval_cert"))
@@ -266,6 +268,60 @@ def arm_spectral_step() -> dict:
         if line.startswith("{"):
             print(line)
     return json.loads(proc.stdout.splitlines()[-2]) if proc.stdout else {"arm": "spectral_step", "error": "no output"}
+
+
+def arm_numpy_spectral(n: int, steps: int) -> dict:
+    def run():
+        import importlib.util as ilu
+        path = HOME / "reality" / "solvers" / "navier" / "navier_spectral_core.py"
+        spec = ilu.spec_from_file_location("navier_spectral_core", path)
+        mod = ilu.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        sp = mod.spectral(n)
+        rng = np.random.default_rng(42)
+        vh = rng.standard_normal((3, *sp.shape_hat)) + 1j * rng.standard_normal((3, *sp.shape_hat))
+        vh = mod.leray(vh, sp)
+        nu, dt = 0.05, 0.005
+        ef = np.exp(-nu * sp.k2 * dt)
+        eh = np.exp(-nu * sp.k2 * 0.5 * dt)
+        for _ in range(steps):
+            vh = mod.step_ifrk4(vh, sp, nu, dt, True, e_full=ef, e_half=eh, out=vh)
+        return float(np.abs(vh).sum())
+    return _bench("numpy_spectral.step_ifrk4", run, reps=5, work=f"N={n} steps={steps}")
+
+
+def arm_kagami_fmm(ns: int) -> dict:
+    def run():
+        sys.path.insert(0, str(HOME / "projects" / "kagami" / "packages"))
+        from kagami.core.numerics.fmm import laplace_fmm
+        rng = np.random.default_rng(7)
+        src_pts = rng.standard_normal((ns, 2))
+        ch = rng.standard_normal(ns)
+        tgt = rng.standard_normal((2 * ns, 2))
+        res = laplace_fmm(src_pts.tolist(), ch.tolist(), tgt.tolist(), order=8, depth=6)
+        return float(np.sum(np.abs(np.array(res.gradients))))
+    return _bench("kagami.fmm_python", run, reps=3, work=f"{ns}src->{2*ns}tgt")
+
+
+def arm_kagami_simulate_fluid(grid: int) -> dict:
+    def run():
+        payload = {
+            "density": [[1.0 + 0.01 * (i % 3) for i in range(grid)] for _ in range(grid)],
+            "velocity": [[[0.1, 0.0] for _ in range(grid)] for _ in range(grid)],
+            "tau": 0.8,
+            "steps": 2,
+        }
+        py = (HOME / "projects" / "kagami" / ".venv" / "bin" / "python")
+        if not py.is_file():
+            py = Path(sys.executable)
+        proc = subprocess.run(
+            [str(py), str(HOME / "projects" / "kagami" / "scripts" / "kernel_workflows.py"),
+             "simulate-fluid", "--input", "-"],
+            input=json.dumps(payload), capture_output=True, text=True, timeout=120,
+        )
+        return proc.returncode
+    return _bench("kagami.simulate_fluid_cli", run, reps=3,
+                  work=f"grid={grid} steps=2 (cold process)")
 
 
 def main() -> int:
