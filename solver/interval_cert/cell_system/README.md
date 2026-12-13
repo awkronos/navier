@@ -82,6 +82,7 @@ hand — not a continuum residual bound, not Lean proof evidence.
 | `fields.py` | the fifteen field checkers, clause-level receipts |
 | `verify.py` / `__main__.py` | one-command JSON verification + exit codes |
 | `attack_scalar.py` | witness-attack harness: scalar coupling web + single-mode-shear Pareto |
+| `attack_triad.py` | Taylor-Green/Dorrejee-Soward sweep: SKEW-ADJOINTNESS LAW <W,P[(W.grad)W]>=0 measured -4e-18 — flux cannot balance the Laplacian arm for ANY sigma-periodic L2 family; class inf K = sqrt(nu) = 1.0 = 38x ceiling; mints fail on defect_l2 alone at 61-201x; AB-IMPROVE rank-1 prepruner folded |
 | `attack_beltrami.py` | Beltrami/ABC class sweep: scale-free exclusion (class-min K = 3.689 vs closure ceiling 0.0261, 141x), verifier mints at lattice m=1..3 all FAIL on the defect chain |
 | `fixtures.py` | SYNTHETIC test certificates (algebraically consistent, not PDE data) |
 | `test_cell_system.py` | battery: good path, planted FAILs (pin/L2/small_first/frame/nontrivial), WIDE boundary, hash shift, refusals |

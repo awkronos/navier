@@ -113,8 +113,38 @@ that checks the claim.
   the whole published web is unsatisfiable by ANY profile whose nonlinearity
   is killed by Beltrami cancellation; the remaining unfalsified structure
   is profiles with PARTIAL advection cancellation whose Laplacian arm is
-  balanced by nonlinear self-interaction (Taylor-Green-class triads),
-  the next armed target.
+  balanced by nonlinear self-interaction (Taylor-Green-class triads).
+
+- F-033 triad sweep LANDED (2026-12-13, same lane, second follow-up):
+  the armed Taylor-Green sweep EXECUTED and the answer is a LAW, not a
+  margin: the Leray-projected advection is skew-adjoint
+  (<W, P[(W.grad)W]> = 0 for EVERY divergence-free sigma-periodic L2
+  profile, ANY mode content; measured pairing -4e-18 at grid 12), so
+  retained nonlinear flux contributes EXACTLY ZERO to the
+  defect/energy budget — it redistributes energy among modes but can
+  never balance the Laplacian arm. Chaining the sigma-period energy
+  identity (nu*||grad W||^2 +/- (1/4)||W||^2 <= ||W||*defect) with the
+  web's own corner (L2 >= 50/3, rowBound >= 81.646 AB floor, weight
+  39/50) bounds the class-wide defect-per-energy factor:
+  inf over continuous kappa = 2*sqrt(nu*1/4) = sqrt(nu) = 1.0 = 38x the
+  closure ceiling 0.02605; TG2D (kappa^2=2) 61x; Dorrejee-Soward helicity
+  triad 72x; lattice 2pi floor 240x. Mints at m=1..3 for BOTH subfamilies
+  through `python3 -m cell_system` (self-consistent tightest corner:
+  size ~ 3.6e-4*50/3/(1-tl), periodMax S_bar 0.36, pin 130 per the
+  AB-IMPROVE D1 law) FAIL on EXACTLY ONE CLAUSE - certificate:
+  defect_l2 - at wall factors 61-201x against the ceiling, matching the
+  closed forms to three digits (61.1 vs 61.07, 72.0 vs 72.02). The rank-1
+  prepruner (gate i, defectBound < 1/2000) fires at 48x before minting.
+  AB-IMPROVE handoff (docs/ab-search-space-1213.md, ef7cca5) folded in:
+  (u,R) reduction, D1 pin law, S_bar period, corner ceilings.
+  SURVIVING REGION ANSWER: none inside L2 x sigma-periodic at nu = 1
+  (feasibility would need nu*s <= 1.7e-4); the ONLY unfalsified structure
+  is the published (1+|y|)^{-1} tail class, where ||W||_L2 = infinity
+  and the energy identity is inapplicable — that is the regime of the
+  TEN BRIDGE PREDICATES (ABSchemaAnalysis/CellLayerBreakdownCompose
+  slots), a Lean-side target, not a numeric-mint target: the numeric
+  search space for an unforced witness on the published pins is now
+  EXHAUSTED at the L2 level. Native A/B unchanged.
 
 - F-001 formal side REALIZED (2026-07-14, `c411f27`):
   `Navier.EnergyObstruction.energy_not_scale_coercive` proves the obstruction

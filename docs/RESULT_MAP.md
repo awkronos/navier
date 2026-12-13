@@ -86,9 +86,7 @@ favourable scaling end, mints through the verifier FAIL at
 coerciveL2 ≥ 16.667, coercivePin ≥ 129.099, sizeBound ≤ 0.04413 and a
 nontriviality-vs-defect target pair (energy ≥ 9.99e-3, defectMax ≤ 2.65e-3)
 that the single-mode shear family misses by a factor ~38, and — per the
-Beltrami exclusion above — the next armed attack is PARTIAL advection
-cancellation (Taylor-Green-class triads whose self-interaction balances
-the Laplacian arm) swept against the same targets. Any
+Beltrami exclusion above — the PARTIAL-advection-cancellation follow-up ran and closed the numeric question: advection is skew-adjoint, so flux contributes zero to the defect/energy budget for EVERY sigma-periodic L2 family (TG2D/DS mints fail on defect_l2 alone at 61-201x the web corner) — the surviving unfalsified structure is the non-L2 (1+|y|)^-1 tail, a Lean bridge-predicate target, not a numeric search target. Any
 released certificate (theirs behind `3f7a335b…`, ours) runs through this
 surface in one command. See
 `reports/receipts/2026-12-13-cellattack-1213/`.
