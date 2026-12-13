@@ -296,6 +296,8 @@ import Navier.Analysis.RegularRestart
 import Navier.Analysis.RegularUniqueness
 import Navier.Analysis.ExternalNonuniquenessBoundary
 import Navier.Analysis.RestartUniqueness
+import Navier.Analysis.CompositionBudget
+import Navier.Analysis.PairBudgetUniqueness
 import Navier.Analysis.WienerGevrey
 import Navier.Analysis.WienerRestartShift
 import Navier.Analysis.FourierL2Agree
