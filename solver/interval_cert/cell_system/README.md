@@ -22,6 +22,10 @@ in one command.
 ../../.venv/bin/python -m cell_system path/to/cert.json          # rc: 0 PASS, 1 FAIL, 2 WIDE, 3 residues
 .venv/bin/python -m pytest solver/interval_cert/cell_system -q  # 17-test battery
 .venv/bin/python -m cell_system.attack_scalar --json chain.json # scalar coupling web + family Pareto
+# batch intake: classify a DIRECTORY of candidate bundles in one command
+# (NUMCLOSE-1213): per-field matrix CSV + per-clause ball-string detail,
+# column vocabulary per the AB lane 45-slot appendix; reruns reproduce bit-identically
+python -m cell_system --bundle CANDDIR --matrix matrix.csv --clauses clauses.csv --details RECEIPTDIR
 ```
 
 ## What the verifier is
