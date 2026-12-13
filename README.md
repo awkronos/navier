@@ -158,7 +158,15 @@ An independent Lean formalization of a finite-time blow-up result for the
 Navier–Stokes equations, by L. Alpöge and T. Buckmaster, accompanies their
 paper of 20 November 2026. It is research context for this position; it is
 not part of this repository's claim set, and no statement or declaration name
-from it appears in this repository's manifest.
+from it appears in this repository's manifest. The 2026-12-12 recheck pinned
+their head at `ad53419de079eb8f95f60313473374624a348546` and measured every
+endpoint-reaching declaration there conditional (profile, weak profile, or
+cell-system hypotheses), with no data instantiated, no license in the
+repository, and the certificate behind the paper's hash
+`3f7a335b84b6c7631742cacc5343dfcd11cf72f5221ff79b2b9268790b4b22c5` still
+unreleased; this repository therefore references it by hash and does not
+vendor it (recheck receipt, local report:
+`reports/receipts/2026-12-12-alpoge-buckmaster-recheck/`).
 
 The package's own README and NOTICE state its shape. It is a Lean v4.33.1
 package depending on Mathlib. Its top-level statement files state theorems
