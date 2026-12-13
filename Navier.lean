@@ -391,6 +391,10 @@ import Navier.Analysis.WienerH3DampedProducer
 import Navier.Analysis.WienerH3PieceBalance
 import Navier.Transfer.MildSelfMapDefectBudget
 import Navier.Transfer.MildSelfMapTransport
+-- MATHEXT-1212 (lane BARRIERS-1212): the averaged→true transfer primitive
+-- (StructurePersistence), the proved averaged-blowup non-implication, and
+-- the forced→unforced twin — formal content of docs/BARRIERS.md §4–§5.
+import Navier.Transfer.AveragedClosureNonImplication
 -- Import leg for the carrier-time-continuity obstruction
 -- (`Navier/Analysis/CarrierTimeContinuityObstruction.lean`, lane
 -- ORC4-EMBER-NAVIER-OPENMATH-1123, 2026-11-23).  It mechanizes the witness cited only in prose
