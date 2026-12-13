@@ -39,6 +39,7 @@ deferred to the root fold).
 | `test_ns_interval_cert.py` | 68k-value bit-identity battery + per-op batteries + series parity vs `float64_cert.py` + planted inward negative controls (SYNTHETIC, test-local; the inward class must FAIL) |
 | `z8_contract_evidence_1212.json` | live `z8/contract.check|sample` receipts: verdict law PROVED, admission law PROVED, inward-verdict negative control REFUTED with counterexample, sampled arm with two-sided rate bounds |
 | `../../scripts/ns_certcheck.py` | JSON stdio certificate pipeline (schema `navier.ns-certcheck/v1`): cell-system parameter bytes in, interval-verified verdict + per-cell residual certificates + route disclosure out; served by sciplane node kind `fluid/ns-certcheck` |
+| `cell_system/` | CELLATTACK-1213 (2026-12-13): the Alpöge–Buckmaster fifteen-field `CellSystemCondition` as an independent 128-bit Arb/FLINT verifier — schema re-derived from the published structure at `ad53419` (their repo: no license, zero code copied), PASS/FAIL/WIDE clause verdicts, 64–256-bit precision ladder, sha256 byte-binding, witness-attack scalar-coupling harness (`python3 -m cell_system.attack_scalar`), 17-test battery. One command verifies any released certificate: `python3 -m cell_system cert.json` |
 
 Measured on M5 Max (load1m 85–139 during sibling builds, min of 5 fresh
 repeats): energy-balance series 100k rows — Python 1255 ms vs z8 kernel

@@ -62,6 +62,29 @@ that checks the claim.
 
 ### Notes
 
+- F-033 verifier half LANDED (2026-12-13, lane `CELLATTACK-1213`): the
+  estate-side independent interval checker for the fifteen-field
+  `CellSystemCondition` now exists as `solver/interval_cert/cell_system/`
+  (128-bit Arb via python-flint, sound disjointness-based verdict law,
+  precision ladder 64–256, exact-rational parsing, sha256 byte-binding,
+  17-test battery incl. planted-violation negative controls). It verifies
+  the certificate MATH, not their bytes (no license; zero code copied) —
+  the F-033 successor gate's "independent interval re-verification" leg is
+  buildable the day bytes appear. Witness attack outcome is the exact
+  decidable residue: at the published pins the field web forces
+  coerciveL2 ≥ 16.667, coercivePin ≥ 129.099, gapSize < 0.06,
+  sizeBound ≤ 0.04413, supBound < 0.09994, profile energy I ≥ 9.99e-3
+  with defectMax ≤ 2.65e-3 and targetGap ≤ 3.42e-4
+  (`python3 -m cell_system.attack_scalar`, `chain.json` in
+  `reports/receipts/2026-12-13-cellattack-1213/`). Single-mode shear on the
+  periodic surrogate measures defect L2 ≥ 0.1 at that energy — a
+  factor-38 wall growing k²: the class is excluded as a witness source;
+  next armed attack is the Beltrami/Euler-stationary family
+  (advection–Laplacian cancellation) swept against these exact targets via
+  `physics/fluid` reactor nodes (route proven live at the pin: job
+  `685351ab411843a2`). Native A/B statuses unchanged; no estate
+  declaration may cite their head as witness (F-033 stands as written).
+
 - F-001 formal side REALIZED (2026-07-14, `c411f27`):
   `Navier.EnergyObstruction.energy_not_scale_coercive` proves the obstruction
   kernel-clean — a rescaling whose `L²` energy is arbitrarily small while its
