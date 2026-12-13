@@ -46,3 +46,17 @@ repeats): energy-balance series 100k rows — Python 1255 ms vs z8 kernel
 dissipation 200k rates — 1264 ms vs **55.8 ms (22.7×)**. The kernel wins by
 replacing per-`Interval`-object Python overhead with one FFI crossing; both
 routes produce identical IEEE bits (canary + battery).
+
+## HODGETOOLS-1213: harmonic class witness generator (2026-12-13)
+
+| file | role |
+| --- | --- |
+| `harmonic_class.py` | harmonic (kernel-of-Laplacian) projection with the EXACT Pythagorean decomposition `E(u) = E(Hu) + E(u−Hu)` (zero-mode FFT leg and exact-Fraction pinned Dirichlet leg), cohomology-class defect-floor records (`class_records`: floor `sqrt(I)·(νλ + c/λ)` attained by the sigma-constant class representative — floor > budget ⇒ EVERY representative misses it), and `mint_projected_certificate` emitting `awkronos.cell-certificate/v1` `block()` grids (standalone wire reimplementation; does not import the unmerged `cell_system` package) for the CELLATTACK-1213 verifier lane |
+| `test_harmonic_class.py` | 11 tests: bit-exact block() round-trip, float + exact-Fraction Pythagoras, pinned class minimality over random reps, floor attainment to 1e-9, band-limited shell purity, and the golden Beltrami reproduction (targets I=9.988e-3 / budget 2.648e-3: AM-GM λ* = √(c/ν), stated floor √(2νcI) = 0.099940 → wall 37.74, true floor 2√(νcI) = 0.141336 → wall 53.37; the docstring documents the √2 slack in the stated collapse) |
+
+CELLATTACK-1213 plug-in: `from solver.interval_cert.harmonic_class import
+harmonic_projection, class_records, mint_projected_certificate`; pass the
+`build()` profile as a `(NS, NY, NY, NY, 3)` array with `axes=(1,2,3)`,
+`sigma_axis=0`; merge `cert["grids"].update(mint_projected_certificate(W, ...))`
+and read `class_misses_budget` per shell. SYNTHETIC convention: minted
+grids are verifier-test data, not PDE solutions.
