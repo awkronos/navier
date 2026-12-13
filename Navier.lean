@@ -401,6 +401,18 @@ import Navier.Transfer.MildSelfMapTransport
 -- in `L²`.  `tools/module-closure-check.py` refuses a module with no leg into this root.
 import Navier.Analysis.TorusHelicityTransport
 import Navier.Analysis.CarrierTimeContinuityObstruction
+-- CROWNATTACK-1213 (ledger F-027): the restart-depth composition calculus turns the
+-- "Schwartz slices do not persist" blocker into a checkable law — depth-uniform
+-- averagedness margin iff summable per-step defects (gamma = alpha + beta - alpha beta
+-- scalar composition), the harmonic per-step-vs-depth-uniform non-implication, and
+-- BudgetPropagationIn for the finiteness class from an L1 rung envelope.
+import Navier.Analysis.RestartDepthCalculus
+-- CROWNATTACK-1213 (ledger F-026): the full-class weak-strong reduction — a
+-- subinterval-relative variable-rate zero-Gronwall engine, the named
+-- WeakStrongEnergyEnvelope primitive, and FullClassRestartUniqueness_of_envelope:
+-- F-026's residue is exactly the Serrin-form envelope whose continuity leg
+-- CarrierTimeContinuityObstruction proves non-structural.
+import Navier.Analysis.FullClassWeakStrong
 
 /-!
 # Navier
@@ -414,6 +426,11 @@ datum seed, and raw public axiom audit.
 The native construction inhabits the forced whole-space breakdown alternative
 C. The unforced global-regularity alternative A remains a distinct open
 proposition in `Navier.Problem`.
+`Navier.Analysis.RestartDepthCalculus` and
+`Navier.Analysis.FullClassWeakStrong` land the CROWNATTACK-1213 reductions of
+ledger cells F-027 (restart-depth composition calculus and the per-step-vs-
+depth-uniform non-implication) and F-026 (full-class weak-strong uniqueness
+reduced to the named energy envelope).
 `Navier.Analysis.EnvelopeDatumSeed` lands the datum-level base case of a
 bootstrap for the crown's single remaining premise `APrioriIn RegularOnCompacts
 h3EnvelopeControl`: for every viscosity and every divergence-free Schwartz
