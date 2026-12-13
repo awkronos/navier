@@ -134,7 +134,13 @@ that checks the claim.
   AB-IMPROVE D1 law) FAIL on EXACTLY ONE CLAUSE - certificate:
   defect_l2 - at wall factors 61-201x against the ceiling, matching the
   closed forms to three digits (61.1 vs 61.07, 72.0 vs 72.02). The rank-1
-  prepruner (gate i, defectBound < 1/2000) fires at 48x before minting.
+  prepruner (gate i, defectBound < 1/2000) fires at 48x before minting,
+  and the lattice confirms the law dynamically: TG2D reactor node
+  (job `32e113971be645ce`, Mach 0.1, tau 0.9, 16 steps; two typed
+  supersonic rejections first) dissipates to energy ratio 0.262 vs the
+  pure-diffusion prediction 0.268 — 2%: the nonlinear flux moves energy
+  between modes while contributing EXACTLY ZERO to the budget, dynamics
+  matching the pairing identity.
   AB-IMPROVE handoff (docs/ab-search-space-1213.md, ef7cca5) folded in:
   (u,R) reduction, D1 pin law, S_bar period, corner ceilings.
   SURVIVING REGION ANSWER: none inside L2 x sigma-periodic at nu = 1
