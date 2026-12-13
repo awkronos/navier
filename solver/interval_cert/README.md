@@ -6,8 +6,10 @@ permitted successor is interval certificates, which this is).
 
 | file | role |
 | --- | --- |
-| `float64_cert.py` | outward-rounded float64 interval arithmetic (1 ulp widening, `nextafter`-based) enclosing the periodic solver's energy-budget diagnostic score: defect `E + ∫D dt − E₀` and its relative form, with an optional caller-declared input radius for upstream (FFT/backend) uncertainty |
+| `float64_cert.py` | outward-rounded float64 interval arithmetic (1 ulp widening, `nextafter`-based) enclosing the periodic solver's energy-budget diagnostic score: defect `E + ∫D dt − E₀` and its relative form, with an optional caller-declared input radius for upstream (FFT/backend) uncertainty; mirrored bit-for-bit by `ns_interval_cert.e8` (E8 f64 kernel) |
 | `test_float64_cert.py` | enclosure verified two ways: mpmath exact re-evaluation (50 dps) of the same expression on the same float64 operands, and the fixed-order float64 evaluation itself; adversarial cancellation, non-finite refusal (`finite_certification` requires finite endpoints), and a different-order (`np.trapezoid`) caveat test |
+| `float32_cert.py` | f32 twin of `float64_cert.py`: outward-rounded float32 interval arithmetic (1 f32-ulp widening via `numpy.nextafter` at float32 precision, endpoints computed in float32) for the WebGPU f32 arm — the default verifier at each backend's precision |
+| `test_float32_cert.py` | f32 enclosure battery: point evaluation inside the envelope over 200 random operand triples, exact one-ulp widening (incl. the 2^-149 subnormal step at zero), envelope width at f32-ulp scale |
 | `energy_budget_demo.py` | live demo: Taylor–Green IFRK4 evolution through the `scripts/` unification shim into `~/reality/solvers/navier/navier_spectral_core.py` (canonical body), emitting a machine-readable certificate record |
 | `conditioning_probe.py` | measured `exp` crossover thresholds for the mild multiplier `exp(ν‖ξ‖²t)` truncation — a falsifiable inequality proposed to the formal side |
 

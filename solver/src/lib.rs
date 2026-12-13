@@ -4,6 +4,7 @@ mod convention;
 pub mod e8_kernel;
 mod core;
 pub mod fmm;
+pub mod fusion;
 mod gpu;
 pub mod learned_opt;
 
