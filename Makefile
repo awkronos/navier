@@ -27,10 +27,21 @@ proof:
 TEST_ROOTS ?= tests scripts solver/interval_cert/ab15/tests
 TEST_PATTERN ?= test_*.py
 
+# A root that lives inside a Python package (its dir and ancestors carry
+# __init__.py) needs `-t <first non-package ancestor>`: the loader then
+# imports tests as package modules, so their relative imports resolve.
+# Measured 2026-12-13: solver/interval_cert/ab15/tests (tests/__init__.py
+# + ab15/__init__.py, interval_cert NOT a package) failed bare
+# `unittest discover -s <root>` with "attempted relative import with no
+# known parent package" (runs 49074820785/49075686202). Bare roots tests/
+# and scripts/ carry no package __init__.py chain and keep tflag empty.
 test:
 	@for root in $(TEST_ROOTS); do \
-		echo "== unittest discover -s $$root -p $(TEST_PATTERN)"; \
-		$(PYTHON) -m unittest discover -s $$root -p $(TEST_PATTERN) -v || exit 1; \
+		top=$$root; \
+		while [ "$$top" != "." ] && [ -f "$$top/__init__.py" ]; do top=$$(dirname $$top); done; \
+		if [ "$$top" = "$$root" ]; then tflag=""; else tflag="-t $$top"; fi; \
+		echo "== unittest discover -s $$root $$tflag -p $(TEST_PATTERN)"; \
+		$(PYTHON) -m unittest discover -s $$root $$tflag -p $(TEST_PATTERN) -v || exit 1; \
 	done
 
 adaptive-bench:

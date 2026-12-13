@@ -130,7 +130,12 @@ jobs:
         # runs under make test, whose unittest discover loader still IMPORTS the module,
         # so a missing import pytest at line 15 becomes a discovery ERROR (run 48303294330),
         # not a skip. Installing pytest lets the import succeed.
-        run: python -m pip install --disable-pip-version-check numpy scipy pytest
+        # python-flint: solver/interval_cert/ab15/arbcore.py imports
+        # `from flint import arb, fmpq, ctx` at module level and the scheduled
+        # root solver/interval_cert/ab15/tests (AB-DATA-1213, 265c601) loads it
+        # under `make test`; without the wheel the root is a discovery ERROR,
+        # not a skip. Wheels exist for cp312 linux (pip, no build isolation).
+        run: python -m pip install --disable-pip-version-check numpy scipy pytest python-flint
       - name: Run Python checks
         run: |
           set -eo pipefail
