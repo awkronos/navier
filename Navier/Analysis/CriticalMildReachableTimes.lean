@@ -687,6 +687,100 @@ theorem finite_boundary_log_cost
   change (4 * φ ^ 5) * (b - s) * ‖u.1 ⟨s, hs⟩‖ ^ 2 ≤ ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * (4 * φ ^ 5)
   exact le_of_eq (by ring)
 
+/-- At a finite boundary the fourth-power budget grows at least reciprocally.
+This pairs with the product of a squared H² supremum and an integrated
+squared H³ estimate. -/
+theorem finite_boundary_fourth_cost
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {T R : ℝ} (hT : 0 ≤ T) (u : CriticalMildPathBall T R)
+    (hu : ∀ τ : Set.Icc (0 : ℝ) T,
+      u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
+        (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1)
+    (hb : BddAbove (reachableHorizons ν hν a)) :
+    let b := criticalMildMaximalTime ν hν a
+    let c := (2 * Real.exp 1 * ν) / (4 * φ ^ 5)
+    c ^ 2 * (1 / (b - T) - 1 / b) ≤
+      ∫ s in (0 : ℝ)..T, ‖criticalMildPathExtension T hT u.1 s‖ ^ 4 := by
+  let b := criticalMildMaximalTime ν hν a
+  let c := (2 * Real.exp 1 * ν) / (4 * φ ^ 5)
+  have ht : T < b := reachableHorizon_lt_criticalMildMaximalTime ν hν a hb
+    (show T ∈ reachableHorizons ν hν a from ⟨hT, R, u, hu⟩)
+  have hp : ∀ s ∈ Set.uIcc 0 T, 0 < b - s := by
+    rw [Set.uIcc_of_le hT]
+    exact fun s hs => sub_pos.mpr (hs.2.trans_lt ht)
+  let g := fun s : ℝ => (c / (b - s))^2
+  have hg : IntervalIntegrable g MeasureTheory.volume 0 T :=
+    ((continuousOn_const.div (continuousOn_const.sub continuousOn_id)
+      (fun s hs => (hp s hs).ne')).pow 2).intervalIntegrable
+  have he : (∫ s in (0 : ℝ)..T, g s) = c^2 * (1 / (b - T) - 1 / b) := by
+    have hd : ∀ s ∈ Set.uIcc 0 T,
+        HasDerivAt (fun x => c^2 * (b - x)⁻¹) (g s) s := by
+      intro s hs
+      convert (((hasDerivAt_id' s).const_sub b).inv (hp s hs).ne').const_mul (c^2) using 1
+      dsimp [g]
+      have hn := hp s hs; field_simp
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hg, sub_zero]
+    ring
+  change c^2 * (1 / (b - T) - 1 / b) ≤ _
+  rw [← he]
+  apply intervalIntegral.integral_mono_on hT hg
+    (((continuous_criticalMildPathExtension T hT u.1).norm.pow 4).intervalIntegrable _ _)
+  intro s hs
+  have hc := finite_boundary_sharp ν hν a hs.1
+    (criticalMildPathBallRestrict hs.2 u)
+    (criticalMildPathBallRestrict_satisfies_original_mild ν hν a hs.1 hT hs.2 u hu) hb
+  change (c / (b - s))^2 ≤ ‖criticalMildPathExtension T hT u.1 s‖ ^ 4
+  rw [criticalMildPathExtension_apply T hT u.1 hs, show 4 = 2 * 2 from rfl, pow_mul]
+  have hd : 0 < (4 : ℝ) * φ ^ 5 := by have := Real.goldenRatio_pos; positivity
+  have hs' : 0 < b - s := sub_pos.mpr (hs.2.trans_lt ht)
+  apply pow_le_pow_left₀ (by unfold c; positivity)
+  apply (div_le_iff₀ hs').mpr
+  apply (div_le_iff₀ hd).mpr
+  refine hc.trans ?_
+  change (4 * φ ^ 5) * (b - s) * ‖u.1 ⟨s, hs⟩‖ ^ 2 ≤ ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * (4 * φ ^ 5)
+  exact le_of_eq (by ring)
+
+/-- A reciprocal lower cost forces a logarithmic lower rate on any
+exponential upper envelope, with the initial offset retained. -/
+theorem log_rate_of_fourth_cost {b T c K D : ℝ}
+    (ht : 0 ≤ T) (hb : T < b) (hc : 0 < c) (hk : 0 ≤ K) (hd : 0 ≤ D)
+    (h : c^2 * (1 / (b-T) - 1 / b) ≤ K * Real.exp D) :
+    Real.log b - Real.log (b-T) ≤ Real.log (1 + b*K/c^2) + D := by
+  have hp := ht.trans_lt hb
+  have hgap := sub_pos.mpr hb
+  have h1 : b / (b-T) - 1 ≤ b*K/c^2 * Real.exp D := by
+    calc
+      _ = (b/c^2)*(c^2 * (1 / (b-T) - 1 / b)) := by field_simp
+      _ ≤ (b/c^2)*(K*Real.exp D) := mul_le_mul_of_nonneg_left h (by positivity)
+      _ = _ := by ring
+  have h2 : b/(b-T) ≤ (1+b*K/c^2)*Real.exp D := by
+    linarith [Real.add_one_le_exp D]
+  have hm := Real.log_le_log (by positivity) h2
+  rwa [Real.log_div hp.ne' hgap.ne', Real.log_mul (by positivity) (Real.exp_pos D).ne',
+    Real.log_exp] at hm
+
+
+/-- On a reached chart, any exponential fourth-power estimate must spend
+at least this logarithmic amount in its exponent. No uniform upper
+estimate or identification with a physical solution is assumed. -/
+theorem finite_boundary_exponent_floor
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {T R : ℝ} (hT : 0 ≤ T) (u : CriticalMildPathBall T R)
+    (hu : ∀ τ : Set.Icc (0 : ℝ) T,
+      u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
+        (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1)
+    (hb : BddAbove (reachableHorizons ν hν a))
+    {K D : ℝ} (hk : 0 ≤ K) (hd : 0 ≤ D)
+    (hcost : (∫ s in (0 : ℝ)..T, ‖criticalMildPathExtension T hT u.1 s‖ ^ 4) ≤
+      K * Real.exp D) :
+    let b := criticalMildMaximalTime ν hν a
+    let c := (2 * Real.exp 1 * ν) / (4 * φ ^ 5)
+    Real.log b - Real.log (b-T) ≤ Real.log (1 + b*K/c^2) + D := by
+  have ht := reachableHorizon_lt_criticalMildMaximalTime ν hν a hb
+    (show T ∈ reachableHorizons ν hν a from ⟨hT, R, u, hu⟩)
+  exact log_rate_of_fourth_cost hT ht (by have := Real.goldenRatio_pos; positivity)
+    hk hd ((finite_boundary_fourth_cost ν hν a hT u hu hb).trans hcost)
+
 /-- A per-cap integral bound with subcritical logarithmic growth. -/
 def SubcriticalLogBudget (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach) : Prop :=
   ∀ b : ℝ, 0 < b → ∃ C c : ℝ, c < (2 * Real.exp 1 * ν) / (4 * φ ^ 5) ∧
@@ -847,3 +941,6 @@ end Navier.Analysis.CriticalMildReachableTimes
 #print axioms Navier.Analysis.CriticalMildReachableTimes.global_mild_of_unbounded
 #print axioms Navier.Analysis.CriticalMildReachableTimes.log_budget_iff_cofinal_chain
 #print axioms Navier.Analysis.CriticalMildReachableTimes.sharp_heat_symbol_attained
+#print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_fourth_cost
+#print axioms Navier.Analysis.CriticalMildReachableTimes.log_rate_of_fourth_cost
+#print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_exponent_floor
