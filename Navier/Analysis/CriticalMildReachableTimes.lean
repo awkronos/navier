@@ -266,7 +266,7 @@ open Navier.Analysis.CriticalMildHeatTimeKernel
 open Navier.Analysis.CriticalMildHeatFlow
 
 /-- The tangent to exp at zero gives the exact heat-gradient constant.
-The symbol attains equality at 2ντr² = 1. -/
+For positive r the symbol attains equality at 2ντr² = 1. -/
 theorem sharp_heat_symbol (ν τ r : ℝ) (hν : 0 < ν) (hτ : 0 < τ) :
     r * Real.exp (-(ν * τ * r * r)) ≤ (Real.sqrt (2 * Real.exp 1 * ν * τ))⁻¹ := by
   have hp : 0 < Real.sqrt (2 * Real.exp 1 * ν * τ) := by positivity
@@ -284,6 +284,26 @@ theorem sharp_heat_symbol (ν τ r : ℝ) (hν : 0 < ν) (hτ : 0 < τ) :
     _ ≤ Real.exp (z-1) * Real.exp (1-z) :=
       mul_le_mul_of_nonneg_right (by linarith [Real.add_one_le_exp (z-1)]) (by positivity)
     _ = 1 := by rw [← Real.exp_add, sub_add_sub_cancel, sub_self, Real.exp_zero]
+
+/-- At the continuous maximizing radius the heat bound is attained.
+A discrete lattice need not contain a mode with this radius. -/
+theorem sharp_heat_symbol_attained (ν τ : ℝ) (hν : 0 < ν) (hτ : 0 < τ) :
+    let r := (Real.sqrt (2 * ν * τ))⁻¹
+    r * Real.exp (-(ν * τ * r * r)) = (Real.sqrt (2 * Real.exp 1 * ν * τ))⁻¹ := by
+  let r := (Real.sqrt (2 * ν * τ))⁻¹
+  have hr : 0 < r := by unfold r; positivity
+  have hs : r ^ 2 = (2 * ν * τ)⁻¹ := by
+    unfold r
+    rw [inv_pow, Real.sq_sqrt (by positivity)]
+  have he : ν * τ * r * r = 1 / 2 := by
+    rw [mul_assoc (ν * τ), ← pow_two, hs]
+    field_simp
+  change r * Real.exp (-(ν * τ * r * r)) = _
+  rw [he]
+  apply (sq_eq_sq₀ (by positivity) (by positivity)).mp
+  rw [mul_pow, hs, ← Real.exp_nat_mul, inv_pow, Real.sq_sqrt (by positivity),
+    show (↑(2 : ℕ) : ℝ) * -(1 / 2) = -1 by norm_num, Real.exp_neg]
+  field_simp
 
 /-- Apply the sharp symbol before summing each constrained fibre. The
 effective coefficient belongs only to the majorant. The equation keeps ν. -/
@@ -826,3 +846,4 @@ end Navier.Analysis.CriticalMildReachableTimes
 #print axioms Navier.Analysis.CriticalMildReachableTimes.cofinal_chain_of_unbounded
 #print axioms Navier.Analysis.CriticalMildReachableTimes.global_mild_of_unbounded
 #print axioms Navier.Analysis.CriticalMildReachableTimes.log_budget_iff_cofinal_chain
+#print axioms Navier.Analysis.CriticalMildReachableTimes.sharp_heat_symbol_attained
