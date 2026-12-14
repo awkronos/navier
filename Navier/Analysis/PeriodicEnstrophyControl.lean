@@ -1035,6 +1035,256 @@ theorem localized_scaling_obstruction {Z P R L : ℝ} (hz : 0 ≤ Z)
     _ < n * P * n^5 := mul_lt_mul_of_pos_right h3 (by positivity)
     _ = _ := by ring
 
+/-- The curl direction annihilates the skew part of the velocity gradient. -/
+private theorem curl_swap (A : Matrix (Fin 3) (Fin 3) ℝ) (v : Space) :
+    vorticityVec A ⬝ᵥ A.mulVec v = v ⬝ᵥ A.mulVec (vorticityVec A) := by
+  simp [vorticityVec, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+  ring
+
+private theorem curl_swap_slice (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x))) (x : ESpace) :
+    let v := fun y => euclideanVelocity u (t,y)
+    let w := euclideanVorticity u (t,x)
+    ⟪w, fderiv ℝ v x (v x)⟫_ℝ = ⟪v x, fderiv ℝ v x w⟫_ℝ := by
+  have h := curl_swap (velocityGrad (u t) (toNative x)) (u t (toNative x))
+  rw [vorticityVec_velocityGrad_evolution, velocityGrad_mulVec, velocityGrad_mulVec] at h
+  have chain := spatialDerivative_nativeVelocity (euclideanVelocity u)
+    (t := t) (x := x) (hu.differentiable (by simp) x)
+  rw [nativeVelocity_euclideanVelocity] at chain
+  change vorticity u t (toNative x) ⬝ᵥ spatialDerivative u t (toNative x) _ =
+    u t (toNative x) ⬝ᵥ spatialDerivative u t (toNative x) _ at h
+  rw [chain] at h
+  simpa [euclideanVorticity, euclideanVelocity, PiLp.inner_apply, dotProduct,
+    mul_comm, eSpatialDerivative] using h
+
+
+/-- Spatially varying Beltrami coefficient. The sole correction to residual
+stretching is transport of the coefficient along the residual itself. -/
+theorem stretching_eq_beltrami_defect (u : VelocityEvolution) (t : ℝ)
+    (c : ESpace → ℝ) (hc : ContDiff ℝ ∞ c) (hpc : UnitPeriods c)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hq : UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (hd : ∀ x, staticDivergence (u t) x = 0) :
+    unitCellVortexStretching u t = cubeIntegral (fun x =>
+      let r := euclideanVorticity u (t,x) - c x • euclideanVelocity u (t,x)
+      ⟪r, fderiv ℝ (fun y => euclideanVelocity u (t,y)) x r⟫_ℝ -
+        ‖euclideanVelocity u (t,x)‖^2 * fderiv ℝ c x r) := by
+  let v := fun x => euclideanVelocity u (t,x)
+  let w := fun x => euclideanVorticity u (t,x)
+  have dv (x : ESpace) : (∑ i : Fin 3, spatialPartial i v x i) = 0 := by
+    have h := divergence_nativeVelocity (euclideanVelocity u)
+      (t := t) (x := x) (hu.differentiable (by simp) x)
+    rw [nativeVelocity_euclideanVelocity] at h
+    exact h.symm.trans (hd _)
+  have dw (x : ESpace) : (∑ i : Fin 3, spatialPartial i w x i) = 0 := by
+    have h := divergence_nativeVelocity (euclideanVelocity (fun t => vorticity u t))
+      (t := t) (x := x) (hw.differentiable (by simp) x)
+    rw [nativeVelocity_euclideanVelocity] at h
+    have hs : ContDiff ℝ ∞ (u t) := by
+      have e : u t = fun y => toNative (v (toEuclidean y)) := by
+        funext y
+        simp [v, euclideanVelocity]
+      rw [e]
+      exact toNative.contDiff.comp (hu.comp toEuclidean.contDiff)
+    exact h.symm.trans (Navier.Analysis.CurlIdentities.staticDivergence_staticCurl_eq_zero
+      (u t) _ ((hs.of_le (by simp : (2 : WithTop ℕ∞) ≤ ∞)).contDiffAt))
+  let F := fun x => c x * ‖v x‖^2
+  let H := fun x => c x * F x
+  have cf : ContDiff ℝ ∞ F := hc.mul (hu.norm_sq ℝ)
+  have ch : ContDiff ℝ ∞ H := hc.mul cf
+  have pf : UnitPeriods F := by
+    intro x i
+    unfold F v
+    rw [hpc x i]
+    exact congrArg (fun z : ESpace => c x * ‖z‖^2) (hp x i)
+  have ph : UnitPeriods H := by
+    intro x i
+    unfold H
+    rw [hpc x i, pf x i]
+  have z₁ := cubeIntegral_fderiv_apply_zero cf hw pf hq dw
+  have z₂ := cubeIntegral_fderiv_apply_zero ch hu ph hp dv
+  let A := fun x => fderiv ℝ v x
+  let r := fun x => w x - c x • v x
+  let b := fun x => ⟪w x, A x (w x)⟫_ℝ
+  let f := fun x => fderiv ℝ F x (w x)
+  let g := fun x => fderiv ℝ H x (v x)
+  have e (x : ESpace) : ⟪r x, A x (r x)⟫_ℝ - ‖v x‖^2 * fderiv ℝ c x (r x) =
+      b x - f x + (1/2:ℝ) * g x := by
+    have h : ⟪w x, A x (v x)⟫_ℝ = ⟪v x, A x (w x)⟫_ℝ := curl_swap_slice u t hu x
+    have dF (y : ESpace) : fderiv ℝ F x y =
+        c x * (2 * ⟪v x, A x y⟫_ℝ) + ‖v x‖^2 * fderiv ℝ c x y := by
+      unfold F A
+      have hv : ContDiff ℝ ∞ v := hu
+      rw [fderiv_fun_mul (hc.differentiable (by simp) x)
+        ((hv.norm_sq ℝ).differentiable (by simp) x)]
+      simp only [_root_.add_apply, _root_.smul_apply, smul_eq_mul, fderiv_normsq hv]
+    unfold r b f g H
+    rw [fderiv_fun_mul (hc.differentiable (by simp) x) (cf.differentiable (by simp) x)]
+    simp only [_root_.add_apply, _root_.smul_apply, smul_eq_mul, dF, map_sub, map_smul,
+      inner_sub_left, inner_sub_right, real_inner_smul_left, real_inner_smul_right, h]
+    unfold F
+    ring
+  have cb : Continuous b :=
+    (hw.inner ℝ ((hu.fderiv_right (by simp)).clm_apply hw)).continuous
+  have c₁ : Continuous f := ((cf.fderiv_right (by simp)).clm_apply hw).continuous
+  have c₂ : Continuous g := ((ch.fderiv_right (by simp)).clm_apply hu).continuous
+  change cubeIntegral b = cubeIntegral (fun x =>
+    ⟪r x, A x (r x)⟫_ℝ - ‖v x‖^2 * fderiv ℝ c x (r x))
+  simp_rw [e]
+  have cp : Continuous (fun x => b x - f x) := cb.sub c₁
+  have cq : Continuous (fun x => (1/2:ℝ) * g x) := continuous_const.mul c₂
+  change cubeIntegral f = 0 at z₁
+  change cubeIntegral g = 0 at z₂
+  rw [cubeIntegral_add cp cq, cubeIntegral_sub cb c₁, cubeIntegral_const_mul, z₁, z₂]
+  ring
+
+/-- Local upper cost. Retain the sign of the coefficient transport. -/
+def beltramiCost (u : VelocityEvolution) (t : ℝ) (c : ESpace → ℝ) : ℝ :=
+  cubeIntegral fun x =>
+    let r := euclideanVorticity u (t,x) - c x • euclideanVelocity u (t,x)
+    ‖fderiv ℝ (fun y => euclideanVelocity u (t,y)) x‖ * ‖r‖^2 -
+      ‖euclideanVelocity u (t,x)‖^2 * fderiv ℝ c x r
+
+theorem stretching_le_beltramiCost (u : VelocityEvolution) (t : ℝ)
+    (c : ESpace → ℝ) (hc : ContDiff ℝ ∞ c) (hpc : UnitPeriods c)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hq : UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (hd : ∀ x, staticDivergence (u t) x = 0) :
+    unitCellVortexStretching u t ≤ beltramiCost u t c := by
+  rw [stretching_eq_beltrami_defect u t c hc hpc hu hw hp hq hd]
+  let v := fun x => euclideanVelocity u (t,x)
+  let r := fun x => euclideanVorticity u (t,x) - c x • v x
+  let A := fun x => fderiv ℝ v x
+  have cr : Continuous r := hw.continuous.sub (hc.continuous.smul hu.continuous)
+  have ca : Continuous A := hu.continuous_fderiv (by simp)
+  have cf : Continuous (fun x => ‖v x‖^2 * fderiv ℝ c x (r x)) :=
+    (hu.continuous.norm.pow 2).mul ((hc.continuous_fderiv (by simp)).clm_apply cr)
+  apply cubeIntegral_mono_on_cube
+  · exact (cr.inner (𝕜 := ℝ) (ca.clm_apply cr)).sub cf
+  · exact (ca.norm.mul (cr.norm.pow 2)).sub cf
+  intro y _
+  let x := toSpace y
+  refine sub_le_sub ?_ le_rfl
+  calc
+    ⟪r x, A x (r x)⟫_ℝ ≤ |⟪r x, A x (r x)⟫_ℝ| := le_abs_self _
+    _ ≤ ‖r x‖ * ‖A x (r x)‖ := abs_real_inner_le_norm _ _
+    _ ≤ ‖r x‖ * (‖A x‖ * ‖r x‖) :=
+      mul_le_mul_of_nonneg_left ((A x).le_opNorm _) (norm_nonneg _)
+    _ = ‖A x‖ * ‖r x‖ ^ 2 := by ring
+
+/-- No constant-speed assumption, and even the proportionality factor
+may vary. The cancellation is integrated over the periodic cell. -/
+theorem stretching_zero_of_beltrami (u : VelocityEvolution) (t : ℝ)
+    (c : ESpace → ℝ) (hc : ContDiff ℝ ∞ c) (hpc : UnitPeriods c)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hq : UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (hd : ∀ x, staticDivergence (u t) x = 0)
+    (he : ∀ x, euclideanVorticity u (t,x) = c x • euclideanVelocity u (t,x)) :
+    unitCellVortexStretching u t = 0 := by
+  rw [stretching_eq_beltrami_defect u t c hc hpc hu hw hp hq hd]
+  simp only [he, sub_self, map_zero, inner_zero_right, mul_zero, cubeIntegral_zero]
+
+/-- The time is selected before the coefficient. Even an adaptive spatial
+fit chosen after observing the slice must pay this much. -/
+theorem beltrami_concentration_witness {u : VelocityEvolution} {a T ν M : ℝ}
+    (hc : ContinuousOn (unitCellEnstrophy u) (Ico a T))
+    (hu : ∀ t ∈ Ioo a T, ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ∀ t ∈ Ioo a T, ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hq : ∀ t ∈ Ioo a T, UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (hp : ∀ t ∈ Ioo a T, UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hd : ∀ t ∈ Ioo a T, ∀ x, staticDivergence (u t) x = 0)
+    (hl : ∀ t ∈ Ioo a T, HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t)
+    (hb : ∀ L : ℝ, ∃ b ∈ Ioo a T, L < unitCellEnstrophy u b)
+    (hM : ∀ b ∈ Ioo a T, (∫ s in a..b, unitCellEnstrophy u s) ≤ M)
+    {R : ℝ} (hr : 0 ≤ R) :
+    ∃ t ∈ Ioo a T,
+      let z := unitCellEnstrophy u t
+      let cost := R * z * ((2 + z) * Real.log (2 + z)) + ν * unitCellVorticityDissipation u t
+      ∀ c : ESpace → ℝ, ContDiff ℝ ∞ c → UnitPeriods c → cost < beltramiCost u t c := by
+  obtain ⟨t, ht, h, _⟩ := loglog_concentration_witness hc hu hp hd hl hb hM hr
+  rw [← stretching_eq_strain_det u t (hu t ht) (hp t ht)] at h
+  refine ⟨t, ht, ?_⟩
+  dsimp only
+  intro c hs hpc
+  exact h.trans_le (stretching_le_beltramiCost u t c hs hpc
+    (hu t ht) (hw t ht) (hp t ht) (hq t ht) (hd t ht))
+
+/-- Orthogonal projection onto the velocity. The coefficient is helicity
+divided by the squared L² norm. Assume positive kinetic energy.
+-/
+theorem beltrami_projection (v w : ESpace → ESpace)
+    (hv : Continuous v) (hw : Continuous w)
+    (hk : 0 < cubeIntegral (fun x => ‖v x‖^2)) (c : ℝ) :
+    let K := cubeIntegral (fun x => ‖v x‖^2)
+    let H := cubeIntegral (fun x => ⟪w x, v x⟫_ℝ)
+    cubeIntegral (fun x => ‖w x - c • v x‖^2) =
+      cubeIntegral (fun x => ‖w x‖^2) - H^2 / K + K * (c - H/K)^2 := by
+  have he (x : ESpace) : ‖w x - c • v x‖^2 =
+      ‖w x‖^2 - (2*c) * ⟪w x, v x⟫_ℝ + c^2 * ‖v x‖^2 := by
+    rw [norm_sub_sq_real, real_inner_smul_right, norm_smul, Real.norm_eq_abs, mul_pow, sq_abs]
+    ring
+  have a : Continuous (fun x => ‖w x‖^2) := hw.norm.pow 2
+  have b : Continuous (fun x => (2*c) * ⟪w x, v x⟫_ℝ) :=
+    continuous_const.mul (hw.inner (𝕜 := ℝ) hv)
+  have d : Continuous (fun x => c^2 * ‖v x‖^2) := continuous_const.mul (hv.norm.pow 2)
+  have e : Continuous (fun x => ‖w x‖^2 - (2*c) * ⟪w x, v x⟫_ℝ) := a.sub b
+  dsimp only
+  simp_rw [he]
+  rw [cubeIntegral_add e d, cubeIntegral_sub a b, cubeIntegral_const_mul, cubeIntegral_const_mul]
+  field_simp
+  ring
+
+/-- The periodic rate pays only the helicity-orthogonal part of the
+vorticity. This improves the gradient estimate by exactly G H²/K. -/
+theorem enstrophy_rate_le_helicity_defect
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 < t)
+    (hk : 0 < cubeIntegral (fun x => ‖euclideanVelocity u (t,x)‖^2))
+    {G : ℝ} (hg : ∀ y ∈ cube,
+      ‖fderiv ℝ (fun x => euclideanVelocity u (t,x)) (toSpace y)‖ ≤ G) :
+    let K := cubeIntegral (fun x => ‖euclideanVelocity u (t,x)‖^2)
+    let H := cubeIntegral (fun x => ⟪euclideanVorticity u (t,x), euclideanVelocity u (t,x)⟫_ℝ)
+    deriv (unitCellEnstrophy u) t + ν * unitCellVorticityDissipation u t ≤
+      G * (2 * unitCellEnstrophy u t - H^2/K) := by
+  let v := fun x => euclideanVelocity u (t,x)
+  let w := fun x => euclideanVorticity u (t,x)
+  let K := cubeIntegral (fun x => ‖v x‖^2)
+  let H := cubeIntegral (fun x => ⟪w x, v x⟫_ℝ)
+  let r := fun x => w x - (H/K) • v x
+  have hv : ContDiff ℝ ∞ v := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht.le
+  have hw : ContDiff ℝ ∞ w := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime (vorticity_smoothOnNonnegativeTime hs)) ht.le
+  have h := stretching_le_beltramiCost u t (fun _ => H/K) contDiff_const (by intro x i; rfl)
+    hv hw (euclideanVelocity_unitPeriods hs.velocity_periodic ht.le)
+    (euclideanVelocity_unitPeriods (vorticity_periodic hs.velocity_periodic) ht.le)
+    (hs.incompressible t ht.le)
+  unfold beltramiCost at h
+  simp [fderiv_fun_const] at h
+  have cr : Continuous r := hw.continuous.sub ((continuous_const (y := H/K)).smul hv.continuous)
+  have hle : cubeIntegral (fun x => ‖fderiv ℝ v x‖ * ‖r x‖^2) ≤
+      cubeIntegral (fun x => G * ‖r x‖^2) :=
+    cubeIntegral_mono_on_cube ((hv.continuous_fderiv (by simp)).norm.mul (cr.norm.pow 2))
+      (continuous_const.mul (cr.norm.pow 2))
+      (fun y hy => mul_le_mul_of_nonneg_right (hg y hy) (sq_nonneg _))
+  rw [cubeIntegral_const_mul] at hle
+  have hr : cubeIntegral (fun x => ‖r x‖^2) =
+      cubeIntegral (fun x => ‖w x‖^2) - H^2/K + K * (H/K - H/K)^2 :=
+    beltrami_projection v w hv.continuous hw.continuous hk (H/K)
+  have hz : cubeIntegral (fun x => ‖w x‖^2) = 2 * unitCellEnstrophy u t := by
+    simp [unitCellEnstrophy, energy, w]
+  rw [hr, hz, sub_self, zero_pow (by decide : 2 ≠ 0), mul_zero, add_zero] at hle
+  dsimp only
+  rw [(unitCellEnstrophy_hasDerivAt hs ht).deriv, sub_add_cancel]
+  exact h.trans hle
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
