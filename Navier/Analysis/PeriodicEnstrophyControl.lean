@@ -4345,6 +4345,17 @@ theorem transient_log_budget {Z P q : ℝ → ℝ} {T a C R : ℝ}
   rw [intervalIntegral.integral_const_mul, show g 0 = b by simp [g]] at hl
   linarith only [hl]
 
+private theorem cellEnstrophy_continuousOn
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (T : ℝ) :
+    ContinuousOn (unitCellEnstrophy u) (Icc 0 T) := by
+  have hew := euclideanVelocity_smoothOnNonnegativeTime (vorticity_smoothOnNonnegativeTime hs)
+  have hws : ContinuousOn (euclideanVorticity u) (Icc 0 T ×ˢ (univ : Set ESpace)) :=
+    hew.continuousOn.mono (by intro z hz; exact ⟨hz.1.1, Set.mem_univ _⟩)
+  unfold unitCellEnstrophy energy
+  simp only [sub_zero]
+  exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hws.norm.pow 2))
+
 /-- A transient estimate for actual periodic dynamics. The cubic comparison
 is charged to measured energy loss. Both the signed strain defect q and
 the net work defect f can include cancellations. No smallness of the
@@ -4377,13 +4388,7 @@ theorem periodic_transient_net_budget
     unfold m Z
     rw [eq_div_iff (by positivity : 2 * ν ≠ 0)]
     linarith only [unitCellEnstrophy_integral_identity hs ht]
-  have hc : ContinuousOn Z (Icc 0 T) := by
-    have hew := euclideanVelocity_smoothOnNonnegativeTime (vorticity_smoothOnNonnegativeTime hs)
-    have hws : ContinuousOn (euclideanVorticity u) (Icc 0 T ×ˢ (univ : Set ESpace)) :=
-      hew.continuousOn.mono (by intro z hz; exact ⟨hz.1.1, Set.mem_univ _⟩)
-    unfold Z unitCellEnstrophy energy
-    simp only [sub_zero]
-    exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hws.norm.pow 2))
+  have hc : ContinuousOn Z (Icc 0 T) := cellEnstrophy_continuousOn hs T
   have H := transient_log_budget ht ha hC hc (unitCellEnstrophy_nonneg u)
     (fun t h => unitCellEnstrophy_strain_hasDerivAt hs h.1) hi hp hq
     (by rw [hm]; exact hgap)
@@ -4407,6 +4412,246 @@ theorem periodic_transient_net_budget
   refine hw'.trans (add_le_add (mul_le_mul_of_nonneg_left ?_ hA) le_rfl)
   rw [le_sub_iff_add_le, le_div_iff₀ hC, mul_comm]
   exact H₂
+
+
+/-- The stronger of two lower bounds for exp(-C ∫ Z²). H is accumulated
+damping. The time integral discounts twice as fast as the energy integral. -/
+def transientMargin (Z H : ℝ → ℝ) (C T : ℝ) : ℝ :=
+  max (1 - C * Z 0 * ∫ t in (0:ℝ)..T, Z t * Real.exp (-H t))
+    (Real.sqrt (1 - 2 * C * (Z 0)^2 * ∫ t in (0:ℝ)..T, Real.exp (-H t) ^ 2))
+
+/-- No shift or division by enstrophy. Both estimates retain the full
+time profile of signed damping and apply also when the initial value vanishes. -/
+theorem transient_discounted_clocks {Z P H h : ℝ → ℝ} {C T : ℝ}
+    (ht : 0 ≤ T) (hC : 0 < C)
+    (hc : ContinuousOn Z (Icc 0 T)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t ∈ Ioo 0 T, HasDerivAt Z (P t) t)
+    (hH : ContinuousOn H (Icc 0 T)) (h0 : H 0 = 0)
+    (dh : ∀ t ∈ Ioo 0 T, HasDerivAt H (h t) t)
+    (hp : ∀ t ∈ Ioo 0 T, P t + h t * Z t ≤ C * Z t ^ 3) :
+    let G := transientMargin Z H C T
+    G ≤ Real.exp (-C * ∫ t in (0:ℝ)..T, Z t ^ 2) ∧
+      Z T * G ≤ Z 0 * Real.exp (-H T) ∧
+      (0 < G → (∫ t in (0:ℝ)..T, Z t ^ 2) ≤ -Real.log G / C) := by
+  intro G
+  let I := fun t => ∫ r in (0:ℝ)..t, Z r ^ 2
+  let W := fun t => Real.exp (-C * I t)
+  let w := fun t => Real.exp (-H t)
+  have prim : ContinuousOn I (Icc 0 T) ∧ ∀ r ∈ Ioo 0 T, HasDerivAt I (Z r ^ 2) r := by
+    simpa only [zero_add, Pi.pow_apply] using slab_primitive (f := fun r => Z r ^ 2) (hc.pow 2) 0
+  have cw : ContinuousOn w (Icc 0 T) := Real.continuous_exp.comp_continuousOn hH.neg
+  have cW : ContinuousOn W (Icc 0 T) := Real.continuous_exp.comp_continuousOn (prim.1.const_mul (-C))
+  have dW (r) (hr : r ∈ Ioo 0 T) : HasDerivAt W (W r * (-C * Z r ^ 2)) r :=
+    ((prim.2 r hr).const_mul (-C)).exp
+  have W0 : W 0 = 1 := by simp [W,I]
+  have control (t) (ht' : t ∈ Icc 0 T) : Z t * W t ≤ Z 0 * w t := by
+    let F := fun r => Z r * W r * Real.exp (H r)
+    have dF (r) (hr : r ∈ Ioo 0 T) := ((hd r hr).mul (dW r hr)).mul (dh r hr).exp
+    have anti : AntitoneOn F (Icc 0 T) := by
+      apply antitoneOn_of_deriv_nonpos (convex_Icc 0 T) ((hc.mul cW).mul (Real.continuous_exp.comp_continuousOn hH))
+      · rw [interior_Icc]
+        exact fun r hr => (dF r hr).differentiableAt.differentiableWithinAt
+      · rw [interior_Icc]
+        intro r hr
+        have A : deriv F r = _ := (dF r hr).deriv
+        change deriv F r ≤ 0
+        rw [A]
+        simp only [Pi.mul_apply]
+        have hw : 0 < W r := Real.exp_pos _
+        linarith only [mul_le_mul_of_nonneg_right (hp r hr)
+          (mul_nonneg hw.le (Real.exp_pos (H r)).le)]
+    have a := anti (show (0:ℝ) ∈ Icc 0 T from ⟨le_rfl,ht⟩) ht' ht'.1
+    unfold F at a
+    rw [W0,h0,Real.exp_zero,mul_one,mul_one] at a
+    unfold w
+    rw [Real.exp_neg, ← div_eq_mul_inv, le_div_iff₀ (Real.exp_pos _)]
+    exact a
+  have m := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+    (g := fun r => -W r) (g' := fun r => -(W r * (-C * Z r ^ 2)))
+    (φ := fun r => C * Z 0 * (Z r * w r)) ht cW.neg
+    (fun r hr => (dW r hr).neg.hasDerivWithinAt)
+    (((hc.mul cw).const_mul (C * Z 0)).integrableOn_Icc)
+    (fun r hr => by
+      linarith only [mul_le_mul_of_nonneg_left (control r (Ioo_subset_Icc_self hr))
+        (mul_nonneg hC.le (hz r))])
+  have time := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+    (g := fun r => -(W r)^2)
+    (g' := fun r => -(2 * W r * (W r * (-C * Z r ^ 2))))
+    (φ := fun r => 2 * C * (Z 0)^2 * (w r)^2) ht (cW.pow 2).neg
+    (fun r hr => by
+      have d := ((dW r hr).pow 2).neg.hasDerivWithinAt (s := Ioi r)
+      simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one] at d
+      exact d)
+    (((cw.pow 2).const_mul (2 * C * (Z 0)^2)).integrableOn_Icc)
+    (fun r hr => by
+      have sq := pow_le_pow_left₀ (mul_nonneg (hz r) (show 0 ≤ W r from (Real.exp_pos _).le))
+        (control r (Ioo_subset_Icc_self hr)) 2
+      linarith only [mul_le_mul_of_nonneg_left sq hC.le])
+  rw [W0, intervalIntegral.integral_const_mul] at m time
+  have lower : G ≤ W T := by
+    change max (1 - C * Z 0 * ∫ r in (0:ℝ)..T, Z r * w r)
+      (Real.sqrt (1 - 2 * C * (Z 0)^2 * ∫ r in (0:ℝ)..T, (w r)^2)) ≤ W T
+    exact max_le (by linarith only [m])
+      (Real.sqrt_le_iff.mpr ⟨(Real.exp_pos _).le, by linarith only [time]⟩)
+  refine ⟨lower,(mul_le_mul_of_nonneg_left lower (hz T)).trans (control T ⟨ht,le_rfl⟩), ?_⟩
+  intro pos
+  have L := Real.log_le_log pos lower
+  unfold W I at L
+  rw [Real.log_exp] at L
+  rw [le_div_iff₀ hC]
+  linarith only [L]
+
+/-- A time budget forces a cap on the weighted energy loss. Apply the
+endpoint estimate on each prefix before integrating the remaining margin. -/
+theorem transient_loss_cap {Z P H h : ℝ → ℝ} {C T : ℝ}
+    (ht : 0 ≤ T) (hC : 0 < C)
+    (hc : ContinuousOn Z (Icc 0 T)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t ∈ Ioo 0 T, HasDerivAt Z (P t) t)
+    (hH : ContinuousOn H (Icc 0 T)) (h0 : H 0 = 0)
+    (dh : ∀ t ∈ Ioo 0 T, HasDerivAt H (h t) t)
+    (hp : ∀ t ∈ Ioo 0 T, P t + h t * Z t ≤ C * Z t ^ 3)
+    (time : 2 * C * (Z 0)^2 * (∫ r in (0:ℝ)..T, Real.exp (-H r)^2) < 1) :
+    C * Z 0 * (∫ r in (0:ℝ)..T, Z r * Real.exp (-H r)) ≤
+      1 - Real.sqrt (1 - 2 * C * (Z 0)^2 * ∫ r in (0:ℝ)..T, Real.exp (-H r)^2) := by
+  let w := fun r => Real.exp (-H r)
+  let m := fun t => ∫ r in (0:ℝ)..t, Z r * w r
+  let g := fun t => 1 - C * Z 0 * m t
+  have cw : ContinuousOn w (Icc 0 T) := Real.continuous_exp.comp_continuousOn hH.neg
+  have prim : ContinuousOn m (Icc 0 T) ∧ ∀ r ∈ Ioo 0 T, HasDerivAt m (Z r * w r) r := by
+    simpa only [zero_add] using slab_primitive (f := fun r => Z r * w r) (hc.mul cw) 0
+  have cg : ContinuousOn g (Icc 0 T) := continuousOn_const.sub (prim.1.const_mul _)
+  have g0 : g 0 = 1 := by simp [g,m]
+  have grad (r) (hr : r ∈ Ioo 0 T) : Z r * g r ≤ Z 0 * w r := by
+    have sub : Icc (0:ℝ) r ⊆ Icc 0 T := Icc_subset_Icc_right hr.2.le
+    have sub' : Ioo (0:ℝ) r ⊆ Ioo 0 T := Ioo_subset_Ioo_right hr.2.le
+    have B := transient_discounted_clocks hr.1.le hC (hc.mono sub) hz
+      (fun t h => hd t (sub' h)) (hH.mono sub) h0 (fun t h => dh t (sub' h))
+      (fun t h => hp t (sub' h))
+    exact (mul_le_mul_of_nonneg_left (show g r ≤ transientMargin Z H C r from
+      le_max_left _ _) (hz r)).trans B.2.1
+  have sq (s) (hs : s ∈ Icc 0 T) :
+      1 - 2 * C * (Z 0)^2 * (∫ r in (0:ℝ)..T, (w r)^2) ≤ (g s)^2 := by
+    have sub : Icc (0:ℝ) s ⊆ Icc 0 T := Icc_subset_Icc_right hs.2
+    have B := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+      (g := fun r => -(g r)^2) (g' := fun r => -(2 * g r * -(C * Z 0 * (Z r * w r))))
+      (φ := fun r => 2 * C * (Z 0)^2 * (w r)^2) hs.1 ((cg.pow 2).neg.mono sub)
+      (fun r hr => by
+        have dg : HasDerivAt g (-(C * Z 0 * (Z r * w r))) r :=
+          ((prim.2 r ⟨hr.1,hr.2.trans_le hs.2⟩).const_mul (C * Z 0)).const_sub 1
+        have d := (dg.pow 2).neg.hasDerivWithinAt (s := Ioi r)
+        simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one] at d
+        exact d)
+      ((((cw.pow 2).const_mul (2 * C * (Z 0)^2)).mono sub).integrableOn_Icc)
+      (fun r hr => by
+        have hw : 0 < w r := Real.exp_pos _
+        linarith only [mul_le_mul_of_nonneg_left (grad r ⟨hr.1,hr.2.trans_le hs.2⟩)
+          (mul_nonneg (mul_nonneg hC.le (hz 0)) hw.le)])
+    rw [g0, intervalIntegral.integral_const_mul] at B
+    have mono := intervalIntegral.integral_mono_interval (μ := volume) (f := fun r => (w r)^2)
+      (a := 0) (b := s) (c := 0) (d := T) le_rfl hs.1 hs.2
+      (Filter.Eventually.of_forall fun r => sq_nonneg (w r)) ((cw.pow 2).intervalIntegrable_of_Icc ht)
+    linarith only [B, mul_le_mul_of_nonneg_left mono (by positivity : 0 ≤ 2 * C * (Z 0)^2)]
+  have gn : 0 ≤ g T := by
+    by_contra! hneg
+    obtain ⟨s,hs,he⟩ := intermediate_value_Icc' ht cg
+      (show (0:ℝ) ∈ Icc (g T) (g 0) from ⟨hneg.le,by rw [g0]; norm_num⟩)
+    have B := sq s hs
+    rw [he] at B
+    unfold w at B
+    linarith only [time,B]
+  have result := Real.sqrt_le_iff.mpr ⟨gn, sq T ⟨ht,le_rfl⟩⟩
+  unfold g m w at result
+  linarith only [result]
+
+/-- Optimal scalar elimination of palinstrophy under the strain-moment
+estimate. Equality in the polynomial step occurs at 3 A = 4 μ P. -/
+theorem strain_viscous_envelope {Z P S μ M : ℝ}
+    (hz : 0 ≤ Z) (hp : 0 ≤ P) (hm : 0 < μ)
+    (hi : 8 * M^4 ≤ S^6 * Z^3 * P^3) :
+    4 / Real.sqrt 54 * M - μ * P ≤ S^6 / (864 * μ^3) * Z^3 := by
+  let A := 4 / Real.sqrt 54 * M
+  have k : (4 / Real.sqrt 54)^4 = (64:ℝ)/729 := by
+    rw [div_pow, show Real.sqrt 54 ^ 4 = (Real.sqrt 54 ^ 2)^2 by ring,
+      Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 54)]
+    norm_num
+  have h4 : 729 * A^4 ≤ 8 * S^6 * Z^3 * P^3 := by
+    unfold A
+    rw [mul_pow,k]
+    linarith only [hi]
+  change A - μ * P ≤ _
+  rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity : 0 < 864 * μ^3)]
+  rcases hp.eq_or_lt with h|p
+  · subst P
+    have ha : A ≤ 0 := by
+      by_contra! hpos
+      have : 0 < A^4 := by positivity
+      linarith only [h4,this]
+    rw [mul_zero, sub_zero]
+    exact (mul_nonpos_of_nonpos_of_nonneg ha (by positivity)).trans (by positivity)
+  have poly : 0 ≤ (3 * A - 4 * μ * P)^2 * ((A + 4 * μ * P)^2 + 2 * A^2) :=
+    mul_nonneg (sq_nonneg _) (by positivity)
+  apply le_of_mul_le_mul_right _ (show 0 < P^3 by positivity)
+  linarith only [poly,h4]
+
+/-- The portion of viscosity not used in the cubic estimate remains
+available for damping, including on time-dependent spectral windows. -/
+theorem periodic_strain_damped_rate
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {t μ S h : ℝ} (ht : 0 < t) (hm : 0 < μ)
+    (hi : 8 * strainCubic u t ^ 4 ≤
+      S^6 * unitCellEnstrophy u t ^ 3 * unitCellVorticityDissipation u t ^ 3)
+    (hd : h * unitCellEnstrophy u t ≤ (ν - μ) * unitCellVorticityDissipation u t) :
+    deriv (unitCellEnstrophy u) t + h * unitCellEnstrophy u t ≤
+      S^6 / (864 * μ^3) * unitCellEnstrophy u t ^ 3 := by
+  have sharp := strain_viscous_envelope (unitCellEnstrophy_nonneg u t)
+    (unitCellVorticityDissipation_nonneg u t) hm hi
+  linarith only [sharp, hd, unitCellEnstrophy_rate_le_strainCubic hs ht]
+
+/-- In physical variables, the elapsed-time test bounds the energy
+actually lost. Either positive margin controls enstrophy and its square
+integral. The spatial strain interpolation is an explicit hypothesis. -/
+theorem periodic_transient_loss_cap
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {S T : ℝ} (ht : 0 ≤ T) (hS : 0 < S)
+    (hi : ∀ t ∈ Ioo 0 T, 8 * strainCubic u t ^ 4 ≤
+      S^6 * unitCellEnstrophy u t ^ 3 * unitCellVorticityDissipation u t ^ 3) :
+    let C := S^6 / (864 * ν^3)
+    let Z := unitCellEnstrophy u
+    let m := (unitCellKineticEnergy u 0 - unitCellKineticEnergy u T) / (2 * ν)
+    let d := 1 - 2 * C * (Z 0)^2 * T
+    let G := max (1 - C * Z 0 * m) (Real.sqrt d)
+    (0 < d → C * Z 0 * m ≤ 1 - Real.sqrt d) ∧
+      Z T * G ≤ Z 0 ∧ (0 < G → (∫ r in (0:ℝ)..T, Z r ^ 2) ≤ -Real.log G / C) := by
+  intro C Z m d G
+  have hC : 0 < C := by unfold C; positivity
+  have hm : (∫ r in (0:ℝ)..T, Z r) = m := by
+    unfold m Z
+    rw [eq_div_iff (by positivity : 2 * ν ≠ 0)]
+    linarith only [unitCellEnstrophy_integral_identity hs ht]
+  have hc : ContinuousOn Z (Icc 0 T) := cellEnstrophy_continuousOn hs T
+  let P := fun t => -4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) -
+    ν * unitCellVorticityDissipation u t
+  have hd (t) (h : t ∈ Ioo 0 T) : HasDerivAt Z (P t) t :=
+    unitCellEnstrophy_strain_hasDerivAt hs h.1
+  have dh (t) (_ : t ∈ Ioo 0 T) : HasDerivAt (fun _ : ℝ => (0:ℝ)) 0 t :=
+    hasDerivAt_const t 0
+  have he (t) (h : t ∈ Ioo 0 T) : P t + 0 * Z t ≤ C * Z t ^ 3 := by
+    rw [zero_mul, add_zero]
+    have k := periodic_strain_damped_rate (h := 0) hs h.1 hn (hi t h) (by simp)
+    rw [(unitCellEnstrophy_strain_hasDerivAt hs h.1).deriv,zero_mul,add_zero] at k
+    exact k
+  have B := transient_discounted_clocks ht hC hc (unitCellEnstrophy_nonneg u)
+    hd continuousOn_const rfl dh he
+  have eq : transientMargin Z (fun _ => 0) C T = G := by
+    simp [transientMargin, G, d, hm]
+  refine ⟨?_, ?_⟩
+  · intro pos
+    have cap := transient_loss_cap ht hC hc (unitCellEnstrophy_nonneg u)
+      hd continuousOn_const rfl dh he (by simpa [d,sub_pos] using pos)
+    simpa [hm,d] using cap
+  · simpa only [eq,neg_zero,Real.exp_zero,mul_one] using B.2
 
 end Betchov
 
