@@ -41,7 +41,7 @@ re-states the board in the `E`-form, working with `Z = log(1 + EWk 3 w)` directl
 F-025 this must come from the physical-side `‖∇u‖∞` (div-free commutator /
 Kato–Ponce), *not* from the Wiener L1 mass.  (ii) Exhibiting `BoardE`: the
 `HasDerivAt` clause needs the mild fixed point `hfix` on the piece (supplied by
-`WienerPiece`), `vortLevel` continuity/finiteness on the stripped evolution, and a
+`WienerPiece`), `vortLevel` continuity on the stripped evolution, and a
 single `Good` family `w` glued across pieces (global Rep family).  (iii)
 `APrioriIn RegularOnCompacts bkmVorticityControl` (the BKM a priori, Clay-hard).
 -/
@@ -359,11 +359,39 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
 
 /-! ## 4. The `E`-form rate board and the producer -/
 
+/-- Compact-strip first derivative bounds keep the preterminal vorticity
+supremum finite. -/
+theorem vorticityRate_ne_top_of_regularOnCompacts {T : ℝ}
+    {u : VelocityEvolution} {p : PressureEvolution} (hR : RegularOnCompacts T u p)
+    {t : ℝ} (ht : t ∈ Ico (0 : ℝ) T) : vorticityRate u t ≠ ⊤ := by
+  obtain ⟨K, hstrip⟩ := hR t ht.2
+  have hsup := (hstrip t ⟨ht.1, le_rfl⟩).2.2.2.1
+  have hK : 0 ≤ K := (norm_nonneg (u t 0)).trans (hsup.1 0)
+  have hcurl (x : Space) : ‖Vorticity.vorticity u t x‖ ≤ 2 * K := by
+    have hcoord (i j : Fin 3) : ‖(fderiv ℝ (u t) x (basisVector i)) j‖ ≤ K :=
+      (norm_le_pi_norm _ j).trans (hsup.2 x i)
+    refine (pi_norm_le_iff_of_nonneg (by positivity : 0 ≤ 2 * K)).mpr fun i => ?_
+    change ‖Vorticity.staticCurl (u t) x i‖ ≤ 2 * K
+    fin_cases i
+    · change ‖Vorticity.staticCurl (u t) x 0‖ ≤ 2 * K
+      rw [LittlewoodPaleyBlock.staticCurl_comp_zero]
+      exact (norm_sub_le _ _).trans (by linarith [hcoord 1 2, hcoord 2 1])
+    · change ‖Vorticity.staticCurl (u t) x 1‖ ≤ 2 * K
+      rw [LittlewoodPaleyBlock.staticCurl_comp_one]
+      exact (norm_sub_le _ _).trans (by linarith [hcoord 2 0, hcoord 0 2])
+    · change ‖Vorticity.staticCurl (u t) x 2‖ ≤ 2 * K
+      rw [LittlewoodPaleyBlock.staticCurl_comp_two]
+      exact (norm_sub_le _ _).trans (by linarith [hcoord 0 1, hcoord 1 0])
+  refine ne_top_of_le_ne_top (b := ENNReal.ofReal (Real.sqrt 3 * (2 * K)))
+    ENNReal.ofReal_ne_top (iSup_le fun x => ENNReal.ofReal_le_ofReal ?_)
+  exact (OfficialABEncoding.officialEuclideanNorm_le _).trans
+    (mul_le_mul_of_nonneg_left (hcurl x) (Real.sqrt_nonneg 3))
+
 /-- **The `E`-form `H³` rate board** at a datum `(ν, u₀)` and vorticity budget `M`.
 
 For every horizon and every `SolvesBefore` + `RegularOnCompacts` member from the
 datum whose BKM vorticity control stays below `M`, there is a single `Rep` profile
-family `w` along the evolution, with an initial `Ḣ³` bound `Y₀` and a parameter
+family `w` along the evolution, with a parameter
 `E₀ ≥ 1` in the trilinear estimate. The weighted energy `E3 t := EWk 3 w t` is differentiable
 on `(0,T)` with the dissipation/trilinear split
 
@@ -375,10 +403,10 @@ and the trilinear term obeys the `gradSupLogHyp_proved` envelope
 The derivative clause is the content of `WienerHigherEnergy.hasDerivAt_EWk` +
 `integral_weighted_dW` given the mild fixed point, so it is stated as a clause
 rather than reproved; the trilinear clause is the genuinely open estimate (next
-obligation (i) in the module header), and `vortLevel` continuity/finiteness plus
+obligation (i) in the module header), and `vortLevel` continuity plus
 the global `Good`/`Rep` family are obligations (ii). -/
 def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop :=
-  ∃ (C Y₀ E₀ : ℝ), 0 ≤ C ∧ 0 ≤ Y₀ ∧ 1 ≤ E₀ ∧
+  ∃ (C E₀ : ℝ), 0 ≤ C ∧ 1 ≤ E₀ ∧
     ∀ (T : ℝ), 0 < T → ∀ (u : VelocityEvolution) (p : PressureEvolution),
       (∀ x : Space, u 0 x = u₀ x) → SolvesBefore ν T u p → RegularOnCompacts T u p →
       bkmVorticityControl T u ≤ (M : ℝ≥0∞) →
@@ -386,9 +414,7 @@ def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop
         (∀ t ∈ Ico (0 : ℝ) T, Rep (u t) (w t)) ∧
         Good T w ∧ 0 ≤ R ∧
         (∀ᵐ ξ ∂(volume : Measure ES), ∀ t ∈ Icc (0 : ℝ) T, ‖w t ξ‖ ≤ R) ∧
-        profH3 (w 0) ≤ Y₀ ∧
         ContinuousOn (vortLevel u) (Ico (0 : ℝ) T) ∧
-        (∀ t ∈ Ico (0 : ℝ) T, vorticityRate u t ≠ ⊤) ∧
         (∀ t ∈ Ioo (0 : ℝ) T,
           HasDerivAt (EWk 3 w) (-(2 * ν) * EWk 4 w t + 2 * (TWk 3 w t).re) t) ∧
         ∀ t ∈ Ioo (0 : ℝ) T,
@@ -401,15 +427,18 @@ vorticity budget, `WienerH3Apriori bkmVorticityControl` holds.  The endpoint
 `t = 0`, where `HasDerivAt` is unavailable, is handled by a `δ`-shift and an
 `ε`-limit through continuity of `Z`.  The produced constant is explicit:
 `K = 64 · ((exp((c + max(log(1+Y₀²), Λ))·exp(2C·M) − c) − 1) + E₀²)`.
-Here `E₀` is enlarged to bound the initial physical energy in the Wiener
-normalization; the solution's energy inequality supplies the needed `L²`
-bound on preterminal slices. -/
+The normalized Fourier datum fixes `Y₀` by uniqueness of representation.
+The solution's energy inequality supplies the preterminal `L²` bound, after
+enlarging `E₀` to account for the Wiener normalization. -/
 theorem wienerH3Apriori_of_h3DampedRateBoardE
     (hboard : ∀ (ν : ℝ) (hν : 0 < ν) (u₀ : SchwartzVelocity) (hdiv : DivergenceFreeInitial u₀)
       (M : ℝ≥0), H3DampedRateBoardE ν u₀ M) :
     WienerH3Apriori bkmVorticityControl := by
   intro ν hν u₀ hdiv M
-  obtain ⟨C, Y₀, E₁, hC, hY₀, hE₁1, hinst⟩ := hboard ν hν u₀ hdiv M
+  obtain ⟨C, E₁, hC, hE₁1, hinst⟩ := hboard ν hν u₀ hdiv M
+  let a₀ := ContinuousLeiLinPhysicalCarrier.fourierDatum ((-(2 * Real.pi)) • u₀)
+  let Y₀ := profH3 a₀
+  have hY₀ : 0 ≤ Y₀ := profH3_nonneg _
   let Edata : ℝ := kineticEnergy (fun _ x => u₀ x) 0
   let E₀ : ℝ := max E₁ (Real.sqrt ((2 * Real.pi) ^ 2 * Edata))
   have hE₁E₀ : E₁ ≤ E₀ := le_max_left _ _
@@ -435,8 +464,23 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   refine ⟨64 * ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2),
     mul_nonneg (by norm_num) (add_nonneg hBnn (sq_nonneg E₀)), ?_⟩
   intro T hT u p hinit hsol hR hN τ hτ0 hτT b hb i
-  obtain ⟨w, R, hrep, hG, hR0, hRb, hYinit, hvortC, hvortfin, hderiv, hTri₁⟩ :=
+  obtain ⟨w, R, hrep, hG, hR0, hRb, hvortC, hderiv, hTri₁⟩ :=
     hinst T hT u p hinit hsol hR hN
+  have hYinit : profH3 (w 0) ≤ Y₀ := by
+    have h0 := hrep 0 ⟨le_rfl, hT⟩
+    rw [show u 0 = (fun x => u₀ x) from funext hinit] at h0
+    have ha := rep_ae_eq h0 (rep_base u₀ hdiv)
+    apply le_of_eq
+    unfold Y₀ profH3
+    congr 1
+    refine integral_congr_ae ?_
+    filter_upwards [ha] with ξ hξ
+    change w 0 ξ = a₀ ξ at hξ
+    change ‖ξ‖ ^ 6 * ∑ i : Fin 3, ‖w 0 ξ i‖ ^ 2 =
+      ‖ξ‖ ^ 6 * ∑ i : Fin 3, ‖a₀ ξ i‖ ^ 2
+    rw [hξ]
+  have hvortfin : ∀ t ∈ Ico (0 : ℝ) T, vorticityRate u t ≠ ⊤ :=
+    fun _ ht => vorticityRate_ne_top_of_regularOnCompacts hR ht
   have hEle (t : ℝ) (ht : t ∈ Ico (0 : ℝ) T) : profL2 (w t) ≤ E₀ := by
     have hEt : kineticEnergy u t ≤ Edata :=
       (hsol.energy_le_initial t ht.1 ht.2).trans_eq (by
@@ -693,6 +737,7 @@ theorem wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 #check Navier.Analysis.WienerH3PieceBalance.profL2_sq_eq_kineticEnergy
 #check Navier.Analysis.WienerH3PieceBalance.EWk_dissipation
 #check Navier.Analysis.WienerH3PieceBalance.h3EZ_threshold_ineq
+#check Navier.Analysis.WienerH3PieceBalance.vorticityRate_ne_top_of_regularOnCompacts
 #check Navier.Analysis.WienerH3PieceBalance.wienerH3Apriori_of_h3DampedRateBoardE
 #check Navier.Analysis.WienerH3PieceBalance.wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 
@@ -701,6 +746,7 @@ theorem wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 #print axioms Navier.Analysis.WienerH3PieceBalance.profL2_sq_eq_kineticEnergy
 #print axioms Navier.Analysis.WienerH3PieceBalance.EWk_dissipation
 #print axioms Navier.Analysis.WienerH3PieceBalance.h3EZ_threshold_ineq
+#print axioms Navier.Analysis.WienerH3PieceBalance.vorticityRate_ne_top_of_regularOnCompacts
 #print axioms Navier.Analysis.WienerH3PieceBalance.wienerH3Apriori_of_h3DampedRateBoardE
 #print axioms Navier.Analysis.WienerH3PieceBalance.wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 
