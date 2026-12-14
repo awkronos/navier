@@ -4253,6 +4253,161 @@ theorem uniform_cumulative_net_iff_tail
   · rintro ⟨M,hM⟩
     exact ⟨M+A,fun T hT ht => by linarith only [hM T hT ht, (abs_le.mp (h T ht)).2]⟩
 
+
+/-- Price a cubic growth envelope in dissipated energy. The error q can
+be signed. Only its running integral, including earlier savings, matters.
+The logarithm controls the squared enstrophy up to the first exhausted
+budget, without requiring a positive lower bound on Z. -/
+theorem transient_log_budget {Z P q : ℝ → ℝ} {T a C R : ℝ}
+    (ht : 0 ≤ T) (ha : 0 < a) (hC : 0 < C)
+    (hc : ContinuousOn Z (Icc 0 T)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t ∈ Ioo 0 T, HasDerivAt Z (P t) t)
+    (hi : IntegrableOn q (Icc 0 T))
+    (hp : ∀ t ∈ Ioo 0 T, P t ≤ (C * Z t + q t) * (a + Z t)^2)
+    (hq : ∀ t ∈ Icc 0 T, (∫ r in (0:ℝ)..t, q r) ≤ R)
+    (hgap : C * (∫ r in (0:ℝ)..T, Z r) < (a + Z 0)⁻¹ - R ∨
+      (0 < (a + Z 0)⁻¹ - R ∧ 2 * C * T < ((a + Z 0)⁻¹ - R)^2)) :
+    let b := (a + Z 0)⁻¹ - R
+    let g := fun t => b - C * (∫ r in (0:ℝ)..t, Z r)
+    (∀ t ∈ Icc 0 T, a + Z t ≤ (g t)⁻¹) ∧
+    C * (∫ r in (0:ℝ)..T, Z r ^ 2 + a * Z r) ≤ Real.log b - Real.log (g T) := by
+  intro b g
+  have hv (x : ℝ) (hx : 0 ≤ x) :
+      HasDerivAt (fun y => -(a+y)⁻¹) (((a + x)^2)⁻¹) x := by
+    have d := (((hasDerivAt_id' x).const_add a).inv (by linarith : a+x ≠ 0)).neg
+    rw [neg_div, neg_neg, one_div] at d
+    exact d
+  have recip (t) (h : t ∈ Icc 0 T) : g t ≤ (a + Z t)⁻¹ := by
+    have sub : Icc (0:ℝ) t ⊆ Icc 0 T := Icc_subset_Icc_right h.2
+    have H := transformed_growth_le (w := fun x => (a+x)^2)
+      h.1 (hc.mono sub) hz (fun r hr => hd r ⟨hr.1, hr.2.trans_le h.2⟩)
+      (fun x hx => by positivity) hv
+      (((hc.const_mul C).integrableOn_Icc.add hi).mono_set sub)
+      (fun r hr => hp r ⟨hr.1, hr.2.trans_le h.2⟩)
+    have hq' : IntervalIntegrable q volume 0 t := by
+      rw [intervalIntegrable_iff_integrableOn_Ioc_of_le h.1]
+      exact hi.mono_set (Ioc_subset_Icc_self.trans sub)
+    dsimp only [Pi.add_apply] at H
+    rw [intervalIntegral.integral_add (((hc.const_mul C).mono sub).intervalIntegrable_of_Icc h.1)
+      hq', intervalIntegral.integral_const_mul] at H
+    unfold g b
+    linarith only [H, hq t h]
+  have prim : ContinuousOn (fun r => ∫ x in (0:ℝ)..r, Z x) (Icc 0 T) ∧
+      ∀ r ∈ Ioo 0 T, HasDerivAt (fun t => ∫ x in (0:ℝ)..t, Z x) (Z r) r := by
+    simpa only [zero_add] using slab_primitive hc 0
+  have cg : ContinuousOn g (Icc 0 T) := continuousOn_const.sub (prim.1.const_mul C)
+  have gapT : 0 < g T := by
+    rcases hgap with h|⟨hb,htime⟩
+    · exact sub_pos.mpr h
+    have g0 : g 0 = b := by simp [g]
+    by_contra! hn
+    obtain ⟨s,hs,he⟩ := intermediate_value_Icc' ht cg
+      (show (0:ℝ) ∈ Icc (g T) (g 0) from ⟨hn, g0.symm ▸ hb.le⟩)
+    have boundSq := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+      (g := fun t => -(g t)^2) (g' := fun r => -(2 * g r * -(C * Z r)))
+      (φ := fun _ => 2 * C) hs.1 ((cg.pow 2).neg.mono (Icc_subset_Icc_right hs.2))
+      (fun r hr => by
+        have dg : HasDerivAt g (-(C * Z r)) r :=
+          ((prim.2 r ⟨hr.1,hr.2.trans_le hs.2⟩).const_mul C).const_sub b
+        have d := (dg.pow 2).neg.hasDerivWithinAt (s := Ioi r)
+        simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one] at d
+        exact d)
+      (continuousOn_const.integrableOn_Icc)
+      (fun r hr => by
+        have z := hz r
+        have hz' : g r * Z r ≤ 1 := by
+          refine (mul_le_mul_of_nonneg_right (recip r ⟨hr.1.le, hr.2.le.trans hs.2⟩) z).trans ?_
+          rw [inv_mul_le_iff₀ (by positivity : 0 < a + Z r)]
+          linarith
+        linarith only [mul_le_mul_of_nonneg_left hz' hC.le])
+    rw [he, g0, intervalIntegral.integral_const, sub_zero, smul_eq_mul] at boundSq
+    change 2 * C * T < b ^ 2 at htime
+    linarith only [boundSq, htime, mul_le_mul_of_nonneg_left hs.2 hC.le]
+  have gi (t) (h : t ∈ Icc 0 T) : 0 < g t := by
+    have hm := intervalIntegral.integral_mono_interval (μ := volume) (f := Z)
+      (a := 0) (b := t) (c := 0) (d := T) le_rfl h.1 h.2
+      (Filter.Eventually.of_forall fun r => hz r) (hc.intervalIntegrable_of_Icc ht)
+    exact lt_of_lt_of_le gapT (sub_le_sub_left (mul_le_mul_of_nonneg_left hm hC.le) b)
+  have bound (t) (h : t ∈ Icc 0 T) : a + Z t ≤ (g t)⁻¹ :=
+    (le_inv_comm₀ (by have := hz t; positivity : 0 < a + Z t) (gi t h)).mpr (recip t h)
+  refine ⟨bound, ?_⟩
+  have cl := cg.log (fun t h => (gi t h).ne')
+  have hl := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+    (φ := fun r => -C * (Z r ^ 2 + a * Z r)) (g' := fun r => -(C * Z r) / g r) ht cl
+    (fun r hr => ((((prim.2 r hr).const_mul C).const_sub b).log
+      (gi r (Ioo_subset_Icc_self hr)).ne').hasDerivWithinAt)
+    (((hc.pow 2).add (hc.const_mul a)).const_mul (-C)).integrableOn_Icc
+    (fun r hr => by
+      rw [div_eq_mul_inv]
+      have := mul_le_mul_of_nonneg_left (bound r (Ioo_subset_Icc_self hr))
+        (mul_nonneg hC.le (hz r))
+      linarith only [this])
+  rw [intervalIntegral.integral_const_mul, show g 0 = b by simp [g]] at hl
+  linarith only [hl]
+
+/-- A transient estimate for actual periodic dynamics. The cubic comparison
+is charged to measured energy loss. Both the signed strain defect q and
+the net work defect f can include cancellations. No smallness of the
+initial enstrophy is imposed. -/
+theorem periodic_transient_net_budget
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {T a C R A σ : ℝ} (ht : 0 ≤ T) (ha : 0 < a) (hC : 0 < C)
+    (hA : 0 ≤ A) (hσ : 0 < σ) (hδ : 0 < 2 * ν - σ)
+    {q f : ℝ → ℝ} (hi : IntegrableOn q (Icc 0 T)) (hf : IntegrableOn f (Icc 0 T))
+    (hp : ∀ t ∈ Ioo 0 T,
+      -4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) -
+        ν * unitCellVorticityDissipation u t ≤
+        (C * unitCellEnstrophy u t + q t) * (a + unitCellEnstrophy u t)^2)
+    (hq : ∀ t ∈ Icc 0 T, (∫ r in (0:ℝ)..t, q r) ≤ R)
+    (hw : ∀ t ∈ Ioo 0 T, cellNetCost u σ t ≤ A * unitCellEnstrophy u t ^ 2 + f t)
+    (hgap : C * ((unitCellKineticEnergy u 0 - unitCellKineticEnergy u T) / (2 * ν)) <
+      (a + unitCellEnstrophy u 0)⁻¹ - R ∨
+      (0 < (a + unitCellEnstrophy u 0)⁻¹ - R ∧
+       2 * C * T < ((a + unitCellEnstrophy u 0)⁻¹ - R)^2)) :
+    let m := (unitCellKineticEnergy u 0 - unitCellKineticEnergy u T) / (2 * ν)
+    let b := (a + unitCellEnstrophy u 0)⁻¹ - R
+    a + unitCellEnstrophy u T ≤ (b - C * m)⁻¹ ∧
+    (∫ r in (0:ℝ)..T, cellNetCost u σ r) ≤
+      A * ((Real.log b - Real.log (b - C * m)) / C - a * m) +
+        ∫ r in (0:ℝ)..T, f r := by
+  intro m b
+  let Z := unitCellEnstrophy u
+  have hm : (∫ r in (0:ℝ)..T, Z r) = m := by
+    unfold m Z
+    rw [eq_div_iff (by positivity : 2 * ν ≠ 0)]
+    linarith only [unitCellEnstrophy_integral_identity hs ht]
+  have hc : ContinuousOn Z (Icc 0 T) := by
+    have hew := euclideanVelocity_smoothOnNonnegativeTime (vorticity_smoothOnNonnegativeTime hs)
+    have hws : ContinuousOn (euclideanVorticity u) (Icc 0 T ×ˢ (univ : Set ESpace)) :=
+      hew.continuousOn.mono (by intro z hz; exact ⟨hz.1.1, Set.mem_univ _⟩)
+    unfold Z unitCellEnstrophy energy
+    simp only [sub_zero]
+    exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hws.norm.pow 2))
+  have H := transient_log_budget ht ha hC hc (unitCellEnstrophy_nonneg u)
+    (fun t h => unitCellEnstrophy_strain_hasDerivAt hs h.1) hi hp hq
+    (by rw [hm]; exact hgap)
+  have H₁ := H.1 T ⟨ht,le_rfl⟩
+  have H₂ := H.2
+  have iz : IntervalIntegrable (fun r => Z r ^ 2) volume 0 T := (hc.pow 2).intervalIntegrable_of_Icc ht
+  have ia : IntervalIntegrable (fun r => a * Z r) volume 0 T := (hc.const_mul a).intervalIntegrable_of_Icc ht
+  dsimp only at H₁ H₂
+  rw [hm] at H₁
+  rw [intervalIntegral.integral_add iz ia, intervalIntegral.integral_const_mul, hm] at H₂
+  refine ⟨H₁, ?_⟩
+  have hB := (periodic_cumulative_all_modes hs hn hδ
+    (by linarith : 0 < 2 * ν - (2 * ν - σ)) le_rfl ht).1
+  rw [show 2 * ν - (2 * ν - σ) = σ by ring] at hB
+  have jf : IntervalIntegrable f volume 0 T := by
+    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le ht]
+    exact hf.mono_set Ioc_subset_Icc_self
+  have ja : IntervalIntegrable (fun r => A * Z r ^ 2) volume 0 T := ((hc.pow 2).const_mul A).intervalIntegrable_of_Icc ht
+  have hw' := intervalIntegral.integral_mono_on_of_le_Ioo ht hB (ja.add jf) hw
+  rw [intervalIntegral.integral_add ja jf, intervalIntegral.integral_const_mul] at hw'
+  refine hw'.trans (add_le_add (mul_le_mul_of_nonneg_left ?_ hA) le_rfl)
+  rw [le_sub_iff_add_le, le_div_iff₀ hC, mul_comm]
+  exact H₂
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
