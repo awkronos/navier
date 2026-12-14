@@ -5345,14 +5345,15 @@ theorem strain_window_height {Z P D M S q : ℝ → ℝ} {ν s t L : ℝ}
   linarith only [e,ha r hr]
 
 
-/-- A finite signed terminal integral forces a pointwise lower profile.
-C is twice the improper integral. No continuity of c at T is needed. -/
-theorem signed_terminal_profile {Z P c C : ℝ → ℝ} {s T : ℝ}
+/-- A one-sided bound restricted to sufficiently high peaks suffices.
+The height threshold and time window may depend on the start and slack. -/
+theorem peak_terminal_profile {Z P c C : ℝ → ℝ} {s T : ℝ}
     (hz : ContinuousOn Z (Ico s T)) (hc : ContinuousOn c (Ico s T))
     (hd : ∀ r ∈ Ioo s T, HasDerivAt Z (P r) r)
     (hp : ∀ r ∈ Ioo s T, P r ≤ c r * Z r ^ 3)
     (hu : ∀ R : ℝ, ∃ t ∈ Ioo s T, R < Z t)
-    (htail : ∀ r ∈ Ico s T, Tendsto (fun t => 2 * ∫ x in r..t, c x) (𝓝[<] T) (𝓝 (C r))) :
+    (htail : ∀ r ∈ Ico s T, ∀ m : ℝ, C r < m → ∃ B : ℝ,
+      ∀ᶠ t in 𝓝[<] T, B < Z t → 2 * (∫ x in r..t, c x) < m) :
     ∀ r ∈ Ico s T, 0 < C r ∧ (Real.sqrt (C r))⁻¹ ≤ Z r := by
   intro r hr
   have later (a : ℝ) (ha : a ∈ Ico s T) (R : ℝ) : ∃ t ∈ Ioo a T, R < Z t := by
@@ -5369,19 +5370,34 @@ theorem signed_terminal_profile {Z P c C : ℝ → ℝ} {s T : ℝ}
   have key : ((Z r)^2)⁻¹ ≤ C r := by
     by_contra! h
     let m := (C r + ((Z r)^2)⁻¹) / 2
-    have ev := (htail r hr).eventually (Iio_mem_nhds (show C r < m by unfold m; linarith))
+    obtain ⟨H,ev⟩ := htail r hr m (by unfold m; linarith)
     obtain ⟨a,ha,small⟩ := (mem_nhdsLT_iff_exists_Ioo_subset' hr.2).mp ev
     obtain ⟨B,hB⟩ := isCompact_Icc.bddAbove_image
       (hz.mono (show Icc r a ⊆ Ico s T from fun _ hx => ⟨hr.1.trans hx.1,hx.2.trans_lt ha⟩))
-    obtain ⟨t,ht,large,time,_⟩ := b.2 (((Z r)^2)⁻¹ - m) (by unfold m; linarith) B
-    have hat := lt_of_not_ge (show ¬ t ≤ a from fun hta => large.not_ge (hB ⟨t,⟨ht.1.le,hta⟩,rfl⟩))
-    have sm : 2 * (∫ x in r..t, c x) < m := small ⟨hat,ht.2⟩
+    obtain ⟨t,ht,large,time,_⟩ := b.2 (((Z r)^2)⁻¹ - m) (by unfold m; linarith) (max H B)
+    have hat := lt_of_not_ge (show ¬ t ≤ a from fun hta => (max_lt_iff.mp large).2.not_ge (hB ⟨t,⟨ht.1.le,hta⟩,rfl⟩))
+    have sm : 2 * (∫ x in r..t, c x) < m := small ⟨hat,ht.2⟩ (max_lt_iff.mp large).1
     linarith only [sm,time]
   have cp : 0 < C r := lt_of_lt_of_le (by positivity) key
   refine ⟨cp,?_⟩
   have v := Real.sqrt_le_sqrt key
   rw [Real.sqrt_inv,Real.sqrt_sq pos.le] at v
   exact (inv_le_comm₀ (Real.sqrt_pos.2 cp) pos).mpr v
+
+/-- A finite signed terminal integral forces a pointwise lower profile.
+C is twice the improper integral. No continuity of c at T is needed. -/
+theorem signed_terminal_profile {Z P c C : ℝ → ℝ} {s T : ℝ}
+    (hz : ContinuousOn Z (Ico s T)) (hc : ContinuousOn c (Ico s T))
+    (hd : ∀ r ∈ Ioo s T, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s T, P r ≤ c r * Z r ^ 3)
+    (hu : ∀ R : ℝ, ∃ t ∈ Ioo s T, R < Z t)
+    (htail : ∀ r ∈ Ico s T, Tendsto (fun t => 2 * ∫ x in r..t, c x) (𝓝[<] T) (𝓝 (C r))) :
+    ∀ r ∈ Ico s T, 0 < C r ∧ (Real.sqrt (C r))⁻¹ ≤ Z r := by
+  refine peak_terminal_profile (C := C) hz hc hd hp hu ?_
+  intro r hr m hm
+  refine ⟨0,?_⟩
+  filter_upwards [(htail r hr).eventually (Iio_mem_nhds hm)] with t ht
+  exact fun _ => ht
 
 /-- The concentration profile charges every compact subinterval.
 For the unforced energy balance the left side times 2ν is a lower
@@ -5454,19 +5470,20 @@ theorem terminal_log_cost {Z C : ℝ → ℝ} {s T t K : ℝ}
     mul_zero,sub_zero,sub_nonpos] at a
   exact a
 
-/-- Finite total mass excludes unbounded growth at the logarithmic
-borderline, even for a sign-changing coefficient. -/
-theorem signed_log_exclusion {Z P c C : ℝ → ℝ} {s T K M : ℝ}
+/-- Only high peaks need to satisfy the terminal bound. No improper
+integral or common time window for the different starts is required. -/
+theorem peak_log_exclusion {Z P c C : ℝ → ℝ} {s T K M : ℝ}
     (hk : 0 < K) (hz : ContinuousOn Z (Ico s T)) (hc : ContinuousOn c (Ico s T))
     (hd : ∀ r ∈ Ioo s T, HasDerivAt Z (P r) r)
     (hp : ∀ r ∈ Ioo s T, P r ≤ c r * Z r ^ 3)
-    (htail : ∀ r ∈ Ico s T, Tendsto (fun t => 2 * ∫ x in r..t, c x) (𝓝[<] T) (𝓝 (C r)))
+    (htail : ∀ r ∈ Ico s T, ∀ m : ℝ, C r < m → ∃ B : ℝ,
+      ∀ᶠ t in 𝓝[<] T, B < Z t → 2 * (∫ x in r..t, c x) < m)
     (cap : ∀ r ∈ Ico s T,
       C r ≤ (K * (T-r) * (1 + Real.log (T-s) - Real.log (T-r)))^2)
     (mass : ∀ t ∈ Ico s T, (∫ x in s..t, Z x) ≤ M) :
     ∃ R : ℝ, ∀ t ∈ Ioo s T, Z t ≤ R := by
   by_contra! hu
-  have low := signed_terminal_profile hz hc hd hp hu htail
+  have low := peak_terminal_profile hz hc hd hp hu htail
   obtain ⟨u,hu',_⟩ := hu 0
   have hs := hu'.1.trans hu'.2
   let d := 1 + Real.log (T-s) - Real.exp (K*M)
@@ -5481,6 +5498,23 @@ theorem signed_log_exclusion {Z P c C : ℝ → ℝ} {s T K M : ℝ}
   have a := Real.log_lt_log (Real.exp_pos _) h
   rw [Real.log_exp] at a
   exact cost.not_gt a
+
+/-- Finite total mass excludes unbounded growth at the logarithmic
+borderline, even for a sign-changing coefficient. -/
+theorem signed_log_exclusion {Z P c C : ℝ → ℝ} {s T K M : ℝ}
+    (hk : 0 < K) (hz : ContinuousOn Z (Ico s T)) (hc : ContinuousOn c (Ico s T))
+    (hd : ∀ r ∈ Ioo s T, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s T, P r ≤ c r * Z r ^ 3)
+    (htail : ∀ r ∈ Ico s T, Tendsto (fun t => 2 * ∫ x in r..t, c x) (𝓝[<] T) (𝓝 (C r)))
+    (cap : ∀ r ∈ Ico s T,
+      C r ≤ (K * (T-r) * (1 + Real.log (T-s) - Real.log (T-r)))^2)
+    (mass : ∀ t ∈ Ico s T, (∫ x in s..t, Z x) ≤ M) :
+    ∃ R : ℝ, ∀ t ∈ Ioo s T, Z t ≤ R := by
+  refine peak_log_exclusion hk hz hc hd hp ?_ cap mass
+  intro r hr m hm
+  refine ⟨0,?_⟩
+  filter_upwards [(htail r hr).eventually (Iio_mem_nhds hm)] with t ht
+  exact fun _ => ht
 
 /-- Local kinetic energy balance supplies the uniform mass budget.
 Both geometries use half-enstrophy. Only the preterminal interval enters. -/
@@ -5560,6 +5594,137 @@ theorem supercritical_log_profile {p : ℝ} (hp : 0 < p) :
     have k := Real.rpow_pos_of_pos (show 0 < y by linarith) (1+p)
     field_simp at large ⊢
     linarith only [large]
+
+
+/-- Invert a vanishing positive scale to realize a signed cubic evolution.
+The coefficient is fixed by the scale and its first derivative. -/
+theorem reciprocal_terminal_dynamics {g D : ℝ → ℝ} {s T : ℝ}
+    (hg : ContinuousOn g (Ico s T)) (hd : ContinuousOn D (Ico s T))
+    (pos : ∀ r ∈ Ico s T, 0 < g r)
+    (der : ∀ r ∈ Ioo s T, HasDerivAt g (D r) r)
+    (vanish : Tendsto g (𝓝[<] T) (𝓝 0)) :
+    let Z := fun r => (g r)⁻¹
+    let c := fun r => -(g r * D r)
+    ContinuousOn Z (Ico s T) ∧ ContinuousOn c (Ico s T) ∧
+    (∀ r ∈ Ioo s T, HasDerivAt Z (c r * Z r ^ 3) r) ∧
+    ∀ r ∈ Ico s T, Tendsto (fun t => 2 * ∫ x in r..t, c x) (𝓝[<] T) (𝓝 (g r ^ 2)) := by
+  intro Z c
+  have hc : ContinuousOn c (Ico s T) := (hg.mul hd).neg
+  refine ⟨hg.inv₀ (fun r h => (pos r h).ne'),hc,?_,?_⟩
+  · intro r h
+    have a := pos r ⟨h.1.le,h.2⟩
+    have e : c r * Z r ^ 3 = -(D r) / (g r)^2 := by unfold c Z; field_simp
+    rw [e]
+    exact (der r h).inv a.ne'
+  · intro r hr
+    have lim : Tendsto (fun t => g r ^ 2 - g t ^ 2) (𝓝[<] T) (𝓝 (g r ^ 2)) := by
+      simpa using (vanish.pow 2).const_sub (g r ^ 2)
+    apply lim.congr'
+    filter_upwards [Ioo_mem_nhdsLT hr.2] with t ht
+    have sub : Icc r t ⊆ Ico s T := fun _ h => ⟨hr.1.trans h.1,h.2.trans_lt ht.2⟩
+    have eq := intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le ht.1.le
+      ((hg.mono sub).pow 2) (f' := fun x => (-2:ℝ) * c x)
+      (fun x hx => by
+        have a := (der x ⟨hr.1.trans_lt hx.1,hx.2.trans ht.2⟩).pow 2
+        have e : (-2:ℝ) * c x = (2:ℕ) * g x ^ (2-1:ℕ) * D x := by unfold c; norm_num; ring
+        rw [e]
+        exact a.hasDerivWithinAt)
+      (((hc.mono sub).const_mul (-2)).intervalIntegrable_of_Icc ht.1.le)
+    rw [intervalIntegral.integral_const_mul] at eq
+    simp only [Pi.pow_apply] at eq
+    linarith only [eq]
+
+/-- Every fixed logarithmic power is dominated by the remaining time. -/
+theorem log_scale_vanish (q : ℝ) :
+    Tendsto (fun x : ℝ => (1-x) * (1 - Real.log (1-x)) ^ q) (𝓝[<] 1) (𝓝 0) := by
+  let w := fun x : ℝ => 1 - Real.log (1-x)
+  have top : Tendsto w (𝓝[<] 1) atTop := by
+    refine tendsto_atTop.2 fun b => ?_
+    filter_upwards [Ioo_mem_nhdsLT (sub_lt_self (1:ℝ) (Real.exp_pos (1-b)))] with x hx
+    have a := Real.log_lt_log (sub_pos.mpr hx.2)
+      (show 1-x < Real.exp (1-b) by linarith only [hx.1])
+    rw [Real.log_exp] at a
+    unfold w
+    linarith
+  have l := (tendsto_inv_atTop_zero.comp ((tendsto_exp_div_rpow_atTop q).comp top)).const_mul
+    (Real.exp 1)
+  rw [mul_zero] at l
+  apply l.congr'
+  filter_upwards [Ioo_mem_nhdsLT (show (0:ℝ) < 1 by norm_num)] with x hx
+  change Real.exp 1 * (Real.exp (w x) / w x ^ q)⁻¹ = (1-x) * w x ^ q
+  have e : Real.exp (w x) = Real.exp 1 / (1-x) := by
+    unfold w
+    rw [Real.exp_sub,Real.exp_log (sub_pos.mpr hx.2)]
+  rw [e,inv_div]
+  have := sub_pos.mpr hx.2
+  field_simp
+
+/-- Scalar sharpness with the full energy identity. Every p > 0 gives
+an exact cubic trajectory diverging at 1. Its terminal integral is the
+square of h(1-log h)^(1+p). No spatial velocity is asserted. -/
+theorem supercritical_log_dynamics {p ν : ℝ} (hp : 0 < p) (hn : 0 < ν) :
+    let w := fun x : ℝ => 1 - Real.log (1-x)
+    let g := fun x : ℝ => (1-x) * w x ^ (1+p)
+    let Z := fun x => (g x)⁻¹
+    let E := fun x => 2*ν * (1/p - ∫ r in (0:ℝ)..x, Z r)
+    ∃ c : ℝ → ℝ, ContinuousOn Z (Ico 0 1) ∧ ContinuousOn c (Ico 0 1) ∧
+      ContinuousOn E (Ico 0 1) ∧ Tendsto Z (𝓝[<] 1) atTop ∧
+      (∀ r ∈ Ico 0 1, 0 < E r ∧ E r = 2*ν * (w r ^ (-p) / p)) ∧
+      (∀ r ∈ Ioo 0 1, HasDerivAt Z (c r * Z r ^ 3) r ∧
+        HasDerivAt E (-(2*ν) * Z r) r) ∧
+      ∀ r ∈ Ico 0 1, Tendsto (fun t => 2 * ∫ x in r..t, c x) (𝓝[<] 1) (𝓝 (g r ^ 2)) := by
+  intro w g Z E
+  have gap (x) (h : x ∈ Ico (0:ℝ) 1) : 0 < 1-x := sub_pos.mpr h.2
+  have hw (x) (h : x ∈ Ico (0:ℝ) 1) : 0 < w x :=
+    sub_pos.mpr ((Real.log_nonpos (gap x h).le (sub_le_self _ h.1)).trans_lt zero_lt_one)
+  have cw : ContinuousOn w (Ico 0 1) := continuousOn_const.sub
+    ((continuousOn_const.sub continuousOn_id).log (fun x h => (gap x h).ne'))
+  have power (a : ℝ) : ContinuousOn (fun x => w x ^ a) (Ico 0 1) :=
+    cw.rpow_const fun x h => Or.inl (hw x h).ne'
+  have cg : ContinuousOn g (Ico 0 1) :=
+    (continuousOn_const.sub continuousOn_id).mul (power _)
+  have pos (x) (h : x ∈ Ico (0:ℝ) 1) : 0 < g x :=
+    mul_pos (gap x h) (Real.rpow_pos_of_pos (hw x h) _)
+  let D := fun x => -1 * w x ^ (1+p) + (1-x) *
+    (-(-1/(1-x)) * (1+p) * w x ^ (1+p-1))
+  have cd : ContinuousOn D (Ico 0 1) := by
+    have a : ContinuousOn (fun x : ℝ => 1-x) (Ico 0 1) := continuousOn_const.sub continuousOn_id
+    exact ((power _).const_mul (-1)).add (a.mul
+      ((((continuousOn_const.div a (fun x h => (gap x h).ne')).neg).mul
+        continuousOn_const).mul (power _)))
+  have dg (x) (h : x ∈ Ioo (0:ℝ) 1) : HasDerivAt g (D x) x := by
+    have hx : x ∈ Ico (0:ℝ) 1 := ⟨h.1.le,h.2⟩
+    have dw : HasDerivAt w (-(-1/(1-x))) x :=
+      (((hasDerivAt_id' x).const_sub 1).log (gap x hx).ne').const_sub 1
+    exact ((hasDerivAt_id' x).const_sub 1).mul (dw.rpow_const (Or.inl (hw x hx).ne'))
+  have van : Tendsto g (𝓝[<] 1) (𝓝 0) := log_scale_vanish _
+  obtain ⟨cz,cc,dz,tail⟩ := reciprocal_terminal_dynamics cg cd pos dg van
+  have limit : Tendsto Z (𝓝[<] 1) atTop := by
+    have v : Tendsto g (𝓝[<] 1) (𝓝[>] 0) := by
+      refine tendsto_nhdsWithin_iff.mpr ⟨van,?_⟩
+      filter_upwards [Ioo_mem_nhdsLT (show (0:ℝ) < 1 by norm_num)] with x h
+      exact pos x ⟨h.1.le,h.2⟩
+    exact tendsto_inv_nhdsGT_zero.comp v
+  have eq (x) (h : x ∈ Ico (0:ℝ) 1) : E x = 2*ν * (w x ^ (-p) / p) := by
+    have m : (∫ r in (0:ℝ)..x, Z r) = (1 - w x ^ (-p))/p :=
+      ((supercritical_log_profile hp).1 x h).1
+    unfold E
+    rw [m]
+    ring
+  refine ⟨_,cz,cc,?_,limit,?_,?_,tail⟩
+  · exact (((power (-p)).div_const p).const_mul (2*ν)).congr (fun x h => eq x h)
+  · intro x h
+    refine ⟨?_,eq x h⟩
+    rw [eq x h]
+    exact mul_pos (by positivity) (div_pos (Real.rpow_pos_of_pos (hw x h) _) hp)
+  · intro x h
+    obtain ⟨t,ht,lt⟩ := exists_between h.2
+    have sub : Icc 0 t ⊆ Ico (0:ℝ) 1 := fun _ a => ⟨a.1,a.2.trans_lt lt⟩
+    have d : HasDerivAt (fun y => ∫ r in (0:ℝ)..y, Z r) (Z x) x := by
+      simpa only [zero_add] using (slab_primitive (cz.mono sub) 0).2 x ⟨h.1,ht⟩
+    refine ⟨dz x h,?_⟩
+    rw [neg_mul,← mul_neg]
+    exact (d.const_sub (1/p)).const_mul (2*ν)
 
 end Betchov
 
