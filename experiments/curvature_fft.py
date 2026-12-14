@@ -39,7 +39,60 @@ def solver_modes(half, cutoff, *, tolerance=1e-12):
     return modes
 
 
-def curvature(modes, nu, *, period=2 * pi, max_side=128):
+def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
+    """Leray projection followed by the energy/helicity Gram residual.
+
+    For mean-free velocity u, L = u × curl u, F = Λ^(-1/2) P L and
+    Y = Λ^(3/2) u, the critical transfer <L,Λu> is <F,Y>.  F is
+    orthogonal to both Λ^(1/2)u and Λ^(1/2)curl u.  Project Y away
+    from their real span before Cauchy-Schwarz. Only occupied velocity
+    modes can pair with Y or these two vectors. Their complement is
+    discarded in F as well. This is a floating-point diagnostic.
+    """
+    keep = (radius > 0) & np.any(v != 0, axis=1)
+    idx = tuple(k[keep].T)
+    r = radius[keep, None]
+    u = v[keep]
+    w = omega[keep]
+    # Reuse the dealiased transform buffer. Subtract mean by Galilean shift.
+    packed.fill(0)
+    packed[idx] = u
+    velocity = np.fft.ifftn(packed, axes=(0, 1, 2), norm="forward").real
+    lamb = np.cross(velocity, curl_field)
+    raw = np.fft.fftn(lamb, axes=(0, 1, 2), norm="forward")[idx]
+    unit = wave[keep] / r
+    projected = raw - unit * (unit * raw).sum(axis=1, keepdims=True)
+    root = np.sqrt(r)
+    force = projected / root
+    target = r * root * u
+
+    # Work in a real Hilbert space. Normalize columns to make rank tests
+    # insensitive to the units of vorticity. Never invert a Gram determinant.
+    def vector(z):
+        return np.concatenate((z.real.ravel(), z.imag.ravel()))
+
+    basis = np.column_stack((vector(root * u), vector(root * w)))
+    lengths = np.linalg.norm(basis, axis=0)
+    basis /= np.where(lengths > 0, lengths, 1)
+    y = vector(target)
+    amplitudes, _, rank, _ = np.linalg.lstsq(basis, y, rcond=None)
+    residual = y - basis @ amplitudes
+    f = vector(force)
+    norm_y = np.linalg.norm(y)
+    norm_f = np.linalg.norm(f)
+    norm_r = np.linalg.norm(residual)
+    return {
+        "transfer": float(f @ y),
+        "transfer_residual": float(f @ residual),
+        "transfer_before_gram": float(norm_f * norm_y),
+        "transfer_bound": float(norm_f * norm_r),
+        "projected_force": float(norm_f * norm_r / norm_y) if norm_y else 0.0,
+        "constraint_rank": int(rank),
+        "cancellation_error": float(np.linalg.norm(basis.T @ f)),
+    }
+
+
+def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
     """Return signed F∧F coefficients and diagnostics for the specified field.
 
     The companion is the sum of |wavevector|^3 weighted modal energies, with
@@ -89,7 +142,7 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128):
         )
         for sign in (1, -1)
     )
-    return coeff, {
+    diagnostics = {
         "side": n,
         "mean": coeff[0, 0, 0].real,
         "rms": np.linalg.norm(coeff),
@@ -98,6 +151,11 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128):
         "vorticity_sample_max": np.linalg.norm(field.real, axis=-1).max(),
         "vorticity_sup_bound": np.linalg.norm(omega, axis=1).sum(),
     }
+    if transfer:
+        diagnostics["projection"] = _transfer_projection(
+            k, wave, radius, v, omega, packed, field.real
+        )
+    return coeff, diagnostics
 
 
 def convolution(modes, nu, side):
@@ -126,6 +184,7 @@ def controls():
     with np.testing.assert_raises(ValueError):
         curvature(h, 1)
     for name, positive in [
+        ("constant", {(0, 0, 0): np.array([1.0, 2.0, 3.0])}),
         ("beltrami", h),
         ("mixed", mixed),
         ("shear", {(0, 0, 4): np.array([0.5, 0, 0])}),
@@ -143,7 +202,54 @@ def controls():
             **positive,
             **{tuple(-np.array(k)): v.conj() for k, v in positive.items()},
         }
-        c, d = curvature(modes, 1)
+        c, d = curvature(modes, 1, transfer=True)
+        info = d["projection"]
+        transfer = info["transfer"]
+        # Reference the actual signed transfer via independent ordered pairs.
+        ref_transfer = 0j
+        for p, up in modes.items():
+            for q, uq in modes.items():
+                key = tuple(np.add(p, q))
+                if key in modes:
+                    ref_transfer += np.linalg.norm(key) * np.vdot(
+                        modes[key], np.cross(up, 1j * np.cross(q, uq))
+                    )
+        np.testing.assert_allclose(
+            [transfer, info["transfer_residual"], info["cancellation_error"]],
+            [ref_transfer.real, ref_transfer.real, 0],
+            atol=1e-11,
+        )
+        if (
+            not abs(transfer)
+            <= info["transfer_bound"] + 1e-11
+            <= info["transfer_before_gram"] + 2e-11
+        ):
+            raise ArithmeticError("projection inequality failed")
+        if name == "beltrami" and info["constraint_rank"] != 1:
+            raise ArithmeticError("lost the singular Gram case")
+        if name == "triad":
+            if (
+                abs(transfer) < 1e-8
+                or info["transfer_bound"] >= info["transfer_before_gram"]
+            ):
+                raise ArithmeticError("missing nontrivial reduction")
+            shifted = {**modes, (0, 0, 0): np.array([3.0, -1.0, 4.0])}
+            for data, period, scale in ((shifted, 2 * np.pi, 1), (modes, np.pi, 2)):
+                _, test = curvature(data, 1, period=period, transfer=True)
+                for key, power in (
+                    ("transfer", 2),
+                    ("transfer_bound", 2),
+                    ("projected_force", 0.5),
+                ):
+                    np.testing.assert_allclose(
+                        test["projection"][key], info[key] * scale**power, rtol=1e-11
+                    )
+            plain, original = curvature(modes, 1)
+            np.testing.assert_allclose(plain, c, atol=1e-12)
+            if "projection" in original:
+                raise ArithmeticError("projection must be opt-in")
+            print("transfer", info)
+
         ref = convolution(modes, 1, d["side"])
         np.testing.assert_allclose(c, ref, atol=1e-12, rtol=1e-12)
         pos, neg = d["positive"].sum(), d["negative"].sum()
