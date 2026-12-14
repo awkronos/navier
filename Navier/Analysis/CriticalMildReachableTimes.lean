@@ -1,3 +1,4 @@
+import Mathlib.NumberTheory.Real.GoldenRatio
 import Navier.Analysis.CriticalMildDirectLimit
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
@@ -50,6 +51,58 @@ theorem exists_pos_reachableHorizon
 
 open Navier.Analysis.CriticalMildSelfMap
 
+open Navier.Analysis.CriticalMildCompatibleSuccessor
+open scoped goldenRatio
+
+/-- Retain the terminal bound of the adjacent chart independently of the
+radius needed for the whole glued history. -/
+theorem restart_with_terminal_bound
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {T R : ℝ} (hT : 0 ≤ T) (u : CriticalMildPathBall T R)
+    (hu : ∀ τ : Set.Icc (0 : ℝ) T,
+      u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
+        (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1)
+    {S : ℝ} (hS : 0 < S)
+    {Q : ℝ} (hQ : 0 ≤ Q)
+    (hb : ‖u.1 ⟨T, ⟨hT, le_rfl⟩⟩‖ + (2 * Real.sqrt S / Real.sqrt ν) * Q^2 ≤ Q)
+    (hc : (4 * Real.sqrt S / Real.sqrt ν) * Q < 1) :
+    ∃ y : CriticalMildSuccessorState ν hν a, y.horizon = T + S ∧
+      ‖y.path.1 ⟨y.horizon, ⟨y.horizon_nonneg, le_rfl⟩⟩‖ ≤ Q := by
+  let b := u.1 ⟨T, ⟨hT, le_rfl⟩⟩
+  obtain ⟨v, hv⟩ := exists_criticalMild_trajectory ν hν b hS.le
+    hQ hb hc
+  have hjoin : v.1 ⟨0, ⟨le_rfl, hS.le⟩⟩ = b := by
+    have hz := hv ⟨0, ⟨le_rfl, hS.le⟩⟩
+    rw [criticalMildImage_zero_nonlinear] at hz
+    have hd : LatticeDivergenceFree b :=
+      criticalMildPathBall_divergenceFree u ⟨T, ⟨hT, le_rfl⟩⟩
+    rw [Navier.Analysis.CriticalMildHeatFlowLinear.weightedHeatFlow_zero_of_divergenceFree
+      ν hν.le b hd] at hz
+    exact hz
+  have hTS : 0 ≤ T + S := add_nonneg hT hS.le
+  let hwball : CriticalMildPathBall (T + S) (max R Q) :=
+    ⟨criticalMildTwoIntervalPath hT hS.le u v hjoin, by
+      intro τ
+      change LatticeDivergenceFree
+          (criticalMildTwoIntervalExtension hT hS.le u v τ.1) ∧
+        ‖criticalMildTwoIntervalExtension hT hS.le u v τ.1‖ ≤ max R Q
+      exact ⟨criticalMildTwoIntervalExtension_divergenceFree hT hS.le u v τ.1,
+        norm_criticalMildTwoIntervalExtension_le_max hT hS.le u v τ.1⟩⟩
+  have hcanonical : ∀ x, LatticeDivergenceFree
+      (criticalMildPathExtension (T + S) hTS
+        (criticalMildTwoIntervalPath hT hS.le u v hjoin) x) := by
+    intro x
+    simpa only [hwball] using
+      (criticalMildPathBallExtension_divergenceFree hTS hwball x)
+  refine ⟨⟨T + S, max R Q, hTS, hwball, ?_⟩, rfl, ?_⟩
+  · intro τ
+    simpa only [hwball] using
+      (criticalMildTwoIntervalPath_satisfies_original_mild ν hν a hT hS.le
+        u v hjoin hu hv hcanonical τ)
+  · change ‖criticalMildTwoIntervalExtension hT hS.le u v (T + S)‖ ≤ Q
+    rw [criticalMildTwoIntervalExtension_shift_apply hT hS.le u v hjoin hS le_rfl]
+    exact criticalMildPathBall_norm_le v _
+
 /-- Every duration strictly inside the scalar self-map threshold is reachable.
 Allow the contraction factor to approach one and use twice the terminal norm
 as radius. Zero terminal data permit arbitrarily long steps. -/
@@ -80,37 +133,10 @@ theorem reachable_of_subcritical_step
     dsimp [Q] at h ⊢
     rw [mul_div_assoc] at h ⊢
     linarith
-  obtain ⟨v, hv⟩ := exists_criticalMild_trajectory ν hν b hS.le
+  obtain ⟨y, he, _⟩ := restart_with_terminal_bound ν hν a hT u hu hS
     (show 0 ≤ Q by dsimp [Q]; positivity) hb hc
-  have hjoin : v.1 ⟨0, ⟨le_rfl, hS.le⟩⟩ = b := by
-    have hz := hv ⟨0, ⟨le_rfl, hS.le⟩⟩
-    rw [criticalMildImage_zero_nonlinear] at hz
-    have hd : LatticeDivergenceFree b :=
-      criticalMildPathBall_divergenceFree u ⟨T, ⟨hT, le_rfl⟩⟩
-    rw [Navier.Analysis.CriticalMildHeatFlowLinear.weightedHeatFlow_zero_of_divergenceFree
-      ν hν.le b hd] at hz
-    exact hz
-  have hTS : 0 ≤ T + S := add_nonneg hT hS.le
-  let hwball : CriticalMildPathBall (T + S) (max R Q) :=
-    ⟨criticalMildTwoIntervalPath hT hS.le u v hjoin, by
-      intro τ
-      change LatticeDivergenceFree
-          (criticalMildTwoIntervalExtension hT hS.le u v τ.1) ∧
-        ‖criticalMildTwoIntervalExtension hT hS.le u v τ.1‖ ≤ max R Q
-      exact ⟨criticalMildTwoIntervalExtension_divergenceFree hT hS.le u v τ.1,
-        norm_criticalMildTwoIntervalExtension_le_max hT hS.le u v τ.1⟩⟩
-  have hcanonical : ∀ x, LatticeDivergenceFree
-      (criticalMildPathExtension (T + S) hTS
-        (criticalMildTwoIntervalPath hT hS.le u v hjoin) x) := by
-    intro x
-    simpa only [hwball] using
-      (criticalMildPathBallExtension_divergenceFree hTS hwball x)
-  refine ⟨hTS, max R Q, hwball, ?_⟩
-  · intro τ
-    simpa only [hwball] using
-      (criticalMildTwoIntervalPath_satisfies_original_mild ν hν a hT hS.le
-        u v hjoin hu hv hcanonical τ)
-
+  rw [← he]
+  exact ⟨y.horizon_nonneg, y.radius, y.path, y.mild⟩
 
 /-- A reachable chart can be continued across one freshly selected adjacent
 chart.  The result is an actual path on the longer combined horizon satisfying
@@ -194,6 +220,96 @@ theorem finite_boundary_forces_concentration
   rw [add_sub_cancel] at hm
   exact criticalMildMaximalTime_not_reachable ν hν a hbounded hm
 
+/-- The geometric restart cost q²(q+1)/(q-1) has its minimum at φ.
+The exact remainder also identifies equality for q > 1. -/
+theorem geometric_restart_gap (q : ℝ) :
+    q^2 * (q+1) - φ^5 * (q-1) = (q-φ)^2 * (q+1+2*φ) := by
+  have h5 : φ^5 = 5*φ+3 := by
+    calc
+      _ = (φ^2)^2 * φ := by ring
+      _ = _ := by
+        rw [Real.goldenRatio_sq]
+        linear_combination (φ + 3) * Real.goldenRatio_sq
+  rw [h5]
+  linear_combination (3*q - 3 - 2 * φ) * Real.goldenRatio_sq
+
+/-- No fixed growth factor q > 1 improves this geometric coefficient. -/
+theorem geometric_restart_optimal {q : ℝ} (hq : 1 < q) :
+    4 * φ^5 ≤ 4 * q^2 * (q+1) / (q-1) := by
+  rw [le_div_iff₀ (sub_pos.mpr hq)]
+  have hp := Real.goldenRatio_pos
+  have hn : 0 ≤ (q-φ)^2 * (q+1+2*φ) :=
+    mul_nonneg (sq_nonneg _) (by linarith)
+  linarith only [geometric_restart_gap q, hn]
+
+/-- Feed the endpoint of each restart back into the same estimate. Taking the
+infimum over genuine finite paths sums the geometric gains without assuming
+any uniform radius, extremizer, or global solution. -/
+theorem finite_boundary_golden
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {T R : ℝ} (hT : 0 ≤ T) (u : CriticalMildPathBall T R)
+    (hu : ∀ τ : Set.Icc (0 : ℝ) T,
+      u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
+        (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1)
+    (hb : BddAbove (reachableHorizons ν hν a)) :
+    ν ≤ (4 * φ ^ 5) * (criticalMildMaximalTime ν hν a - T) *
+      ‖u.1 ⟨T, ⟨hT, le_rfl⟩⟩‖ ^ 2 := by
+  let B := criticalMildMaximalTime ν hν a
+  let m := fun x : CriticalMildSuccessorState ν hν a =>
+    ‖x.path.1 ⟨x.horizon, ⟨x.horizon_nonneg, le_rfl⟩⟩‖
+  let P := fun x : CriticalMildSuccessorState ν hν a =>
+    (4 * φ ^ 5) * (B - x.horizon) * m x ^ 2
+  let i := sInf (Set.range P)
+  let z : CriticalMildSuccessorState ν hν a := ⟨T, R, hT, u, hu⟩
+  have hp := Real.goldenRatio_pos
+  have ht : ∀ x : CriticalMildSuccessorState ν hν a, x.horizon < B :=
+    fun x => reachableHorizon_lt_criticalMildMaximalTime ν hν a hb
+      (show x.horizon ∈ reachableHorizons ν hν a from
+        ⟨x.horizon_nonneg, x.radius, x.path, x.mild⟩)
+  have hbelow : BddBelow (Set.range P) := by
+    refine ⟨0, ?_⟩
+    rintro _ ⟨x, rfl⟩
+    have := sub_pos.mpr (ht x)
+    unfold P
+    positivity
+  have hi (x) : i ≤ P x := csInf_le hbelow (Set.mem_range_self x)
+  have step : (i + φ * ν) / φ^2 ≤ i := by
+    apply le_csInf ⟨P z, Set.mem_range_self z⟩
+    rintro _ ⟨x, rfl⟩
+    have hm : 0 < m x := by
+      have h := finite_boundary_forces_concentration ν hν a x.horizon_nonneg x.path x.mild hb
+      change ν ≤ 64 * (B - x.horizon) * m x ^ 2 at h
+      exact lt_of_le_of_ne (norm_nonneg _) (fun he => by rw [← he] at h; simp at h; linarith)
+    let S := ν / (2 * φ^3 * m x)^2
+    have hs : 0 < S := by unfold S; positivity
+    have he : S * (2 * φ^3 * m x)^2 = ν := div_mul_cancel₀ _ (by positivity)
+    have hk : Real.sqrt S * (2 * φ^3 * m x) = Real.sqrt ν := by
+      rw [← he, Real.sqrt_mul hs.le, Real.sqrt_sq (by positivity)]
+    have hc : (4 * Real.sqrt S / Real.sqrt ν) * (φ * m x) < 1 := by
+      rw [div_mul_eq_mul_div, div_lt_iff₀ (by positivity), ← hk]
+      have h3 : φ^3 = 2*φ+1 := by rw [pow_succ, Real.goldenRatio_sq]; nlinarith [Real.goldenRatio_sq]
+      rw [h3]
+      nlinarith [show 0 < Real.sqrt S * m x by positivity]
+    have hq : m x + (2 * Real.sqrt S / Real.sqrt ν) * (φ * m x)^2 ≤ φ * m x := by
+      rw [div_mul_eq_mul_div, ← hk]
+      apply le_of_eq
+      field_simp
+      nlinarith [Real.sq_sqrt (by norm_num : (0 : ℝ) ≤ 5)]
+    obtain ⟨y, hy, hmy⟩ := restart_with_terminal_bound ν hν a x.horizon_nonneg
+      x.path x.mild hs (by positivity : 0 ≤ φ * m x) hq hc
+    rw [div_le_iff₀ (by positivity)]
+    have hy' : i ≤ (4 * φ^5) * (B - (x.horizon + S)) * (φ * m x)^2 := by
+      rw [← hy]
+      refine (hi y).trans (mul_le_mul_of_nonneg_left
+        (pow_le_pow_left₀ (norm_nonneg _) hmy 2) ?_)
+      exact mul_nonneg (by positivity) (sub_nonneg.mpr (ht y).le)
+    unfold P
+    linarith only [hy', congrArg (fun v : ℝ => φ * v) he]
+  refine le_trans ?_ (hi z)
+  rw [div_le_iff₀ (by positivity), Real.goldenRatio_sq] at step
+  apply le_of_mul_le_mul_left _ hp
+  linarith
+
 open Navier.Analysis.CriticalMildRestrictionCompatibility
 
 /-- Every finite chart pays a logarithmic cost if the reachable set has a
@@ -206,7 +322,7 @@ theorem finite_boundary_log_cost
         (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1)
     (hb : BddAbove (reachableHorizons ν hν a)) :
     let b := criticalMildMaximalTime ν hν a
-    ν / 64 * (Real.log b - Real.log (b - T)) ≤
+    ν / (4 * φ ^ 5) * (Real.log b - Real.log (b - T)) ≤
       ∫ s in (0 : ℝ)..T, ‖criticalMildPathExtension T hT u.1 s‖ ^ 2 := by
   let b := criticalMildMaximalTime ν hν a
   have ht : T < b := reachableHorizon_lt_criticalMildMaximalTime ν hν a hb
@@ -214,17 +330,17 @@ theorem finite_boundary_log_cost
   have hp : ∀ s ∈ Set.uIcc 0 T, 0 < b - s := by
     rw [Set.uIcc_of_le hT]
     exact fun s hs => sub_pos.mpr (hs.2.trans_lt ht)
-  let g := fun s : ℝ => ν / 64 / (b - s)
+  let g := fun s : ℝ => ν / (4 * φ ^ 5) / (b - s)
   have hg : IntervalIntegrable g MeasureTheory.volume 0 T :=
     (continuousOn_const.div (continuousOn_const.sub continuousOn_id)
       (fun s hs => (hp s hs).ne')).intervalIntegrable
   have he : (∫ s in (0 : ℝ)..T, g s) =
-      ν / 64 * (Real.log b - Real.log (b - T)) := by
+      ν / (4 * φ ^ 5) * (Real.log b - Real.log (b - T)) := by
     have hd : ∀ s ∈ Set.uIcc 0 T,
-        HasDerivAt (fun x => -(ν / 64) * Real.log (b - x)) (g s) s := by
+        HasDerivAt (fun x => -(ν / (4 * φ ^ 5)) * Real.log (b - x)) (g s) s := by
       intro s hs
       convert (((hasDerivAt_id' s).const_sub b).log (hp s hs).ne').const_mul
-        (-(ν / 64)) using 1
+        (-(ν / (4 * φ ^ 5))) using 1
       dsimp [g]
       ring
     rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hg, sub_zero]
@@ -234,21 +350,21 @@ theorem finite_boundary_log_cost
   apply intervalIntegral.integral_mono_on hT hg
     (((continuous_criticalMildPathExtension T hT u.1).norm.pow 2).intervalIntegrable _ _)
   intro s hs
-  have hc := finite_boundary_forces_concentration ν hν a hs.1
+  have hc := finite_boundary_golden ν hν a hs.1
     (criticalMildPathBallRestrict hs.2 u)
     (criticalMildPathBallRestrict_satisfies_original_mild ν hν a hs.1 hT hs.2 u hu) hb
   change g s ≤ ‖criticalMildPathExtension T hT u.1 s‖ ^ 2
   rw [criticalMildPathExtension_apply T hT u.1 hs]
   apply (div_le_iff₀ (sub_pos.mpr (hs.2.trans_lt ht))).mpr
-  apply (div_le_iff₀ (by norm_num : (0 : ℝ) < 64)).mpr
-  change ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * 64 ≥ ν
+  apply (div_le_iff₀ (by have := Real.goldenRatio_pos; positivity : (0 : ℝ) < 4 * φ ^ 5)).mpr
+  change ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * (4 * φ ^ 5) ≥ ν
   refine hc.trans ?_
-  change 64 * (b - s) * ‖u.1 ⟨s, hs⟩‖ ^ 2 ≤ ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * 64
+  change (4 * φ ^ 5) * (b - s) * ‖u.1 ⟨s, hs⟩‖ ^ 2 ≤ ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * (4 * φ ^ 5)
   exact le_of_eq (by ring)
 
 /-- A per-cap integral bound with subcritical logarithmic growth. -/
 def SubcriticalLogBudget (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach) : Prop :=
-  ∀ b : ℝ, 0 < b → ∃ C c : ℝ, c < ν / 64 ∧
+  ∀ b : ℝ, 0 < b → ∃ C c : ℝ, c < ν / (4 * φ ^ 5) ∧
       ∀ T ∈ reachableHorizons ν hν a, T < b →
         ∃ hT : 0 ≤ T, ∃ R : ℝ, ∃ u : CriticalMildPathBall T R,
           (∀ τ : Set.Icc (0 : ℝ) T,
@@ -258,7 +374,7 @@ def SubcriticalLogBudget (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach) :
             C + c * (Real.log b - Real.log (b - T))
 
 /-- One chart per reached horizon suffices. The budget can depend on the
-finite cap and may even grow logarithmically with coefficient below ν/64. -/
+finite cap and may even grow logarithmically with coefficient below ν/(4φ⁵). -/
 theorem unbounded_of_subcritical_log_budget
     (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
     (budget : SubcriticalLogBudget ν hν a) :
@@ -269,16 +385,16 @@ theorem unbounded_of_subcritical_log_budget
   have hpos : 0 < b := ht.trans
     (reachableHorizon_lt_criticalMildMaximalTime ν hν a hb hmem)
   obtain ⟨C, c, hc, hcost⟩ := budget b hpos
-  let δ := Real.exp (Real.log b - C / (ν / 64 - c))
+  let δ := Real.exp (Real.log b - C / (ν / (4 * φ ^ 5) - c))
   have hup : b ≤ b - δ := by
     apply csSup_le (Set.nonempty_of_mem hmem)
     intro T hT
     have hlt : T < b := reachableHorizon_lt_criticalMildMaximalTime ν hν a hb hT
     obtain ⟨ht', R, u, hu, hle⟩ := hcost T hT hlt
-    have hl : ν / 64 * (Real.log b - Real.log (b - T)) ≤
+    have hl : ν / (4 * φ ^ 5) * (Real.log b - Real.log (b - T)) ≤
         C + c * (Real.log b - Real.log (b - T)) :=
       (finite_boundary_log_cost ν hν a ht' u hu hb).trans hle
-    have hs : Real.log b - Real.log (b - T) ≤ C / (ν / 64 - c) := by
+    have hs : Real.log b - Real.log (b - T) ≤ C / (ν / (4 * φ ^ 5) - c) := by
       apply (le_div_iff₀ (sub_pos.mpr hc)).mpr
       linarith
     apply le_sub_comm.mpr
@@ -453,13 +569,17 @@ theorem log_budget_iff_cofinal_chain
 end Navier.Analysis.CriticalMildReachableTimes
 
 #print axioms Navier.Analysis.CriticalMildReachableTimes.exists_pos_reachableHorizon
+#print axioms Navier.Analysis.CriticalMildReachableTimes.restart_with_terminal_bound
+#print axioms Navier.Analysis.CriticalMildReachableTimes.reachable_of_subcritical_step
 #print axioms Navier.Analysis.CriticalMildReachableTimes.exists_larger_reachableHorizon
 #print axioms Navier.Analysis.CriticalMildReachableTimes.no_reachableHorizon_isGreatest
 #print axioms Navier.Analysis.CriticalMildReachableTimes.reachableHorizon_lt_criticalMildMaximalTime
 #print axioms Navier.Analysis.CriticalMildReachableTimes.criticalMildMaximalTime_not_reachable
 #print axioms Navier.Analysis.CriticalMildReachableTimes.criticalMild_continuation_alternative
-#print axioms Navier.Analysis.CriticalMildReachableTimes.reachable_of_subcritical_step
 #print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_forces_concentration
+#print axioms Navier.Analysis.CriticalMildReachableTimes.geometric_restart_gap
+#print axioms Navier.Analysis.CriticalMildReachableTimes.geometric_restart_optimal
+#print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_golden
 #print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_log_cost
 #print axioms Navier.Analysis.CriticalMildReachableTimes.unbounded_of_subcritical_log_budget
 #print axioms Navier.Analysis.CriticalMildReachableTimes.restart_tail_translate
