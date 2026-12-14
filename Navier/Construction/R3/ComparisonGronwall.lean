@@ -167,4 +167,44 @@ theorem eq_zero_of_forall_large_radius_bound {x D R₀ : ℝ} (hx : 0 ≤ x)
   have hcancel : (D + 1) / x * x = D + 1 := div_mul_cancel₀ _ hxpos.ne'
   nlinarith
 
+/-- Conditional two-flow energy control. The balance is the post-cancellation
+energy inequality: advective skew and pressure must already be justified by
+the carrier. Dissipation has its own coercivity witness, possibly zero. -/
+theorem difference_energy_le {T ν κ : ℝ} {E E' D S A : ℝ → ℝ}
+    (hT : 0 ≤ T) (hν : 0 ≤ ν) (hA0 : A 0 = 0)
+    (hEc : ContinuousOn E (Icc 0 T)) (hAc : ContinuousOn A (Icc 0 T))
+    (hEd : ∀ t ∈ Ioo 0 T, HasDerivAt E (E' t) t)
+    (hAd : ∀ t ∈ Ioo 0 T, HasDerivAt A (2 * (S t - ν * κ)) t)
+    (hbalance : ∀ t ∈ Ioo 0 T, E' t + 2 * ν * D t ≤ 2 * S t * E t)
+    (hcoercive : ∀ t ∈ Ioo 0 T, κ * E t ≤ D t) :
+    ∀ t ∈ Icc 0 T, E t ≤ E 0 * Real.exp (A t) := by
+  let W : ℝ → ℝ := fun t => Real.exp (-A t) * E t
+  have hwn : AntitoneOn W (Icc 0 T) := by
+    apply antitoneOn_of_hasDerivWithinAt_nonpos (convex_Icc 0 T)
+      (hAc.neg.rexp.mul hEc)
+    · intro t ht
+      have ht' : t ∈ Ioo 0 T := by simpa only [interior_Icc] using ht
+      exact (((hAd t ht').neg.exp).mul (hEd t ht')).hasDerivWithinAt
+    · intro t ht
+      have ht' : t ∈ Ioo 0 T := by simpa only [interior_Icc] using ht
+      have hbulk := mul_le_mul_of_nonneg_left (hcoercive t ht')
+        (mul_nonneg (by norm_num : (0 : ℝ) ≤ 2) hν)
+      have hrate : E' t - 2 * (S t - ν * κ) * E t ≤ 0 := by
+        nlinarith [hbalance t ht']
+      have hprod := mul_nonpos_of_nonneg_of_nonpos (Real.exp_pos (-A t)).le hrate
+      change Real.exp (-A t) * (-(2 * (S t - ν * κ))) * E t +
+        Real.exp (-A t) * E' t ≤ 0
+      convert hprod using 1
+      ring
+  intro t ht
+  have hw := hwn ⟨le_rfl, hT⟩ ht ht.1
+  have hm := mul_le_mul_of_nonneg_right hw (Real.exp_pos (A t)).le
+  dsimp [W] at hm
+  rw [hA0, neg_zero, Real.exp_zero, one_mul] at hm
+  calc
+    E t = (Real.exp (-A t) * E t) * Real.exp (A t) := by
+      rw [mul_comm (Real.exp (-A t)), mul_assoc, ← Real.exp_add, neg_add_cancel,
+        Real.exp_zero, mul_one]
+    _ ≤ E 0 * Real.exp (A t) := hm
+
 end Navier.ConstructionR3.ComparisonGronwall
