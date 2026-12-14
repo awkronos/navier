@@ -6093,6 +6093,160 @@ theorem periodic_log_stretching_floor {u : VelocityEvolution} {ν p t : ℝ}
     rw [sub_nonneg,div_le_iff₀ e,mul_comm (unitCellVorticityDissipation u t)]
     exact periodic_enstrophy_floor u t hu hw hk pu pw
 
+
+/-- Opposite signs on two disjoint equal copies preserve every quadratic
+integral while tuning a cubic integral through its full signed range. -/
+theorem signed_pair_weights {r : ℝ} (hr : |r| ≤ 1) :
+    ∃ a b : ℝ, 0 ≤ a ∧ 0 ≤ b ∧ a^2+b^2 = 1 ∧ a^3-b^3 = r := by
+  let f := fun s : ℝ => s * (3-s^2)/2
+  have bounds : r ∈ Icc (f (-1)) (f 1) := by
+    norm_num [f]
+    exact abs_le.mp hr
+  obtain ⟨s,hs,e⟩ := intermediate_value_Icc (by norm_num : (-1:ℝ) ≤ 1)
+    (show ContinuousOn f (Icc (-1) 1) by unfold f; fun_prop) bounds
+  let d := Real.sqrt (2-s^2)
+  have h : s^2 ≤ 1 := by nlinarith only [hs.1,hs.2]
+  have d2 : d^2 = 2-s^2 := Real.sq_sqrt (by linarith)
+  have hd : 1 ≤ d := by nlinarith only [d2,h,show 0 ≤ d from Real.sqrt_nonneg _]
+  refine ⟨(d+s)/2,(d-s)/2,by linarith only [hs.1,hd],by linarith only [hs.2,hd],?_,?_⟩
+  · nlinarith only [d2]
+  · change s * (3-s^2)/2 = r at e
+    linarith only [e,congrArg (fun z : ℝ => s*z) d2]
+
+/-- The interval is sharp. This bounds the cubic response by the
+quadratic normalization even for arbitrary signed amplitudes. -/
+theorem signed_pair_capacity {a b : ℝ} (h : a^2+b^2 = 1) : |a^3-b^3| ≤ 1 := by
+  have ha : |a| ≤ 1 := by nlinarith only [h,sq_nonneg b,sq_abs a]
+  have hb : |b| ≤ 1 := by nlinarith only [h,sq_nonneg a,sq_abs b]
+  refine (abs_sub _ _).trans ?_
+  rw [abs_pow,abs_pow,pow_succ,pow_succ (|b|),sq_abs,sq_abs]
+  nlinarith only [h,mul_le_mul_of_nonneg_left ha (sq_nonneg a),
+    mul_le_mul_of_nonneg_left hb (sq_nonneg b)]
+
+/-- Exact compatibility test for prescribed enstrophy rate G, viscous
+loss νD and unsigned production capacity P of a single copy. -/
+theorem signed_pair_balance {G ν D P : ℝ} (hp : 0 < P) :
+    (∃ a b : ℝ, 0 ≤ a ∧ 0 ≤ b ∧ a^2+b^2 = 1 ∧
+      G = (a^3-b^3)*P - ν*((a^2+b^2)*D)) ↔ |G+ν*D| ≤ P := by
+  constructor
+  · rintro ⟨a,b,_,_,h,e⟩
+    rw [e,h,one_mul,sub_add_cancel,abs_mul,abs_of_pos hp]
+    exact mul_le_of_le_one_left hp.le (signed_pair_capacity h)
+  · intro h
+    have r : |(G+ν*D)/P| ≤ 1 := by
+      rw [abs_div,abs_of_pos hp,div_le_iff₀ hp,one_mul]
+      exact h
+    obtain ⟨a,b,ha,hb,n,e⟩ := signed_pair_weights r
+    exact ⟨a,b,ha,hb,n,by rw [e,n,one_mul,div_mul_cancel₀ _ hp.ne',add_sub_cancel_right]⟩
+
+/-- With y = w/4 the required fraction of the production capacity
+has this form. Both the constant and linear contributions decay. -/
+theorem pair_fraction_vanish (a b q : ℝ) :
+    Tendsto (fun y => (a + b*y) * y ^ q / Real.exp y) atTop (𝓝 0) := by
+  have term (r c : ℝ) : Tendsto (fun y => c * (Real.exp y / y ^ r)⁻¹) atTop (𝓝 0) := by
+    simpa only [mul_zero, Function.comp_def] using
+      (tendsto_inv_atTop_zero.comp (tendsto_exp_div_rpow_atTop r)).const_mul c
+  have h := (term q a).add (term (q+1) b)
+  rw [add_zero] at h
+  apply h.congr'
+  filter_upwards [eventually_gt_atTop (0:ℝ)] with y hy
+  simp only [Real.rpow_add hy,Real.rpow_one,inv_div]
+  ring
+
+/-- On a final interval the two weights realize the requested rate
+exactly. The comparison allows a time-varying loss and drift. -/
+theorem eventual_pair_balance {G V P : ℝ → ℝ} {a b q : ℝ}
+    (pos : ∀ᶠ y in atTop, 0 < P y)
+    (ratio : ∀ᶠ y in atTop, (G y + V y) / P y = (a+b*y) * y ^ q / Real.exp y) :
+    ∀ᶠ y in atTop, ∃ x z : ℝ, 0 ≤ x ∧ 0 ≤ z ∧ x^2+z^2 = 1 ∧
+      G y = (x^3-z^3)*P y - V y := by
+  have small := (pair_fraction_vanish a b q).abs.eventually
+    (Iio_mem_nhds (show |(0:ℝ)| < 1 by norm_num))
+  filter_upwards [pos,ratio,small] with y hy hr hs
+  have e : |(G y + V y) / P y| ≤ 1 := by rw [hr]; exact le_of_lt hs
+  obtain ⟨x,z,hx,hz,n,r⟩ := signed_pair_weights e
+  exact ⟨x,z,hx,hz,n,by rw [r,div_mul_cancel₀ _ hy.ne',add_sub_cancel_right]⟩
+
+/-- A divergence-free test field detects the momentum defect even after
+arbitrary periodic pressure correction. The test can be cut off outside
+the velocity support. Only its action along v and its Laplacian there
+are constrained. -/
+theorem momentum_separator {v w : EVelocityField} {q : EPressureField} {t ν : ℝ}
+    (hv : ContDiff ℝ ∞ (fun x => v (t,x))) (hw : ContDiff ℝ ∞ (fun x => w (t,x)))
+    (hq : ContDiff ℝ ∞ (fun x => q (t,x)))
+    (pv : UnitPeriods (fun x => v (t,x))) (pw : UnitPeriods (fun x => w (t,x)))
+    (pq : UnitPeriods (fun x => q (t,x)))
+    (dv : ∀ x, Navier.Construction.ProblemStatement.spatialDivergence v t x = 0)
+    (dw : ∀ x, Navier.Construction.ProblemStatement.spatialDivergence w t x = 0)
+    (ct : Continuous (PTD v t))
+    (ht : cubeIntegral (fun x => ⟪w (t,x), PTD v t x⟫_ℝ) = 0)
+    (flat : ∀ x, ⟪v (t,x), PSL w t x⟫_ℝ = 0)
+    (detect : ∀ x, ⟪PSD w t x (v (t,x)), v (t,x)⟫_ℝ = ‖v (t,x)‖^2) :
+    cubeIntegral (fun x => ⟪w (t,x), PTD v t x + PSD v t x (v (t,x)) -
+      ν • PSL v t x + PPG q t x⟫_ℝ) = -energy v 0 t := by
+  let V := fun x => v (t,x)
+  let W := fun x => w (t,x)
+  let f := fun x => ⟪W x,V x⟫_ℝ
+  let A := fun x => ⟪W x,PTD v t x⟫_ℝ
+  let B := fun x => fderiv ℝ f x (V x)
+  let C := fun x => ‖V x‖^2
+  let D := fun x => ⟪W x,PSL v t x⟫_ℝ
+  let P := fun x => ⟪W x,PPG q t x⟫_ℝ
+  have hf : ContDiff ℝ ∞ f := hw.inner ℝ hv
+  have pf : UnitPeriods f := by
+    intro x i
+    exact congrArg₂ (fun a b : ESpace => ⟪a,b⟫_ℝ) (pw x i) (pv x i)
+  have zB : cubeIntegral B = 0 := cubeIntegral_fderiv_apply_zero hf hv pf pv dv
+  have zD : cubeIntegral D = 0 := by
+    unfold D W
+    rw [cubeIntegral_laplacian_pair (v := w) (w := v) (t := t) hw hv pw pv,
+      cellDirichlet_symm,← cubeIntegral_laplacian_pair (v := v) (w := w) (t := t) hv hw pv pw]
+    simp only [flat,cubeIntegral_zero]
+  have zP : cubeIntegral P = 0 :=
+    cubeIntegral_pressure_energy_zero (w := w) (p := q) (t := t) hw hq pw pq dw
+  have ca : Continuous A := hw.continuous.inner ct
+  have cb : Continuous B := (hf.continuous_fderiv (by simp)).clm_apply hv.continuous
+  have cc : Continuous C := hv.continuous.norm.pow 2
+  have cd : Continuous D := (hw.inner ℝ (spatialLaplacian_contDiff hv)).continuous
+  have cp : Continuous P := (hw.inner ℝ (pressureGradient_contDiff hq)).continuous
+  have e : (fun x => ⟪w (t,x), PTD v t x + PSD v t x (v (t,x)) -
+      ν • PSL v t x + PPG q t x⟫_ℝ) =
+      (fun x => A x + B x - C x - ν * D x + P x) := by
+    funext x
+    unfold A B C D P f W V
+    rw [Navier.Construction.PeriodicUniqueness.fderiv_inner hw hv]
+    simp only [inner_add_right,inner_sub_right,real_inner_smul_right]
+    have h := detect x
+    unfold Navier.Construction.ProblemStatement.spatialDerivative at h ⊢
+    linarith only [h]
+  have zA : cubeIntegral A = 0 := ht
+  have zC : energy v 0 t = cubeIntegral C := by simp [energy,C,V]
+  have cab : Continuous (fun x => A x + B x) := ca.add cb
+  have cabc : Continuous (fun x => A x + B x - C x) := cab.sub cc
+  have cn : Continuous (fun x => ν * D x) := continuous_const.mul cd
+  have cabcd : Continuous (fun x => A x + B x - C x - ν * D x) := cabc.sub cn
+  rw [e,cubeIntegral_add cabcd cp,cubeIntegral_sub cabc cn,
+    cubeIntegral_sub cab cc,cubeIntegral_add ca cb,cubeIntegral_const_mul,
+    zA,zB,zD,zP,zC]
+  ring
+
+/-- Quantitative separator for any residual with the pairing computed
+above. A shrinking test support amplifies the required residual. -/
+theorem separator_residual_floor {W R : ESpace → ESpace} {E : ℝ}
+    (cw : Continuous W) (cr : Continuous R) (he : 0 ≤ E)
+    (hit : cubeIntegral (fun x => ⟪W x,R x⟫_ℝ) = -E) :
+    E^2 ≤ cubeIntegral (fun x => ‖W x‖^2) * cubeIntegral (fun x => ‖R x‖^2) := by
+  have le : cubeIntegral (fun x => -⟪W x,R x⟫_ℝ) ≤
+      cubeIntegral (fun x => ‖W x‖ * ‖R x‖) := by
+    apply cubeIntegral_mono (cw.inner cr).neg (cw.norm.mul cr.norm)
+    intro x
+    exact (neg_le_abs _).trans (abs_real_inner_le_norm _ _)
+  rw [cubeIntegral_neg,hit,neg_neg] at le
+  have h := pow_le_pow_left₀ he (le.trans (cubeIntegral_norm_mul_le cw cr)) 2
+  rw [mul_pow,Real.sq_sqrt (cubeIntegral_nonneg (fun x => sq_nonneg ‖W x‖)),
+    Real.sq_sqrt (cubeIntegral_nonneg (fun x => sq_nonneg ‖R x‖))] at h
+  exact h
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
