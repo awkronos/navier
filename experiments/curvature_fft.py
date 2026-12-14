@@ -114,7 +114,112 @@ def _shell_geometry(plus, minus, period, *, channels=None):
     }
 
 
-def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
+def _qft_axis(values, axis, sign):
+    """Simulate the normalized radix-2 butterfly of Quantum.QFT.FFT."""
+    a = values.swapaxes(0, axis)
+    n = len(a)
+    bits = n.bit_length() - 1
+    if n != 1 << bits:
+        raise ValueError("expected a power-of-two QFT register")
+    # Bit-reversed input, then relative phase and Hadamard at each stage.
+    rev = [int(format(i, f"0{bits}b")[::-1], 2) for i in range(n)]
+    a = np.ascontiguousarray(a[rev], dtype=complex)
+    for j in range(bits):
+        half = 1 << j
+        pair = a.reshape((-1, 2, half) + a.shape[1:])
+        even = pair[:, 0].copy()
+        phase = np.exp(sign * 1j * np.pi * np.arange(half) / half)
+        odd = pair[:, 1] * phase.reshape((half,) + (1,) * (a.ndim - 1))
+        pair[:, 0] = (even + odd) / np.sqrt(2)
+        pair[:, 1] = (even - odd) / np.sqrt(2)
+    return a.swapaxes(0, axis)
+
+
+def _series(values, *, synthesis, simulate_qft):
+    """Change between Fourier-series coefficients and spatial samples."""
+    if not simulate_qft:
+        fft = np.fft.ifftn if synthesis else np.fft.fftn
+        return fft(values, axes=(0, 1, 2), norm="forward")
+    scale = np.sqrt(np.prod(values.shape[:3]))
+    for axis in range(3):
+        values = _qft_axis(values, axis, 1 if synthesis else -1)
+    return values * scale if synthesis else values / scale
+
+
+def _validated_modes(modes, period):
+    k = np.asarray(list(modes))
+    v = np.asarray(list(modes.values()), dtype=complex)
+    if (
+        k.shape != (len(modes), 3)
+        or k.dtype.kind != "i"
+        or v.shape != k.shape
+        or not np.isfinite(v).all()
+    ):
+        raise ValueError("expected integer triples and finite complex vectors")
+    partner = np.asarray([modes.get(tuple(-p), np.zeros(3)) for p in k])
+    if not np.allclose(partner, v.conj(), rtol=1e-11, atol=1e-13):
+        raise ValueError("missing Hermitian symmetry")
+    wave = (2 * pi / period) * k
+    radius = np.linalg.norm(wave, axis=1)
+    if np.any(
+        abs((wave * v).sum(axis=1)) > 1e-11 * (1 + radius * np.linalg.norm(v, axis=1))
+    ):
+        raise ValueError("non-solenoidal input")
+    return k, wave, radius, v
+
+
+def _momentum(spectrum, out, k, wave, radius, v, nu, tangent):
+    """Pressure-minimized residual on the entire padded Fourier grid.
+
+    out reuses the packed input. Read the paired frequencies in slabs to
+    avoid a second full conjugate grid. Projection is direction-only.
+    """
+    n = len(out)
+    freq = np.rint(np.fft.fftfreq(n) * n).astype(int)
+    neg = (-freq) % n
+    out.fill(0)
+    if tangent:
+        out[tuple(tangent[0].T)] = tangent[3]
+    # The packed nonlinear step used a zero-mean velocity. Restore the
+    # advection by the spatial mean in the original inertial frame.
+    mean = v[radius == 0].sum(axis=0).real
+    out[tuple(k.T)] += (nu * radius**2 + 1j * (wave @ mean))[:, None] * v
+    occupied = np.zeros(out.shape[:-1], dtype=bool)
+    occupied[tuple(k.T)] = np.any(v != 0, axis=1)
+    shells = np.zeros(3 * (n // 2) ** 2 + 1)
+    peak, peak_mode = 0.0, None
+    inside = outside = 0.0
+    for i, x in enumerate(freq):
+        shell = x * x + freq[:, None] ** 2 + freq[None, :] ** 2
+        # Fourier series synthesis is sqrt(n³) QFT, analysis QFT†/sqrt(n³).
+        # Unpack the real Lamb field, without the imaginary dual channel.
+        raw = (spectrum[i] + spectrum[neg[i], neg[:, None], neg].conj()) / 2
+        direction = np.stack(np.broadcast_arrays(x, freq[:, None], freq[None, :]), -1)
+        dot = np.einsum("...i,...i->...", direction, raw)
+        out[i] -= raw - direction * (dot / np.maximum(shell, 1))[..., None]
+        power = np.einsum("...i,...i->...", out[i].conj(), out[i]).real
+        inside += power[occupied[i]].sum()
+        outside += power[~occupied[i]].sum()
+        shells += np.bincount(
+            shell.ravel(), weights=power.ravel(), minlength=len(shells)
+        )
+        j, l = np.unravel_index(power.argmax(), power.shape)
+        if power[j, l] > peak:
+            peak = float(power[j, l])
+            peak_mode = (int(x), int(freq[j]), int(freq[l]))
+    return {
+        "coefficients": out,
+        "rms": float(np.sqrt(inside + outside)),
+        "occupied_rms": float(np.sqrt(inside)),
+        "unoccupied_rms": float(np.sqrt(outside)),
+        "shell_power": shells,
+        "peak_mode": peak_mode,
+    }
+
+
+def _transfer_projection(
+    k, wave, radius, v, omega, packed, curl_field, nu, tangent, simulate_qft
+):
     """Leray projection followed by the energy/helicity Gram residual.
 
     For mean-free velocity u, L = u × curl u, F = Λ^(-1/2) P L and
@@ -122,7 +227,8 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     orthogonal to both Λ^(1/2)u and Λ^(1/2)curl u.  Project Y away
     from their real span before Cauchy-Schwarz. Only occupied velocity
     modes can pair with Y or these two vectors. Their complement is
-    discarded in F as well. This is a floating-point diagnostic.
+    discarded for the paired bounds, but retained for the momentum
+    residual. All bounds are floating-point diagnostics.
     """
     keep = (radius > 0) & np.any(v != 0, axis=1)
     idx = tuple(k[keep].T)
@@ -135,14 +241,20 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     # pair. Integrating the complex volume det(Λu, u+iJu, curl u)
     # yields tau(u) - i tau(Ju) since curl(Ju)=Λu and ΛJu=curl u.
     packed[idx] = u + 1j * w / r
-    velocity = np.fft.ifftn(packed, axes=(0, 1, 2), norm="forward")
+    velocity = _series(packed, synthesis=True, simulate_qft=simulate_qft)
     lamb = np.cross(velocity, curl_field)
     del velocity
-    spectrum = np.fft.fftn(lamb, axes=(0, 1, 2), norm="forward")
+    spectrum = _series(lamb, synthesis=False, simulate_qft=simulate_qft)
     combined = spectrum[idx]
     dual = -float(np.vdot(r * u, combined).imag)
     raw = (combined + spectrum[tuple(-k[keep].T)].conj()) / 2
-    del spectrum, lamb
+    del lamb
+    momentum = (
+        None
+        if tangent is None
+        else _momentum(spectrum, packed, k, wave, radius, v, nu, tangent)
+    )
+    del spectrum
     unit = wave[keep] / r
     projected = raw - unit * (unit * raw).sum(axis=1, keepdims=True)
     root = np.sqrt(r)
@@ -154,9 +266,13 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     def vector(z):
         return np.concatenate((z.real.ravel(), z.imag.ravel()))
 
-    basis = np.column_stack((vector(root * u), vector(root * w)))
-    lengths = np.linalg.norm(basis, axis=0)
-    basis /= np.where(lengths > 0, lengths, 1)
+    def constraints(weight):
+        matrix = np.column_stack((vector(weight * u), vector(weight * w)))
+        norms = np.linalg.norm(matrix, axis=0)
+        matrix /= np.where(norms > 0, norms, 1)
+        return matrix, norms
+
+    basis, lengths = constraints(root)
     y = vector(target)
     # One factorization for the critical and enstrophy pairings.
     # On signed curl eigenvalue s these targets weight the first
@@ -188,6 +304,22 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
         else 0.0
     )
 
+    # Undo the critical half-derivative weights to measure the L²
+    # curl-span residual D₂. Project in the mean-free Galilean frame.
+    physical, _ = constraints(1)
+    target_l2 = vector(r**2 * u)
+    fit = np.linalg.lstsq(physical, target_l2, rcond=None)[0]
+    fitted = physical @ fit
+    remainder = target_l2 - fitted
+    d2 = np.linalg.norm(remainder) ** 2
+    # Keep the measured cancellation error, even near rank loss.
+    correction = abs(vector(projected) @ fitted)
+    bound_l2 = np.sqrt(d2) * np.linalg.norm(projected) + correction
+    modal = remainder.reshape(2, -1, 3)
+    local_work = np.einsum("ij,ij->i", modal[0], projected.real)
+    local_work += np.einsum("ij,ij->i", modal[1], projected.imag)
+    modal_bound = np.abs(local_work).sum() + correction
+
     # Only mixed helicity triples survive. The signs below label the
     # single (odd multiplicity) helicity, not the repeated one.
     return {
@@ -196,6 +328,11 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
         "stretch": stretch,
         "stretch_projected": float(f @ stretch_residual),
         "stretch_bound": float(norm_f * stretch_norm),
+        "curl_span_residual_sq": float(d2),
+        "stretch_bound_l2": float(bound_l2),
+        "stretch_bound_modal": float(modal_bound),
+        "stretch_bound_min": float(min(modal_bound, bound_l2, norm_f * stretch_norm)),
+        **({"momentum": momentum} if momentum is not None else {}),
         "stretch_gram_volume": gram,
         "stretch_coefficient_over_K3": float(coeff),
         "interpolation_ratio": float(ratio) if G else None,
@@ -212,37 +349,44 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     }
 
 
-def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
+def curvature(
+    modes,
+    nu,
+    *,
+    period=2 * pi,
+    max_side=128,
+    transfer=False,
+    derivative=None,
+    simulate_qft=False,
+):
     """Return signed F∧F coefficients and diagnostics for the specified field.
 
     The companion is the sum of |wavevector|^3 weighted modal energies, with
     opposite helicities counted positively. It detects cancellation in the
     spatial average, including cancellation inside one shell.
+    Supply derivative as a mode dictionary to include projection.momentum
+    for the unforced equation. Its Fourier coefficients include all new
+    frequencies. RMS uses the spatial mean, not the volume integral.
+    simulate_qft=True uses a classical unitary circuit simulation on each axis.
+    derivative={} tests stationarity. Default None omits this calculation.
     """
     if not modes or not np.isfinite([nu, period]).all() or nu <= 0 or period <= 0:
         raise ValueError("expected modes, positive viscosity and period")
-    k = np.asarray(list(modes))
-    v = np.asarray(list(modes.values()), dtype=complex)
-    if (
-        k.shape != (len(modes), 3)
-        or k.dtype.kind != "i"
-        or v.shape != k.shape
-        or not np.isfinite(v).all()
-    ):
-        raise ValueError("expected integer triples and finite complex vectors")
+    k, wave, radius, v = _validated_modes(modes, period)
     band = max(abs(int(i)) for i in k.flat)
-    n = 1 << (4 * band).bit_length()
+    # A supplied derivative is a Fourier series, not a finite difference.
+    # Empty means identically zero. Never assume a missing derivative is zero.
+    tangent = None
+    width = 4 * band
+    if derivative is not None:
+        if not hasattr(derivative, "items"):
+            raise ValueError("expected a time derivative mode dictionary")
+        tangent = _validated_modes(derivative, period) if len(derivative) else ()
+        if tangent:
+            width = max(width, 2 * max(abs(int(i)) for i in tangent[0].flat))
+    n = 1 << width.bit_length()
     if n > max_side:
         raise ValueError(f"full quadratic spectrum requires side {n}")
-    partner = np.asarray([modes.get(tuple(-p), np.zeros(3)) for p in k])
-    if not np.allclose(partner, v.conj(), rtol=1e-11, atol=1e-13):
-        raise ValueError("missing Hermitian symmetry")
-    wave = (2 * pi / period) * k
-    radius = np.linalg.norm(wave, axis=1)
-    if np.any(
-        abs((wave * v).sum(axis=1)) > 1e-11 * (1 + radius * np.linalg.norm(v, axis=1))
-    ):
-        raise ValueError("non-solenoidal input")
     omega = 1j * np.cross(wave, v)
     current = 1j * np.cross(wave, omega)
     # Both inverse images are real. Pack each pair into one complex transform.
@@ -250,9 +394,9 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
     # Balance the two derivative orders by a characteristic wavenumber.
     scale = max(radius) if band else 1.0
     packed[tuple(k.T)] = omega + 1j * (current / scale)
-    field = np.fft.ifftn(packed, axes=(0, 1, 2), norm="forward")
+    field = _series(packed, synthesis=True, simulate_qft=simulate_qft)
     density = -2 * nu * scale * np.einsum("...i,...i->...", field.real, field.imag)
-    coeff = np.fft.fftn(density, norm="forward")
+    coeff = _series(density, synthesis=False, simulate_qft=simulate_qft)
     # Helical projectors on nonzero modes. The zero mode has zero weight.
     unit = omega / np.where(radius > 0, radius, 1)[:, None]
     shells = (k * k).sum(axis=1)
@@ -271,9 +415,9 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
         "vorticity_sample_max": np.linalg.norm(field.real, axis=-1).max(),
         "vorticity_sup_bound": np.linalg.norm(omega, axis=1).sum(),
     }
-    if transfer:
+    if transfer or tangent is not None:
         diagnostics["projection"] = _transfer_projection(
-            k, wave, radius, v, omega, packed, field.real
+            k, wave, radius, v, omega, packed, field.real, nu, tangent, simulate_qft
         )
         info = diagnostics["projection"]
         info["enstrophy_rate"] = 2 * (info["stretch"] - nu * info["palinstrophy"])
@@ -283,6 +427,50 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
             )
         )
     return coeff, diagnostics
+
+
+def segment_residual(start, end, dt, nu, *, slopes=None, period=2 * pi, max_side=128):
+    """Space-time RMS on a linear or cubic Hermite velocity segment.
+
+    Supply slopes=(start_derivative, end_derivative) in Fourier series
+    units for the cubic. Missing modes mean zero. The residual of a
+    degree-d velocity has degree at most 2d, so 2d+1 Gauss nodes
+    integrate its squared norm exactly up to rounding. This measures
+    the interpolant, not the unknown trajectory between samples.
+    """
+    if not np.isfinite(dt) or dt <= 0 or not start or not end:
+        raise ValueError("expected nonempty endpoints and a positive time step")
+    if slopes is not None and len(slopes) != 2:
+        raise ValueError("expected two endpoint derivatives")
+    fields = (start, end) if slopes is None else (start, end, *slopes)
+    keys = list(dict.fromkeys(k for field in fields for k in field))
+    data = []
+    for field in fields:
+        if field:
+            _validated_modes(field, period)
+        data.append(np.asarray([field.get(k, (0, 0, 0)) for k in keys], dtype=complex))
+    u, v = data[:2]
+    secant = (v - u) / dt
+    # Express the cubic as a linear segment plus endpoint slope corrections.
+    if slopes is not None:
+        a, b = data[2] - secant, data[3] - secant
+    nodes, weights = np.polynomial.legendre.leggauss(3 if slopes is None else 7)
+    power = 0.0
+    for t, weight in zip((nodes + 1) / 2, weights / 2):
+        state, rate = (1 - t) * u + t * v, secant
+        if slopes is not None:
+            state += dt * t * (1 - t) * ((1 - t) * a - t * b)
+            rate = secant + (1 - t) * (1 - 3 * t) * a + t * (3 * t - 2) * b
+        _, info = curvature(
+            dict(zip(keys, state)),
+            nu,
+            period=period,
+            max_side=max_side,
+            derivative=dict(zip(keys, rate)),
+        )
+        power += weight * info["projection"]["momentum"]["rms"] ** 2
+        del info
+    return {"rms": float(np.sqrt(power)), "integrated_squared": float(dt * power)}
 
 
 def convolution(modes, nu, side):
@@ -295,6 +483,33 @@ def convolution(modes, nu, side):
                 raise ValueError("reference would wrap")
             ref[r] += -2j * nu * np.dot(q, q) * np.dot(np.cross(p, u), v)
     return ref
+
+
+def check_momentum(modes, derivative, nu, period, result):
+    """Tiny-grid oracle from (u·∇)u, independent of the packed Lamb product."""
+    ref = np.zeros_like(result["coefficients"])
+    for k, value in derivative.items():
+        ref[k] = value
+    for p, up in modes.items():
+        wave = (2 * pi / period) * np.array(p)
+        ref[p] += nu * (wave @ wave) * up
+        for q, uq in modes.items():
+            k = np.add(p, q)
+            term = 1j * (2 * pi / period) * np.dot(up, q) * uq
+            if np.any(k):
+                term -= k * (k @ term) / (k @ k)
+            ref[tuple(k)] += term
+    np.testing.assert_allclose(result["coefficients"], ref, atol=2e-11)
+    np.testing.assert_allclose(result["rms"], np.linalg.norm(ref), atol=2e-11)
+    np.testing.assert_allclose(
+        result["shell_power"].sum(), np.linalg.norm(ref) ** 2, atol=2e-11
+    )
+    for k, v in modes.items():
+        if np.any(v):
+            ref[k] = 0
+    np.testing.assert_allclose(
+        result["unoccupied_rms"], np.linalg.norm(ref), atol=2e-11
+    )
 
 
 def controls():
@@ -339,8 +554,22 @@ def controls():
             **positive,
             **{tuple(-np.array(k)): v.conj() for k, v in positive.items()},
         }
-        c, d = curvature(modes, 1, transfer=True)
+        c, d = curvature(modes, 1, derivative={})
         info = d["projection"]
+        check_momentum(modes, {}, 1, 2 * pi, info["momentum"])
+        qc, qd = curvature(modes, 1, derivative={}, simulate_qft=True)
+        np.testing.assert_allclose(qc, c, atol=1e-11)
+        qi = qd["projection"]
+        np.testing.assert_allclose(
+            qi["momentum"]["coefficients"], info["momentum"]["coefficients"], atol=1e-11
+        )
+        np.testing.assert_allclose(
+            [qi["stretch"], qi["transfer_J"]],
+            [info["stretch"], info["transfer_J"]],
+            atol=1e-11,
+        )
+        if abs(info["stretch"]) > info["stretch_bound_min"] + 1e-11:
+            raise ArithmeticError("modal stretching bound failed")
         transfer = info["transfer"]
         if info["lift"] is not None:
             q, p = (np.sqrt(2) * np.asarray(info["lift"])).reshape(2, 4)
@@ -479,7 +708,7 @@ def controls():
             np.testing.assert_allclose(plain, c, atol=1e-12)
             if "projection" in original:
                 raise ArithmeticError("projection must be opt-in")
-            print("transfer", info)
+            print("transfer", {k: v for k, v in info.items() if k != "momentum"})
 
         ref = convolution(modes, 1, d["side"])
         np.testing.assert_allclose(c, ref, atol=1e-12, rtol=1e-12)
@@ -492,7 +721,51 @@ def controls():
             np.testing.assert_allclose(
                 [c[0, 0, 5], c[0, 0, -5], pos, neg], [-1.5, -1.5, 1, 1], atol=1e-12
             )
+        if name == "triad":
+            # Independent 5-point Gauss quadrature for the squared residual.
+            end = {k: 0.7 * v for k, v in modes.items() if abs(k[2]) > 0}
+            segment = segment_residual(modes, end, 0.5, 1)
+            nodes, weights = np.polynomial.legendre.leggauss(5)
+            slope = {k: 2 * (end.get(k, 0) - v) for k, v in modes.items()}
+            power = 0.0
+            for node, weight in zip(nodes, weights):
+                state = {k: v + (node + 1) * slope[k] / 4 for k, v in modes.items()}
+                _, test = curvature(state, 1, derivative=slope)
+                record = test["projection"]["momentum"]
+                check_momentum(state, slope, 1, 2 * pi, record)
+                power += weight * record["rms"] ** 2 / 4
+            np.testing.assert_allclose(segment["integrated_squared"], power, rtol=1e-12)
+            cubic = segment_residual(modes, end, 0.5, 1, slopes=(slope, slope))
+            np.testing.assert_allclose(cubic["integrated_squared"], power, rtol=1e-12)
+            # Exact tangent on occupied modes only leaves the newly created modes.
+            residual = info["momentum"]["coefficients"]
+            tangent = {k: -residual[k] for k in modes}
+            _, test = curvature(modes, 1, derivative=tangent)
+            result = test["projection"]["momentum"]
+            check_momentum(modes, tangent, 1, 2 * pi, result)
+            if result["occupied_rms"] > 1e-11 or result["unoccupied_rms"] < 1e-3:
+                raise ArithmeticError("lost out-of-support forcing")
+            with np.testing.assert_raises(ValueError):
+                curvature(modes, 1, derivative={(1, 0, 0): np.ones(3)})
         if name == "shear":
+            # Pure shear (1-t³)u with ν|k|²=1 has residual (1-3t²-t³)u.
+            zero = {k: np.zeros(3) for k in modes}
+            final = {k: -3 * v for k, v in modes.items()}
+            cubic = segment_residual(modes, zero, 1, 1 / 16, slopes=({}, final))
+            poly = np.polynomial.Polynomial([1, 0, -3, -1])
+            np.testing.assert_allclose(
+                cubic["integrated_squared"], (poly**2).integ()(1) / 2, rtol=1e-12
+            )
+            # Uniform background translation adds a phase derivative.
+            mean = np.array([0.0, 0.0, 3.0])
+            moving = {**modes, (0, 0, 0): mean}
+            tangent = {
+                k: -(0.25 * 8**2 + 2j * (mean @ k)) * v for k, v in modes.items()
+            }
+            _, test = curvature(moving, 0.25, period=pi, derivative=tangent)
+            result = test["projection"]["momentum"]
+            check_momentum(moving, tangent, 0.25, pi, result)
+            np.testing.assert_allclose(result["rms"], 0, atol=1e-12)
             np.testing.assert_allclose([d["rms"], pos, neg], [0, 16, 16], atol=1e-12)
         print(name, d["side"], d["mean"], d["rms"], pos, neg, np.max(abs(c - ref)))
 
