@@ -5726,6 +5726,373 @@ theorem supercritical_log_dynamics {p ν : ℝ} (hp : 0 < p) (hn : 0 < ν) :
     rw [neg_mul,← mul_neg]
     exact (d.const_sub (1/p)).const_mul (2*ν)
 
+
+/-- A transverse circular wave with axial drift, in native coordinates. -/
+def axialWave (k a b : ℝ) : VelocityField :=
+  fun x => ![a * Real.cos (k*x 2), a * Real.sin (k*x 2), b]
+
+theorem axialWave_smooth (k a b : ℝ) : ContDiff ℝ ∞ (axialWave k a b) := by
+  apply contDiff_pi.mpr
+  intro i
+  fin_cases i <;> simp [axialWave] <;> fun_prop
+
+theorem axialWave_deriv (k a b : ℝ) (x v : Space) :
+    fderiv ℝ (axialWave k a b) x v =
+      ![-a * Real.sin (k*x 2) * k * v 2, a * Real.cos (k*x 2) * k * v 2, 0] := by
+  have h := (axialWave_smooth k a b).differentiable (by simp) x
+  have d := (hasFDerivAt_apply (𝕜 := ℝ) (2 : Fin 3) x).const_mul k
+  ext i
+  change (ContinuousLinearMap.proj i).comp (fderiv ℝ (axialWave k a b) x) v = _
+  rw [← fderiv_apply h]
+  fin_cases i
+  · change fderiv ℝ (fun y : Space => a * Real.cos (k*y 2)) x v = _
+    rw [(d.cos.const_mul a).fderiv]
+    simp
+    ring
+  · change fderiv ℝ (fun y : Space => a * Real.sin (k*y 2)) x v = _
+    rw [(d.sin.const_mul a).fderiv]
+    simp
+    ring
+  · change fderiv ℝ (fun _ : Space => b) x v = _
+    simp
+
+theorem axialWave_curl (k a b : ℝ) (x : Space) :
+    staticCurl (axialWave k a b) x = axialWave k (-k*a) 0 x := by
+  ext i
+  simp only [staticCurl, axialWave_deriv]
+  fin_cases i <;> norm_num [staticCurl, Fin.sum_univ_three, axialWave_deriv,
+    cross_apply, basisVector, Pi.single_apply, axialWave] <;> ring
+
+theorem axialWave_datum (n : ℕ) (a b : ℝ) :
+    PeriodicInitialDatum (axialWave (n * (2 * Real.pi)) a b) := by
+  refine ⟨axialWave_smooth _ _ _,?_,?_⟩
+  · intro x
+    norm_num [staticDivergence, axialWave_deriv, Fin.sum_univ_three, basisVector, Pi.single_apply]
+  · intro x i
+    by_cases h : i = 2
+    · subst i
+      simp [axialWave, basisVector, mul_add, Real.cos_add_nat_mul_two_pi,
+        Real.sin_add_nat_mul_two_pi]
+    · simp [axialWave, basisVector, Ne.symm h]
+
+theorem axialWave_energy (k a b t : ℝ) :
+    unitCellKineticEnergy (fun _ => axialWave k a b) t = (a^2+b^2)/2 := by
+  have e (x : Space) : ‖EuclideanPDETransport.toEuclidean (axialWave k a b x)‖ ^ 2 = a^2+b^2 := by
+    rw [EuclideanSpace.norm_sq_eq]
+    simp [Real.norm_eq_abs, Fin.sum_univ_three, axialWave]
+    nlinarith only [congrArg (fun z : ℝ => a^2 * z) (Real.sin_sq_add_cos_sq (k*x 2))]
+  unfold unitCellKineticEnergy energy cubeIntegral
+  simp only [Pi.sub_apply, Pi.zero_apply, sub_zero, euclideanVelocity, e]
+  rw [integral_const]
+  simp [Measure.real, cubeMeasure, cube, Real.volume_Icc_pi]
+  ring
+
+theorem axialWave_enstrophy (k a b t : ℝ) :
+    unitCellEnstrophy (fun _ => axialWave k a b) t = k^2 * a^2 / 2 := by
+  have e : (fun r => vorticity (fun _ => axialWave k a b) r) =
+      (fun _ : ℝ => axialWave k (-k*a) 0) := by
+    funext r x
+    exact axialWave_curl k a b x
+  unfold unitCellEnstrophy euclideanVorticity
+  rw [e]
+  change unitCellKineticEnergy (fun _ => axialWave k (-k*a) 0) t = _
+  rw [axialWave_energy]
+  ring
+
+/-- Any smooth profile depending on the third coordinate alone has
+zero stretching, regardless of how many frequencies are present. -/
+theorem axial_stretching_zero {u : VelocityEvolution} {t : ℝ}
+    (hu : ContDiff ℝ ∞ (u t))
+    (ha : ∀ x v : Space, v 2 = 0 → fderiv ℝ (u t) x v = 0) :
+    unitCellVortexStretching u t = 0 := by
+  have z (x : ESpace) : PSD (euclideanVelocity u) t x (euclideanVorticity u (t,x)) = 0 := by
+    have hv : ContDiff ℝ ∞ (fun y => euclideanVelocity u (t,y)) :=
+      toEuclidean.contDiff.comp (hu.comp toNative.contDiff)
+    have chain := spatialDerivative_nativeVelocity (euclideanVelocity u)
+      (t := t) (x := x) (hv.differentiable (by simp) x)
+    rw [nativeVelocity_euclideanVelocity] at chain
+    have hω : vorticity u t (toNative x) 2 = 0 := by
+      unfold vorticity staticCurl
+      rw [Fin.sum_univ_three, ha _ (basisVector 0) (by simp [basisVector]),
+        ha _ (basisVector 1) (by simp [basisVector])]
+      norm_num [cross_apply, basisVector, Pi.single_apply]
+    have h : Navier.spatialDerivative u t (toNative x)
+        (toNative (euclideanVorticity u (t,x))) = 0 := ha _ _ hω
+    rw [chain] at h
+    apply toNative.injective
+    simpa [eSpatialDerivative, Navier.Construction.ProblemStatement.spatialDerivative] using h
+  unfold unitCellVortexStretching
+  simp [z, cubeIntegral]
+
+theorem axialWave_stretching {u : VelocityEvolution} {t k a b : ℝ}
+    (hu : u t = axialWave k a b) : unitCellVortexStretching u t = 0 := by
+  apply axial_stretching_zero
+  · rw [hu]
+    exact axialWave_smooth _ _ _
+  · intro x v h
+    rw [hu,axialWave_deriv,h]
+    ext i
+    fin_cases i <;> simp
+
+/-- Every positive kinetic energy and nonnegative enstrophy pair
+occurs on a smooth, solenoidal, unit-periodic spatial slice. -/
+theorem periodic_moment_realization {E Z : ℝ} (he : 0 < E) (hz : 0 ≤ Z) :
+    ∃ v : VelocityField, PeriodicInitialDatum v ∧
+      unitCellKineticEnergy (fun _ => v) 0 = E ∧
+      unitCellEnstrophy (fun _ => v) 0 = Z ∧
+      unitCellVortexStretching (fun _ => v) 0 = 0 := by
+  obtain ⟨n,hn⟩ := exists_nat_gt (Real.sqrt (Z/E) / (2*Real.pi))
+  let k := (n:ℝ) * (2*Real.pi)
+  have hk : Real.sqrt (Z/E) < k := (div_lt_iff₀ (by positivity : 0 < 2*Real.pi)).mp hn
+  have pk := (Real.sqrt_nonneg _).trans_lt hk
+  have le : Z ≤ k^2 * E := by
+    apply (div_le_iff₀ he).mp
+    rw [← Real.sq_sqrt (div_nonneg hz he.le)]
+    exact pow_le_pow_left₀ (Real.sqrt_nonneg _) hk.le 2
+  let a := Real.sqrt (2*Z/k^2)
+  let b := Real.sqrt (2*E-a^2)
+  have ha : a^2 = 2*Z/k^2 := Real.sq_sqrt (by positivity)
+  have hb : b^2 = 2*E-a^2 := by
+    apply Real.sq_sqrt
+    rw [sub_nonneg,ha,div_le_iff₀ (by positivity : 0 < k^2)]
+    linarith only [le]
+  refine ⟨axialWave k a b,axialWave_datum n a b,?_,?_,axialWave_stretching rfl⟩
+  · rw [axialWave_energy,hb]
+    ring
+  · rw [axialWave_enstrophy,ha]
+    field_simp
+
+/-- A stack of such slices cannot track increasing enstrophy under
+the unforced local balance, even with arbitrary changes of frequency. -/
+theorem axial_no_concentration {u : VelocityEvolution} {s T ν : ℝ}
+    (hn : 0 ≤ ν) (hz : ContinuousOn (unitCellEnstrophy u) (Ico s T))
+    (hu : ∀ t ∈ Ioo s T, ContDiff ℝ ∞ (u t))
+    (ha : ∀ t ∈ Ioo s T, ∀ x v : Space, v 2 = 0 → fderiv ℝ (u t) x v = 0)
+    (hl : ∀ t ∈ Ioo s T, HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t) :
+    AntitoneOn (unitCellEnstrophy u) (Ico s T) := by
+  apply antitoneOn_of_deriv_nonpos (convex_Ico s T) hz
+  · rw [interior_Ico]
+    exact fun t h => (hl t h).differentiableAt.differentiableWithinAt
+  · rw [interior_Ico]
+    intro t h
+    rw [(hl t h).deriv,axial_stretching_zero (hu t h) (ha t h)]
+    exact sub_nonpos.mpr (mul_nonneg hn (unitCellVorticityDissipation_nonneg u t))
+
+/-- The supercritical scalar family admits periodic spatial slices with
+exact energy loss. In this construction the missing stretching required
+by the unforced enstrophy balance is unbounded on every final interval.
+No time regularity of the chosen velocity is asserted. -/
+theorem supercritical_spatial_slices {p ν : ℝ} (hp : 0 < p) (hn : 0 < ν) :
+    let w := fun x : ℝ => 1 - Real.log (1-x)
+    let Z := fun x : ℝ => ((1-x) * w x ^ (1+p))⁻¹
+    let E := fun x => 2*ν * (1/p - ∫ r in (0:ℝ)..x, Z r)
+    ∃ u : VelocityEvolution,
+      (∀ t ∈ Ico (0:ℝ) 1, PeriodicInitialDatum (u t) ∧
+        unitCellKineticEnergy u t = E t ∧ unitCellEnstrophy u t = Z t ∧
+        unitCellVortexStretching u t = 0) ∧
+      (∀ t ∈ Ioo (0:ℝ) 1, HasDerivAt (unitCellKineticEnergy u)
+        (-(2*ν) * unitCellEnstrophy u t) t) ∧
+      ∀ s ∈ Ico (0:ℝ) 1, ∀ R : ℝ, ∃ t ∈ Ioo s 1,
+        R < deriv (unitCellEnstrophy u) t + ν * unitCellVorticityDissipation u t -
+          unitCellVortexStretching u t := by
+  intro w Z E
+  obtain ⟨c,hz,_,_,top,he,d,_⟩ := supercritical_log_dynamics hp hn
+  have slice (t : ℝ) (h : t ∈ Ico (0:ℝ) 1) :
+      ∃ v : VelocityField, PeriodicInitialDatum v ∧
+        unitCellKineticEnergy (fun _ => v) 0 = E t ∧
+        unitCellEnstrophy (fun _ => v) 0 = Z t ∧
+        unitCellVortexStretching (fun _ => v) 0 = 0 := by
+    have a := sub_pos.mpr h.2
+    have b : 0 < w t :=
+      sub_pos.mpr ((Real.log_nonpos a.le (sub_le_self _ h.1)).trans_lt zero_lt_one)
+    exact periodic_moment_realization (he t h).1
+      (inv_nonneg.mpr (mul_nonneg a.le (Real.rpow_pos_of_pos b (1+p)).le))
+  choose! u hu using slice
+  have props (t) (h : t ∈ Ico (0:ℝ) 1) : PeriodicInitialDatum (u t) ∧
+      unitCellKineticEnergy u t = E t ∧ unitCellEnstrophy u t = Z t ∧
+      unitCellVortexStretching u t = 0 := hu t h
+  refine ⟨u,props,?_,?_⟩
+  · intro t h
+    rw [(props t ⟨h.1.le,h.2⟩).2.2.1]
+    apply (d t h).2.congr_of_eventuallyEq
+    filter_upwards [Ioo_mem_nhds h.1 h.2] with r hr
+    exact (props r ⟨hr.1.le,hr.2⟩).2.1
+  · intro s hs R
+    let B := max R 0
+    obtain ⟨b,hb,big⟩ := (Filter.Eventually.and (p := fun b => b ∈ Ioo s 1) (Ioo_mem_nhdsLT hs.2)
+      (top.eventually (eventually_gt_atTop (Z s + B * (1-s))))).exists
+    have inside : Icc s b ⊆ Ico (0:ℝ) 1 := fun _ h => ⟨hs.1.trans h.1,h.2.trans_lt hb.2⟩
+    obtain ⟨t,ht,eq⟩ := exists_hasDerivAt_eq_slope Z (fun r => c r * Z r ^ 3)
+      hb.1 (hz.mono inside) (fun r h => (d r ⟨hs.1.trans_lt h.1,h.2.trans hb.2⟩).1)
+    have h : t ∈ Ioo (0:ℝ) 1 := ⟨hs.1.trans_lt ht.1,ht.2.trans hb.2⟩
+    have high : B < c t * Z t ^ 3 := by
+      rw [eq,lt_div_iff₀ (sub_pos.mpr hb.1)]
+      exact (mul_le_mul_of_nonneg_left (sub_le_sub_right hb.2.le s) (le_max_right R 0)).trans_lt
+        (by change Z s + B * (1-s) < Z b at big; linarith only [big])
+    have dz : HasDerivAt (unitCellEnstrophy u) (c t * Z t ^ 3) t := by
+      apply (d t h).1.congr_of_eventuallyEq
+      filter_upwards [Ioo_mem_nhds h.1 h.2] with r hr
+      exact (props r ⟨hr.1.le,hr.2⟩).2.2.1
+    refine ⟨t,⟨ht.1,h.2⟩,?_⟩
+    rw [dz.deriv,(props t ⟨h.1.le,h.2⟩).2.2.2,sub_zero]
+    exact ((le_max_left R 0).trans_lt high).trans_le
+      (le_add_of_nonneg_right (mul_nonneg hn.le (unitCellVorticityDissipation_nonneg u t)))
+
+/-- Exact production required at each interior time by any flow with
+the logarithmic moments and the unforced enstrophy balance. The last
+term isolates the excess over the Cauchy-Schwarz dissipation floor. -/
+theorem log_required_stretching {u : VelocityEvolution} {ν p t : ℝ}
+    (hn : 0 < ν) (ht : t ∈ Ioo (0:ℝ) 1)
+    (he : unitCellKineticEnergy u t = 2*ν * ((1 - Real.log (1-t)) ^ (-p) / p))
+    (hz : ∀ᶠ r in 𝓝 t, unitCellEnstrophy u r =
+      ((1-r) * (1 - Real.log (1-r)) ^ (1+p))⁻¹)
+    (hl : HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t) :
+    unitCellVortexStretching u t =
+      unitCellEnstrophy u t * (-Real.log (1-t)) / ((1-t) * (1 - Real.log (1-t))) +
+      ν * (unitCellVorticityDissipation u t -
+        2 * unitCellEnstrophy u t ^ 2 / unitCellKineticEnergy u t) := by
+  let w := fun r : ℝ => 1 - Real.log (1-r)
+  have a := sub_pos.mpr ht.2
+  have b : 0 < w t := sub_pos.mpr
+    ((Real.log_nonpos a.le (sub_le_self _ ht.1.le)).trans_lt zero_lt_one)
+  have dw : HasDerivAt w (-(-1/(1-t))) t :=
+    (((hasDerivAt_id' t).const_sub 1).log a.ne').const_sub 1
+  have dg := ((hasDerivAt_id' t).const_sub 1).mul
+    (dw.rpow_const (p := 1+p) (Or.inl b.ne'))
+  have d := (dg.inv (mul_pos a (Real.rpow_pos_of_pos b (1+p))).ne').congr_of_eventuallyEq
+    (f₁ := unitCellEnstrophy u) hz
+  have eq := hl.unique d
+  rw [sub_eq_iff_eq_add.mp eq,hz.self_of_nhds,he]
+  change _ = ((1-t) * w t ^ (1+p))⁻¹ * (-Real.log (1-t)) / ((1-t) * w t) +
+    ν * (unitCellVorticityDissipation u t -
+      2 * (((1-t) * w t ^ (1+p))⁻¹)^2 / (2*ν * (w t ^ (-p) / p)))
+  simp only [Pi.mul_apply,show 1+p-1 = p by ring, Real.rpow_add b,Real.rpow_one,
+    Real.rpow_neg b.le,show -Real.log (1-t) = w t - 1 by unfold w; ring]
+  have pos := Real.rpow_pos_of_pos b p
+  field_simp
+  ring
+
+/-- Periodic curl is symmetric in the physical cell pairing. -/
+theorem periodic_curl_pairing (u v : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hv : ContDiff ℝ ∞ (fun x => euclideanVelocity v (t,x)))
+    (cu : Continuous (fun x => euclideanVorticity u (t,x)))
+    (cv : Continuous (fun x => euclideanVorticity v (t,x)))
+    (pu : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (pv : UnitPeriods (fun x => euclideanVelocity v (t,x))) :
+    cubeIntegral (fun x => ⟪euclideanVorticity u (t,x),euclideanVelocity v (t,x)⟫_ℝ) =
+    cubeIntegral (fun x => ⟪euclideanVelocity u (t,x),euclideanVorticity v (t,x)⟫_ℝ) := by
+  let a := fun i : Fin 3 => fun x => euclideanVelocity u (t,x) i
+  let b := fun i : Fin 3 => fun x => euclideanVelocity v (t,x) i
+  have ha (i) : ContDiff ℝ 1 (a i) := (component_contDiff hu i).of_le (by simp)
+  have hb (i) : ContDiff ℝ 1 (b i) := (component_contDiff hv i).of_le (by simp)
+  let F := fun j k => fun x => a j x * b k x
+  have pf (j k) : UnitPeriods (F j k) := by
+    intro x i
+    unfold F a b
+    exact congrArg₂ (fun y z : ESpace => y j * z k) (pu x i) (pv x i)
+  let G := fun i j k => spatialPartial i (F j k)
+  have cg (i j k) : Continuous (G i j k) := continuous_partial ((ha j).mul (hb k)) i
+  have ig (i j k) : cubeIntegral (G i j k) = 0 :=
+    cubeIntegral_partial_eq_zero ((ha j).mul (hb k)) (pf j k) i
+  have spin (U : VelocityEvolution) (h : ContDiff ℝ ∞ (fun x => euclideanVelocity U (t,x))) :
+      (fun x => euclideanVorticity U (t,x)) = fun x =>
+        EuclideanPDETransport.toEuclidean (vorticityVec (Matrix.of
+          (fun i j => spatialPartial j (fun y => euclideanVelocity U (t,y) i) x))) := by
+    funext x
+    have e : velocityGrad (U t) (toNative x) = Matrix.of
+        (fun i j => spatialPartial j (fun y => euclideanVelocity U (t,y) i) x) := by
+      ext i j
+      exact (slice_gradient U t h).2 x i j
+    rw [← e,vorticityVec_velocityGrad_evolution]
+    rfl
+  apply sub_eq_zero.mp
+  rw [← cubeIntegral_sub (cu.inner hv.continuous)
+    (hu.continuous.inner cv)]
+  have H : (fun x => ⟪euclideanVorticity u (t,x),euclideanVelocity v (t,x)⟫_ℝ -
+      ⟪euclideanVelocity u (t,x),euclideanVorticity v (t,x)⟫_ℝ) =
+      (fun x => (G 0 1 2 x - G 0 2 1 x) + (G 1 2 0 x - G 1 0 2 x) +
+        (G 2 0 1 x - G 2 1 0 x)) := by
+    funext x
+    rw [congrFun (spin u hu) x,congrFun (spin v hv) x]
+    simp only [G,F,partial_mul (ha _) (hb _)]
+    unfold a b
+    simp [PiLp.inner_apply,Fin.sum_univ_three,vorticityVec]
+    ring
+  have subc (i j k) : Continuous (fun x => G i j k x - G i k j x) :=
+    (cg i j k).sub (cg i k j)
+  have plusc : Continuous (fun x => (G 0 1 2 x - G 0 2 1 x) + (G 1 2 0 x - G 1 0 2 x)) :=
+    (subc 0 1 2).add (subc 1 2 0)
+  rw [H, cubeIntegral_add plusc (subc 2 0 1), cubeIntegral_add (subc 0 1 2) (subc 1 2 0)]
+  simp only [cubeIntegral_sub (cg ..) (cg ..), ig, sub_zero, add_zero]
+
+/-- Physical dissipation floor from periodic integration by parts. -/
+theorem periodic_enstrophy_floor (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hk : Continuous (fun x => euclideanVorticity (vorticity u) (t,x)))
+    (pu : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (pw : UnitPeriods (fun x => euclideanVorticity u (t,x))) :
+    2 * unitCellEnstrophy u t ^ 2 ≤ unitCellKineticEnergy u t * unitCellVorticityDissipation u t := by
+  let V := fun x => euclideanVelocity u (t,x)
+  let K := fun x => euclideanVorticity (vorticity u) (t,x)
+  have cv : Continuous V := hu.continuous
+  have ck : Continuous K := hk
+  have pair : 2 * unitCellEnstrophy u t = cubeIntegral (fun x => ⟪V x,K x⟫_ℝ) := by
+    have e := periodic_curl_pairing u (vorticity u) t hu hw hw.continuous hk pu pw
+    change cubeIntegral (fun x => ⟪euclideanVorticity u (t,x),euclideanVorticity u (t,x)⟫_ℝ) =
+      cubeIntegral (fun x => ⟪V x,K x⟫_ℝ) at e
+    rw [← e]
+    simp [unitCellEnstrophy,energy]
+  have hD : cubeIntegral (fun x => ‖K x‖^2) = unitCellVorticityDissipation u t := by
+    have h := unitCellDissipation_eq_twice_enstrophy (vorticity u) t hw pw
+      (periodic_vorticity_div u t hu hw)
+    change _ = unitCellDissipation (vorticity u) t
+    rw [h]
+    simp [unitCellEnstrophy,energy,K]
+  have hE : cubeIntegral (fun x => ‖V x‖^2) = 2 * unitCellKineticEnergy u t := by
+    simp [unitCellKineticEnergy,energy,V]
+  have le : cubeIntegral (fun x => ⟪V x,K x⟫_ℝ) ≤ cubeIntegral (fun x => ‖V x‖ * ‖K x‖) :=
+    cubeIntegral_mono (cv.inner ck) (cv.norm.mul ck.norm) (fun x => real_inner_le_norm _ _)
+  have h := pair.trans_le (le.trans (cubeIntegral_norm_mul_le cv ck))
+  rw [hE,hD] at h
+  have sq := pow_le_pow_left₀ (mul_nonneg (by norm_num) (unitCellEnstrophy_nonneg u t)) h 2
+  rw [mul_pow (Real.sqrt _),Real.sq_sqrt (mul_nonneg (by norm_num) (unitCellKineticEnergy_nonneg u t)),
+    Real.sq_sqrt (unitCellVorticityDissipation_nonneg u t)] at sq
+  linarith only [sq]
+
+/-- Strictly positive production is required throughout the open
+interval, including the initial phase where enstrophy decreases. -/
+theorem periodic_log_stretching_floor {u : VelocityEvolution} {ν p t : ℝ}
+    (hn : 0 < ν) (hp : 0 < p) (ht : t ∈ Ioo (0:ℝ) 1)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hk : Continuous (fun x => euclideanVorticity (vorticity u) (t,x)))
+    (pu : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (pw : UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (he : unitCellKineticEnergy u t = 2*ν * ((1 - Real.log (1-t)) ^ (-p) / p))
+    (hz : ∀ᶠ r in 𝓝 t, unitCellEnstrophy u r =
+      ((1-r) * (1 - Real.log (1-r)) ^ (1+p))⁻¹)
+    (hl : HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t) :
+    0 < unitCellEnstrophy u t * (-Real.log (1-t)) / ((1-t) * (1 - Real.log (1-t))) ∧
+    unitCellEnstrophy u t * (-Real.log (1-t)) / ((1-t) * (1 - Real.log (1-t))) ≤
+      unitCellVortexStretching u t := by
+  have a := sub_pos.mpr ht.2
+  have b := Real.log_neg a (sub_lt_self 1 ht.1)
+  have c : 0 < 1 - Real.log (1-t) := by linarith
+  have e : 0 < unitCellKineticEnergy u t := by rw [he]; positivity
+  constructor
+  · rw [hz.self_of_nhds]
+    exact div_pos (mul_pos (by positivity) (neg_pos.mpr b)) (mul_pos a c)
+  · rw [log_required_stretching hn ht he hz hl]
+    apply le_add_of_nonneg_right
+    apply mul_nonneg hn.le
+    rw [sub_nonneg,div_le_iff₀ e,mul_comm (unitCellVorticityDissipation u t)]
+    exact periodic_enstrophy_floor u t hu hw hk pu pw
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
