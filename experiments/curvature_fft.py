@@ -39,6 +39,32 @@ def solver_modes(half, cutoff, *, tolerance=1e-12):
     return modes
 
 
+def _shell_cost(plus, minus, period):
+    """M/(S G) from the two helical H^(3/2) shell energies.
+
+    For each sign with H^(1/2) weights m, let A,B,C be the moments
+    of orders 0,1,2 in radius. Compute D = AC - B² by centering.
+    Project curl u off u in H^(1/2) before Hölder. The squared
+    residual times S is the Gram determinant of the constraints.
+    This cancels the denominator of the target projection, giving
+    |transfer|² <= 4 K^6 M for the H^(1/2) -> L³ constant K,
+    M = C_minus D_plus + C_plus D_minus (Cauchy-Binet).
+    """
+    r = (2 * pi / period) * np.sqrt(np.arange(1, len(plus)))
+
+    def moments(shell):
+        weights = shell[1:] / r**2
+        a = weights.sum()
+        center = (weights @ r) / a if a else 0.0
+        return a, shell[1:].sum(), a * (weights @ ((r - center) ** 2))
+
+    a, c, d = moments(plus)
+    x, z, e = moments(minus)
+    if not (a + x) or not (c + z):
+        return 0.0
+    return float(((z / (c + z)) * d + (c / (c + z)) * e) / (a + x))
+
+
 def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     """Leray projection followed by the energy/helicity Gram residual.
 
@@ -155,6 +181,7 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
         diagnostics["projection"] = _transfer_projection(
             k, wave, radius, v, omega, packed, field.real
         )
+        diagnostics["projection"]["shell_cost"] = _shell_cost(plus, minus, period)
     return coeff, diagnostics
 
 
@@ -205,6 +232,14 @@ def controls():
         c, d = curvature(modes, 1, transfer=True)
         info = d["projection"]
         transfer = info["transfer"]
+        if name in ("constant", "beltrami"):
+            np.testing.assert_allclose(info["shell_cost"], 0, atol=1e-13)
+        if (
+            not 0
+            <= info["shell_cost"]
+            <= min(d["positive"].sum(), d["negative"].sum()) + 1e-11
+        ):
+            raise ArithmeticError("minority helicity bound failed")
         # Reference the actual signed transfer via independent ordered pairs.
         ref_transfer = 0j
         for p, up in modes.items():
@@ -228,6 +263,8 @@ def controls():
         if name == "beltrami" and info["constraint_rank"] != 1:
             raise ArithmeticError("lost the singular Gram case")
         if name == "triad":
+            if not info["shell_cost"] > 0:
+                raise ArithmeticError("mixed radial spread missing")
             if (
                 abs(transfer) < 1e-8
                 or info["transfer_bound"] >= info["transfer_before_gram"]
@@ -240,6 +277,7 @@ def controls():
                     ("transfer", 2),
                     ("transfer_bound", 2),
                     ("projected_force", 0.5),
+                    ("shell_cost", 3),
                 ):
                     np.testing.assert_allclose(
                         test["projection"][key], info[key] * scale**power, rtol=1e-11
@@ -267,4 +305,11 @@ def controls():
 
 
 if __name__ == "__main__":
+    # Unit weights at signed radii 1, 2, -1 give M=1, S=3, G=6.
+    pair = np.array([0.0, 1.0, 0.0, 0.0, 4.0])
+    single = np.array([0.0, 1.0, 0.0, 0.0, 0.0])
+    for first, second in ((pair, single), (single, pair)):
+        np.testing.assert_allclose(_shell_cost(first, second, 2 * pi), 1 / 18)
+    np.testing.assert_allclose(_shell_cost(single, single, 2 * pi), 0)
+    np.testing.assert_allclose(_shell_cost(pair, single * 0, 2 * pi), 0)
     controls()
