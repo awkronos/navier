@@ -158,16 +158,47 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     lengths = np.linalg.norm(basis, axis=0)
     basis /= np.where(lengths > 0, lengths, 1)
     y = vector(target)
-    amplitudes, _, rank, _ = np.linalg.lstsq(basis, y, rcond=None)
-    residual = y - basis @ amplitudes
+    # One factorization for the critical and enstrophy pairings.
+    # On signed curl eigenvalue s these targets weight the first
+    # constraint by |s| and s² respectively. Their zeros differ.
+    targets = np.column_stack((y, vector(r * target)))
+    amplitudes, _, rank, _ = np.linalg.lstsq(basis, targets, rcond=None)
+    residual, stretch_residual = (targets - basis @ amplitudes).T
     f = vector(force)
     norm_y = np.linalg.norm(y)
     norm_f = np.linalg.norm(f)
     norm_r = np.linalg.norm(residual)
     tau = float(f @ y)
+    stretch = float(f @ targets[:, 1])
+    stretch_norm = np.linalg.norm(stretch_residual)
+    # Stable Gram volume instead of subtracting near-equal moments.
+    # G = lengths[1]². The remaining variance is 1 - eta².
+    ortho = basis[:, 1] - (basis[:, 0] @ basis[:, 1]) * basis[:, 0]
+    sine = np.linalg.norm(ortho)
+    gram = float(np.prod(lengths) * sine * stretch_norm)
+    B = float(np.vdot(w, w).real)
+    Y = float(np.vdot(r * w, r * w).real)
+    G = lengths[1] ** 2
+    ratio = B * Y / G**2 if G else None
+    # For a common tensor Sobolev constant K, multiply the minimum
+    # by K³ for the coefficient in |stretch| <= C G^(3/2).
+    coeff = (
+        min(1 / (3 * np.sqrt(3)), sine**2 / np.sqrt(3), gram / lengths[1] ** 3)
+        if G
+        else 0.0
+    )
+
     # Only mixed helicity triples survive. The signs below label the
     # single (odd multiplicity) helicity, not the repeated one.
     return {
+        "enstrophy": B,
+        "palinstrophy": Y,
+        "stretch": stretch,
+        "stretch_projected": float(f @ stretch_residual),
+        "stretch_bound": float(norm_f * stretch_norm),
+        "stretch_gram_volume": gram,
+        "stretch_coefficient_over_K3": float(coeff),
+        "interpolation_ratio": float(ratio) if G else None,
         "transfer": tau,
         "transfer_J": dual,
         "odd_plus": (tau + dual) / 2,
@@ -245,6 +276,7 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
             k, wave, radius, v, omega, packed, field.real
         )
         info = diagnostics["projection"]
+        info["enstrophy_rate"] = 2 * (info["stretch"] - nu * info["palinstrophy"])
         info.update(
             _shell_geometry(
                 plus, minus, period, channels=(info["odd_plus"], info["odd_minus"])
@@ -278,7 +310,17 @@ def controls():
     from_half, _ = curvature(solver_modes(half, 4), 1)
     with np.testing.assert_raises(ValueError):
         curvature(h, 1)
+    # A pure sign with three radii can produce enstrophy despite zero
+    # critical transfer. Choose orientation for positive stretching.
+    a = 1j / np.sqrt(2)
+    b = 1j / np.sqrt(3)
+    pure = {
+        (1, 0, 0): np.array([0, 1, 1j]),
+        (0, 1, 1): np.array([1, a, -a]),
+        (1, 1, 1): np.array([1 + b, -1 + b, -2 * b]),
+    }
     for name, positive in [
+        ("pure", pure),
         ("constant", {(0, 0, 0): np.array([1.0, 2.0, 3.0])}),
         ("beltrami", h),
         ("mixed", mixed),
@@ -323,14 +365,40 @@ def controls():
         ):
             raise ArithmeticError("minority helicity bound failed")
         # Reference the actual signed transfer via independent ordered pairs.
-        ref_transfer = 0j
+        ref_transfer = ref_stretch = 0j
         for p, up in modes.items():
             for q, uq in modes.items():
                 key = tuple(np.add(p, q))
                 if key in modes:
-                    ref_transfer += np.linalg.norm(key) * np.vdot(
-                        modes[key], np.cross(up, 1j * np.cross(q, uq))
-                    )
+                    pair = np.vdot(modes[key], np.cross(up, 1j * np.cross(q, uq)))
+                    ref_transfer += np.linalg.norm(key) * pair
+                    ref_stretch += np.dot(key, key) * pair
+        np.testing.assert_allclose(
+            [info["stretch"], info["stretch_projected"]], ref_stretch.real, atol=1e-11
+        )
+        if abs(info["stretch"]) > info["stretch_bound"] + 1e-11:
+            raise ArithmeticError("stretch projection failed")
+        if name == "pure":
+            np.testing.assert_allclose([transfer, d["negative"].sum()], 0, atol=1e-11)
+            exact = 2 - 2 * np.sqrt(3) + 2 * np.sqrt(6) / 3
+            np.testing.assert_allclose(
+                [info["stretch"], info["enstrophy"], info["palinstrophy"]],
+                [exact, 36, 92],
+                atol=1e-11,
+                rtol=1e-12,
+            )
+            # At viscosity 1/600 these two fields have opposite rates.
+            for sign in (-1, 1):
+                _, test = curvature(
+                    {k: sign * v for k, v in modes.items()}, 1 / 600, transfer=True
+                )
+                record = test["projection"]
+                np.testing.assert_allclose(record["lift"], info["lift"], atol=1e-12)
+                np.testing.assert_allclose(
+                    record["enstrophy_rate"], 2 * (sign * exact - 92 / 600), atol=1e-11
+                )
+                if sign * record["enstrophy_rate"] <= 0:
+                    raise ArithmeticError("pure sign stretching control lost")
         np.testing.assert_allclose(
             [transfer, info["transfer_residual"], info["cancellation_error"]],
             [ref_transfer.real, ref_transfer.real, 0],
@@ -395,6 +463,10 @@ def controls():
                     ("transfer_bound", 2),
                     ("projected_force", 0.5),
                     ("shell_cost", 3),
+                    ("stretch", 3),
+                    ("stretch_gram_volume", 4.5),
+                    ("interpolation_ratio", 0),
+                    ("stretch_coefficient_over_K3", 0),
                     ("S", 1),
                     ("G", 3),
                     ("discriminant", 0),
