@@ -227,4 +227,56 @@ theorem weighted_fourth_budget {e d E z : ℝ → ℝ} {T ν k L : ℝ}
   exact ((continuousOn_const.mul cq).add ((hc.pow 4).div (cq.pow 3)
     (fun t ht => pow_ne_zero _ (mul_pos hk (he t ht)).ne'))).div_const _
 
+/-- Optimal quartic envelope for enstrophy production. Here z = √G,
+b is enstrophy, C bounds positive stretching divided by G^(3/2),
+and m can include the interpolation loss in viscous dissipation. -/
+theorem stretching_envelope {b d z C m : ℝ} (hb : 0 < b) (hm : 0 < m)
+    (h : b*d ≤ 2*z^3*(C*b-m*z)) :
+    2*d/b^3 ≤ 27*C^4/(64*m^3) := by
+  have hq : 0 ≤ (4*m*z-3*C*b)^2 * ((4*m*z+C*b)^2 + 2*(C*b)^2) := by positivity
+  rw [div_le_div_iff₀ (by positivity) (by positivity)]
+  apply le_of_mul_le_mul_left _ hb
+  linarith only [hq, mul_le_mul_of_nonneg_left h (show 0 ≤ 128*m^3 by positivity)]
+
+/-- The scalar envelope is attained at the optimizing frequency ratio. -/
+theorem stretching_envelope_attained {b C m : ℝ} (hb : 0 < b) (hm : 0 < m) :
+    let z := 3*C*b/(4*m)
+    2*(2*z^3*(C*b-m*z)/b)/b^3 = 27*C^4/(64*m^3) := by
+  dsimp
+  field_simp ; ring
+
+/-- A finite interval with positive enstrophy and continuous rates.
+The drop in reciprocal squared enstrophy requires cumulative stretching,
+even if production changes sign along the trajectory. -/
+theorem reciprocal_enstrophy_drop {b d z C m : ℝ → ℝ} {T : ℝ}
+    (hT : 0 ≤ T) (hb : ∀ t ∈ Icc 0 T, 0 < b t) (hm : ∀ t ∈ Icc 0 T, 0 < m t)
+    (hd : ContinuousOn d (Icc 0 T)) (hc : ContinuousOn C (Icc 0 T))
+    (hm' : ContinuousOn m (Icc 0 T))
+    (hder : ∀ t ∈ Icc 0 T, HasDerivAt b (d t) t)
+    (h : ∀ t ∈ Icc 0 T, b t*d t ≤ 2*(z t)^3*(C t*b t-m t*z t)) :
+    1/(b 0)^2 - 1/(b T)^2 ≤ ∫ t in (0:ℝ)..T, 27*(C t)^4/(64*(m t)^3) := by
+  let F := fun t => -1/(b t)^2
+  let g := fun t => 2*d t/(b t)^3
+  have cb : ContinuousOn b (Icc 0 T) :=
+    fun t ht => (hder t ht).continuousAt.continuousWithinAt
+  have cg : ContinuousOn g (Icc 0 T) :=
+    (continuousOn_const.mul hd).div (cb.pow 3) (fun t ht => pow_ne_zero _ (hb t ht).ne')
+  have cr : ContinuousOn (fun t => 27*(C t)^4/(64*(m t)^3)) (Icc 0 T) :=
+    (continuousOn_const.mul (hc.pow 4)).div (continuousOn_const.mul (hm'.pow 3))
+      (fun t ht => by have := hm t ht; positivity)
+  rw [← uIcc_of_le hT] at cg cr
+  have hf : ∀ t ∈ uIcc 0 T, HasDerivAt F (g t) t := by
+    rw [uIcc_of_le hT]
+    intro t ht
+    have hp := hb t ht
+    have hh := ((hasDerivAt_const t (-1:ℝ)).div ((hder t ht).pow 2) (pow_ne_zero 2 hp.ne'))
+    convert hh using 1
+    dsimp [g]
+    field_simp; ring
+  have hg : IntervalIntegrable g volume 0 T := cg.intervalIntegrable
+  have hi := intervalIntegral.integral_mono_on hT hg cr.intervalIntegrable
+    (fun t ht => stretching_envelope (hb t ht) (hm t ht) (h t ht))
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hf hg] at hi
+  exact le_trans (le_of_eq (by dsimp [F]; ring)) hi
+
 end Navier.Analysis.EnergyDissipation
