@@ -405,6 +405,17 @@ import Navier.Transfer.MildSelfMapTransport
 -- in `L²`.  `tools/module-closure-check.py` refuses a module with no leg into this root.
 import Navier.Analysis.TorusHelicityTransport
 import Navier.Analysis.CarrierTimeContinuityObstruction
+-- Import leg for the Burgers characteristic-fold carrier
+-- (`Navier/Routes/RH/CharacteristicFold.lean`, lane RHM-1214-NAVIER, 2026-12-14).
+-- It is the scalar-case ramification surface: the characteristic projection
+-- `x₀ ↦ x₀ + u₀(x₀)·t`, its stretch `1 + t·u₀'` (the Jacobian whose zero set is
+-- the fold locus), the two-sided threshold `t·M⁻ = 1` with `M⁻ = ‖(u₀')⁻‖∞`, the
+-- gradient catastrophe along a characteristic, and a computed datum whose first
+-- fold time is exactly `2 = 1/‖u₀'‖∞`.  It proves nothing about Navier--Stokes and
+-- no in-repo theorem consumes it yet; the leg exists so `tools/module-closure-check.py`,
+-- `scripts/AuditAllAxioms.lean` and the Mathlib cache see it rather than leaving an
+-- unimported module behind.
+import Navier.Routes.RH.CharacteristicFold
 
 /-!
 # Navier
