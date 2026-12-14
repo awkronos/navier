@@ -1,6 +1,7 @@
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.InnerProductSpace.Calculus
 import Mathlib.Analysis.Calculus.Deriv.Inv
+import Mathlib.Analysis.Calculus.Deriv.MeanValue
 
 /-!
 # Integrated energy-dissipation identity for the projected (Galerkin) system
@@ -278,5 +279,42 @@ theorem reciprocal_enstrophy_drop {b d z C m : ℝ → ℝ} {T : ℝ}
     (fun t ht => stretching_envelope (hb t ht) (hm t ht) (h t ht))
   rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hf hg] at hi
   exact le_trans (le_of_eq (by dsimp [F]; ring)) hi
+
+/-- An energy-enstrophy restart test. A positive initial surplus bounds
+all later enstrophies on the smooth positive interval. The coefficient L
+can be chosen from the scalar stretching envelope. -/
+theorem energy_enstrophy_restart {E b d : ℝ → ℝ} {ν L T : ℝ}
+    (hT : 0 ≤ T) (hn : 0 < ν) (hL : 0 ≤ L) (he : 0 ≤ E T)
+    (hb : ∀ t ∈ Icc 0 T, 0 < b t)
+    (he' : ∀ t ∈ Icc 0 T, HasDerivAt E (-2*ν*b t) t)
+    (hb' : ∀ t ∈ Icc 0 T, HasDerivAt b (d t) t)
+    (hg : ∀ t ∈ Icc 0 T, d t ≤ L*(b t)^3)
+    (hs : L*E 0 < 2*ν/b 0) :
+    b T ≤ 2*ν / (2*ν/b 0 - L*E 0) := by
+  let F := fun t => 2*ν/b t - L*E t
+  let f := fun t => -(2*ν*d t)/(b t)^2 - L*(-2*ν*b t)
+  have hf : ∀ t ∈ Icc 0 T, HasDerivAt F (f t) t := by
+    intro t ht
+    have hh := ((hasDerivAt_const t (2*ν)).div (hb' t ht) (hb t ht).ne').sub
+      ((he' t ht).const_mul L)
+    convert hh using 1
+    dsimp [f]
+    ring
+  have hm : MonotoneOn F (Icc 0 T) := by
+    apply monotoneOn_of_deriv_nonneg (convex_Icc _ _)
+      (fun t ht => (hf t ht).continuousAt.continuousWithinAt)
+      (fun t ht => (hf t (interior_subset ht)).differentiableAt.differentiableWithinAt)
+    intro t ht
+    have hmem : t ∈ Icc 0 T := interior_subset ht
+    rw [(hf t hmem).deriv]
+    have hp := hb t hmem
+    have hpos := mul_nonneg (show 0 ≤ 2*ν/(b t)^2 by positivity)
+      (sub_nonneg.mpr (hg t hmem))
+    exact hpos.trans (le_of_eq (by dsimp [f]; field_simp; ring))
+  have hh := hm (left_mem_Icc.mpr hT) (right_mem_Icc.mpr hT) hT
+  change 2*ν/b 0 - L*E 0 ≤ 2*ν/b T - L*E T at hh
+  have hi := hh.trans (sub_le_self _ (mul_nonneg hL he))
+  rw [le_div_iff₀ (sub_pos.mpr hs), mul_comm]
+  exact (le_div_iff₀ (hb T (right_mem_Icc.mpr hT))).mp hi
 
 end Navier.Analysis.EnergyDissipation
