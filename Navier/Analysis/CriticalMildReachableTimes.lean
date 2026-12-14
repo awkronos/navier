@@ -1,4 +1,6 @@
-import Navier.Analysis.CriticalMildLocalSelection
+import Navier.Analysis.CriticalMildRestrictionCompatibility
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 
 /-!
 # Reachable horizons for the critical mild chart
@@ -192,6 +194,95 @@ theorem finite_boundary_forces_concentration
   rw [add_sub_cancel] at hm
   exact criticalMildMaximalTime_not_reachable ν hν a hbounded hm
 
+open Navier.Analysis.CriticalMildRestrictionCompatibility
+
+/-- Every finite chart pays a logarithmic cost if the reachable set has a
+finite boundary. The comparison uses the same path at every earlier time. -/
+theorem finite_boundary_log_cost
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {T R : ℝ} (hT : 0 ≤ T) (u : CriticalMildPathBall T R)
+    (hu : ∀ τ : Set.Icc (0 : ℝ) T,
+      u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
+        (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1)
+    (hb : BddAbove (reachableHorizons ν hν a)) :
+    let b := criticalMildMaximalTime ν hν a
+    ν / 64 * (Real.log b - Real.log (b - T)) ≤
+      ∫ s in (0 : ℝ)..T, ‖criticalMildPathExtension T hT u.1 s‖ ^ 2 := by
+  let b := criticalMildMaximalTime ν hν a
+  have ht : T < b := reachableHorizon_lt_criticalMildMaximalTime ν hν a hb
+    (show T ∈ reachableHorizons ν hν a from ⟨hT, R, u, hu⟩)
+  have hp : ∀ s ∈ Set.uIcc 0 T, 0 < b - s := by
+    rw [Set.uIcc_of_le hT]
+    exact fun s hs => sub_pos.mpr (hs.2.trans_lt ht)
+  let g := fun s : ℝ => ν / 64 / (b - s)
+  have hg : IntervalIntegrable g MeasureTheory.volume 0 T :=
+    (continuousOn_const.div (continuousOn_const.sub continuousOn_id)
+      (fun s hs => (hp s hs).ne')).intervalIntegrable
+  have he : (∫ s in (0 : ℝ)..T, g s) =
+      ν / 64 * (Real.log b - Real.log (b - T)) := by
+    have hd : ∀ s ∈ Set.uIcc 0 T,
+        HasDerivAt (fun x => -(ν / 64) * Real.log (b - x)) (g s) s := by
+      intro s hs
+      convert (((hasDerivAt_id' s).const_sub b).log (hp s hs).ne').const_mul
+        (-(ν / 64)) using 1
+      dsimp [g]
+      ring
+    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hd hg, sub_zero]
+    ring
+  dsimp only
+  rw [← he]
+  apply intervalIntegral.integral_mono_on hT hg
+    (((continuous_criticalMildPathExtension T hT u.1).norm.pow 2).intervalIntegrable _ _)
+  intro s hs
+  have hc := finite_boundary_forces_concentration ν hν a hs.1
+    (criticalMildPathBallRestrict hs.2 u)
+    (criticalMildPathBallRestrict_satisfies_original_mild ν hν a hs.1 hT hs.2 u hu) hb
+  change g s ≤ ‖criticalMildPathExtension T hT u.1 s‖ ^ 2
+  rw [criticalMildPathExtension_apply T hT u.1 hs]
+  apply (div_le_iff₀ (sub_pos.mpr (hs.2.trans_lt ht))).mpr
+  apply (div_le_iff₀ (by norm_num : (0 : ℝ) < 64)).mpr
+  change ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * 64 ≥ ν
+  refine hc.trans ?_
+  change 64 * (b - s) * ‖u.1 ⟨s, hs⟩‖ ^ 2 ≤ ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * 64
+  exact le_of_eq (by ring)
+
+/-- One chart per reached horizon suffices. The budget can depend on the
+finite cap and may even grow logarithmically with coefficient below ν/64. -/
+theorem unbounded_of_subcritical_log_budget
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (budget : ∀ b : ℝ, 0 < b → ∃ C c : ℝ, c < ν / 64 ∧
+      ∀ T ∈ reachableHorizons ν hν a, T < b →
+        ∃ hT : 0 ≤ T, ∃ R : ℝ, ∃ u : CriticalMildPathBall T R,
+          (∀ τ : Set.Icc (0 : ℝ) T,
+            u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
+              (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1) ∧
+          (∫ s in (0 : ℝ)..T, ‖criticalMildPathExtension T hT u.1 s‖ ^ 2) ≤
+            C + c * (Real.log b - Real.log (b - T))) :
+    ¬ BddAbove (reachableHorizons ν hν a) := by
+  intro hb
+  let b := criticalMildMaximalTime ν hν a
+  obtain ⟨t, hmem, ht⟩ := exists_pos_reachableHorizon ν hν a
+  have hpos : 0 < b := ht.trans
+    (reachableHorizon_lt_criticalMildMaximalTime ν hν a hb hmem)
+  obtain ⟨C, c, hc, hcost⟩ := budget b hpos
+  let δ := Real.exp (Real.log b - C / (ν / 64 - c))
+  have hup : b ≤ b - δ := by
+    apply csSup_le (Set.nonempty_of_mem hmem)
+    intro T hT
+    have hlt : T < b := reachableHorizon_lt_criticalMildMaximalTime ν hν a hb hT
+    obtain ⟨ht', R, u, hu, hle⟩ := hcost T hT hlt
+    have hl : ν / 64 * (Real.log b - Real.log (b - T)) ≤
+        C + c * (Real.log b - Real.log (b - T)) :=
+      (finite_boundary_log_cost ν hν a ht' u hu hb).trans hle
+    have hs : Real.log b - Real.log (b - T) ≤ C / (ν / 64 - c) := by
+      apply (le_div_iff₀ (sub_pos.mpr hc)).mpr
+      linarith
+    apply le_sub_comm.mpr
+    apply (Real.log_le_log_iff (Real.exp_pos _) (sub_pos.mpr hlt)).mp
+    rw [Real.log_exp]
+    linarith
+  exact (sub_lt_self b (show 0 < δ from Real.exp_pos _)).not_ge hup
+
 end Navier.Analysis.CriticalMildReachableTimes
 
 #print axioms Navier.Analysis.CriticalMildReachableTimes.exists_pos_reachableHorizon
@@ -202,3 +293,5 @@ end Navier.Analysis.CriticalMildReachableTimes
 #print axioms Navier.Analysis.CriticalMildReachableTimes.criticalMild_continuation_alternative
 #print axioms Navier.Analysis.CriticalMildReachableTimes.reachable_of_subcritical_step
 #print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_forces_concentration
+#print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_log_cost
+#print axioms Navier.Analysis.CriticalMildReachableTimes.unbounded_of_subcritical_log_budget
