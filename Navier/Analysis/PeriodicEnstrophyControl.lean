@@ -6263,7 +6263,7 @@ theorem defect_split {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H
       mul_pow,sq_abs]
     have hn : ‖W‖ ≠ 0 := fun q => hw.ne' (by rw [q]; norm_num)
     field_simp
-    <;> ring
+    ring
 
 /-- Aggregation for a finite family of disjoint tests. Local absolute
 production is charged to the local residual norm and the square root
@@ -6330,9 +6330,9 @@ theorem local_packet_charge {X l R e d p b δ : ℝ} (hx : 0 ≤ X) (hl : 0 < l)
   have h : (1-δ)*(2*e*X^2*l^6) ≤ b*l^5*R := by linarith only [hit]
   have g := sub_pos.mpr hs
   calc
-    _ = (1-δ)*(2*e*X^2*l^6)*(p*X/(2*e*l^6*(1-δ))) := by field_simp <;> ring
+    _ = (1-δ)*(2*e*X^2*l^6)*(p*X/(2*e*l^6*(1-δ))) := by field_simp
     _ ≤ _ := mul_le_mul_of_nonneg_right h (by positivity)
-    _ = _ := by field_simp <;> ring
+    _ = _ := by field_simp
 
 /-- Exhaust spatial cutoffs at each time before integrating. The cutoff
 may vary with time. Only the upper growth rate needs a uniform budget. -/
@@ -6360,6 +6360,72 @@ theorem split_viscosity_margin {P B H y z ν : ℝ} (h : H < ν)
   have m := sub_pos.mpr h
   rw [div_mul_eq_mul_div,le_div_iff₀ (by positivity : 0 < 2*(ν-H))]
   linarith only [sq_nonneg (2*(ν-H)*y-B*z),mul_le_mul_of_nonneg_left hp m.le]
+
+
+/-- Sharp cubic Young envelope. Equality for nonnegative production
+occurs at viscous cost twice the remaining charge. -/
+theorem radial_young {P L C : ℝ} (hl : 0 ≤ L) (hc : 0 ≤ C)
+    (hp : 4*P^3 ≤ 27*C*L^2) : P - L ≤ C := by
+  by_contra! hn
+  have h : L+C < P := by linarith
+  have h₁ := mul_self_lt_mul_self (by positivity : 0 ≤ L+C) h
+  have h₂ := mul_lt_mul_of_pos_right h₁ (by linarith : 0 < P)
+  have h₃ := mul_le_mul_of_nonneg_left h.le (sq_nonneg (L+C))
+  have h₄ := mul_nonneg (sq_nonneg (L-2*C)) (by positivity : 0 ≤ 4*L+C)
+  linarith only [hp,h₂,h₃,h₄]
+
+/-- Transfer the cubic interpolation bound into the radial loss in
+the velocity L³ balance. S is the homogeneous Sobolev constant. -/
+theorem radial_production {ν S P Z R D : ℝ} (hn : 0 < ν) (hs : 0 ≤ S)
+    (hz : 0 ≤ Z) (hr : 0 ≤ R) (hd : 0 ≤ D)
+    (hp : P^3 ≤ (9/2)*S^3*R*Z*D^2) :
+    P - ν*D ≤ S^3/(3*ν^3) * (2*ν*R) * Z := by
+  apply radial_young (by positivity) (by positivity)
+  calc
+    _ ≤ 4*((9/2)*S^3*R*Z*D^2) := by linarith only [hp]
+    _ = _ := by field_simp; ring
+
+/-- Absorb longitudinal pressure work using directional dissipation.
+V is the speed-weighted squared error after subtracting any pressure
+profile of speed. -/
+theorem directional_pressure {ν Q A V : ℝ} (hn : 0 < ν)
+    (ha : 0 ≤ A) (hv : 0 ≤ V) (hq : Q^2 ≤ 2*A*V) :
+    Q - ν*A ≤ V/(2*ν) := by
+  rw [le_div_iff₀ (by positivity : 0 < 2*ν)]
+  by_cases h : A = 0
+  · subst A
+    have q : Q = 0 := by nlinarith
+    rw [q,mul_zero,sub_zero,zero_mul]
+    exact hv
+  apply le_of_mul_le_mul_left _ (lt_of_le_of_ne ha (Ne.symm h))
+  linarith only [hq,sq_nonneg (Q-2*ν*A)]
+
+/-- The pressure budget may be signed. Coupling to the cubic moment
+cancels the full radial cost before the time integral is taken. -/
+theorem radial_pressure_growth {Z M P D R A Q G : ℝ → ℝ} {ν S s t : ℝ}
+    (hn : 0 < ν) (hs : 0 ≤ S) (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hm : ContinuousOn M (Icc s t))
+    (hg : ContinuousOn G (Icc s t))
+    (dz : ∀ x ∈ Ioo s t, HasDerivAt Z (P x - ν*D x) x)
+    (dm : ∀ x ∈ Ioo s t, HasDerivAt M (Q x - 2*ν*R x - ν*A x) x)
+    (pos : ∀ x ∈ Ioo s t, 0 ≤ Z x ∧ 0 ≤ R x ∧ 0 ≤ D x)
+    (prod : ∀ x ∈ Ioo s t, P x^3 ≤ (9/2)*S^3*R x*Z x*D x^2)
+    (work : ∀ x ∈ Ioo s t, Q x - ν*A x ≤ G x) :
+    let k := S^3/(3*ν^3)
+    Z t * Real.exp (k*M t) ≤ Z s * Real.exp (k*M s) *
+      Real.exp (∫ x in s..t, k*G x) := by
+  intro k
+  have der (x) (h : x ∈ Ioo s t) := (dz x h).mul (((dm x h).const_mul k).exp)
+  refine signed_linear_growth (P := fun x => (P x - ν*D x) * Real.exp (k*M x) + Z x * (Real.exp (k*M x) * (k*(Q x - 2*ν*R x - ν*A x)))) hst (hz.mul (Real.continuous_exp.comp_continuousOn (hm.const_mul k))) (hg.const_mul k)
+    (fun x h => der x h) ?_
+  intro x hx
+  obtain ⟨z,r,d⟩ := pos x hx
+  have a : P x - ν*D x ≤ k*(2*ν*R x)*Z x :=
+    radial_production hn hs z r d (prod x hx)
+  have b := mul_le_mul_of_nonneg_right (work x hx) (show 0 ≤ k * Z x by unfold k; positivity)
+  have e := (Real.exp_pos (k*M x)).le
+  simp only [Pi.mul_apply, Function.comp_apply]
+  linarith only [mul_le_mul_of_nonneg_right a e,mul_le_mul_of_nonneg_right b e]
 
 end Betchov
 
