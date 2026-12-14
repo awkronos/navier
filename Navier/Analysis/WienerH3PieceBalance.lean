@@ -310,8 +310,8 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
 
 For every horizon and every `SolvesBefore` + `RegularOnCompacts` member from the
 datum whose BKM vorticity control stays below `M`, there is a single `Rep` profile
-family `w` along the evolution, with datum-level `Ḣ³` / `L²` profile bounds `Y₀` /
-`E₀` (`E₀ ≥ 1`), such that the weighted energy `E3 t := EWk 3 w t` is differentiable
+family `w` along the evolution, with an initial `Ḣ³` bound `Y₀` and a uniform
+`L²` bound `E₀ ≥ 1`, such that the weighted energy `E3 t := EWk 3 w t` is differentiable
 on `(0,T)` with the dissipation/trilinear split
 
     E3' t = -2ν · EWk 4 w t + 2 · Re TW3 w t,
@@ -333,7 +333,7 @@ def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop
         (∀ t ∈ Ico (0 : ℝ) T, Rep (u t) (w t)) ∧
         Good T w ∧ 0 ≤ R ∧
         (∀ᵐ ξ ∂(volume : Measure ES), ∀ t ∈ Icc (0 : ℝ) T, ‖w t ξ‖ ≤ R) ∧
-        (∀ t, profH3 (w t) ≤ Y₀) ∧ (∀ t, profL2 (w t) ≤ E₀) ∧
+        profH3 (w 0) ≤ Y₀ ∧ (∀ t, profL2 (w t) ≤ E₀) ∧
         ContinuousOn (vortLevel u) (Ico (0 : ℝ) T) ∧
         (∀ t ∈ Ico (0 : ℝ) T, vorticityRate u t ≠ ⊤) ∧
         (∀ t ∈ Ioo (0 : ℝ) T,
@@ -376,7 +376,7 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   refine ⟨64 * ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2),
     mul_nonneg (by norm_num) (add_nonneg hBnn (sq_nonneg E₀)), ?_⟩
   intro T hT u p hinit hsol hR hN τ hτ0 hτT b hb i
-  obtain ⟨w, R, hrep, hG, hR0, hRb, hYle, hEle, hvortC, hvortfin, hderiv, hTri⟩ :=
+  obtain ⟨w, R, hrep, hG, hR0, hRb, hYinit, hEle, hvortC, hvortfin, hderiv, hTri⟩ :=
     hinst T hT u p hinit hsol hR hN
   set y : ℝ → ℝ := vortLevel u with hydef
   set Z : ℝ → ℝ := fun t => Real.log (1 + EWk 3 w t) with hZdef
@@ -433,8 +433,7 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
     refine Real.log_le_log (by linarith [hE3nn 0]) ?_
     have h1 : EWk 3 w 0 = profH3 (w 0) ^ 2 := (profH3_sq_eq_EWk3 w 0).symm
     rw [h1]
-    have := hYle 0
-    nlinarith [this, profH3_nonneg (w 0), hY₀]
+    nlinarith [hYinit, profH3_nonneg (w 0), hY₀]
   by_cases hτz : τ = 0
   · subst hτz
     have hfinal : Z 0 ≤ (c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c := by
