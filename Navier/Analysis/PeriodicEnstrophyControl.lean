@@ -1,3 +1,4 @@
+import Navier.Analysis.VorticityStretchingDeWitt
 import Navier.Analysis.Enstrophy
 import Navier.Analysis.EuclideanPDETransport
 import Navier.Analysis.HalfSpaceConsumerBridge
@@ -557,5 +558,341 @@ theorem ProblemStatements.PeriodicGlobalRegularity.with_unitCellEnstrophyEvoluti
             ν * unitCellVorticityDissipation u t) t := by
   obtain ⟨u, p, hsol⟩ := hreg ν hν u₀ hu₀
   exact ⟨u, p, hsol, fun t ht => unitCellEnstrophy_hasDerivAt hsol ht⟩
+
+
+section Betchov
+open Navier.Construction.PeriodicIntegration Navier.Construction.PeriodicUniqueness
+open Navier.Analysis.VorticityStretchingDeWitt
+open Navier.Analysis.EuclideanPDETransport
+
+/-- A skew gradient adds precisely a vorticity quadratic form to the determinant. -/
+theorem det_gradient_split (A : Matrix (Fin 3) (Fin 3) ℝ) :
+    (vorticityVec A) ⬝ᵥ (A.mulVec (vorticityVec A)) =
+      4 * (A.det - (strain A).det) := by
+  simp [vorticityVec, Matrix.mulVec, dotProduct, Fin.sum_univ_three,
+    Matrix.det_fin_three, strain]
+  ring
+
+private theorem partial_swap {f : ESpace → ℝ} (hf : ContDiff ℝ ∞ f)
+    (i j : Fin 3) (x : ESpace) :
+    spatialPartial i (spatialPartial j f) x = spatialPartial j (spatialPartial i f) x := by
+  have h2 : ContDiffAt ℝ 2 f x := (hf.of_le (by simp)).contDiffAt
+  have hs := h2.isSymmSndFDerivAt (by simp)
+  have hd := (h2.fderiv_right (m := 1) (by norm_num)).differentiableAt (by norm_num)
+  unfold spatialPartial
+  rw [fderiv_clm_apply hd (differentiableAt_const _),
+      fderiv_clm_apply hd (differentiableAt_const _)]
+  simpa using hs (Navier.Construction.ProblemStatement.coordinateVector i)
+    (Navier.Construction.ProblemStatement.coordinateVector j)
+
+private def flux (f g h : ESpace → ℝ) (j k : Fin 3) (x : ESpace) : ℝ :=
+  f x * (spatialPartial j g x * spatialPartial k h x)
+
+private theorem partial_flux {f g h : ESpace → ℝ} (hf : ContDiff ℝ ∞ f)
+    (hg : ContDiff ℝ ∞ g) (hh : ContDiff ℝ ∞ h) (i j k : Fin 3) (x : ESpace) :
+    spatialPartial i (flux f g h j k) x =
+      spatialPartial i f x * (spatialPartial j g x * spatialPartial k h x) +
+      f x * (spatialPartial i (spatialPartial j g) x * spatialPartial k h x +
+        spatialPartial j g x * spatialPartial i (spatialPartial k h) x) := by
+  have cg : ContDiff ℝ ∞ (spatialPartial j g) := spatial_partial_contDiff hg j
+  have ch : ContDiff ℝ ∞ (spatialPartial k h) := spatial_partial_contDiff hh k
+  unfold flux
+  rw [partial_mul (hf.of_le (by simp)) ((cg.mul ch).of_le (by simp)),
+    partial_mul (cg.of_le (by simp)) (ch.of_le (by simp))]
+  ring
+
+/-- The signed Jacobian of any smooth periodic map integrates to zero.
+Expand the determinant as six derivatives. All mixed second derivatives cancel. -/
+theorem periodic_det_zero (v : ESpace → ESpace) (hv : ContDiff ℝ ∞ v) (hp : UnitPeriods v) :
+    cubeIntegral (fun x => (Matrix.of (fun i j : Fin 3 =>
+      spatialPartial j (fun y => v y i) x)).det) = 0 := by
+  let a := fun i : Fin 3 => fun y => v y i
+  have ha (i) : ContDiff ℝ ∞ (a i) := component_contDiff hv i
+  have pa (i) : UnitPeriods (a i) := component_periodic hp i
+  let F := flux (a 0) (a 1) (a 2)
+  have hF (j k) : ContDiff ℝ 1 (F j k) :=
+    ((ha 0).mul ((spatial_partial_contDiff (ha 1) j).mul
+      (spatial_partial_contDiff (ha 2) k))).of_le (by simp)
+  have pF (j k) : UnitPeriods (F j k) := by
+    intro x i
+    unfold F flux
+    rw [pa 0 x i, spatial_partial_periodic (pa 1) j x i, spatial_partial_periodic (pa 2) k x i]
+  let G := fun i j k => spatialPartial i (F j k)
+  have cg (i j k) : Continuous (G i j k) := continuous_partial (hF j k) i
+  have ig (i j k) : cubeIntegral (G i j k) = 0 :=
+    cubeIntegral_partial_eq_zero (hF j k) (pF j k) i
+  have H : (fun x => (Matrix.of (fun i j : Fin 3 => spatialPartial j (a i) x)).det) =
+      (fun x => (G 0 1 2 x - G 0 2 1 x) + (G 1 2 0 x - G 1 0 2 x) +
+        (G 2 0 1 x - G 2 1 0 x)) := by
+    funext x
+    simp only [G, F, partial_flux (ha 0) (ha 1) (ha 2), Matrix.det_fin_three, Matrix.of_apply]
+    rw [partial_swap (ha 1) 1 0, partial_swap (ha 1) 2 0, partial_swap (ha 1) 2 1,
+        partial_swap (ha 2) 1 0, partial_swap (ha 2) 2 0, partial_swap (ha 2) 2 1]
+    ring
+  have subc (i j k) : Continuous (fun x => G i j k x - G i k j x) :=
+    (cg i j k).sub (cg i k j)
+  have plusc : Continuous (fun x => (G 0 1 2 x - G 0 2 1 x) + (G 1 2 0 x - G 1 0 2 x)) :=
+    (subc 0 1 2).add (subc 1 2 0)
+  rw [H, cubeIntegral_add plusc (subc 2 0 1), cubeIntegral_add (subc 0 1 2) (subc 1 2 0)]
+  simp only [cubeIntegral_sub (cg ..) (cg ..), ig, sub_zero, add_zero]
+
+private theorem slice_gradient (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x))) :
+    Continuous (fun x => velocityGrad (u t) (toNative x)) ∧
+    ∀ x i j, velocityGrad (u t) (toNative x) i j =
+      spatialPartial j (fun y => euclideanVelocity u (t,y) i) x := by
+  let v := fun x => euclideanVelocity u (t,x)
+  let A := fun x => velocityGrad (u t) (toNative x)
+  have chain (x : ESpace) (w : Space) :
+      fderiv ℝ (u t) (toNative x) w =
+        toNative (fderiv ℝ v x (toEuclidean w)) := by
+    have h := spatialDerivative_nativeVelocity (euclideanVelocity u)
+      (t := t) (x := x) (hu.differentiable (by simp) x)
+    rw [nativeVelocity_euclideanVelocity] at h
+    exact congrArg (fun L : Space →L[ℝ] Space => L w) h
+  have e (x : ESpace) (i j : Fin 3) :
+      A x i j = spatialPartial j (fun y => v y i) x := by
+    change fderiv ℝ (u t) (toNative x) (basisVector j) i = _
+    unfold spatialPartial
+    rw [chain, toEuclidean_basisVector, fderiv_component hu]
+    rfl
+  have ca (i j : Fin 3) : Continuous (fun x => A x i j) := by
+    simp_rw [e]
+    exact (spatial_partial_contDiff (component_contDiff hu i) j).continuous
+  exact ⟨continuous_matrix ca, e⟩
+
+private theorem strain_continuous_slice (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x))) :
+    Continuous (fun x => strainAt (u t) (toNative x)) := by
+  have cA := (slice_gradient u t hu).1
+  exact (cA.add cA.matrix_transpose).const_smul (1/2:ℝ)
+
+/-- Rewrite the physical stretching integral on any smooth periodic slice.
+This needs no prior global existence or dynamical bound. -/
+theorem stretching_eq_strain_det (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x))) :
+    unitCellVortexStretching u t =
+      -4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) := by
+  let v := fun x => euclideanVelocity u (t,x)
+  let A := fun x => velocityGrad (u t) (toNative x)
+  obtain ⟨cA,e⟩ := slice_gradient u t hu
+  have cD := strain_continuous_slice u t hu
+  have zero : cubeIntegral (fun x => (A x).det) = 0 := by
+    have eq : A = fun x => Matrix.of (fun i j => spatialPartial j (fun y => v y i) x) := by
+      funext x
+      ext i j
+      exact e x i j
+    rw [eq]
+    exact periodic_det_zero v hu hp
+  have point (x : ESpace) :
+      ⟪euclideanVorticity u (t,x), Navier.Construction.ProblemStatement.spatialDerivative
+          (euclideanVelocity u) t x (euclideanVorticity u (t,x))⟫_ℝ =
+        4 * ((A x).det - (strain (A x)).det) := by
+    rw [← det_gradient_split]
+    unfold A
+    rw [vorticityVec_velocityGrad_evolution, velocityGrad_mulVec]
+    have chain := spatialDerivative_nativeVelocity (euclideanVelocity u)
+      (t := t) (x := x) (hu.differentiable (by simp) x)
+    rw [nativeVelocity_euclideanVelocity] at chain
+    change _ = _ ⬝ᵥ (spatialDerivative u t (toNative x) _)
+    rw [chain]
+    change ⟪EuclideanPDETransport.toEuclidean (vorticity u t (toNative x)),
+      fderiv ℝ v x (EuclideanPDETransport.toEuclidean (vorticity u t (toNative x)))⟫_ℝ = _
+    simp [PiLp.inner_apply, dotProduct, mul_comm, eSpatialDerivative, v]
+  unfold unitCellVortexStretching
+  simp_rw [point]
+  have cd : Continuous (fun x => (strain (A x)).det) := cD.matrix_det
+  have ca : Continuous (fun x => (A x).det) := cA.matrix_det
+  rw [cubeIntegral_const_mul, cubeIntegral_sub ca cd, zero]
+  change 4 * (0 - cubeIntegral (fun x => (strain (A x)).det)) =
+    -4 * cubeIntegral (fun x => (strain (A x)).det)
+  ring
+
+/-- Signed determinant evolution of physical half-enstrophy. -/
+theorem unitCellEnstrophy_strain_hasDerivAt
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 < t) :
+    HasDerivAt (unitCellEnstrophy u)
+      (-4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) -
+        ν * unitCellVorticityDissipation u t) t := by
+  have hu := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht.le
+  rw [← stretching_eq_strain_det u t hu (euclideanVelocity_unitPeriods hs.velocity_periodic ht.le)]
+  exact unitCellEnstrophy_hasDerivAt hs ht
+
+/-- A moment of the strain, with the Frobenius norm taken before integration. -/
+def strainCubic (u : VelocityEvolution) (t : ℝ) : ℝ :=
+  cubeIntegral fun x => Real.sqrt (frobSq (strainAt (u t) (toNative x))) ^ 3
+
+/-- The determinant comparison uses only the spatial slice and divergence constraint. -/
+theorem stretching_le_strainCubic (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hd : ∀ x, staticDivergence (u t) x = 0) :
+    unitCellVortexStretching u t ≤ 4 / Real.sqrt 54 * strainCubic u t := by
+  let A := fun x => strainAt (u t) (toNative x)
+  have ca : Continuous A := strain_continuous_slice u t hu
+  have cf : Continuous (fun x => frobSq (A x)) :=
+    continuous_finsetSum _ fun i _ => continuous_finsetSum _ fun j _ =>
+      (ca.matrix_elem i j).pow 2
+  rw [stretching_eq_strain_det u t hu hp, strainCubic,
+    ← cubeIntegral_const_mul, ← cubeIntegral_const_mul]
+  apply cubeIntegral_mono (continuous_const.mul ca.matrix_det)
+    (continuous_const.mul (cf.sqrt.pow 3))
+  intro x
+  have hx : (A x).det ^ 2 ≤ 1/54 * frobSq (A x) ^ 3 :=
+    (pointwise_betchov_bounds (u t) (toNative x) (hd _)).2
+  have sq : (Real.sqrt (frobSq (A x)) ^ 3)^2 = frobSq (A x)^3 := by
+    rw [← pow_mul, mul_comm (3:ℕ), pow_mul, Real.sq_sqrt (frobSq_nonneg _)]
+  have hs : (Real.sqrt 54)^2 = (54:ℝ) := Real.sq_sqrt (by norm_num)
+  change -4 * (A x).det ≤ 4 / Real.sqrt 54 * Real.sqrt (frobSq (A x)) ^ 3
+  rw [div_mul_eq_mul_div, le_div_iff₀ (by positivity)]
+  apply le_of_sq_le_sq _ (by positivity)
+  rw [mul_pow, mul_pow, mul_pow, hs, sq]
+  linarith only [hx]
+
+
+/-- The physical enstrophy growth bound uses the cubic strain moment,
+without a trajectory gradient supremum. -/
+theorem unitCellEnstrophy_rate_le_strainCubic
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 < t) :
+    deriv (unitCellEnstrophy u) t + ν * unitCellVorticityDissipation u t ≤
+      4 / Real.sqrt 54 * strainCubic u t := by
+  have hu := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht.le
+  have hp := euclideanVelocity_unitPeriods hs.velocity_periodic ht.le
+  rw [(unitCellEnstrophy_hasDerivAt hs ht).deriv, sub_add_cancel]
+  exact stretching_le_strainCubic u t hu hp (hs.incompressible t ht.le)
+
+
+/-- On positive compact windows the strain moment is continuous. -/
+theorem strainCubic_continuousOn {u : VelocityEvolution}
+    (hu : SmoothVelocityOnNonnegativeTime u) {a b : ℝ} (ha : 0 ≤ a) :
+    ContinuousOn (strainCubic u) (Icc a b) := by
+  obtain ⟨w⟩ := (HalfSpaceConsumerBridge.smoothVelocity_iff_globalExtension u).mp hu
+  let U : Navier.Construction.ProblemStatement.VelocityField := fun z =>
+    EuclideanPDETransport.toEuclidean (w.extension (z.1, toNative z.2))
+  have hU : ContDiff ℝ ∞ U :=
+    EuclideanPDETransport.toEuclidean.contDiff.comp
+      (w.smooth.comp (contDiff_fst.prodMk (toNative.contDiff.comp contDiff_snd)))
+  let DU := fun z : ℝ × ESpace =>
+    Navier.Construction.ProblemStatement.spatialDerivative U z.1 z.2
+  have hDU : ContDiff ℝ ∞ DU := by
+    rw [← contDiffOn_univ]
+    exact Navier.Construction.ResidualRegularity.contDiffOn_spatialDerivative isOpen_univ hU.contDiffOn
+  let A := fun z => Matrix.of (fun i j : Fin 3 =>
+    DU z (Navier.Construction.ProblemStatement.coordinateVector j) i)
+  have cA : Continuous A := by
+    apply continuous_matrix
+    intro i j
+    exact (EuclideanSpace.proj i : ESpace →L[ℝ] ℝ).continuous.comp
+      (hDU.continuous.clm_apply continuous_const)
+  have cS : Continuous (fun z => strain (A z)) :=
+    (cA.add cA.matrix_transpose).const_smul (1/2:ℝ)
+  have cf : Continuous (fun z => frobSq (strain (A z))) :=
+    continuous_finsetSum _ fun i _ => continuous_finsetSum _ fun j _ =>
+      (cS.matrix_elem i j).pow 2
+  have c := cubeIntegral_continuousOn_Icc (a := a) (b := b)
+    (cf.sqrt.pow 3).continuousOn
+  refine c.congr ?_
+  intro t ht
+  have hsu := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime hu)
+    (ha.trans ht.1)
+  have eq : (fun y => U (t,y)) = fun y => euclideanVelocity u (t,y) := by
+    funext y
+    simp only [U, euclideanVelocity, w.agrees t (ha.trans ht.1)]
+  have hA (x : ESpace) : A (t,x) = velocityGrad (u t) (toNative x) := by
+    ext i j
+    rw [(slice_gradient u t hsu).2 x i j]
+    unfold spatialPartial
+    rw [fderiv_component hsu, ← eq]
+    rfl
+  unfold strainCubic strainAt
+  simp only [Pi.pow_apply, hA]
+
+/-- Local comparison on a finite window. Only the interior needs smooth
+periodic slices and the physical enstrophy law. The envelope may retain
+the entire viscous saving and signed cancellations. -/
+theorem enstrophy_window_control {u : VelocityEvolution} {a b ν : ℝ} (hab : a ≤ b)
+    (hc : ContinuousOn (unitCellEnstrophy u) (Icc a b))
+    (hu : ∀ t ∈ Ioo a b, ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hp : ∀ t ∈ Ioo a b, UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hl : ∀ t ∈ Ioo a b, HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t)
+    {f : ℝ → ℝ} (hi : IntegrableOn f (Icc a b))
+    (hf : ∀ t ∈ Ioo a b,
+      -4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) -
+        ν * unitCellVorticityDissipation u t ≤ f t) :
+    unitCellEnstrophy u b - unitCellEnstrophy u a ≤ ∫ t in a..b, f t := by
+  refine intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+    (g' := fun t => unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t)
+    hab hc (fun t ht => (hl t ht).hasDerivWithinAt) hi ?_
+  intro t ht
+  rw [stretching_eq_strain_det u t (hu t ht) (hp t ht)]
+  exact hf t ht
+
+/-- Cubic strain cost of an increase, including windows starting at zero. -/
+theorem unitCellEnstrophy_increment_le
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) :
+    unitCellEnstrophy u b - unitCellEnstrophy u a ≤
+      (4 / Real.sqrt 54) * ∫ t in a..b, strainCubic u t := by
+  rw [← intervalIntegral.integral_const_mul]
+  have hew := euclideanVelocity_smoothOnNonnegativeTime (vorticity_smoothOnNonnegativeTime hs)
+  have hws : ContinuousOn (euclideanVorticity u) (Icc a b ×ˢ (univ : Set ESpace)) :=
+    hew.continuousOn.mono (by intro z hz; exact ⟨ha.trans hz.1.1, Set.mem_univ _⟩)
+  have hc : ContinuousOn (unitCellEnstrophy u) (Icc a b) := by
+    unfold unitCellEnstrophy energy
+    simp only [sub_zero]
+    exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hws.norm.pow 2))
+  have hci : ContinuousOn (fun t => (4 / Real.sqrt 54) * strainCubic u t) (Icc a b) :=
+    continuousOn_const.mul (strainCubic_continuousOn hs.velocity_smooth ha)
+  have hu (t : ℝ) (ht : t ∈ Ioo a b) := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) (ha.trans ht.1.le)
+  have hp (t : ℝ) (ht : t ∈ Ioo a b) :=
+    euclideanVelocity_unitPeriods hs.velocity_periodic (ha.trans ht.1.le)
+  refine enstrophy_window_control (ν := ν) hab hc hu hp
+    (fun t ht => unitCellEnstrophy_hasDerivAt hs (ha.trans_lt ht.1)) hci.integrableOn_Icc ?_
+  intro t ht
+  rw [← stretching_eq_strain_det u t (hu t ht) (hp t ht)]
+  exact (sub_le_self _ (mul_nonneg hn.le (unitCellVorticityDissipation_nonneg u t))).trans
+    (stretching_le_strainCubic u t (hu t ht) (hp t ht) (hs.incompressible t (ha.trans ht.1.le)))
+
+
+/-- A finite-time unbounded enstrophy trajectory must beat each positive
+rate after every restart. The *same* time witnesses both the negative
+strain determinant overcoming viscosity and a large cubic strain moment.
+Only interior slices and a local balance are assumed. -/
+theorem concentration_witness {u : VelocityEvolution} {a T ν : ℝ}
+    (hc : ContinuousOn (unitCellEnstrophy u) (Ico a T))
+    (hu : ∀ t ∈ Ioo a T, ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hp : ∀ t ∈ Ioo a T, UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hd : ∀ t ∈ Ioo a T, ∀ x, staticDivergence (u t) x = 0)
+    (hl : ∀ t ∈ Ioo a T, HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t)
+    (hb : ∀ M : ℝ, ∃ b ∈ Ioo a T, M < unitCellEnstrophy u b)
+    {R : ℝ} (hr : 0 ≤ R) :
+    ∃ t ∈ Ioo a T, R + ν * unitCellVorticityDissipation u t <
+      -4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) ∧
+      R + ν * unitCellVorticityDissipation u t < 4 / Real.sqrt 54 * strainCubic u t := by
+  obtain ⟨b, ⟨hab, hbt⟩, hbig⟩ := hb (unitCellEnstrophy u a + R * (T - a))
+  obtain ⟨t, ⟨hat, htb⟩, he⟩ := exists_hasDerivAt_eq_slope (unitCellEnstrophy u)
+    (fun s => unitCellVortexStretching u s - ν * unitCellVorticityDissipation u s)
+    hab (hc.mono (fun _ hx => ⟨hx.1, hx.2.trans_lt hbt⟩))
+    (fun s hs => hl s ⟨hs.1, hs.2.trans hbt⟩)
+  have ht : t ∈ Ioo a T := ⟨hat, htb.trans hbt⟩
+  have hs : R < unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t := by
+    rw [he, lt_div_iff₀ (sub_pos.mpr hab)]
+    exact (mul_le_mul_of_nonneg_left (sub_le_sub_right hbt.le a) hr).trans_lt
+      (by linarith only [hbig])
+  have h := lt_sub_iff_add_lt.mp hs
+  refine ⟨t, ht, ?_, h.trans_le (stretching_le_strainCubic u t (hu t ht) (hp t ht) (hd t ht))⟩
+  rw [← stretching_eq_strain_det u t (hu t ht) (hp t ht)]
+  exact h
+
+end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
