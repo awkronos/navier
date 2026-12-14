@@ -6633,6 +6633,105 @@ theorem terminal_heat_flux {δ Z J : ℝ} (hδ : 0 < δ) (hj : 0 ≤ J)
     field_simp at e
     linarith only [e]
 
+
+/-- Back-propagate the finite difference table across an interval.
+j counts backward steps and k counts down from the highest derivative.
+The boundary along k=0 comes from derivative control, the one along
+j=0 from samples in the prospective gap. -/
+theorem backward_difference_rectangle (D : ℕ → ℕ → ℝ) (n : ℕ) (B : ℝ) (b : 0 ≤ B)
+    (top : ∀ j ≤ n, D j 0 ≤ B) (side : ∀ k ≤ n, D 0 k ≤ B)
+    (step : ∀ j < n, ∀ k < n, D (j+1) (k+1) ≤ D j (k+1) + D (j+1) k) :
+    D n n ≤ 4^n * B := by
+  have go (j : ℕ) (hj : j ≤ n) (k : ℕ) (hk : k ≤ n) :
+      D j k ≤ 2^j * 2^k * B := by
+    induction j generalizing k with
+    | zero =>
+      rw [pow_zero,one_mul]
+      exact (side k hk).trans (le_mul_of_one_le_left b (one_le_pow₀ (by norm_num)))
+    | succ j ih =>
+      induction k with
+      | zero =>
+        rw [pow_zero,mul_one]
+        exact (top _ hj).trans (le_mul_of_one_le_left b (one_le_pow₀ (by norm_num)))
+      | succ k ik =>
+        refine (step j hj k hk).trans ((add_le_add
+          (ih (Nat.le_of_succ_le hj) (k+1) hk) (ik (Nat.le_of_succ_le hk))).trans_eq ?_)
+        ring
+  rw [show (4:ℝ) = 2*2 by norm_num,mul_pow]
+  exact go n le_rfl n le_rfl
+
+/-- A derivative majorant and one measured peak force leakage
+into a separated block of samples, even with no stress anisotropy. -/
+theorem separated_sample_floor (D : ℕ → ℕ → ℝ) (n : ℕ) {m E : ℝ}
+    (hm : 0 ≤ m) (he : 0 ≤ E)
+    (top : ∀ j ≤ n, D j 0 ≤ E)
+    (side : ∀ k ≤ n, D 0 k ≤ 2^n * m)
+    (step : ∀ j < n, ∀ k < n, D (j+1) (k+1) ≤ D j (k+1) + D (j+1) k)
+    (small : 2 * 4^n * E ≤ D n n) :
+    D n n ≤ 2 * 8^n * m := by
+  have h := backward_difference_rectangle D n (E + 2^n*m) (by positivity)
+    (fun j hj => (top j hj).trans (le_add_of_nonneg_right (by positivity)))
+    (fun k hk => (side k hk).trans (le_add_of_nonneg_left he)) step
+  rw [show (8:ℝ) = 4*2 by norm_num,mul_pow]
+  linarith only [small,h]
+
+/-- Convert a pressure-free weak residual into a lower bound on
+distance from the proposed core. Both linear and quadratic errors
+are allowed. The discriminant is retained exactly. -/
+theorem weak_core_separation {R L B d : ℝ}
+    (hl : 0 ≤ L) (hb : 0 ≤ B) (hd : 0 ≤ d)
+    (h : |R| ≤ L*d + B*d^2) :
+    Real.sqrt (L^2 + 4*B*|R|) ≤ L + 2*B*d := by
+  apply Real.sqrt_le_iff.mpr
+  exact ⟨by positivity,by linarith only [mul_le_mul_of_nonneg_left h hb]⟩
+
+/-- Apply the rectangle estimate directly to the forward differences
+F i j of the samples. Only the zeroth row on [n,2n] and the nth row
+on [0,n] are tested. -/
+theorem forward_sample_leakage (F : ℕ → ℕ → ℝ) (n : ℕ) {m E : ℝ}
+    (hm : 0 ≤ m) (he : 0 ≤ E)
+    (diff : ∀ i j, F (i+1) j = F i (j+1) - F i j)
+    (tail : ∀ j ≤ n, |F n j| ≤ E)
+    (gap : ∀ j, n ≤ j → j ≤ 2*n → |F 0 j| ≤ m)
+    (small : 2 * 4^n * E ≤ |F 0 0|) :
+    |F 0 0| ≤ 2 * 8^n * m := by
+  have row (i j : ℕ) (lo : n ≤ j) (hi : j+i ≤ 2*n) : |F i j| ≤ 2^i*m := by
+    induction i generalizing j with
+    | zero => simpa only [pow_zero,one_mul] using gap j lo hi
+    | succ i ih =>
+      rw [diff]
+      refine (abs_sub _ _).trans ((add_le_add (ih (j+1) (by omega) (by omega))
+        (ih j lo (by omega))).trans_eq ?_)
+      ring
+  let D := fun j k => |F (n-k) (n-j)|
+  have top (j) (_hj : j ≤ n) : D j 0 ≤ E := tail _ (Nat.sub_le _ _)
+  have side (k) (_hk : k ≤ n) : D 0 k ≤ 2^n*m :=
+    (row (n-k) n le_rfl (by omega)).trans
+      (mul_le_mul_of_nonneg_right (pow_le_pow_right₀ (by norm_num : (1:ℝ) ≤ 2)
+        (Nat.sub_le _ _)) hm)
+  have step (j) (hj : j < n) (k) (hk : k < n) :
+      D (j+1) (k+1) ≤ D j (k+1) + D (j+1) k := by
+    let i := n-(k+1)
+    let l := n-(j+1)
+    have h : F i l = F i (l+1) - F (i+1) l := by rw [diff]; ring
+    have r := abs_sub (F i (l+1)) (F (i+1) l)
+    rw [← h,show l+1 = n-j by unfold l; omega,show i+1 = n-k by unfold i; omega] at r
+    exact r
+  have r := separated_sample_floor D n hm he top side step (by simpa only [D,Nat.sub_self] using small)
+  simpa only [D,Nat.sub_self] using r
+
+/-- Sharp directional production envelope. Equality is possible in
+the scalar estimate at viscous loss L = 5 C / 3 and P = L + C. -/
+theorem angular_production_envelope {P L C : ℝ} (hl : 0 ≤ L) (hc : 0 ≤ C)
+    (hp : 5^5 * 3^3 * P^8 ≤ 8^8 * C^3 * L^5) :
+    P - L ≤ C := by
+  by_contra! h
+  have e : L+C < P := by linarith only [h]
+  have a := pow_lt_pow_left₀ e (add_nonneg hl hc) (by norm_num : (8:ℕ) ≠ 0)
+  have b : 0 ≤ (3*L-5*C)^2 * (3375*C^6 + 31050*C^5*L + 130545*C^4*L^2 +
+      334476*C^3*L^3 + 590625*C^2*L^4 + 106250*C*L^5 + 9375*L^6) := by positivity
+  linarith only [a,b,hp]
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
