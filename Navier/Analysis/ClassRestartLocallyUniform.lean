@@ -286,61 +286,77 @@ theorem wholeSpaceGlobalRegularity_of_chain_aux {C : SolutionClass} {ν : ℝ}
     uniformly_bounded_energy := hbounded }⟩
 
 
+/-- On each compact interval of positive horizons, bound the quantity uniformly
+over the normalized solutions in the class. No restriction on growth as either
+endpoint approaches zero or infinity. Empty horizon intervals are vacuous. -/
+def CompactHorizonControlIn (C : SolutionClass) (N : CriticalQuantity) : Prop :=
+  ∀ ν : ℝ, 0 < ν → ∀ u₀ : SchwartzVelocity, DivergenceFreeInitial u₀ →
+    ∀ a : ℝ, 0 < a → ∀ b : ℝ, 0 < b → ∃ M : ℝ≥0,
+      ∀ T : ℝ, a ≤ T → T ≤ b → ∀ u : VelocityEvolution, ∀ p : PressureEvolution,
+        (∀ x : Space, u 0 x = u₀ x) → SolvesBefore ν T u p → C.mem 0 T u →
+        PressureNormalizedBefore T p → N T u ≤ (M : ℝ≥0∞)
+
 /-- **The composition in the classical order.**  The chain advances from
-horizon `T` by the step `δ ⌈T⌉₊`, where `δ k` is the step serving every horizon
-`≤ k + 1`; the chain is unbounded because a bounded chain would take steps of
+horizon `T` by the step `δ ⌈T⌉₊`, where `δ k` uses the budget on
+`[T₀, k + 1]` starting at the first local horizon; the chain is unbounded because a bounded chain would take steps of
 size at least the positive minimum of finitely many `δ k`. -/
 theorem wholeSpaceGlobalRegularity_of_localIn_locallyUniform_aprioriIn
     (C : SolutionClass) (N : CriticalQuantity)
     (hlocal : LocalExistenceIn C)
     (hcont : LocallyUniformContinuationIn C N)
-    (hapriori : APrioriCriticalControlIn C N) :
+    (hapriori : CompactHorizonControlIn C N) :
     ProblemStatements.WholeSpaceGlobalRegularity := by
   intro ν hν u₀ hdiv
-  obtain ⟨M, hM⟩ := hapriori ν hν u₀ hdiv
+  obtain ⟨T₀, hT₀, v₀, q₀, hinit₀, hsolves₀, hmem₀⟩ := hlocal ν hν u₀ hdiv
+  choose M hM using fun n : ℕ =>
+    hapriori ν hν u₀ hdiv T₀ hT₀ ((n : ℝ) + 1) (by positivity)
   have hstepAll : ∀ n : ℕ, ∃ δ : ℝ, 0 < δ ∧
       ∀ T : ℝ, 0 < T → T ≤ (n : ℝ) + 1 → ∀ u : VelocityEvolution, ∀ p : PressureEvolution,
         (∀ x : Space, u 0 x = u₀ x) → SolvesBefore ν T u p → C.mem 0 T u →
-        PressureNormalizedBefore T p → N T u ≤ (M : ℝ≥0∞) →
+        PressureNormalizedBefore T p → N T u ≤ (M n : ℝ≥0∞) →
         ∃ u' : VelocityEvolution, ∃ p' : PressureEvolution,
           SolvesBefore ν (T + δ) u' p' ∧ PressureNormalizedBefore (T + δ) p' ∧
             VelocityAgreesBefore T u u' ∧ PressureAgreesBefore T p p' ∧
             C.mem 0 (T + δ) u' :=
-    fun n => hcont ν hν u₀ hdiv M ((n : ℝ) + 1) (by positivity)
+    fun n => hcont ν hν u₀ hdiv (M n) ((n : ℝ) + 1) (by positivity)
   choose δ hδpos hstep using hstepAll
-  obtain ⟨T₀, hT₀, v₀, q₀, hinit₀, hsolves₀, hmem₀⟩ := hlocal ν hν u₀ hdiv
   let base : ClassStage C ν u₀ :=
     { horizon := T₀, vel := v₀, pres := normalizePressure q₀, horizon_pos := hT₀,
       init := hinit₀, solves := hsolves₀.normalizePressure,
       pressure_normalized := normalizePressure_normalizedBefore T₀ q₀, mem := hmem₀ }
-  have advance : ∀ s : ClassStage C ν u₀, ∃ s' : ClassStage C ν u₀,
-      s'.horizon = s.horizon + δ ⌈s.horizon⌉₊ ∧
+  have advance : ∀ r : {s : ClassStage C ν u₀ // T₀ ≤ s.horizon},
+      ∃ r' : {s : ClassStage C ν u₀ // T₀ ≤ s.horizon},
+        let s := r.val
+        let s' := r'.val
+        s'.horizon = s.horizon + δ ⌈s.horizon⌉₊ ∧
         VelocityAgreesBefore s.horizon s.vel s'.vel ∧
         PressureAgreesBefore s.horizon s.pres s'.pres := by
-    intro s
+    rintro ⟨s, hs⟩
     have hle : s.horizon ≤ (⌈s.horizon⌉₊ : ℝ) + 1 := (Nat.le_ceil _).trans (by linarith)
     obtain ⟨u', p', hsolve', hpnormalized', hvagree, hpagree, hmem'⟩ :=
       hstep ⌈s.horizon⌉₊ s.horizon s.horizon_pos hle s.vel s.pres s.init s.solves s.mem
         s.pressure_normalized
-        (hM s.horizon s.horizon_pos s.vel s.pres s.init s.solves s.mem)
-    refine ⟨{ horizon := s.horizon + δ ⌈s.horizon⌉₊, vel := u', pres := p',
-              horizon_pos := by linarith [s.horizon_pos, hδpos ⌈s.horizon⌉₊],
-              init := ?_, solves := hsolve', pressure_normalized := hpnormalized',
-              mem := hmem' },
+        (hM ⌈s.horizon⌉₊ s.horizon hs hle s.vel s.pres s.init s.solves s.mem s.pressure_normalized)
+    refine ⟨⟨{ horizon := s.horizon + δ ⌈s.horizon⌉₊, vel := u', pres := p',
+               horizon_pos := by linarith [s.horizon_pos, hδpos ⌈s.horizon⌉₊],
+               init := ?_, solves := hsolve', pressure_normalized := hpnormalized',
+               mem := hmem' },
+        show T₀ ≤ s.horizon + δ ⌈s.horizon⌉₊ from hs.trans (le_add_of_nonneg_right (hδpos _).le)⟩,
       rfl, hvagree, hpagree⟩
     intro x
     have h0 := hvagree 0 le_rfl s.horizon_pos
     rw [← congrFun h0 x]
     exact s.init x
   choose next hnext_h hnext_v hnext_p using advance
-  set stage : ℕ → ClassStage C ν u₀ := fun n => Nat.rec base (fun _ s => next s) n
-    with hstage_def
-  have hstage_succ : ∀ n : ℕ, stage (n + 1) = next (stage n) := fun _ => rfl
+  let chain : ℕ → {s : ClassStage C ν u₀ // T₀ ≤ s.horizon} :=
+    fun n => Nat.rec ⟨base, le_rfl⟩ (fun _ s => next s) n
+  let stage : ℕ → ClassStage C ν u₀ := fun n => (chain n).val
+  have hstage_succ : ∀ n : ℕ, stage (n + 1) = (next (chain n)).val := fun _ => rfl
   have hstage_zero : stage 0 = base := rfl
   have hsucc_lt : ∀ n : ℕ, (stage n).horizon < (stage (n + 1)).horizon := by
     intro n
-    rw [hstage_succ n, hnext_h (stage n)]
-    linarith [hδpos ⌈(stage n).horizon⌉₊]
+    rw [hstage_succ n, hnext_h (chain n)]
+    exact lt_add_of_pos_right _ (hδpos _)
   have hmono : Monotone fun n : ℕ => (stage n).horizon :=
     monotone_nat_of_le_succ fun n => (hsucc_lt n).le
   have hunbounded : ∀ t : ℝ, ∃ n : ℕ, t < (stage n).horizon := by
@@ -355,7 +371,8 @@ theorem wholeSpaceGlobalRegularity_of_localIn_locallyUniform_aprioriIn
       induction n with
       | zero => simp [hstage_zero, base]
       | succ k ih =>
-          rw [hstage_succ k, hnext_h (stage k)]
+          rw [hstage_succ k, hnext_h (chain k)]
+          change T₀ + ↑(k + 1) * δ k₀ ≤ (stage k).horizon + δ ⌈(stage k).horizon⌉₊
           have hk : ⌈(stage k).horizon⌉₊ ≤ ⌈t⌉₊ := Nat.ceil_mono (hcon k)
           have hstepk : δ k₀ ≤ δ ⌈(stage k).horizon⌉₊ :=
             hmin _ (Finset.mem_range.mpr (Nat.lt_succ_of_le hk))
@@ -367,8 +384,8 @@ theorem wholeSpaceGlobalRegularity_of_localIn_locallyUniform_aprioriIn
       linarith
     exact absurd (hcon n) (not_le.mpr (lt_of_lt_of_le hlt (hgrow n)))
   exact wholeSpaceGlobalRegularity_of_chain_aux stage hmono hunbounded
-    (fun n => by rw [hstage_succ n]; exact hnext_v (stage n))
-    (fun n => by rw [hstage_succ n]; exact hnext_p (stage n))
+    (fun n => by rw [hstage_succ n]; exact hnext_v (chain n))
+    (fun n => by rw [hstage_succ n]; exact hnext_p (chain n))
 
 /-- The horizon-uniform composition of `ClassRestartDecomposition` is the
 special case of the classical-order one. -/
@@ -379,7 +396,10 @@ theorem wholeSpaceGlobalRegularity_of_localIn_datumContinuationIn_aprioriIn_viaL
     (hapriori : APrioriCriticalControlIn C N) :
     ProblemStatements.WholeSpaceGlobalRegularity :=
   wholeSpaceGlobalRegularity_of_localIn_locallyUniform_aprioriIn C N hlocal
-    (locallyUniformContinuationIn_of_datumContinuationIn hcont) hapriori
+    (locallyUniformContinuationIn_of_datumContinuationIn hcont) (by
+      intro ν hν u₀ hd a ha b _
+      obtain ⟨M, hm⟩ := hapriori ν hν u₀ hd
+      exact ⟨M, fun T hT _ u p hi hs hc _ => hm T (ha.trans_le hT) u p hi hs hc⟩)
 
 /-- **The whole-space endpoint from classical-order class leaves.**  Local
 existence in the class, the BKM a priori bound on class solutions, budget local
@@ -389,7 +409,7 @@ bound), and restart uniqueness in the class. -/
 theorem wholeSpaceGlobalRegularity_of_classBudgetRestart_locallyUniform
     (C : SolutionClass) (B : VelocityField → ℝ≥0∞)
     (hlocal : LocalExistenceIn C)
-    (hbkm : APrioriCriticalControlIn C bkmVorticityControl)
+    (hbkm : CompactHorizonControlIn C bkmVorticityControl)
     (hloc : BudgetLocalExistenceIn C B)
     (hprop : BudgetPropagationLocallyUniformIn C B bkmVorticityControl)
     (huniq : RestartUniquenessIn C) :
