@@ -1,17 +1,18 @@
 import Navier.Analysis.PeriodicMildTimeDerivativeReconstruction
 import Navier.Analysis.PeriodicPressureEllipticGain
+import Navier.Breakdown.MaximalNonextension
+import Mathlib.Analysis.Calculus.FDeriv.Extend
 
 /-!
 # The reconstructed periodic mild balance is the official PDE
 
 This module identifies the three spatial Fourier fields in the positive-time
 mild balance with the actual Frechet operators in `Navier.Problem`.  Together
-with the existing strong time-derivative reconstruction, this removes the
-remaining algebraic/reconstruction gap between the constructed mild trajectory
-and the official periodic momentum equation at a positive time.
-
-It does not provide the horizon-uniform bound needed to continue arbitrary
-periodic data globally, nor joint smoothness at the initial time.
+with the existing strong time-derivative reconstruction, this establishes the
+official periodic momentum equation at positive times. Right continuity of
+the spatial balance extends it through the initial time, and the existing
+joint Fourier regularity contracts imply that continuity. The global
+arbitrary-data route still requires those contracts and a horizon-uniform bound.
 -/
 
 set_option autoImplicit false
@@ -19,8 +20,9 @@ set_option maxHeartbeats 2000000
 
 noncomputable section
 
-open scoped BigOperators ContDiff
+open scoped BigOperators ContDiff Topology
 open Set
+open Filter
 
 namespace Navier.Analysis.PeriodicMildOfficialEquation
 
@@ -541,15 +543,8 @@ same four `Navier.Problem` Fréchet operators and the same term order.  The
 initial trace of the chart is available separately
 (`PeriodicInitialPhysicalEvolution.exists_physical_local_evolution_of_periodicInitialDatum`).
 
-CLAIM TIER: theorem, strict axioms, for every chart time `t ∈ (0, T)`.  Named
-residual to the interval predicate
-`Navier.Breakdown.SatisfiesNavierStokesBefore ν zeroForce T`: the only missing
-value of that predicate is `t = 0`.  Discharging it requires the one-sided
-time-derivative reconstruction at the initial time together with the joint
-all-jet coefficient summability on the closed half-space — the
-`PeriodicMildClassicalRealization.FourierSpacetimeRapid` /
-`PressureFourierSpacetimeRapid` contract — which is exactly the initial-time
-joint smoothness this module's header disclaims. -/
+The endpoint extension to `Navier.Breakdown.SatisfiesNavierStokesBefore`
+is given below. -/
 theorem mildFixedPoint_navierStokesBody_on_positiveTime
     (ν : ℝ) (hν : 0 < ν)
     (u₀ : WeightedLatticeBanach) (hu₀ : LatticeDivergenceFree u₀)
@@ -570,12 +565,165 @@ theorem mildFixedPoint_navierStokesBody_on_positiveTime
     simpa [zeroForce] using mildFixedPoint_officialMomentum_positiveTime
       ν hν u₀ hu₀ A hAc hdiv hreal hR hbound hmild ht x
 
+/-- The local mild chart satisfies the official equation including time zero
+if its spatial momentum right-hand side tends to its initial value. The
+strong derivative at positive times and right continuity of the velocity
+already follow from the mild chart. The endpoint argument uses the official
+within derivative and needs no separate continuity of the time derivative. -/
+theorem mildFixedPoint_navierStokesBefore_of_spatialRhs_tendsto
+    (ν : ℝ) (hν : 0 < ν)
+    (u₀ : WeightedLatticeBanach) (hu₀ : LatticeDivergenceFree u₀)
+    (A : ℝ → WeightedLatticeBanach) (hAc : Continuous A)
+    (hdiv : ∀ s, LatticeDivergenceFree (A s))
+    (hreal : ∀ s, LatticeAntiHermitian (A s))
+    {R T : ℝ} (hR : 0 ≤ R) (hT : 0 < T)
+    (hbound : ∀ s ∈ Ioc (0 : ℝ) T, ‖A s‖ ≤ R)
+    (hmild : ∀ s (hs : s ∈ Icc (0 : ℝ) T),
+      A s = criticalMildImage (rawMildViscosity ν)
+        (by unfold rawMildViscosity; positivity) u₀ A hdiv s hs.1)
+    (hrhs : ∀ x : Space,
+      ContinuousWithinAt (fun s => ν • laplacian (physicalMildVelocity A) s x -
+        pressureGradient (physicalMildPressure A) s x -
+        convection (physicalMildVelocity A) s x) (Ioi 0) 0) :
+    Navier.Breakdown.SatisfiesNavierStokesBefore ν zeroForce T
+      (physicalMildVelocity A) (physicalMildPressure A) := by
+  intro t ht₀ htT x
+  rcases eq_or_lt_of_le ht₀ with rfl | ht
+  · let f : ℝ → Space := fun s => physicalMildVelocity A s x
+    let g : ℝ → Space := fun s => ν • laplacian (physicalMildVelocity A) s x -
+      pressureGradient (physicalMildPressure A) s x -
+      convection (physicalMildVelocity A) s x
+    have hf : Continuous f := by
+      have hrepr : (physicalFourierEvaluationCLM x) ∘ A = f := by
+        funext s
+        simp only [f, Function.comp_apply, physicalMildVelocity,
+          reconstructedVelocity_eq_physicalFourierReconstruction,
+          physicalFourierEvaluationCLM_apply]
+      rw [← hrepr]
+      exact (physicalFourierEvaluationCLM x).continuous.comp hAc
+    have hd : DifferentiableOn ℝ f (Ioo 0 T) := by
+      intro s hs
+      have hhalf : 0 < s / 2 := div_pos hs.1 (by norm_num)
+      have hlt : s / 2 < s := by linarith [hs.1]
+      obtain ⟨_, hA⟩ :=
+        CriticalMildTimeJetInterchange.exists_hasDerivAt_mildPath_in_weightedCarrier
+          (rawMildViscosity ν) (by unfold rawMildViscosity; positivity)
+          u₀ hu₀ A hAc hdiv hR hhalf (hlt.trans hs.2) hbound hmild s ⟨hlt, hs.2⟩
+      exact (hasDerivAt_physicalMildVelocity_of_hasDerivAt_carrier
+        hA x).differentiableAt.differentiableWithinAt
+    have hg : Tendsto (deriv f) (𝓝[>] (0 : ℝ)) (𝓝 (g 0)) := by
+      refine (hrhs x).tendsto.congr' ?_
+      filter_upwards [Ioo_mem_nhdsGT hT] with s hs
+      have heq := mildFixedPoint_officialMomentum_positiveTime
+        ν hν u₀ hu₀ A hAc hdiv hreal hR hbound hmild hs x
+      rw [timeDerivative_eq_fderiv_of_pos _ hs.1, fderiv_apply_one_eq_deriv] at heq
+      exact (eq_sub_of_add_eq heq).symm
+    have hright := hasDerivWithinAt_Ici_of_tendsto_deriv hd
+      hf.continuousAt.continuousWithinAt (Ioo_mem_nhdsGT hT) hg
+    rw [timeDerivative, fderivWithin_derivWithin,
+      hright.derivWithin (uniqueDiffWithinAt_Ici 0)]
+    simp only [g, sub_add_cancel, zeroForce, add_zero]
+  · exact mildFixedPoint_navierStokesBody_on_positiveTime
+      ν hν u₀ hu₀ A hAc hdiv hreal hR hbound hmild ⟨ht, htT⟩ x
+
+/-- Spatial differentiation and application to a smooth direction preserve
+joint smoothness on the closed nonnegative-time half-space. The derivative
+is ordinary in space, including on the time-zero slice. -/
+theorem contDiffOn_spatialFDeriv_apply
+    {Y : Type*} [NormedAddCommGroup Y] [NormedSpace ℝ Y]
+    (u : ℝ → Space → Y) (d : ℝ × Space → Space)
+    (hu : ContDiffOn ℝ ∞ (fun z : ℝ × Space => u z.1 z.2)
+      Navier.nonnegativeSpacetime)
+    (hd : ContDiffOn ℝ ∞ d Navier.nonnegativeSpacetime) :
+    ContDiffOn ℝ ∞ (fun z : ℝ × Space =>
+      fderiv ℝ (u z.1) z.2 (d z)) Navier.nonnegativeSpacetime := by
+  have hproj : ContDiff ℝ ∞ (fun z : (ℝ × Space) × Space => (z.1.1, z.2)) := by
+    fun_prop
+  have hparam :
+      ContDiffOn ℝ ∞ (fun z : (ℝ × Space) × Space => u z.1.1 z.2)
+        (Navier.nonnegativeSpacetime ×ˢ (univ : Set Space)) :=
+    hu.comp hproj.contDiffOn (fun z hz => ⟨hz.1.1, mem_univ z.2⟩)
+  intro z hz
+  have hf : ContDiffWithinAt ℝ ∞
+      (Function.uncurry (fun w : ℝ × Space => u w.1))
+      (Navier.nonnegativeSpacetime ×ˢ (univ : Set Space)) (z, z.2) :=
+    hparam (z, z.2) ⟨hz, mem_univ z.2⟩
+  simpa only [fderivWithin_univ] using
+    (hf.fderivWithin_apply (g := Prod.snd) (k := d)
+      contDiff_snd.contDiffWithinAt (hd z hz) uniqueDiffOn_univ
+      (by simp) hz (fun _ _ => mem_univ _))
+
+/-- The spatial momentum right-hand side has the required right limit when
+the velocity and pressure are jointly smooth up to the initial face. -/
+theorem continuousWithinAt_initial_spatialRhs
+    (ν : ℝ) (u : VelocityEvolution) (p : PressureEvolution)
+    (hu : SmoothVelocityOnNonnegativeTime u)
+    (hp : SmoothPressureOnNonnegativeTime p) (x : Space) :
+    ContinuousWithinAt (fun t => ν • laplacian u t x -
+      pressureGradient p t x - convection u t x) (Ioi 0) 0 := by
+  have hconv : ContDiffOn ℝ ∞ (fun z : ℝ × Space => convection u z.1 z.2)
+      Navier.nonnegativeSpacetime :=
+    contDiffOn_spatialFDeriv_apply u (fun z => u z.1 z.2) hu hu
+  have hpres : ContDiffOn ℝ ∞ (fun z : ℝ × Space => pressureGradient p z.1 z.2)
+      Navier.nonnegativeSpacetime := by
+    apply contDiffOn_pi.mpr
+    intro i
+    exact contDiffOn_spatialFDeriv_apply p (fun _ => basisVector i) hp contDiffOn_const
+  have hlap : ContDiffOn ℝ ∞ (fun z : ℝ × Space => laplacian u z.1 z.2)
+      Navier.nonnegativeSpacetime := by
+    unfold laplacian
+    refine ContDiffOn.sum (fun i _ => ?_)
+    have hi := contDiffOn_spatialFDeriv_apply u (fun _ => basisVector i) hu contDiffOn_const
+    exact contDiffOn_spatialFDeriv_apply
+      (fun t y => fderiv ℝ (u t) y (basisVector i))
+      (fun _ => basisVector i) hi contDiffOn_const
+  have hG : ContinuousOn (fun z : ℝ × Space => ν • laplacian u z.1 z.2 -
+      pressureGradient p z.1 z.2 - convection u z.1 z.2)
+      Navier.nonnegativeSpacetime :=
+    ((hlap.continuousOn.const_smul ν).sub hpres.continuousOn).sub hconv.continuousOn
+  have hcurve : Continuous (fun t : ℝ => (t, x)) :=
+    continuous_id.prodMk continuous_const
+  have hmap : MapsTo (fun t : ℝ => (t, x)) (Ici 0) Navier.nonnegativeSpacetime := by
+    intro t ht
+    change (0 ≤ t) ∧ x ∈ (univ : Set Space)
+    exact ⟨ht, mem_univ x⟩
+  have hc := hG.comp' hcurve.continuousOn hmap
+  exact (hc 0 self_mem_Ici).mono Ioi_subset_Ici_self
+
+/-- The existing joint Fourier regularity contracts suffice for the full
+half-open mild-chart equation, including its one-sided initial derivative. -/
+theorem mildFixedPoint_navierStokesBefore_of_jointFourierRapid
+    (ν : ℝ) (hν : 0 < ν)
+    (u₀ : WeightedLatticeBanach) (hu₀ : LatticeDivergenceFree u₀)
+    (A : ℝ → WeightedLatticeBanach) (hAc : Continuous A)
+    (hdiv : ∀ s, LatticeDivergenceFree (A s))
+    (hreal : ∀ s, LatticeAntiHermitian (A s))
+    {R T : ℝ} (hR : 0 ≤ R) (hT : 0 < T)
+    (hbound : ∀ s ∈ Ioc (0 : ℝ) T, ‖A s‖ ≤ R)
+    (hmild : ∀ s (hs : s ∈ Icc (0 : ℝ) T),
+      A s = criticalMildImage (rawMildViscosity ν)
+        (by unfold rawMildViscosity; positivity) u₀ A hdiv s hs.1)
+    (hu : FourierSpacetimeRapid A) (hp : PressureFourierSpacetimeRapid A) :
+    Navier.Breakdown.SatisfiesNavierStokesBefore ν zeroForce T
+      (physicalMildVelocity A) (physicalMildPressure A) :=
+  mildFixedPoint_navierStokesBefore_of_spatialRhs_tendsto
+    ν hν u₀ hu₀ A hAc hdiv hreal hR hT hbound hmild
+    (continuousWithinAt_initial_spatialRhs ν _ _
+      (smoothVelocity_physicalMildVelocity hu) (smoothPressure_physicalMildPressure hp))
+
 end Navier.Analysis.PeriodicMildOfficialEquation
 
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.mildFixedPoint_navierStokesBefore_of_jointFourierRapid
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.contDiffOn_spatialFDeriv_apply
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.continuousWithinAt_initial_spatialRhs
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.mildFixedPoint_navierStokesBefore_of_spatialRhs_tendsto
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.mildFixedPoint_navierStokesBody_on_positiveTime
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.re_complexPointwiseConvection_eq_convection
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.hasDerivAt_fixedTimePressureMode_line
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.spatialPartial_physicalMildPressure_eq
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.secondSpatialPartial_physicalMildVelocity_eq
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.summable_secondSpatialFourierCoordinate
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.re_viscousFourierSeries_eq_neg_mul_laplacian
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.re_complexPressureGradientReconstruction_eq_pressureGradient
+#print axioms Navier.Analysis.PeriodicMildOfficialEquation.mildFixedPoint_officialMomentum_at
 #print axioms Navier.Analysis.PeriodicMildOfficialEquation.mildFixedPoint_officialMomentum_positiveTime
