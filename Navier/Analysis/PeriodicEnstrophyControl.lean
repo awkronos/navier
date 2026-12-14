@@ -26,9 +26,11 @@ a horizon-uniform critical estimate; control of the stretching trajectory is
 still required.
 
 The periodic helicity and projected balances below use the native PDE.
-The frequency estimates also apply on a local slab. Physical Parseval
-identifies the curl energy. The velocity symbol and the cumulative
-projected forcing estimate remain separate obligations.
+The Fourier transfer uses the angular frequency 2πk and the transverse
+projection of u × ω. Finite spectral tests converge on compact slabs.
+The projected force budget and cumulative square estimate depend on
+a transverse speed cap. Compactness supplies such a cap on each slab,
+with no claim of uniformity as a putative singular time is approached.
 
 Reference: Majda--Bertozzi, *Vorticity and Incompressible Flow*, §3.3.
 -/
@@ -536,7 +538,6 @@ theorem ProblemStatements.PeriodicGlobalRegularity.with_unitCellEnstrophyEvoluti
   obtain ⟨u, p, hsol⟩ := hreg ν hν u₀ hu₀
   exact ⟨u, p, hsol, fun t ht => unitCellEnstrophy_hasDerivAt hsol ht⟩
 
-
 section Betchov
 open Navier.Construction.PeriodicIntegration Navier.Construction.PeriodicUniqueness
 open Navier.Analysis.VorticityStretchingDeWitt
@@ -729,7 +730,6 @@ theorem stretching_le_strainCubic (u : VelocityEvolution) (t : ℝ)
   rw [mul_pow, mul_pow, mul_pow, hs, sq]
   linarith only [hx]
 
-
 /-- The physical enstrophy growth bound uses the cubic strain moment,
 without a trajectory gradient supremum. -/
 theorem unitCellEnstrophy_rate_le_strainCubic
@@ -742,7 +742,6 @@ theorem unitCellEnstrophy_rate_le_strainCubic
   have hp := euclideanVelocity_unitPeriods hs.velocity_periodic ht.le
   rw [(unitCellEnstrophy_hasDerivAt hs ht).deriv, sub_add_cancel]
   exact stretching_le_strainCubic u t hu hp (hs.incompressible t ht.le)
-
 
 /-- On positive compact windows the strain moment is continuous. -/
 theorem strainCubic_continuousOn {u : VelocityEvolution}
@@ -838,7 +837,6 @@ theorem unitCellEnstrophy_increment_le
   exact (sub_le_self _ (mul_nonneg hn.le (unitCellVorticityDissipation_nonneg u t))).trans
     (stretching_le_strainCubic u t (hu t ht) (hp t ht) (hs.incompressible t (ha.trans ht.1.le)))
 
-
 /-- A finite-time unbounded enstrophy trajectory must beat each positive
 rate after every restart. The *same* time witnesses both the negative
 strain determinant overcoming viscosity and a large cubic strain moment.
@@ -869,7 +867,6 @@ theorem concentration_witness {u : VelocityEvolution} {a T ν : ℝ}
   refine ⟨t, ht, ?_, h.trans_le (stretching_le_strainCubic u t (hu t ht) (hp t ht) (hd t ht))⟩
   rw [← stretching_eq_strain_det u t (hu t ht) (hp t ht)]
   exact h
-
 
 /-- An increasing change of variable converts an upper growth envelope into
 a budget on every compact window. No integrability of the rate is required. -/
@@ -1033,7 +1030,6 @@ private theorem curl_swap_slice (u : VelocityEvolution) (t : ℝ)
   rw [chain] at h
   simpa [euclideanVorticity, euclideanVelocity, PiLp.inner_apply, dotProduct,
     mul_comm, eSpatialDerivative] using h
-
 
 private theorem periodic_vorticity_div (u : VelocityEvolution) (t : ℝ)
     (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
@@ -2065,7 +2061,6 @@ theorem fractional_fourier_cumulative_bound {ι E : Type*} [NormedAddCommGroup E
     exact fractional_budget_log_bound hδ hC hst hA hY hZ hz ha
       (fun τ hτ => (hmode τ hτ).1) hd hfit (fun τ hτ => (hmode τ hτ).2) interp hrate
 
-
 open UnitAddTorus
 
 /-- Fourier coefficients from the actual unit cell, using its half-open
@@ -2127,6 +2122,187 @@ theorem unitCellFourierCoeff_parseval (f : ESpace → ℂ) (hf : Continuous f) :
   have h := hasSum_sq_mFourierCoeff G
   simpa only [hcoeff] using! h
 
+section FourierDifferentiation
+
+open Navier.Construction.ProblemStatement
+
+/-- Linear phase for the conjugate Fourier character in the coefficient integral. -/
+def unitCellFourierPhase (k : Fin 3 → ℤ) : ESpace →L[ℝ] ℂ :=
+  ∑ j : Fin 3, (-2 * Real.pi * Complex.I * (k j : ℂ)) •
+    (Complex.ofRealCLM.comp (EuclideanSpace.proj j))
+
+private theorem unitCellFourierPhase_direction (k : Fin 3 → ℤ) (i : Fin 3) :
+    unitCellFourierPhase k (coordinateVector i) = -2 * Real.pi * Complex.I * (k i : ℂ) := by
+  classical
+  simp only [unitCellFourierPhase, sum_apply,
+    smul_apply, smul_eq_mul, ContinuousLinearMap.comp_apply,
+    Complex.ofRealCLM_apply]
+  rw [Finset.sum_eq_single i]
+  · simp [coordinateVector]
+  · intro j _ hji
+    simp [coordinateVector, hji]
+  · simp
+
+private theorem unitCellFourierPhase_character (k : Fin 3 → ℤ) (x : ESpace) :
+    mFourier (-k) (fun i => (x i : UnitAddCircle)) =
+      Complex.exp (unitCellFourierPhase k x) := by
+  simp only [mFourier, ContinuousMap.coe_mk, Pi.neg_apply, fourier_coe_apply,
+    Complex.ofReal_one, div_one, Int.cast_neg, unitCellFourierPhase,
+    sum_apply, smul_apply, smul_eq_mul,
+    ContinuousLinearMap.comp_apply, Complex.ofRealCLM_apply,
+    Complex.exp_sum]
+  congr 1
+  ext i
+  congr 1
+  change _ = -2 * Real.pi * Complex.I * (k i : ℂ) * (x i : ℂ)
+  ring
+
+theorem unitCellFourierCoeff_eq_cubeIntegral (f : ESpace → ℂ) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff f k =
+      cubeIntegral (fun x => Complex.exp (unitCellFourierPhase k x) * f x) := by
+  let e := measurableEquivPiIoc (0 : Fin 3 → ℝ)
+  let g := fun x : UnitAddTorus (Fin 3) => f (toSpace (e x).1)
+  change mFourierCoeff g k = _
+  rw [mFourierCoeff_eq_integral g k (0 : Fin 3 → ℝ)]
+  simp only [Pi.zero_apply, zero_add]
+  unfold cubeIntegral cubeMeasure
+  have hb : {x : Fin 3 → ℝ | ∀ i, x i ∈ Ioc (0 : ℝ) 1} =ᵐ[volume] cube := by
+    simpa only [Pi.zero_apply, Pi.one_apply, cube, Set.pi, mem_univ,
+      forall_true_left] using!
+      (Measure.univ_pi_Ioc_ae_eq_Icc (μ := fun _ : Fin 3 => (volume : Measure ℝ))
+        (f := 0) (g := 1))
+  rw [← setIntegral_congr_set hb]
+  apply setIntegral_congr_fun
+  · exact MeasurableSet.univ_pi' (fun _ => measurableSet_Ioc)
+  intro x hx
+  have he : (e (fun i => (x i : UnitAddCircle))).1 = x := by
+    funext i
+    exact congrArg Subtype.val (AddCircle.equivIoc_coe_eq
+      (by simpa only [Pi.zero_apply, zero_add] using hx i))
+  simp only [g, he, smul_eq_mul, ← unitCellFourierPhase_character, toSpace_apply]
+
+/-- Linearity of the physical coefficient for continuous fields on the cell. -/
+theorem unitCellFourierCoeff_add {f g : ESpace → ℂ} (hf : Continuous f)
+    (hg : Continuous g) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff (fun x => f x + g x) k =
+      unitCellFourierCoeff f k + unitCellFourierCoeff g k := by
+  simp only [unitCellFourierCoeff_eq_cubeIntegral, cubeIntegral, mul_add]
+  have hc : Continuous (fun x => Complex.exp (unitCellFourierPhase k x)) :=
+    Complex.continuous_exp.comp (unitCellFourierPhase k).continuous
+  exact integral_add (integrable_cube (hc.mul hf)) (integrable_cube (hc.mul hg))
+
+theorem unitCellFourierCoeff_sub {f g : ESpace → ℂ} (hf : Continuous f)
+    (hg : Continuous g) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff (fun x => f x - g x) k =
+      unitCellFourierCoeff f k - unitCellFourierCoeff g k := by
+  simp only [unitCellFourierCoeff_eq_cubeIntegral, cubeIntegral, mul_sub]
+  have hc : Continuous (fun x => Complex.exp (unitCellFourierPhase k x)) :=
+    Complex.continuous_exp.comp (unitCellFourierPhase k).continuous
+  exact integral_sub (integrable_cube (hc.mul hf)) (integrable_cube (hc.mul hg))
+
+theorem unitCellFourierCoeff_const_mul (c : ℂ) (f : ESpace → ℂ) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff (fun x => c * f x) k = c * unitCellFourierCoeff f k := by
+  simp only [unitCellFourierCoeff_eq_cubeIntegral, cubeIntegral, mul_left_comm _ c,
+    integral_const_mul]
+
+theorem unitCellFourierCoeff_sum {ι : Type*} (s : Finset ι) (f : ι → ESpace → ℂ)
+    (hf : ∀ j ∈ s, Continuous (f j)) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff (fun x => ∑ j ∈ s, f j x) k =
+      ∑ j ∈ s, unitCellFourierCoeff (f j) k := by
+  simp only [unitCellFourierCoeff_eq_cubeIntegral, cubeIntegral, Finset.mul_sum]
+  have hc : Continuous (fun x => Complex.exp (unitCellFourierPhase k x)) :=
+    Complex.continuous_exp.comp (unitCellFourierPhase k).continuous
+  exact integral_finsetSum s (fun j hj => integrable_cube (hc.mul (hf j hj)))
+
+private theorem cubeIntegral_complex_partial_eq_zero {f : ESpace → ℂ}
+    (hf : ContDiff ℝ 1 f) (hp : UnitPeriods f) (i : Fin 3) :
+    cubeIntegral (spatialPartial i f) = 0 := by
+  have h (p : ℂ →L[ℝ] ℝ) : p (cubeIntegral (spatialPartial i f)) = 0 := by
+    have hperiod : UnitPeriods (p ∘ f) := fun x j => congrArg p (hp x j)
+    have hpartial (x : ESpace) :
+        spatialPartial i (p ∘ f) x = p (spatialPartial i f x) := by
+      unfold spatialPartial
+      rw [((p.hasFDerivAt).comp x ((hf.differentiable (by norm_num) x).hasFDerivAt)).fderiv]
+      rfl
+    have hz := cubeIntegral_partial_eq_zero (p.contDiff.comp hf) hperiod i
+    unfold cubeIntegral at hz ⊢
+    simp_rw [hpartial] at hz
+    rw [p.integral_comp_comm (integrable_cube (continuous_partial hf i))] at hz
+    exact hz
+  apply Complex.ext
+  · exact h Complex.reCLM
+  · exact h Complex.imCLM
+
+/-- The physical unit-cell coefficient differentiates by the signed angular frequency. -/
+theorem unitCellFourierCoeff_spatialPartial {f : ESpace → ℂ}
+    (hf : ContDiff ℝ 1 f) (hp : UnitPeriods f) (i : Fin 3) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff (spatialPartial i f) k =
+      (2 * Real.pi * Complex.I * (k i : ℂ)) * unitCellFourierCoeff f k := by
+  let chi : ESpace → ℂ := fun x => Complex.exp (unitCellFourierPhase k x)
+  let c : ℂ := 2 * Real.pi * Complex.I * (k i : ℂ)
+  have hc : ContDiff ℝ 1 chi := Complex.contDiff_exp.comp (unitCellFourierPhase k).contDiff
+  have hcp : UnitPeriods chi := by
+    intro x j
+    change Complex.exp (unitCellFourierPhase k (x + coordinateVector j)) =
+      Complex.exp (unitCellFourierPhase k x)
+    rw [map_add, Complex.exp_add, unitCellFourierPhase_direction]
+    rw [show -2 * Real.pi * Complex.I * (k j : ℂ) =
+      (-(k j) : ℤ) * (2 * Real.pi * Complex.I) by push_cast; ring]
+    rw [Complex.exp_int_mul, Complex.exp_two_pi_mul_I, one_zpow, mul_one]
+  have hcd (x : ESpace) : spatialPartial i chi x = -c * chi x := by
+    change fderiv ℝ (Complex.exp ∘ ⇑(unitCellFourierPhase k)) x (coordinateVector i) = _
+    rw [((Complex.hasDerivAt_exp (unitCellFourierPhase k x)).hasFDerivAt.restrictScalars ℝ
+      |>.comp x (unitCellFourierPhase k).hasFDerivAt).fderiv]
+    change unitCellFourierPhase k (coordinateVector i) * chi x = -c * chi x
+    rw [unitCellFourierPhase_direction]
+    dsimp only [c]
+    ring
+  have hp' : UnitPeriods (fun x => chi x * f x) := by
+    intro x j
+    change chi (x + coordinateVector j) * f (x + coordinateVector j) = chi x * f x
+    rw [hcp x j, hp x j]
+  have h := cubeIntegral_complex_partial_eq_zero (hc.mul hf) hp' i
+  have he (x : ESpace) :
+      spatialPartial i (fun y => chi y * f y) x =
+        chi x * spatialPartial i f x + (-c) * (chi x * f x) := by
+    change fderiv ℝ (fun y => chi y * f y) x (coordinateVector i) = _
+    rw [fderiv_fun_mul (hc.differentiable (by norm_num) x) (hf.differentiable (by norm_num) x)]
+    simp only [_root_.add_apply, _root_.smul_apply, smul_eq_mul]
+    change chi x * spatialPartial i f x + f x * spatialPartial i chi x = _
+    rw [hcd]
+    ring
+  rw [show spatialPartial i (fun x => chi x * f x) = _ from funext he] at h
+  have hb : cubeIntegral (fun x => chi x * spatialPartial i f x + -c * (chi x * f x)) =
+      cubeIntegral (fun x => chi x * spatialPartial i f x) +
+      cubeIntegral (fun x => -c * (chi x * f x)) :=
+    integral_add (integrable_cube (hc.continuous.mul (continuous_partial hf i)))
+      (integrable_cube (continuous_const.mul (hc.continuous.mul hf.continuous)))
+  have hm : cubeIntegral (fun x => -c * (chi x * f x)) =
+      -c * cubeIntegral (fun x => chi x * f x) := integral_const_mul _ _
+  rw [hb, hm] at h
+  rw [unitCellFourierCoeff_eq_cubeIntegral, unitCellFourierCoeff_eq_cubeIntegral]
+  change cubeIntegral (fun x => chi x * spatialPartial i f x) =
+    c * cubeIntegral (fun x => chi x * f x)
+  simpa only [neg_mul, neg_neg] using eq_neg_of_add_eq_zero_left h
+
+end FourierDifferentiation
+
+/-- All three velocity coefficients on the same physical cell. -/
+def cellSpectrum (v : ESpace → ESpace) (k : Fin 3 → ℤ) : EuclideanSpace ℂ (Fin 3) :=
+  WithLp.toLp 2 (fun i => unitCellFourierCoeff (fun x => (v x i : ℂ)) k)
+
+theorem cellSpectrum_parseval {v : ESpace → ESpace} (hv : Continuous v) :
+    HasSum (fun k => ‖cellSpectrum v k‖^2) (cubeIntegral fun x => ‖v x‖^2) := by
+  let f := fun (i : Fin 3) x => (v x i : ℂ)
+  have c (i : Fin 3) : Continuous (f i) :=
+    Complex.continuous_ofReal.comp ((EuclideanSpace.proj i).continuous.comp hv)
+  have he (x : ESpace) : ‖v x‖^2 = ∑ i, ‖f i x‖^2 := by
+    rw [PiLp.norm_sq_eq_of_L2]
+    simp only [f, Complex.norm_real]
+  simp_rw [he, PiLp.norm_sq_eq_of_L2]
+  rw [cubeIntegral_sum Finset.univ (fun i x => ‖f i x‖^2) (fun i _ => (c i).norm.pow 2)]
+  exact hasSum_sum fun i _ => unitCellFourierCoeff_parseval (f i) (c i)
+
 /-- The actual physical vorticity energy as the sum over curl Fourier
 coefficients. This is the Parseval half of the enstrophy transfer. -/
 theorem unitCellEnstrophy_fourier_parseval (u : Navier.VelocityEvolution) (t : ℝ)
@@ -2135,26 +2311,894 @@ theorem unitCellEnstrophy_fourier_parseval (u : Navier.VelocityEvolution) (t : �
       ∑ i : Fin 3, ‖unitCellFourierCoeff
         (fun x => (euclideanVorticity u (t,x) i : ℂ)) k‖^2 := by
   let w := fun x => euclideanVorticity u (t,x)
-  let f := fun (i : Fin 3) x => (w x i : ℂ)
-  have c (i : Fin 3) : Continuous (f i) :=
-    Complex.continuous_ofReal.comp ((EuclideanSpace.proj i).continuous.comp hw)
-  have h (i : Fin 3) := unitCellFourierCoeff_parseval (f i) (c i)
-  have hexpand (x : ESpace) : ‖w x‖^2 = ∑ i, ‖f i x‖^2 := by
-    rw [PiLp.norm_sq_eq_of_L2]
-    simp only [f, Complex.norm_real]
   have he : 2 * unitCellEnstrophy u t = cubeIntegral (fun x => ‖w x‖^2) := by
     unfold unitCellEnstrophy Navier.Construction.PeriodicUniqueness.energy
     simp only [w, sub_zero]
     ring
   rw [he]
-  simp_rw [hexpand]
-  change (cubeIntegral fun x => ∑ i, ‖f i x‖^2) =
-    ∑' k : Fin 3 → ℤ, ∑ i, ‖unitCellFourierCoeff (f i) k‖^2
-  rw [cubeIntegral_sum Finset.univ (fun i x => ‖f i x‖^2)
-    (fun i _ => (c i).norm.pow 2), Summable.tsum_finsetSum (fun i _ => (h i).summable)]
-  apply Finset.sum_congr rfl
-  intro i _
-  exact (h i).tsum_eq.symm
+  have h := (cellSpectrum_parseval hw).tsum_eq.symm
+  simp only [PiLp.norm_sq_eq_of_L2, w]
+  simp only [PiLp.norm_sq_eq_of_L2] at h
+  exact h
+
+/-- The quadratic term left after absorbing kinetic pressure. -/
+def cellLamb (v w : ESpace) : ESpace :=
+  toEuclidean (crossProduct (toNative v) (toNative w))
+
+theorem cellLamb_continuous {v w : ESpace → ESpace} (hv : Continuous v) (hw : Continuous w) :
+    Continuous (fun x => cellLamb (v x) (w x)) :=
+  toEuclidean.continuous.comp
+    ((IsModuleTopology.continuous_bilinear_of_pi_fintype (Fin 3) crossProduct).comp
+      ((toNative.continuous.comp hv).prodMk (toNative.continuous.comp hw)))
+
+theorem cellLamb_square (v w : ESpace) :
+    ‖cellLamb v w‖^2 = ‖v‖^2 * ‖w‖^2 - ⟪v, w⟫_ℝ^2 := by
+  have he (a b : ESpace) : ⟪a,b⟫_ℝ = dotProduct (toNative a) (toNative b) := by
+    simp [PiLp.inner_apply, dotProduct, mul_comm]
+  simp only [← real_inner_self_eq_norm_sq, he, cellLamb, toNative_toEuclidean]
+  rw [cross_dot_cross, dotProduct_comm (toNative w) (toNative v), sq]
+
+/-- Any frequency-wise orthogonal projection contracts the inverse-frequency
+cost. Including the zero mode costs nothing since its inverse weight is zero. -/
+theorem projected_cell_force (P : (Fin 3 → ℤ) → Submodule ℂ (EuclideanSpace ℂ (Fin 3)))
+    (l : (Fin 3 → ℤ) → ℝ) {b : ℝ} (hl : ∀ k, 0 ≤ (l k)⁻¹ ∧ (l k)⁻¹ ≤ b)
+    {g : ESpace → ESpace} (hg : Continuous g) :
+    let cost := fun k => (l k)⁻¹ * ‖(P k).starProjection (cellSpectrum g k)‖^2
+    Summable cost ∧ (∑' k, cost k) ≤ b * cubeIntegral (fun x => ‖g x‖^2) := by
+  intro cost
+  have hs := (cellSpectrum_parseval hg).mul_left b
+  have h (k) : cost k ≤ b * ‖cellSpectrum g k‖^2 := by
+    have hp := (P k).starProjection.le_of_opNorm_le (P k).starProjection_norm_le (cellSpectrum g k)
+    rw [one_mul] at hp
+    exact (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hp 2)
+      (hl k).1).trans (mul_le_mul_of_nonneg_right (hl k).2 (sq_nonneg _))
+  have hc := Summable.of_nonneg_of_le
+    (fun k => mul_nonneg (hl k).1 (sq_nonneg _)) h hs.summable
+  exact ⟨hc, (hc.tsum_le_tsum h hs.summable).trans_eq hs.tsum_eq⟩
+
+/-- A pointwise transverse speed bound suffices. Any parallel component
+can be removed, with no derivatives of the chosen coefficient. -/
+theorem cellLamb_transverse (v w : ESpace) (c : ℝ) :
+    ‖cellLamb v w‖^2 ≤ ‖v - c • w‖^2 * ‖w‖^2 := by
+  rw [cellLamb_square, norm_sub_sq_real, real_inner_smul_right, norm_smul, mul_pow,
+    Real.norm_eq_abs, sq_abs]
+  linarith only [sq_nonneg (⟪v,w⟫_ℝ - c * ‖w‖^2)]
+
+def periodicLambForce (P : (Fin 3 → ℤ) → Submodule ℂ (EuclideanSpace ℂ (Fin 3)))
+    (u : VelocityEvolution) (t : ℝ) (k : Fin 3 → ℤ) :=
+  (P k).starProjection (cellSpectrum (fun x =>
+    cellLamb (euclideanVelocity u (t,x)) (euclideanVorticity u (t,x))) k)
+
+/-- The budget follows by spending the kinetic energy lost since s.
+The multiplier and the transverse speed cap are uniform on the slab.
+No smallness of the initial velocity is needed. -/
+theorem periodicLamb_budget
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    (P : (Fin 3 → ℤ) → Submodule ℂ (EuclideanSpace ℂ (Fin 3)))
+    (l : (Fin 3 → ℤ) → ℝ) {b R σ : ℝ} (hb : 0 ≤ b) (hσ : 0 < σ)
+    (hl : ∀ k, 0 ≤ (l k)⁻¹ ∧ (l k)⁻¹ ≤ b)
+    (s y : ℝ) {t : ℝ} (ht : 0 < t)
+    (hR : ∀ z ∈ cube, ∃ c : ℝ, ‖euclideanVelocity u (t,toSpace z) -
+      c • euclideanVorticity u (t,toSpace z)‖^2 ≤ R) :
+    let cost := fun k => (l k)⁻¹ * ‖periodicLambForce P u t k‖^2
+    let A := fun r => y + b * R / (ν * σ) * (unitCellKineticEnergy u s - unitCellKineticEnergy u r)
+    let rate := b * R * unitCellDissipation u t / σ
+    Summable cost ∧ (∑' k, cost k) / σ ≤ rate ∧ HasDerivAt A rate t := by
+  intro cost A rate
+  let v := fun x => euclideanVelocity u (t,x)
+  let w := fun x => euclideanVorticity u (t,x)
+  have hv := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    hs.velocity_smooth) ht.le
+  have hw := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) ht.le
+  have hg := cellLamb_continuous hv.continuous hw.continuous
+  obtain ⟨hsum, hcost⟩ := projected_cell_force P l hl hg
+  refine ⟨hsum, div_le_div_of_nonneg_right ?_ hσ.le, ?_⟩
+  · have h : cubeIntegral (fun x => ‖cellLamb (v x) (w x)‖^2) ≤
+        cubeIntegral (fun x => R * ‖w x‖^2) := by
+      apply cubeIntegral_mono_on_cube (hg.norm.pow 2) (continuous_const.mul (hw.continuous.norm.pow 2))
+      intro z hz
+      obtain ⟨c,hc⟩ := hR z hz
+      exact (cellLamb_transverse _ _ c).trans (mul_le_mul_of_nonneg_right hc (sq_nonneg _))
+    have hd : unitCellDissipation u t = cubeIntegral (fun x => ‖w x‖^2) := by
+      rw [unitCellDissipation_eq_twice_enstrophy u t hv
+        (euclideanVelocity_unitPeriods hs.velocity_periodic ht.le)
+        (euclidean_spatialDivergence_zero hs ht.le)]
+      unfold unitCellEnstrophy energy
+      simp only [w, sub_zero]
+      ring
+    rw [cubeIntegral_const_mul, ← hd] at h
+    rw [mul_assoc]
+    exact hcost.trans (mul_le_mul_of_nonneg_left h hb)
+  · have d := (((unitCellKineticEnergy_hasDerivAt hs ht).const_sub
+      (unitCellKineticEnergy u s)).const_mul (b * R / (ν * σ))).const_add y
+    convert d using 1
+    unfold rate
+    field_simp
+
+private theorem cellSpectrum_momentum {v g q : ESpace → ESpace} (ν : ℝ)
+    (hv : Continuous v) (hg : Continuous g) (hq : Continuous q) (k : Fin 3 → ℤ) :
+    cellSpectrum (fun x => ν • v x + g x - q x) k =
+      ν • cellSpectrum v k + cellSpectrum g k - cellSpectrum q k := by
+  apply PiLp.ext
+  intro i
+  have c (a : ESpace → ESpace) (h : Continuous a) :
+      Continuous (fun x => (a x i : ℂ)) :=
+    Complex.continuous_ofReal.comp ((EuclideanSpace.proj i).continuous.comp h)
+  simp only [cellSpectrum, WithLp.ofLp_toLp, PiLp.sub_apply, PiLp.add_apply, PiLp.smul_apply,
+    Complex.ofReal_sub, Complex.ofReal_add, smul_eq_mul, Complex.ofReal_mul, Complex.real_smul]
+  have cm : Continuous (fun x => (ν : ℂ) * (v x i : ℂ)) := continuous_const.mul (c v hv)
+  have ca : Continuous (fun x => (ν : ℂ) * (v x i : ℂ) + (g x i : ℂ)) := cm.add (c g hg)
+  rw [unitCellFourierCoeff_sub ca (c q hq), unitCellFourierCoeff_add cm (c g hg),
+    unitCellFourierCoeff_const_mul]
+section TimeTransfer
+open Navier.Construction.ProblemStatement
+
+/-- Time differentiation commutes with the physical unit-cell Fourier
+coefficient on an open slab of a jointly smooth velocity field. -/
+theorem unitCellFourierCoeff_hasDerivAt {v : EVelocityField}
+    {a b t : ℝ} (hv : ContDiffOn ℝ ∞ v (slab a b)) (ht : t ∈ Ioo a b)
+    (i : Fin 3) (k : Fin 3 → ℤ) :
+    HasDerivAt (fun s => unitCellFourierCoeff (fun x => (v (s, x) i : ℂ)) k)
+      (unitCellFourierCoeff (fun x => (temporalDerivative v t x i : ℂ)) k) t := by
+  let χ : ESpace → ℂ := fun x => Complex.exp (unitCellFourierPhase k x)
+  let L : ESpace →L[ℝ] ℂ := Complex.ofRealCLM.comp (EuclideanSpace.proj i)
+  let F : ℝ × ESpace → ℂ := fun z => χ z.2 * L (v z)
+  have hχ : ContDiff ℝ 1 χ := Complex.contDiff_exp.comp (unitCellFourierPhase k).contDiff
+  have hv' : ContDiffOn ℝ 1 v (Ioo a b ×ˢ (univ : Set ESpace)) :=
+    (hv.of_le (by simp)).mono (fun _ hz => ⟨⟨hz.1.1.le, hz.1.2.le⟩, hz.2⟩)
+  have hF : ContDiffOn ℝ 1 F (Ioo a b ×ˢ (univ : Set ESpace)) :=
+    (hχ.comp contDiff_snd).contDiffOn.mul (L.contDiff.comp_contDiffOn hv')
+  have h := hasDerivAt_cubeIntegral_of_contDiffOn isOpen_Ioo hF ht
+  have e (x : ESpace) : deriv (fun s => F (s, x)) t =
+      χ x * L (temporalDerivative v t x) := by
+    have hd : HasDerivAt (fun s => v (s, x)) (temporalDerivative v t x) t :=
+      (time_differentiable_at_interior hv ht x).hasDerivAt
+    exact ((L.hasFDerivAt.comp_hasDerivAt t hd).const_mul (χ x)).deriv
+  simp_rw [e] at h
+  simp_rw [unitCellFourierCoeff_eq_cubeIntegral]
+  exact h
+
+/-- Specialization of differentiation under the coefficient integral to
+the velocity field of the native initial-value problem. -/
+theorem unitCellVelocityFourierCoeff_hasDerivAt {u : VelocityEvolution}
+    (hu : SmoothVelocityOnNonnegativeTime u) {t : ℝ} (ht : 0 < t)
+    (i : Fin 3) (k : Fin 3 → ℤ) :
+    HasDerivAt (fun s => unitCellFourierCoeff (fun x => (euclideanVelocity u (s, x) i : ℂ)) k)
+      (unitCellFourierCoeff (fun x => (temporalDerivative (euclideanVelocity u) t x i : ℂ)) k) t := by
+  have hv := euclideanVelocity_smoothOnNonnegativeTime hu
+  have hslab : ContDiffOn ℝ ∞ (euclideanVelocity u) (slab 0 (t + 1)) :=
+    hv.mono (fun _ hz => ⟨hz.1.1, hz.2⟩)
+  exact unitCellFourierCoeff_hasDerivAt hslab ⟨ht, by linarith⟩ i k
+
+/-- Vector form of the time derivative for all velocity components at a mode. -/
+theorem cellVelocitySpectrum_hasDerivAt {u : VelocityEvolution}
+    (hu : SmoothVelocityOnNonnegativeTime u) {t : ℝ} (ht : 0 < t)
+    (k : Fin 3 → ℤ) :
+    HasDerivAt (fun s => cellSpectrum (fun x => euclideanVelocity u (s, x)) k)
+      (cellSpectrum (temporalDerivative (euclideanVelocity u) t) k) t := by
+  let U : ℝ → Fin 3 → ℂ := fun s i =>
+    unitCellFourierCoeff (fun x => (euclideanVelocity u (s, x) i : ℂ)) k
+  let dU : Fin 3 → ℂ := fun i =>
+    unitCellFourierCoeff (fun x => (temporalDerivative (euclideanVelocity u) t x i : ℂ)) k
+  have hd : HasDerivAt U dU t :=
+    hasDerivAt_pi.mpr (fun i => unitCellVelocityFourierCoeff_hasDerivAt hu ht i k)
+  let L := (PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin 3 => ℂ)).symm.toContinuousLinearMap
+  exact L.hasFDerivAt.comp_hasDerivAt t hd
+end TimeTransfer
+
+/-- Angular-frequency vector, viewed in the complex coefficient space. -/
+def cellFrequencyVector (k : Fin 3 → ℤ) : EuclideanSpace ℂ (Fin 3) :=
+  WithLp.toLp 2 (fun i => ((2 * Real.pi * (k i : ℝ) : ℝ) : ℂ))
+
+/-- Physical angular frequency of a Fourier mode on the unit cell. -/
+def cellFrequency (k : Fin 3 → ℤ) : ℝ :=
+  ‖cellFrequencyVector k‖
+
+private theorem cellFrequency_sq (k : Fin 3 → ℤ) :
+    cellFrequency k ^ 2 = ∑ i : Fin 3, (2 * Real.pi * (k i : ℝ)) ^ 2 := by
+  simp only [cellFrequency, PiLp.norm_sq_eq_of_L2, cellFrequencyVector,
+    Complex.norm_real, Real.norm_eq_abs, sq_abs]
+
+private theorem cellFourierCoeff_spatialPartial_component {v : ESpace → ESpace}
+    (hv : ContDiff ℝ ∞ v) (hp : UnitPeriods v) (i j : Fin 3) (k : Fin 3 → ℤ) :
+    unitCellFourierCoeff (fun x => (spatialPartial i v x j : ℂ)) k =
+      (2 * (Real.pi : ℂ) * Complex.I * (k i : ℂ)) *
+        unitCellFourierCoeff (fun x => (v x j : ℂ)) k := by
+  have h : spatialPartial i (fun x => (v x j : ℂ)) =
+      fun x => (spatialPartial i v x j : ℂ) := by
+    funext x
+    have hd := Complex.ofRealCLM.hasFDerivAt.comp x
+      ((component_contDiff hv j).differentiable (by simp) x).hasFDerivAt
+    dsimp only [Function.comp_def] at hd
+    change fderiv ℝ (fun y => Complex.ofRealCLM (v y j)) x _ = _
+    rw [hd.fderiv]
+    change ((fderiv ℝ (fun y => v y j) x (Navier.Construction.ProblemStatement.coordinateVector i) : ℝ) : ℂ) = _
+    rw [fderiv_component hv j]
+    rfl
+  rw [← h]
+  exact unitCellFourierCoeff_spatialPartial
+    ((Complex.ofRealCLM.contDiff.comp (component_contDiff hv j)).of_le (by simp))
+    (fun x d => congrArg Complex.ofReal (component_periodic hp j x d)) i k
+
+/-- The velocity spectrum weighted by squared angular frequency is
+summable with sum equal to the physical Dirichlet energy. -/
+theorem cellSpectrum_gradient_hasSum
+    {v : ESpace → ESpace} (hv : ContDiff ℝ ∞ v) (hp : UnitPeriods v) :
+    HasSum (fun k => cellFrequency k ^ 2 * ‖cellSpectrum v k‖ ^ 2)
+      (∑ i : Fin 3, cubeIntegral (fun x => ‖spatialPartial i v x‖ ^ 2)) := by
+  have hmode (i : Fin 3) (k : Fin 3 → ℤ) :
+      ‖cellSpectrum (spatialPartial i v) k‖ ^ 2 =
+        (2 * Real.pi * (k i : ℝ)) ^ 2 * ‖cellSpectrum v k‖ ^ 2 := by
+    rw [PiLp.norm_sq_eq_of_L2, PiLp.norm_sq_eq_of_L2, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j _
+    change ‖unitCellFourierCoeff (fun x => (spatialPartial i v x j : ℂ)) k‖ ^ 2 =
+      (2 * Real.pi * (k i : ℝ)) ^ 2 * ‖unitCellFourierCoeff (fun x => (v x j : ℂ)) k‖ ^ 2
+    rw [cellFourierCoeff_spatialPartial_component hv hp i j k, norm_mul, mul_pow]
+    congr 1
+    rw [show 2 * (Real.pi : ℂ) * Complex.I * (k i : ℂ) =
+        ((2 * Real.pi * (k i : ℝ) : ℝ) : ℂ) * Complex.I by push_cast; ring]
+    simp [mul_pow, sq_abs]
+  have hsum (i : Fin 3) := cellSpectrum_parseval (spatial_partial_contDiff hv i).continuous
+  have htotal : HasSum (fun k => ∑ i : Fin 3, ‖cellSpectrum (spatialPartial i v) k‖ ^ 2)
+      (∑ i : Fin 3, cubeIntegral (fun x => ‖spatialPartial i v x‖ ^ 2)) :=
+    hasSum_sum fun i _ => hsum i
+  convert htotal using 1
+  funext k
+  simp only [hmode]
+  rw [cellFrequency_sq, Finset.sum_mul]
+
+/-- On a smooth solenoidal periodic slice the squared-frequency velocity
+spectrum represents twice the physical enstrophy. -/
+theorem unitCellEnstrophy_velocityFourier_hasSum (u : VelocityEvolution) (t : ℝ)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hd : ∀ x, (∑ j : Fin 3, spatialPartial j (fun y => euclideanVelocity u (t,y)) x j) = 0) :
+    HasSum (fun k => cellFrequency k ^ 2 *
+        ‖cellSpectrum (fun x => euclideanVelocity u (t,x)) k‖ ^ 2)
+      (2 * unitCellEnstrophy u t) := by
+  rw [← unitCellDissipation_eq_twice_enstrophy u t hu hp hd]
+  exact cellSpectrum_gradient_hasSum hu hp
+
+/-- Specialization of the physical velocity-symbol transfer to the classical
+periodic solution carrier used by the energy law. -/
+theorem unitCellEnstrophy_velocityFourierEnergy
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    fractionalFourierEnergy cellFrequency
+      (fun τ => cellSpectrum (fun x => euclideanVelocity u (τ,x))) 2 t =
+      2 * unitCellEnstrophy u t :=
+  (unitCellEnstrophy_velocityFourier_hasSum u t
+    (eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht)
+    (euclideanVelocity_unitPeriods hs.velocity_periodic ht)
+    (euclidean_spatialDivergence_zero hs ht)).tsum_eq
+
+theorem cellFrequency_inverse_bound (k : Fin 3 → ℤ) :
+    0 ≤ (cellFrequency k)⁻¹ ∧ (cellFrequency k)⁻¹ ≤ (2 * Real.pi)⁻¹ := by
+  have hn : 0 ≤ cellFrequency k := norm_nonneg _
+  refine ⟨inv_nonneg.mpr hn, ?_⟩
+  by_cases h : k = 0
+  · have e : cellFrequency (0 : Fin 3 → ℤ) = 0 := by
+      have a := cellFrequency_sq 0
+      simp at a
+      exact a
+    rw [h,e,inv_zero]
+    positivity
+  obtain ⟨i,hi⟩ := Function.ne_iff.mp h
+  change k i ≠ 0 at hi
+  have h1 : (1 : ℝ) ≤ |(k i : ℝ)| := by
+    exact_mod_cast (show (1 : ℤ) ≤ |k i| by rw [abs_eq_max_neg]; omega)
+  have h2 : (2 * Real.pi)^2 ≤ cellFrequency k ^ 2 := by
+    rw [cellFrequency_sq]
+    refine le_trans ?_ (Finset.single_le_sum (f := fun j => (2 * Real.pi * (k j : ℝ))^2)
+      (fun j _ => sq_nonneg _) (Finset.mem_univ i))
+    rw [mul_pow (2 * Real.pi), ← sq_abs (k i : ℝ)]
+    exact le_mul_of_one_le_right (sq_nonneg _) (one_le_pow₀ h1)
+  simpa only [one_div] using one_div_le_one_div_of_le (by positivity) (by nlinarith : 2 * Real.pi ≤ cellFrequency k)
+local notation "PCV" => Navier.Construction.ProblemStatement.coordinateVector
+
+private theorem curl_cross_advection_adjoint (A : Matrix (Fin 3) (Fin 3) ℝ)
+    (v : Space) (i : Fin 3) :
+    A.mulVec v i + crossProduct v (vorticityVec A) i = ∑ j : Fin 3, v j * A j i := by
+  fin_cases i <;>
+    simp [Matrix.mulVec, dotProduct, crossProduct, vorticityVec, Fin.sum_univ_three] <;> ring
+
+/-- The pointwise Bernoulli gradient identity on a smooth velocity slice. -/
+theorem euclidean_advection_add_lamb_eq_kinetic_gradient
+    (u : VelocityEvolution) (t : ℝ) (x : ESpace)
+    (hu : ContDiff ℝ ∞ (fun y => euclideanVelocity u (t, y))) :
+    PSD (euclideanVelocity u) t x (euclideanVelocity u (t, x)) +
+        cellLamb (euclideanVelocity u (t, x)) (euclideanVorticity u (t, x)) =
+      PPG (fun z => (1 / 2 : ℝ) * ‖euclideanVelocity u z‖ ^ 2) t x := by
+  let v := fun y => euclideanVelocity u (t, y)
+  let A := velocityGrad (u t) (toNative x)
+  have chain := spatialDerivative_nativeVelocity (euclideanVelocity u)
+    (t := t) (x := x) (hu.differentiable (by simp) x)
+  rw [nativeVelocity_euclideanVelocity] at chain
+  have a (i j : Fin 3) : A i j = fderiv ℝ v x (PCV j) i := by
+    change fderiv ℝ (u t) (toNative x) (basisVector j) i = _
+    rw [show fderiv ℝ (u t) (toNative x) = Navier.spatialDerivative u t (toNative x) by rfl, chain]
+    simp [v, eSpatialDerivative, Navier.Construction.ProblemStatement.coordinateVector, eBasisVector]
+  have adv (i : Fin 3) : (PSD (euclideanVelocity u) t x (v x)) i =
+      A.mulVec (toNative (v x)) i := by
+    rw [velocityGrad_mulVec]
+    change _ = (Navier.spatialDerivative u t (toNative x) (toNative (v x))) i
+    rw [chain]
+    simp [eSpatialDerivative, Navier.Construction.ProblemStatement.spatialDerivative]
+  have w : euclideanVorticity u (t, x) = EuclideanPDETransport.toEuclidean (vorticityVec A) := by
+    unfold A
+    rw [vorticityVec_velocityGrad_evolution]
+    rfl
+  ext i
+  change (PSD (euclideanVelocity u) t x (v x)) i +
+      cellLamb (v x) (euclideanVorticity u (t, x)) i = _
+  rw [adv, w]
+  have h := curl_cross_advection_adjoint A (toNative (v x)) i
+  simp only [a, toNative_apply] at h
+  rw [show cellLamb (v x) (EuclideanPDETransport.toEuclidean (vorticityVec A)) i =
+      crossProduct (toNative (v x)) (vorticityVec A) i by simp [cellLamb]]
+  rw [h]
+  let q : EPressureField := fun z => (1 / 2 : ℝ) * ‖euclideanVelocity u z‖ ^ 2
+  have g := inner_pressureGradient q t x (PCV i)
+  have e : (fun y => q (t,y)) = fun y => (1/2:ℝ) * ‖v y‖^2 := rfl
+  have hn : ContDiff ℝ ∞ (fun y => ‖v y‖^2) := by
+    simpa only [real_inner_self_eq_norm_sq] using hu.inner ℝ hu
+  rw [e, fderiv_const_mul (hn.differentiable (by simp) x) (1/2:ℝ),
+    smul_apply, fderiv_normsq hu, smul_eq_mul] at g
+  rw [show PCV i = EuclideanSpace.single i (1 : ℝ) from rfl,
+    EuclideanSpace.inner_single_left] at g
+  simp only [map_one, one_mul] at g
+  change _ = (PPG q t x) i
+  rw [g, ← mul_assoc]
+  norm_num [v, Navier.Construction.ProblemStatement.coordinateVector, PiLp.inner_apply, mul_comm]
+
+/-- Pressure plus pointwise kinetic energy on the physical periodic cell. -/
+def cellBernoulliPressure (u : VelocityEvolution) (p : PressureEvolution) : EPressureField :=
+  fun z => euclideanPressure p z + (1 / 2 : ℝ) * ‖euclideanVelocity u z‖ ^ 2
+
+theorem cellBernoulliPressure_contDiff
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    ContDiff ℝ ∞ (fun x => cellBernoulliPressure u p (t,x)) :=
+  (eFuturePressureSlice_contDiff (euclideanPressure_smoothOnNonnegativeTime hs.pressure_smooth) ht).add
+    (contDiff_const.mul (show ContDiff ℝ ∞ (fun x => ‖euclideanVelocity u (t,x)‖ ^ 2) by
+      have hv := eFutureSpatialSlice_contDiff
+        (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht
+      simpa only [real_inner_self_eq_norm_sq] using hv.inner ℝ hv))
+
+theorem cellBernoulliPressure_unitPeriods
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 ≤ t) :
+    Navier.Construction.PeriodicIntegration.UnitPeriods (fun x => cellBernoulliPressure u p (t,x)) := by
+  intro x i
+  simp only [cellBernoulliPressure, euclideanPressure_unitPeriods hs.pressure_periodic ht x i,
+    euclideanVelocity_unitPeriods hs.velocity_periodic ht x i]
+
+/-- The unforced periodic equations in rotational form with Bernoulli pressure. -/
+theorem euclidean_momentum_lamb
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 < t) (x : ESpace) :
+    PTD (euclideanVelocity u) t x =
+      ν • PSL (euclideanVelocity u) t x +
+        cellLamb (euclideanVelocity u (t, x)) (euclideanVorticity u (t, x)) -
+        PPG (cellBernoulliPressure u p) t x := by
+  let v := euclideanVelocity u
+  let q := euclideanPressure p
+  let k : EPressureField := fun z => (1 / 2 : ℝ) * ‖v z‖ ^ 2
+  have hv : ContDiff ℝ ∞ (fun y => v (t, y)) :=
+    eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht.le
+  have hq : ContDiff ℝ ∞ (fun y => q (t, y)) :=
+    eFuturePressureSlice_contDiff (euclideanPressure_smoothOnNonnegativeTime hs.pressure_smooth) ht.le
+  have hk₀ : ContDiff ℝ ∞ (fun y => ‖v (t,y)‖ ^ 2) := by
+    simpa only [real_inner_self_eq_norm_sq] using hv.inner ℝ hv
+  have hk : ContDiff ℝ ∞ (fun y => k (t, y)) := contDiff_const.mul hk₀
+  have g : PPG (fun z => q z + k z) t x = PPG q t x + PPG k t x := by
+    unfold Navier.Construction.ProblemStatement.pressureGradient
+    rw [← Finset.sum_add_distrib]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [fderiv_fun_add (hq.differentiable (by simp) x) (hk.differentiable (by simp) x),
+      add_apply, add_smul]
+  have a := eq_sub_of_add_eq (euclidean_momentum_equation hs ht x)
+  have b := euclidean_advection_add_lamb_eq_kinetic_gradient u t x hv
+  change PTD v t x = _ at a
+  change PSD v t x _ + _ = PPG k t x at b
+  change PTD v t x = ν • PSL v t x + _ - PPG (fun z => q z + k z) t x
+  rw [g, ← b, a]
+  unfold Navier.Construction.ProblemStatement.advection
+  abel
+section Momentum
+open Navier.Construction
+
+/-- Project the Fourier momentum equation onto the orthogonal complement
+of the frequency vector. Solenoidality on a neighborhood fixes the
+velocity path under projection. The pressure term belongs to the discarded
+line, including the trivial line at zero frequency. -/
+theorem hasDerivAt_leray_mode
+    {u : ℝ → EuclideanSpace ℂ (Fin 3)} {t d : ℝ}
+    {f ξ : EuclideanSpace ℂ (Fin 3)} {p : ℂ}
+    (hdiv : ∀ᶠ s in 𝓝 t, u s ∈ (ℂ ∙ ξ)ᗮ)
+    (hraw : HasDerivAt u (f - d • u t - p • ξ) t) :
+    HasDerivAt u ((ℂ ∙ ξ)ᗮ.starProjection f - d • u t) t := by
+  let P := (ℂ ∙ ξ)ᗮ.starProjection
+  have hP : ∀ᶠ s in 𝓝 t, P (u s) = u s :=
+    hdiv.mono fun _ hs => Submodule.starProjection_eq_self_iff.mpr hs
+  have hξ : P ξ = 0 := Submodule.starProjection_orthogonalComplement_singleton_eq_zero ξ
+  have hPu : P (u t) = u t := hP.self_of_nhds
+  have hPraw := (P.restrictScalars ℝ).hasFDerivAt.comp_hasDerivAt t hraw
+  have hp : P (f - d • u t - p • ξ) = P f - d • u t := by
+    rw [map_sub, map_sub, show P (p • ξ) = p • P ξ from map_smul P p ξ,
+      hξ, smul_zero, sub_zero]
+    change P f - (P.restrictScalars ℝ) (d • u t) = P f - d • u t
+    rw [map_smul, show (P.restrictScalars ℝ) (u t) = u t from hPu]
+  change HasDerivAt (fun s => P (u s)) (P (f - d • u t - p • ξ)) t at hPraw
+  rw [hp] at hPraw
+  exact hPraw.congr_of_eventuallyEq (hP.mono fun _ hs => hs.symm)
+
+/-- The Fourier coefficient of the physical pressure gradient is
+longitudinal. The factor (2π) is included in the frequency vector. -/
+theorem cellSpectrum_pressureGradient {p : EPressureField} {t : ℝ}
+    (hp : ContDiff ℝ ∞ (fun x => p (t, x)))
+    (hper : UnitPeriods (fun x => p (t, x))) (k : Fin 3 → ℤ) :
+    cellSpectrum (ProblemStatement.pressureGradient p t) k =
+      (Complex.I * unitCellFourierCoeff (fun x => (p (t, x) : ℂ)) k) • cellFrequencyVector k := by
+  have hpartial (j : Fin 3) : spatialPartial j (fun x => (p (t, x) : ℂ)) =
+      fun x => (ProblemStatement.pressureGradient p t x j : ℂ) := by
+    funext x
+    have hd := Complex.ofRealCLM.hasFDerivAt.comp x
+      ((hp.differentiable (by simp) x).hasFDerivAt)
+    dsimp only [Function.comp_def] at hd
+    change fderiv ℝ (fun y => Complex.ofRealCLM (p (t, y))) x _ = _
+    rw [hd.fderiv]
+    change ((spatialPartial j (fun y => p (t, y)) x : ℝ) : ℂ) = _
+    congr 1
+    symm
+    change (EuclideanSpace.proj j : ESpace →L[ℝ] ℝ)
+      (∑ i : Fin 3, spatialPartial i (fun y => p (t, y)) x •
+        ProblemStatement.coordinateVector i) = _
+    simp [map_sum, ProblemStatement.coordinateVector]
+  rw [WithLp.ext_iff]
+  funext j
+  change unitCellFourierCoeff (fun x => (ProblemStatement.pressureGradient p t x j : ℂ)) k =
+    (Complex.I * unitCellFourierCoeff (fun x => (p (t, x) : ℂ)) k) *
+      ((2 * Real.pi * (k j : ℝ) : ℝ) : ℂ)
+  have hcomplex : ContDiff ℝ 1 (fun x => (p (t, x) : ℂ)) :=
+    (Complex.ofRealCLM.contDiff.comp hp).of_le (by simp)
+  rw [← hpartial, unitCellFourierCoeff_spatialPartial hcomplex
+    (fun x i => congrArg Complex.ofReal (hper x i)) j k]
+  push_cast
+  ring
+
+/-- A divergence-free velocity has coefficients orthogonal to their
+angular-frequency vector. -/
+theorem cellSpectrum_transverse {v : ESpace → ESpace}
+    (hv : ContDiff ℝ ∞ v) (hp : UnitPeriods v)
+    (hd : ∀ x, (∑ i : Fin 3, spatialPartial i v x i) = 0)
+    (k : Fin 3 → ℤ) :
+    cellSpectrum v k ∈ (ℂ ∙ cellFrequencyVector k)ᗮ := by
+  let f (i : Fin 3) (x : ESpace) := (spatialPartial i v x i : ℂ)
+  have hf (i : Fin 3) : Continuous (f i) :=
+    Complex.continuous_ofReal.comp
+      (component_contDiff (spatial_partial_contDiff hv i) i).continuous
+  have hz : (fun x => ∑ i : Fin 3, f i x) = (0 : ESpace → ℂ) := by
+    funext x
+    simp only [f, ← Complex.ofReal_sum, hd, Complex.ofReal_zero, Pi.zero_apply]
+  have hsum := unitCellFourierCoeff_sum Finset.univ f (fun i _ => hf i) k
+  rw [hz, show unitCellFourierCoeff (0 : ESpace → ℂ) k = 0 by
+    simp [unitCellFourierCoeff, UnitAddTorus.mFourierCoeff]] at hsum
+  have hi (i : Fin 3) : unitCellFourierCoeff (f i) k =
+      Complex.I * (cellFrequencyVector k i * cellSpectrum v k i) := by
+    change unitCellFourierCoeff (fun x => (spatialPartial i v x i : ℂ)) k = _
+    rw [cellFourierCoeff_spatialPartial_component hv hp i i k]
+    simp only [cellFrequencyVector, cellSpectrum, PiLp.toLp_apply]
+    push_cast
+    ring
+  simp_rw [hi, ← Finset.mul_sum] at hsum
+  apply Submodule.mem_orthogonal_singleton_iff_inner_right.mpr
+  rw [PiLp.inner_apply]
+  have he (i : Fin 3) : inner ℂ (cellFrequencyVector k i) (cellSpectrum v k i) =
+      cellFrequencyVector k i * cellSpectrum v k i := by
+    change inner ℂ (((2 * Real.pi * (k i : ℝ) : ℝ) : ℂ)) (cellSpectrum v k i) =
+      (((2 * Real.pi * (k i : ℝ) : ℝ) : ℂ)) * cellSpectrum v k i
+    rw [RCLike.inner_apply]
+    rw [show (starRingEnd ℂ) (((2 * Real.pi * (k i : ℝ) : ℝ) : ℂ)) =
+        (((2 * Real.pi * (k i : ℝ) : ℝ) : ℂ)) from Complex.conj_ofReal _]
+    exact mul_comm _ _
+  simp_rw [he]
+  exact (mul_eq_zero.mp hsum.symm).resolve_left Complex.I_ne_zero
+
+/-- The componentwise Euclidean Laplacian acts on each velocity
+coefficient by minus its squared angular frequency. -/
+theorem cellSpectrum_laplacian {v : ESpace → ESpace}
+    (hv : ContDiff ℝ ∞ v) (hp : UnitPeriods v) (k : Fin 3 → ℤ) :
+    cellSpectrum (fun x => ∑ i : Fin 3, spatialPartial i (spatialPartial i v) x) k =
+      (-(cellFrequency k ^ 2) : ℝ) • cellSpectrum v k := by
+  ext j
+  let f (i : Fin 3) (x : ESpace) := (spatialPartial i (spatialPartial i v) x j : ℂ)
+  have hc (i : Fin 3) : Continuous (f i) :=
+    Complex.continuous_ofReal.comp
+      (component_contDiff (spatial_partial_contDiff (spatial_partial_contDiff hv i) i) j).continuous
+  have he :
+      (fun x => (((∑ i : Fin 3, spatialPartial i (spatialPartial i v) x) : ESpace) j : ℂ)) =
+        fun x => ∑ i : Fin 3, f i x := by
+    funext x
+    have hj := map_sum (EuclideanSpace.proj j)
+      (fun i => spatialPartial i (spatialPartial i v) x) Finset.univ
+    change ((∑ i : Fin 3, spatialPartial i (spatialPartial i v) x) : ESpace) j =
+        ∑ i : Fin 3, spatialPartial i (spatialPartial i v) x j at hj
+    unfold f
+    rw [← Complex.ofReal_sum]
+    exact congrArg Complex.ofReal hj
+  change unitCellFourierCoeff (fun x =>
+    (((∑ i : Fin 3, spatialPartial i (spatialPartial i v) x) : ESpace) j : ℂ)) k =
+      ((-(cellFrequency k ^ 2) : ℝ) : ℂ) *
+        unitCellFourierCoeff (fun x => (v x j : ℂ)) k
+  rw [he, unitCellFourierCoeff_sum Finset.univ f (fun i _ => hc i) k]
+  have hmode (i : Fin 3) : unitCellFourierCoeff (f i) k =
+      (-((2 * Real.pi * (k i : ℝ)) ^ 2) : ℝ) *
+        unitCellFourierCoeff (fun x => (v x j : ℂ)) k := by
+    unfold f
+    have hi : ContDiff ℝ ∞ (spatialPartial i v) := spatial_partial_contDiff hv i
+    rw [cellFourierCoeff_spatialPartial_component hi (spatial_partial_periodic hp i) i j k,
+      cellFourierCoeff_spatialPartial_component hv hp i j k]
+    push_cast
+    linear_combination
+      (2 * (Real.pi : ℂ) * (k i : ℂ)) ^ 2 *
+        unitCellFourierCoeff (fun x => (v x j : ℂ)) k * Complex.I_sq
+  simp_rw [hmode]
+  rw [cellFrequency_sq, ← Finset.sum_mul]
+  push_cast
+  rw [Finset.sum_neg_distrib]
+
+/-- Orthogonal mode spaces for the unit torus. -/
+def cellSolenoidal (k : Fin 3 → ℤ) := (ℂ ∙ cellFrequencyVector k)ᗮ
+
+/-- The complete projected Fourier ODE, with its quadratic force computed
+from the same physical velocity and vorticity and no pressure input. -/
+theorem periodic_velocity_mode_ode
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t : ℝ} (ht : 0 < t)
+    (k : Fin 3 → ℤ) :
+    let U := fun r => cellSpectrum (fun x => euclideanVelocity u (r,x)) k
+    HasDerivAt U (periodicLambForce cellSolenoidal u t k -
+      (ν * cellFrequency k ^ 2) • U t) t := by
+  intro U
+  have hv := euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth
+  have hvt := eFutureSpatialSlice_contDiff hv ht.le
+  have hw := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) ht.le
+  have hp := cellBernoulliPressure_contDiff hs ht.le
+  have hU : ∀ᶠ r in 𝓝 t, U r ∈ (ℂ ∙ cellFrequencyVector k)ᗮ := by
+    filter_upwards [lt_mem_nhds ht] with r hr
+    exact cellSpectrum_transverse (eFutureSpatialSlice_contDiff hv hr.le)
+      (euclideanVelocity_unitPeriods hs.velocity_periodic hr.le)
+      (euclidean_spatialDivergence_zero hs hr.le) k
+  have d := cellVelocitySpectrum_hasDerivAt hs.velocity_smooth ht k
+  rw [show PTD (euclideanVelocity u) t = _ from funext (euclidean_momentum_lamb hs ht)] at d
+  have cl : Continuous (PSL (euclideanVelocity u) t) := (spatialLaplacian_contDiff hvt).continuous
+  have cp : Continuous (PPG (cellBernoulliPressure u p) t) := (pressureGradient_contDiff hp).continuous
+  have eq : cellSpectrum (PSL (euclideanVelocity u) t) k =
+      (-(cellFrequency k ^ 2) : ℝ) • U t :=
+    cellSpectrum_laplacian hvt (euclideanVelocity_unitPeriods hs.velocity_periodic ht.le) k
+  erw [cellSpectrum_momentum ν cl (cellLamb_continuous hvt.continuous hw.continuous) cp,
+    eq, cellSpectrum_pressureGradient hp (cellBernoulliPressure_unitPeriods hs ht.le),
+    smul_smul, mul_neg, neg_smul, neg_add_eq_sub] at d
+  exact hasDerivAt_leray_mode hU d
+end Momentum
+section Endpoints
+open Navier.Construction.ProblemStatement
+
+/-- Fourier coefficients are continuous up to both endpoints of a closed slab. -/
+theorem unitCellFourierCoeff_continuousOn {v : EVelocityField}
+    {a b : ℝ} (hv : ContinuousOn v (slab a b)) (i : Fin 3) (k : Fin 3 → ℤ) :
+    ContinuousOn (fun s => unitCellFourierCoeff (fun x => (v (s, x) i : ℂ)) k)
+      (Icc a b) := by
+  simp_rw [unitCellFourierCoeff_eq_cubeIntegral]
+  apply cubeIntegral_continuousOn_Icc (F := fun z : ℝ × ESpace =>
+    Complex.exp (unitCellFourierPhase k z.2) * (v z i : ℂ))
+  exact (Complex.continuous_exp.comp ((unitCellFourierPhase k).continuous.comp
+    continuous_snd)).continuousOn.mul
+    ((Complex.ofRealCLM.continuous.comp (EuclideanSpace.proj i).continuous).comp_continuousOn hv)
+
+theorem cellSpectrum_continuousOn {v : EVelocityField} {a b : ℝ}
+    (hv : ContinuousOn v (slab a b)) (k : Fin 3 → ℤ) :
+    ContinuousOn (fun r => cellSpectrum (fun x => v (r,x)) k) (Icc a b) := by
+  exact (PiLp.continuousLinearEquiv 2 ℝ (fun _ : Fin 3 => ℂ)).symm.continuous.comp_continuousOn
+    (continuousOn_pi.mpr fun i => unitCellFourierCoeff_continuousOn hv i k)
+end Endpoints
+
+/-- Smooth periodic velocity has summable Fourier energies through the
+fourth power of angular frequency, by applying Parseval to the Laplacian. -/
+theorem cellSpectrum_frequency_summable {v : ESpace → ESpace}
+    (hv : ContDiff ℝ ∞ v) (hp : UnitPeriods v) {p : ℕ} (hp₄ : p ≤ 4) :
+    Summable (fun k => cellFrequency k ^ p * ‖cellSpectrum v k‖ ^ 2) := by
+  have hΔ : Continuous (fun x => ∑ i : Fin 3, spatialPartial i (spatialPartial i v) x) :=
+    continuous_finsetSum _ fun i _ =>
+      (spatial_partial_contDiff (spatial_partial_contDiff hv i) i).continuous
+  have h₄ : Summable (fun k => cellFrequency k ^ 4 * ‖cellSpectrum v k‖ ^ 2) := by
+    convert (cellSpectrum_parseval hΔ).summable using 1
+    funext k
+    rw [cellSpectrum_laplacian hv hp, norm_smul, Real.norm_eq_abs, abs_neg,
+      abs_of_nonneg (sq_nonneg _), mul_pow]
+    ring
+  apply ((cellSpectrum_parseval hv.continuous).summable.add h₄).of_nonneg_of_le
+  · exact fun k => mul_nonneg (pow_nonneg (norm_nonneg _) _) (sq_nonneg _)
+  · intro k
+    have hnonneg : 0 ≤ cellFrequency k := norm_nonneg _
+    have hp : cellFrequency k ^ p ≤ 1 + cellFrequency k ^ 4 := by
+      rcases le_total (cellFrequency k) 1 with h | h
+      · exact (pow_le_one₀ hnonneg h).trans (le_add_of_nonneg_right (pow_nonneg hnonneg _))
+      · exact (pow_le_pow_right₀ h hp₄).trans (le_add_of_nonneg_left zero_le_one)
+    simpa only [add_mul, one_mul] using
+      mul_le_mul_of_nonneg_right hp (sq_nonneg ‖cellSpectrum v k‖)
+
+/-- Pass from finite positive spectral sums to the integral of the full
+square on a compact time slab. -/
+theorem integral_sq_of_partial_sums {ι : Type*}
+    {s t : ℝ} (f : ℝ → ι → ℝ) (Z : ℝ → ℝ)
+    (hc : ∀ k, ContinuousOn (fun r => f r k) (Icc s t))
+    (hz : ContinuousOn Z (Icc s t))
+    (hp : ∀ r ∈ Icc s t, ∀ k, 0 ≤ f r k)
+    (hs : ∀ r ∈ Icc s t, HasSum (f r) (Z r)) (hst : s ≤ t) :
+    Tendsto (fun S : Finset ι => ∫ r in s..t, (∑ k ∈ S, f r k)^2)
+      atTop (𝓝 (∫ r in s..t, Z r ^ 2)) := by
+  let G := fun (S : Finset ι) r => (∑ k ∈ S, f r k)^2
+  have hG (S : Finset ι) : ContinuousOn (G S) (Icc s t) :=
+    (continuousOn_finsetSum S fun k _ => hc k).pow 2
+  have hu : TendstoUniformlyOn G (fun r => Z r ^ 2) atTop (Icc s t) := by
+    apply Monotone.tendstoUniformlyOn_of_forall_tendsto isCompact_Icc hG
+    · intro r hr A B hAB
+      exact pow_le_pow_left₀ (Finset.sum_nonneg fun k _ => hp r hr k)
+        (Finset.sum_le_sum_of_subset_of_nonneg hAB fun k _ _ => hp r hr k) 2
+    · exact hz.pow 2
+    · exact fun r hr => (hs r hr).pow 2
+  have hG' (S : Finset ι) : IntervalIntegrable (G S) volume s t := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hst]
+    exact hG S
+  have hZ' : IntervalIntegrable (fun r => Z r ^ 2) volume s t := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hst]
+    exact hz.pow 2
+  change Tendsto (fun S : Finset ι => ∫ r in s..t, G S r)
+    atTop (𝓝 (∫ r in s..t, Z r ^ 2))
+  rw [Metric.tendsto_nhds]
+  intro ε hε
+  let d := ε / (|t - s| + 1)
+  have hd : 0 < d := div_pos hε (by positivity)
+  filter_upwards [Metric.tendstoUniformlyOn_iff.mp hu d hd] with S hS
+  rw [dist_eq_norm, ← intervalIntegral.integral_sub (hG' S) hZ']
+  have hb := intervalIntegral.norm_integral_le_of_norm_le_const (a := s) (b := t)
+    (f := fun r => G S r - Z r ^ 2) (C := d) fun r hr =>
+      le_of_lt (by
+        have hr' := uIoc_subset_uIcc hr
+        rw [uIcc_of_le hst] at hr'
+        simpa only [dist_eq_norm, norm_sub_rev] using hS r hr')
+  refine hb.trans_lt ?_
+  dsimp [d]
+  rw [div_mul_eq_mul_div, div_lt_iff₀ (show 0 < |t - s| + 1 by positivity)]
+  linarith
+
+/-- The squared budget controls cumulative order-one energy on every finite
+set of modes, with the endpoint half-order energy retained. -/
+theorem finite_fractional_cumulative_bound {ι E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] (S : Finset ι) (l : ι → ℝ) (hl : ∀ k ∈ S, 0 ≤ l k)
+    (u f : ℝ → ι → E) {ν s t : ℝ} (hν : 0 < ν) (hst : s ≤ t)
+    (A a' : ℝ → ℝ) (hA : ContinuousOn A (Icc s t))
+    (hu : ∀ k ∈ S, ContinuousOn (fun r => u r k) (Icc s t))
+    (hstart : (∑ k ∈ S, l k * ‖u s k‖^2) ≤ A s)
+    (ha : ∀ r ∈ Ioo s t, HasDerivAt A (a' r) r)
+    (heq : ∀ r ∈ Ioo s t, ∀ k ∈ S, HasDerivAt (fun τ => u τ k)
+      (f r k - (ν * l k^2) • u r k) r)
+    (hforce : ∀ r ∈ Ioo s t, (∑ k ∈ S, (l k)⁻¹ * ‖f r k‖^2) / ν ≤ a' r) :
+    2 * ν * (∫ r in s..t, (∑ k ∈ S, l k^2 * ‖u r k‖^2)^2) ≤
+      (A t^2 - (∑ k ∈ S, l k * ‖u t k‖^2)^2) -
+        (A s^2 - (∑ k ∈ S, l k * ‖u s k‖^2)^2) := by
+  let Y (r : ℝ) := ∑ k ∈ S, l k * ‖u r k‖^2
+  let Z (r : ℝ) := ∑ k ∈ S, l k^2 * ‖u r k‖^2
+  let X (r : ℝ) := ∑ k ∈ S, l k^3 * ‖u r k‖^2
+  let y' (r : ℝ) := ∑ k ∈ S, 2 * l k * ⟪f r k - (ν * l k^2) • u r k, u r k⟫_ℝ
+  change 2 * ν * (∫ r in s..t, Z r ^ 2) ≤ (A t^2 - Y t^2) - (A s^2 - Y s^2)
+  have hcont (w : ι → ℝ) :
+      ContinuousOn (fun r => ∑ k ∈ S, w k * ‖u r k‖^2) (Icc s t) :=
+    continuousOn_finsetSum S fun k hk => continuousOn_const.mul ((hu k hk).norm.pow 2)
+  have hY : ContinuousOn Y (Icc s t) := hcont l
+  have hZ : ContinuousOn Z (Icc s t) := hcont (fun k => l k^2)
+  have Y₀ (r : ℝ) : 0 ≤ Y r :=
+    Finset.sum_nonneg fun k hk => mul_nonneg (hl k hk) (sq_nonneg _)
+  have X₀ (r : ℝ) : 0 ≤ X r :=
+    Finset.sum_nonneg fun k hk => mul_nonneg (pow_nonneg (hl k hk) _) (sq_nonneg _)
+  have ha₀ (r : ℝ) (hr : r ∈ Ioo s t) : 0 ≤ a' r :=
+    (div_nonneg (Finset.sum_nonneg fun k hk =>
+      mul_nonneg (inv_nonneg.mpr (hl k hk)) (sq_nonneg _)) hν.le).trans (hforce r hr)
+  have hmode (r : ℝ) (hr : r ∈ Ioo s t) :
+      HasDerivAt Y (y' r) r ∧ y' r + ν * X r ≤ a' r := by
+    obtain ⟨hderiv, hheat⟩ := hasDerivAt_finite_fractional_heat S l hl u f hν (heq r hr)
+    exact ⟨hderiv, hheat.trans (hforce r hr)⟩
+  have hmono : MonotoneOn (fun r => A r - Y r) (Icc s t) := by
+    refine monotoneOn_of_hasDerivWithinAt_nonneg (convex_Icc s t) (hA.sub hY)
+      (f' := fun r => a' r - y' r) ?_ ?_
+    · rw [interior_Icc]
+      exact fun r hr => ((ha r hr).sub (hmode r hr).1).hasDerivWithinAt
+    · rw [interior_Icc]
+      intro r hr
+      linarith only [(hmode r hr).2, mul_nonneg hν.le (X₀ r)]
+  have hfit (r : ℝ) (hr : r ∈ Ioo s t) : Y r ≤ A r := by
+    have h := hmono (left_mem_Icc.mpr hst) (Ioo_subset_Icc_self hr) hr.1.le
+    dsimp only at h
+    change Y s ≤ A s at hstart
+    linarith only [h, hstart]
+  rw [← intervalIntegral.integral_const_mul]
+  apply intervalIntegral.integral_le_sub_of_hasDeriv_right_of_le hst
+    ((hA.pow 2).sub (hY.pow 2))
+    (g' := fun r => 2 * A r * a' r - 2 * Y r * y' r)
+  · intro r hr
+    simpa using! (((ha r hr).pow 2).sub ((hmode r hr).1.pow 2)).hasDerivWithinAt
+  · exact (continuousOn_const.mul (hZ.pow 2)).integrableOn_Icc
+  · intro r hr
+    have hi : Z r ^ 2 ≤ Y r * X r := finite_fractional_interpolation S l hl (u r)
+    linarith only [mul_le_mul_of_nonneg_left (hmode r hr).2 (Y₀ r),
+      mul_le_mul_of_nonneg_left hi hν.le, mul_le_mul_of_nonneg_right (hfit r hr) (ha₀ r hr)]
+
+/-- The transverse cap exists on every compact slab of a smooth trajectory.
+Its dependence on the trajectory matters when taking a lifespan limit. -/
+theorem periodic_transverse_cap
+    {u : VelocityEvolution} (hu : SmoothVelocityOnNonnegativeTime u)
+    {s t : ℝ} (hs : 0 ≤ s) :
+    ∃ R : ℝ, ∀ r ∈ Icc s t, ∀ z ∈ cube, ∃ c : ℝ,
+      ‖euclideanVelocity u (r,toSpace z) - c • euclideanVorticity u (r,toSpace z)‖^2 ≤ R := by
+  have h : ContinuousOn (fun x : ℝ × (Fin 3 → ℝ) =>
+      ‖euclideanVelocity u (x.1,toSpace x.2)‖^2) (Icc s t ×ˢ cube) := by
+    apply ContinuousOn.pow
+    exact ((euclideanVelocity_smoothOnNonnegativeTime hu).continuousOn.comp
+      (continuous_fst.prodMk (toSpace.continuous.comp continuous_snd)).continuousOn
+      (fun x hx => ⟨hs.trans hx.1.1, Set.mem_univ _⟩)).norm
+  obtain ⟨R,hR⟩ := (isCompact_Icc.prod (show IsCompact cube from isCompact_Icc)).exists_bound_of_continuousOn h
+  refine ⟨R,fun r hr z hz => ⟨0, ?_⟩⟩
+  simpa only [zero_smul, sub_zero, Real.norm_eq_abs, abs_of_nonneg (sq_nonneg ‖euclideanVelocity u (r,toSpace z)‖)]
+    using hR (r,z) ⟨hr,hz⟩
+
+/-- Half-order energy of the native velocity with the unit-torus normalization. -/
+def cellHalfEnergy (u : VelocityEvolution) (r : ℝ) :=
+  ∑' k, cellFrequency k * ‖cellSpectrum (fun x => euclideanVelocity u (r,x)) k‖^2
+
+/-- Cumulative enstrophy square from the actual unforced periodic dynamics.
+The right side depends on the transverse speed cap and energy lost in the slab.
+No auxiliary forcing, spectral evolution, derivative majorant or cubic rate
+is assumed. -/
+theorem periodic_cumulative_from_dynamics
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {s t R : ℝ} (hs₀ : 0 ≤ s) (hst : s ≤ t)
+    (hR : ∀ r ∈ Icc s t, ∀ z ∈ cube, ∃ c : ℝ,
+      ‖euclideanVelocity u (r,toSpace z) - c • euclideanVorticity u (r,toSpace z)‖^2 ≤ R) :
+    8 * ν * (∫ r in s..t, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u t ^ 2 ≤
+      (cellHalfEnergy u s + (2 * Real.pi)⁻¹ * R / (ν * ν) *
+        (unitCellKineticEnergy u s - unitCellKineticEnergy u t)) ^ 2 := by
+  let U := fun r => cellSpectrum (fun x => euclideanVelocity u (r,x))
+  let b := (2 * Real.pi)⁻¹
+  let A := fun r => cellHalfEnergy u s + b * R / (ν * ν) *
+    (unitCellKineticEnergy u s - unitCellKineticEnergy u r)
+  let rate := fun r => b * R * unitCellDissipation u r / ν
+  let X := fun r k => cellFrequency k ^ 2 * ‖U r k‖^2
+  let Y := fun r k => cellFrequency k * ‖U r k‖^2
+  have hv := euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth
+  have hslab : ContDiffOn ℝ ∞ (euclideanVelocity u) (slab s t) :=
+    hv.mono (by intro z hz; exact ⟨hs₀.trans hz.1.1, Set.mem_univ _⟩)
+  have hzero : ContDiffOn ℝ ∞ (0 : EVelocityField) (slab s t) := contDiffOn_const
+  have hE : ContinuousOn (unitCellKineticEnergy u) (Icc s t) :=
+    (energy_continuousOn hslab hzero).const_mul (1 / 2 : ℝ)
+  have hA : ContinuousOn A (Icc s t) :=
+    continuousOn_const.add (continuousOn_const.mul (continuousOn_const.sub hE))
+  have hY (r : ℝ) (hr : 0 ≤ r) : HasSum (Y r) (cellHalfEnergy u r) := by
+    have h := cellSpectrum_frequency_summable (eFutureSpatialSlice_contDiff hv hr)
+      (euclideanVelocity_unitPeriods hs.velocity_periodic hr) (p := 1) (by decide)
+    simp only [pow_one] at h
+    exact h.hasSum
+  have hu (k) : ContinuousOn (fun r => U r k) (Icc s t) :=
+    cellSpectrum_continuousOn hslab.continuousOn k
+  have hc (k) : ContinuousOn (fun r => X r k) (Icc s t) :=
+    continuousOn_const.mul ((hu k).norm.pow 2)
+  have hsum (r : ℝ) (hr : r ∈ Icc s t) : HasSum (X r) (2 * unitCellEnstrophy u r) :=
+    unitCellEnstrophy_velocityFourier_hasSum u r (eFutureSpatialSlice_contDiff hv (hs₀.trans hr.1))
+      (euclideanVelocity_unitPeriods hs.velocity_periodic (hs₀.trans hr.1))
+      (euclidean_spatialDivergence_zero hs (hs₀.trans hr.1))
+  have hZ : ContinuousOn (fun r => 2 * unitCellEnstrophy u r) (Icc s t) := by
+    apply ((unitCellDissipation_continuousOn hs t).mono (Icc_subset_Icc_left hs₀)).congr
+    intro r hr
+    exact (unitCellDissipation_eq_twice_enstrophy u r (eFutureSpatialSlice_contDiff hv (hs₀.trans hr.1))
+      (euclideanVelocity_unitPeriods hs.velocity_periodic (hs₀.trans hr.1))
+      (euclidean_spatialDivergence_zero hs (hs₀.trans hr.1))).symm
+  have lim := integral_sq_of_partial_sums X _ hc hZ
+    (fun _ _ _ => mul_nonneg (sq_nonneg _) (sq_nonneg _)) hsum hst
+  have hb : 0 ≤ b := by unfold b; positivity
+  have budget (r) (hr : r ∈ Ioo s t) := periodicLamb_budget hs hn cellSolenoidal cellFrequency
+    hb hn cellFrequency_inverse_bound s (cellHalfEnergy u s) (hs₀.trans_lt hr.1)
+    (hR r (Ioo_subset_Icc_self hr))
+  have hstart : A s = cellHalfEnergy u s := by simp [A]
+  have fin (S : Finset (Fin 3 → ℤ)) :
+      2 * ν * (∫ r in s..t, (∑ k ∈ S, X r k)^2) ≤
+        (A t^2 - (∑ k ∈ S, Y t k)^2) - (A s^2 - (∑ k ∈ S, Y s k)^2) := by
+    apply finite_fractional_cumulative_bound S cellFrequency (fun _ _ => norm_nonneg _)
+      U (periodicLambForce cellSolenoidal u) hn hst A rate hA (fun k _ => hu k)
+    · rw [hstart]
+      exact Summable.sum_le_tsum S
+        (fun k _ => mul_nonneg (norm_nonneg _) (sq_nonneg _)) (hY s hs₀).summable
+    · exact fun r hr => (budget r hr).2.2
+    · exact fun r hr k _ => periodic_velocity_mode_ode hs (hs₀.trans_lt hr.1) k
+    · intro r hr
+      refine le_trans (div_le_div_of_nonneg_right ?_ hn.le) (budget r hr).2.1
+      exact Summable.sum_le_tsum S (fun k _ => mul_nonneg (cellFrequency_inverse_bound k).1
+        (sq_nonneg _)) (budget r hr).1
+  have htlim : Tendsto (fun S : Finset (Fin 3 → ℤ) => ∑ k ∈ S, Y t k) atTop
+      (𝓝 (cellHalfEnergy u t)) := hY t (hs₀.trans hst)
+  have hslim : Tendsto (fun S : Finset (Fin 3 → ℤ) => ∑ k ∈ S, Y s k) atTop
+      (𝓝 (cellHalfEnergy u s)) := hY s hs₀
+  have bound := le_of_tendsto_of_tendsto (lim.const_mul (2 * ν))
+    (((htlim.pow 2).const_sub (A t ^ 2)).sub ((hslim.pow 2).const_sub (A s ^ 2)))
+    (Eventually.of_forall fin)
+  rw [hstart] at bound
+  simp only [mul_pow, intervalIntegral.integral_const_mul] at bound
+  change _ ≤ A t ^ 2
+  linarith only [bound]
+
+/-- Actual inverse-frequency cost of the projected quadratic force. -/
+def cellForceCost (u : VelocityEvolution) (r : ℝ) : ℝ :=
+  ∑' k, (cellFrequency k)⁻¹ * ‖periodicLambForce cellSolenoidal u r k‖^2
+
+/-- Integrated projected force budget. The right side uses actual energy
+lost, so any terminal kinetic energy is retained. -/
+theorem periodic_force_integral
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {T R : ℝ} (ht : 0 ≤ T)
+    (hR : ∀ r ∈ Ioc (0:ℝ) T, ∀ z ∈ cube, ∃ c : ℝ,
+      ‖euclideanVelocity u (r,toSpace z) - c • euclideanVorticity u (r,toSpace z)‖^2 ≤ R) :
+    IntervalIntegrable (cellForceCost u) volume 0 T ∧
+    ν * (∫ r in (0:ℝ)..T, cellForceCost u r) ≤ (2 * Real.pi)⁻¹ * R *
+      (unitCellKineticEnergy u 0 - unitCellKineticEnergy u T) := by
+  let g := fun z => cellLamb (euclideanVelocity u z) (euclideanVorticity u z)
+  have hv : ContinuousOn (euclideanVelocity u) (slab 0 T) :=
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth).continuousOn.mono
+      (fun _ hz => ⟨hz.1.1, hz.2⟩)
+  have hw : ContinuousOn (euclideanVorticity u) (slab 0 T) :=
+    (euclideanVelocity_smoothOnNonnegativeTime
+      (vorticity_smoothOnNonnegativeTime hs)).continuousOn.mono (fun _ hz => ⟨hz.1.1, hz.2⟩)
+  have hg : ContinuousOn g (slab 0 T) := toEuclidean.continuous.comp_continuousOn
+    ((IsModuleTopology.continuous_bilinear_of_pi_fintype (Fin 3) crossProduct).comp_continuousOn
+      ((toNative.continuous.comp_continuousOn hv).prodMk (toNative.continuous.comp_continuousOn hw)))
+  have hm : AEMeasurable (cellForceCost u) (volume.restrict (Ioc 0 T)) := by
+    unfold cellForceCost
+    apply AEMeasurable.tsum
+    intro k
+    have hc : ContinuousOn (fun r => periodicLambForce cellSolenoidal u r k) (Icc 0 T) :=
+      (cellSolenoidal k).starProjection.continuous.comp_continuousOn (cellSpectrum_continuousOn hg k)
+    exact (continuousOn_const.mul ((hc.mono Ioc_subset_Icc_self).norm.pow 2)).aemeasurable measurableSet_Ioc
+  let b := (2 * Real.pi)⁻¹ * R
+  have hle (r) (hr : r ∈ Ioc (0:ℝ) T) : cellForceCost u r ≤ b * unitCellDissipation u r := by
+    simpa only [cellForceCost, b, div_one] using
+      (periodicLamb_budget hs hn cellSolenoidal cellFrequency (by positivity) zero_lt_one
+        cellFrequency_inverse_bound 0 0 hr.1 (hR r hr)).2.1
+  have hi : IntervalIntegrable (fun r => b * unitCellDissipation u r) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact continuousOn_const.mul (unitCellDissipation_continuousOn hs T)
+  have hf : IntervalIntegrable (cellForceCost u) volume 0 T := by
+    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le ht] at hi ⊢
+    refine hi.mono' hm.aestronglyMeasurable ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
+    have hpos : 0 ≤ cellForceCost u r :=
+      tsum_nonneg fun k => mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
+    rw [Real.norm_eq_abs, abs_of_nonneg hpos]
+    exact hle r hr
+  refine ⟨hf, ?_⟩
+  have h := intervalIntegral.integral_mono_on_of_le_Ioo ht hf hi
+    (fun r hr => hle r (Ioo_subset_Ioc_self hr))
+  rw [intervalIntegral.integral_const_mul] at h
+  rw [← unitCell_energy_dissipation_identity hs ht, add_sub_cancel_left]
+  exact (mul_le_mul_of_nonneg_left h hn.le).trans_eq (mul_left_comm _ _ _)
 
 end Betchov
 
