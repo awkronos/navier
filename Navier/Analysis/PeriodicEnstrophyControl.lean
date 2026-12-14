@@ -6732,6 +6732,120 @@ theorem angular_production_envelope {P L C : ℝ} (hl : 0 ≤ L) (hc : 0 ≤ C)
       334476*C^3*L^3 + 590625*C^2*L^4 + 106250*C*L^5 + 9375*L^6) := by positivity
   linarith only [a,b,hp]
 
+
+/-- Four phase gradients at the vertices of a tetrahedron. Inside
+the indicated chart the probabilities are positive, sum to one,
+and the Madelung current is the given three-vector. -/
+theorem tetrahedral_current {x y z L : ℝ} (h : |x| + |y| + |z| < L) :
+    let a := (L+x+y+z)/(4*L)
+    let b := (L+x-y-z)/(4*L)
+    let c := (L-x+y-z)/(4*L)
+    let d := (L-x-y+z)/(4*L)
+    0 < a ∧ 0 < b ∧ 0 < c ∧ 0 < d ∧ a+b+c+d = 1 ∧
+      L*(a+b-c-d) = x ∧ L*(a-b+c-d) = y ∧ L*(a-b-c+d) = z := by
+  have l : 0 < L := lt_of_le_of_lt (by positivity) h
+  have hx := abs_le.mp (le_refl |x|)
+  have hy := abs_le.mp (le_refl |y|)
+  have hz := abs_le.mp (le_refl |z|)
+  dsimp only
+  refine ⟨div_pos (by linarith) (by positivity),div_pos (by linarith) (by positivity),
+    div_pos (by linarith) (by positivity),div_pos (by linarith) (by positivity),?_,?_,?_,?_⟩
+  all_goals field_simp; ring
+
+/-- After removing the velocity-parallel curvature, no choice of
+parallel coefficient can reduce the squared vorticity error any further. -/
+theorem curvature_parallel_split {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℝ H] (w e : H) (he : ‖e‖ = 1) (a : ℝ) :
+    ‖w - a • e‖^2 = ‖w‖^2 - ⟪w,e⟫_ℝ^2 + (a - ⟪w,e⟫_ℝ)^2 := by
+  rw [norm_sub_sq_real,real_inner_smul_right,norm_smul,he,Real.norm_eq_abs,
+    mul_one,sq_abs]
+  ring
+
+/-- Spectral projection and the solenoidal Fourier speed estimate
+leave a fourth-power bound with transverse curvature only. Here W
+may include the additional orthogonal projection gains. -/
+theorem transverse_fourth {P D U W Z : ℝ}
+    (prod : P^2 ≤ D * U^2 * W)
+    (speed : (3*Real.pi)^2 * U^4 ≤ 2*Z*D) :
+    (3*Real.pi)^2 * P^4 ≤ 2*Z*D^3*W^2 := by
+  have a := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (sq_nonneg P) prod 2)
+    (sq_nonneg (3*Real.pi))
+  have b := mul_le_mul_of_nonneg_right speed (show 0 ≤ D^2*W^2 by positivity)
+  linarith only [a,b]
+
+/-- The scalar maximization is sharp at viscous loss three times
+the net growth. -/
+theorem transverse_rate {P D W Z ν : ℝ} (hn : 0 < ν) (hd : 0 ≤ D) (hz : 0 ≤ Z)
+    (prod : (3*Real.pi)^2 * P^4 ≤ 2*Z*D^3*W^2) :
+    P - ν*D ≤ (3/(128*Real.pi^2*ν^3) * W^2) * Z := by
+  let C := (3/(128*Real.pi^2*ν^3) * W^2) * Z
+  have hc : 0 ≤ C := by unfold C; positivity
+  have h : 27*P^4 ≤ 256*C*(ν*D)^3 := by
+    unfold C
+    field_simp
+    linarith only [prod]
+  by_contra! q
+  have e : ν*D+C < P := by unfold C; linarith only [q]
+  have a := pow_lt_pow_left₀ e (by positivity) (by norm_num : (4:ℕ) ≠ 0)
+  have b : 0 ≤ (ν*D-3*C)^2 * (27*(ν*D)^2+14*(ν*D)*C+3*C^2) := by positivity
+  linarith only [h,a,b]
+
+/-- Time transfer for the transverse curvature obstruction. -/
+theorem transverse_growth {Z P D W : ℝ → ℝ} {ν s t : ℝ}
+    (hn : 0 < ν) (hst : s ≤ t) (hz : ContinuousOn Z (Icc s t))
+    (hw : ContinuousOn W (Icc s t))
+    (der : ∀ x ∈ Ioo s t, HasDerivAt Z (P x - ν*D x) x)
+    (pos : ∀ x ∈ Ioo s t, 0 ≤ D x ∧ 0 ≤ Z x)
+    (prod : ∀ x ∈ Ioo s t, (3*Real.pi)^2 * P x^4 ≤ 2*Z x*D x^3*W x^2) :
+    Z t ≤ Z s * Real.exp (∫ x in s..t, 3/(128*Real.pi^2*ν^3) * W x^2) := by
+  refine signed_linear_growth (c := fun x => 3/(128*Real.pi^2*ν^3) * W x^2)
+    hst hz ((hw.pow 2).const_mul _) der ?_
+  exact fun x h => transverse_rate hn (pos x h).1 (pos x h).2 (prod x h)
+
+/-- One channel of the lift, in real coordinates. The derivative
+of the amplitude drops out of the current identically. -/
+theorem phase_current_derivative {r φ : ℝ → ℝ} {t v k : ℝ}
+    (hr : HasDerivAt r v t) (hφ : HasDerivAt φ k t) :
+    (r t * Real.cos (φ t)) * deriv (r * fun y => Real.sin (φ y)) t -
+    (r t * Real.sin (φ t)) * deriv (r * fun y => Real.cos (φ y)) t =
+    r t ^ 2 * k := by
+  rw [(hr.mul hφ.sin).deriv,(hr.mul hφ.cos).deriv]
+  linear_combination r t ^ 2 * k * Real.sin_sq_add_cos_sq (φ t)
+
+/-- Two orthogonal obstructions consume the squared Laplacian
+budget before any stretching is possible. Here g is the curl
+after projection away from velocity. -/
+theorem curl_span_charge {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℝ H] (l u g f : H)
+    (hu : 0 < ‖u‖^2) (hg : 0 < ‖g‖^2)
+    (ug : ⟪u,g⟫_ℝ = 0) (uf : ⟪u,f⟫_ℝ = 0) (gf : ⟪g,f⟫_ℝ = 0) :
+    ⟪l,f⟫_ℝ^2 ≤ (‖l‖^2 - ⟪u,l⟫_ℝ^2/‖u‖^2 - ⟪g,l⟫_ℝ^2/‖g‖^2) * ‖f‖^2 := by
+  let r := l - (⟪u,l⟫_ℝ/‖u‖^2) • u
+  have hr : ‖l‖^2 = ⟪u,l⟫_ℝ^2/‖u‖^2 + ‖r‖^2 := (defect_split l u hu rfl).2
+  have e : ⟪g,r⟫_ℝ = ⟪g,l⟫_ℝ := by
+    unfold r
+    rw [inner_sub_right,real_inner_smul_right,real_inner_comm u g,ug,mul_zero,sub_zero]
+  let w := r - (⟪g,l⟫_ℝ/‖g‖^2) • g
+  have hw : ‖r‖^2 = ⟪g,l⟫_ℝ^2/‖g‖^2 + ‖w‖^2 := (defect_split r g hg e).2
+  have a : ⟪w,f⟫_ℝ = ⟪l,f⟫_ℝ := by
+    unfold w r
+    simp only [inner_sub_left,real_inner_smul_left,uf,gf,mul_zero,sub_zero]
+  have b := pow_le_pow_left₀ (abs_nonneg _) (abs_real_inner_le_norm w f) 2
+  rw [sq_abs,mul_pow,a] at b
+  rw [hr,hw,add_sub_cancel_left,add_sub_cancel_left]
+  exact b
+
+/-- The exterior derivative of a weighted phase current is the sum
+of the density/phase minors. The mixed phase derivatives cancel.
+Each channel may carry a nonzero winding. -/
+theorem weighted_phase_curvature {ι : Type*} (s : Finset ι)
+    (p px py vx vy h : ι → ℝ) :
+    (∑ i ∈ s, (px i * vy i + p i * h i)) -
+    (∑ i ∈ s, (py i * vx i + p i * h i)) =
+      ∑ i ∈ s, (px i * vy i - py i * vx i) := by
+  rw [← Finset.sum_sub_distrib]
+  exact Finset.sum_congr rfl fun i _ => by ring
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
