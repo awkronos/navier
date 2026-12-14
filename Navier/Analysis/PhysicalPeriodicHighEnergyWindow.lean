@@ -145,9 +145,148 @@ private theorem abs_rawHighFrequencyEnergyFlux_le_sqrt_highEnergy
       mul_le_mul_of_nonneg_left hpairs (Real.sqrt_nonneg _)
     _ = C * (2 * ‖u‖ * carrierHighTail (N / 2) u) := by ring
 
-/-- A positive-time high-energy comparison with an equilibrium of order
-`N⁻⁶` at fixed carrier and half-generator bounds. Half of the original
-damping absorbs the nonlinear square-root source by Young's inequality. -/
+/-- A square-root source gives a damped affine comparison for the square
+root of the energy, including times when the energy vanishes. -/
+private theorem sqrt_damped_source_apriori_Icc
+    {Y Y' : ℝ → ℝ} {c q a b : ℝ}
+    (hab : a ≤ b) (hc : 0 < c) (hq : 0 ≤ q)
+    (hYc : ContinuousOn Y (Icc a b))
+    (hY0 : ∀ s ∈ Icc a b, 0 ≤ Y s)
+    (hYd : ∀ s ∈ Ioo a b, HasDerivAt Y (Y' s) s)
+    (hYrate : ∀ s ∈ Ioo a b, Y' s ≤ -2 * c * Y s + 2 * c * q * Real.sqrt (Y s)) :
+    ∀ t ∈ Icc a b,
+      Real.sqrt (Y t) ≤ Real.exp (-c * (t - a)) * Real.sqrt (Y a) +
+        q * (1 - Real.exp (-c * (t - a))) := by
+  intro t ht
+  let d : ℝ := Real.exp (-c * (t - a))
+  let B : ℝ := d * Real.sqrt (Y a) + q * (1 - d)
+  have ha : a ∈ Icc a b := ⟨le_rfl, hab⟩
+  have hroom : ∀ e : ℝ, 0 < e → Real.sqrt (Y t) ≤ B + e := by
+    intro e he
+    let S : ℝ → ℝ := fun s => Real.sqrt (Y s + e ^ 2)
+    have hpos : ∀ s ∈ Icc a b, 0 < Y s + e ^ 2 := by
+      intro s hs
+      have he2 : 0 < e ^ 2 := by positivity
+      linarith [hY0 s hs]
+    have hSc : ContinuousOn S (Icc a b) := (hYc.add continuousOn_const).sqrt
+    have hSd : ∀ s ∈ Ioo a b, HasDerivAt S (Y' s / (2 * S s)) s := by
+      intro s hs
+      exact ((hYd s hs).add_const (e ^ 2)).sqrt (hpos s ⟨hs.1.le, hs.2.le⟩).ne'
+    have hSrate : ∀ s ∈ Ioo a b, Y' s / (2 * S s) ≤ -c * S s + c * (q + e) := by
+      intro s hs
+      have hs' : s ∈ Icc a b := ⟨hs.1.le, hs.2.le⟩
+      have hSpos : 0 < S s := Real.sqrt_pos.mpr (hpos s hs')
+      have hSsq : (S s) ^ 2 = Y s + e ^ 2 := Real.sq_sqrt (hpos s hs').le
+      have hYS : Real.sqrt (Y s) ≤ S s :=
+        Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg e))
+      have heS : e ≤ S s := by
+        have h := Real.sqrt_le_sqrt (le_add_of_nonneg_left (hY0 s hs') :
+          e ^ 2 ≤ Y s + e ^ 2)
+        simpa only [Real.sqrt_sq he.le, S] using h
+      have hqle := mul_le_mul_of_nonneg_left hYS (show 0 ≤ 2 * c * q by positivity)
+      have hele := mul_le_mul_of_nonneg_left heS (show 0 ≤ 2 * c * e by positivity)
+      apply (div_le_iff₀ (show 0 < 2 * S s by positivity)).2
+      nlinarith only [hYrate s hs, hqle, hele,
+        congrArg (fun x : ℝ => 2 * c * x) hSsq]
+    have h := damped_affine_apriori_Icc hab hc hSc hSd hSrate t ht
+    have hquot : c * (q + e) / c = q + e := by field_simp
+    rw [hquot] at h
+    have hSa : S a ≤ Real.sqrt (Y a) + e := by
+      have hs : (S a) ^ 2 = Y a + e ^ 2 := Real.sq_sqrt (hpos a ha).le
+      have hy : (Real.sqrt (Y a)) ^ 2 = Y a := Real.sq_sqrt (hY0 a ha)
+      apply (sq_le_sq₀ (show 0 ≤ S a from Real.sqrt_nonneg _) (by positivity)).1
+      nlinarith only [hs, hy, mul_nonneg (Real.sqrt_nonneg (Y a)) he.le]
+    calc
+      Real.sqrt (Y t) ≤ S t :=
+        Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg e))
+      _ ≤ d * S a + (q + e) * (1 - d) := h
+      _ ≤ d * (Real.sqrt (Y a) + e) + (q + e) * (1 - d) :=
+        add_le_add (mul_le_mul_of_nonneg_left hSa (Real.exp_pos _).le) le_rfl
+      _ = B + e := by dsimp [B]; ring
+  change Real.sqrt (Y t) ≤ B
+  by_contra! hbad
+  have h := hroom ((Real.sqrt (Y t) - B) / 2) (by linarith)
+  linarith
+
+/-- Exact square-root high-energy comparison on a compact positive-time
+mild window. The high-input source is affine in the energy amplitude and
+the rate is `μ N²`. Squaring gives its `N⁻⁶` energy equilibrium. -/
+theorem mild_sqrt_highEnergy_le_damped_window
+    (mu : ℝ) (hmu : 0 < mu) (a0 : WeightedLatticeBanach)
+    (ha0 : LatticeDivergenceFree a0)
+    (A : ℝ → WeightedLatticeBanach) (hAc : Continuous A)
+    (hdiv : ∀ s, LatticeDivergenceFree (A s))
+    {R H delta T N : ℝ}
+    (hR : 0 ≤ R) (hdelta : 0 < delta)
+    (hdeltaT : delta ≤ T) (hN : 0 < N)
+    (hbound : ∀ s ∈ Ioc (0 : ℝ) T, ‖A s‖ ≤ R)
+    (hmild : ∀ s (hs : s ∈ Icc (0 : ℝ) T),
+      A s = criticalMildImage mu hmu a0 A hdiv s hs.1)
+    (hhalf : ∀ s ∈ Icc delta T, Summable fun k : LatticeMode =>
+      ‖complexFrequency (latticeFrequency k)‖ * ‖A s k‖)
+    (hmoment : ∀ s ∈ Icc delta T,
+      heatHalfGeneratorMoment (A s) ≤ H)
+    (henergyContinuous : ContinuousOn
+      (fun s => rawHighSpectralEnergy N (A s)) (Icc delta T)) :
+    ∀ t ∈ Icc delta T,
+      Real.sqrt (rawHighSpectralEnergy N (A t)) ≤
+        Real.exp (-(mu * N ^ 2) * (t - delta)) *
+            Real.sqrt (rawHighSpectralEnergy N (A delta)) +
+          (4 * R * H / (mu * N ^ 3)) *
+            (1 - Real.exp (-(mu * N ^ 2) * (t - delta))) := by
+  let Y : ℝ → ℝ := fun s => rawHighSpectralEnergy N (A s)
+  let Y' : ℝ → ℝ := fun s =>
+    2 * rawHighFrequencyEnergyFlux N (A s) -
+      2 * mu * rawHighSpectralDissipation N (A s)
+  let c : ℝ := mu * N ^ 2
+  let q : ℝ := 4 * R * H / (mu * N ^ 3)
+  have hc : 0 < c := by dsimp [c]; positivity
+  have hcq : c * q = 4 * R * H / N := by
+    dsimp [c, q]
+    field_simp [hmu.ne', hN.ne']
+  have hderiv : ∀ s ∈ Ioo delta T, HasDerivAt Y (Y' s) s := by
+    intro s hs
+    exact hasDerivAt_mild_highEnergy_flux_dissipation
+      mu hmu a0 ha0 A hAc hdiv hR hN.le ⟨hdelta.trans hs.1, hs.2⟩ hbound hmild
+  have hnonneg : ∀ s ∈ Icc delta T, 0 ≤ Y s := by
+    intro s _
+    unfold Y rawHighSpectralEnergy
+    exact tsum_nonneg fun k => by split_ifs <;> simp [rawSpectralEnergyDensity, sq_nonneg]
+  have hH : 0 ≤ H :=
+    (heatHalfGeneratorMoment_nonneg (A delta)).trans (hmoment delta ⟨le_rfl, hdeltaT⟩)
+  have hq : 0 ≤ q := by dsimp [q]; positivity
+  have hdiff : ∀ s ∈ Ioo delta T, Y' s ≤ -2 * c * Y s + 2 * c * q * Real.sqrt (Y s) := by
+    intro s hs
+    have hsclosed : s ∈ Icc delta T := ⟨hs.1.le, hs.2.le⟩
+    have hs0T : s ∈ Ioc (0 : ℝ) T := ⟨hdelta.trans hs.1, hs.2.le⟩
+    have htail0 : 0 ≤ carrierHighTail (N / 2) (A s) := by
+      unfold carrierHighTail
+      exact tsum_nonneg fun k => by split_ifs <;> positivity
+    have htail : carrierHighTail (N / 2) (A s) ≤ (2 / N) * H :=
+      (carrierHighTail_half_le_two_div_mul_halfGeneratorMoment N hN (A s)
+        (hhalf s hsclosed)).trans
+          (mul_le_mul_of_nonneg_left (hmoment s hsclosed) (by positivity))
+    have hsource : 2 * ‖A s‖ * carrierHighTail (N / 2) (A s) ≤ c * q := by
+      rw [hcq]
+      calc
+        _ ≤ (2 * R) * ((2 / N) * H) :=
+          mul_le_mul (by linarith [hbound s hs0T]) htail htail0 (by positivity)
+        _ = _ := by ring
+    have hflux :
+        rawHighFrequencyEnergyFlux N (A s) ≤ Real.sqrt (Y s) * (c * q) :=
+      (le_abs_self _).trans
+        ((abs_rawHighFrequencyEnergyFlux_le_sqrt_highEnergy N (A s) (hdiv s)).trans
+          (mul_le_mul_of_nonneg_left hsource (Real.sqrt_nonneg _)))
+    have hvisc : c * Y s ≤ mu * rawHighSpectralDissipation N (A s) := by
+      simpa only [c, Y, mul_assoc] using
+        (mul_le_mul_of_nonneg_left (cutoff_sq_mul_highEnergy_le_highDissipation
+          N hN.le (A s)) hmu.le)
+    dsimp [Y']
+    linarith
+  exact sqrt_damped_source_apriori_Icc hdeltaT hc hq henergyContinuous hnonneg hderiv hdiff
+
+/-- A convenient energy comparison obtained by the convexity of the
+square from the exact square-root trajectory bound. -/
 theorem mild_highEnergy_le_damped_window_young
     (mu : ℝ) (hmu : 0 < mu) (a0 : WeightedLatticeBanach)
     (ha0 : LatticeDivergenceFree a0)
@@ -170,61 +309,29 @@ theorem mild_highEnergy_le_damped_window_young
         Real.exp (-(mu * N ^ 2) * (t - delta)) * rawHighSpectralEnergy N (A delta) +
           (4 * R * H / (mu * N ^ 3)) ^ 2 *
             (1 - Real.exp (-(mu * N ^ 2) * (t - delta))) := by
-  let Y : ℝ → ℝ := fun s => rawHighSpectralEnergy N (A s)
-  let Y' : ℝ → ℝ := fun s =>
-    2 * rawHighFrequencyEnergyFlux N (A s) -
-      2 * mu * rawHighSpectralDissipation N (A s)
-  let c : ℝ := mu * N ^ 2
+  intro t ht
+  have h := mild_sqrt_highEnergy_le_damped_window mu hmu a0 ha0 A hAc hdiv
+    hR hdelta hdeltaT hN hbound hmild hhalf hmoment henergyContinuous t ht
+  let d : ℝ := Real.exp (-(mu * N ^ 2) * (t - delta))
   let q : ℝ := 4 * R * H / (mu * N ^ 3)
-  have hc : 0 < c := by dsimp [c]; positivity
-  have hcq : c * q = 4 * R * H / N := by
-    dsimp [c, q]
-    field_simp [hmu.ne', hN.ne']
-  have hderiv : ∀ s ∈ Ioo delta T, HasDerivAt Y (Y' s) s := by
-    intro s hs
-    exact hasDerivAt_mild_highEnergy_flux_dissipation
-      mu hmu a0 ha0 A hAc hdiv hR hN.le ⟨hdelta.trans hs.1, hs.2⟩ hbound hmild
-  have hdiff : ∀ s ∈ Ioo delta T, Y' s ≤ -c * Y s + c * q ^ 2 := by
-    intro s hs
-    have hsclosed : s ∈ Icc delta T := ⟨hs.1.le, hs.2.le⟩
-    have hs0T : s ∈ Ioc (0 : ℝ) T := ⟨hdelta.trans hs.1, hs.2.le⟩
-    have htail0 : 0 ≤ carrierHighTail (N / 2) (A s) := by
-      unfold carrierHighTail
-      exact tsum_nonneg fun k => by split_ifs <;> positivity
-    have htail : carrierHighTail (N / 2) (A s) ≤ (2 / N) * H :=
-      (carrierHighTail_half_le_two_div_mul_halfGeneratorMoment N hN (A s)
-        (hhalf s hsclosed)).trans
-          (mul_le_mul_of_nonneg_left (hmoment s hsclosed) (by positivity))
-    have hsource : 2 * ‖A s‖ * carrierHighTail (N / 2) (A s) ≤ c * q := by
-      rw [hcq]
-      calc
-        _ ≤ (2 * R) * ((2 / N) * H) :=
-          mul_le_mul (by linarith [hbound s hs0T]) htail htail0 (by positivity)
-        _ = _ := by ring
-    have hflux :
-        rawHighFrequencyEnergyFlux N (A s) ≤ Real.sqrt (Y s) * (c * q) :=
-      (le_abs_self _).trans
-        ((abs_rawHighFrequencyEnergyFlux_le_sqrt_highEnergy N (A s) (hdiv s)).trans
-          (mul_le_mul_of_nonneg_left hsource (Real.sqrt_nonneg _)))
-    have hY0 : 0 ≤ Y s := by
-      unfold Y rawHighSpectralEnergy
-      exact tsum_nonneg fun k => by split_ifs <;> simp [rawSpectralEnergyDensity, sq_nonneg]
-    have hsqrt : (Real.sqrt (Y s)) ^ 2 = Y s := Real.sq_sqrt hY0
-    have hyoung := mul_nonneg hc.le (sq_nonneg (Real.sqrt (Y s) - q))
-    have hyoung' : 2 * (Real.sqrt (Y s) * (c * q)) ≤ c * Y s + c * q ^ 2 := by
-      rw [show c * (Real.sqrt (Y s) - q) ^ 2 =
-        c * (Real.sqrt (Y s)) ^ 2 + c * q ^ 2 -
-          2 * (Real.sqrt (Y s) * (c * q)) by ring, hsqrt] at hyoung
-      linarith
-    have hvisc : c * Y s ≤ mu * rawHighSpectralDissipation N (A s) := by
-      simpa only [c, Y, mul_assoc] using
-        (mul_le_mul_of_nonneg_left (cutoff_sq_mul_highEnergy_le_highDissipation
-          N hN.le (A s)) hmu.le)
-    dsimp [Y']
-    linarith
-  have h := damped_affine_apriori_Icc hdeltaT hc henergyContinuous hderiv hdiff
-  have hquot : c * q ^ 2 / c = q ^ 2 := by field_simp
-  simpa only [hquot, c, q, Y] using h
+  let z : ℝ := Real.sqrt (rawHighSpectralEnergy N (A delta))
+  change Real.sqrt (rawHighSpectralEnergy N (A t)) ≤ d * z + q * (1 - d) at h
+  have hd0 : 0 ≤ d := (Real.exp_pos _).le
+  have hd1 : d ≤ 1 := Real.exp_le_one_iff.mpr
+    (mul_nonpos_of_nonpos_of_nonneg (neg_nonpos.mpr (by positivity : 0 ≤ mu * N ^ 2)) (sub_nonneg.mpr ht.1))
+  have hE (s : ℝ) : 0 ≤ rawHighSpectralEnergy N (A s) := by
+    unfold rawHighSpectralEnergy
+    exact tsum_nonneg fun k => by split_ifs <;> simp [rawSpectralEnergyDensity, sq_nonneg]
+  have hsq := (sq_le_sq₀ (Real.sqrt_nonneg _) ((Real.sqrt_nonneg _).trans h)).2 h
+  rw [Real.sq_sqrt (hE t)] at hsq
+  have hz : z ^ 2 = rawHighSpectralEnergy N (A delta) := Real.sq_sqrt (hE delta)
+  have hnonneg := mul_nonneg (mul_nonneg hd0 (sub_nonneg.mpr hd1)) (sq_nonneg (z - q))
+  have hgap : d * z ^ 2 + q ^ 2 * (1 - d) - (d * z + q * (1 - d)) ^ 2 =
+      (d * (1 - d)) * (z - q) ^ 2 := by ring
+  have hconv : (d * z + q * (1 - d)) ^ 2 ≤ d * z ^ 2 + q ^ 2 * (1 - d) := by
+    linarith only [hgap, hnonneg]
+  rw [hz] at hconv
+  exact hsq.trans hconv
 
 /-- Actual high-frequency energy comparison on a positive-time mild window.
 The exact finite-window forcing factor uses the better of the two checked
