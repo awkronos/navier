@@ -39,7 +39,7 @@ def solver_modes(half, cutoff, *, tolerance=1e-12):
     return modes
 
 
-def _shell_cost(plus, minus, period):
+def _shell_geometry(plus, minus, period):
     """M/(S G) from the two helical H^(3/2) shell energies.
 
     For each sign with H^(1/2) weights m, let A,B,C be the moments
@@ -56,13 +56,47 @@ def _shell_cost(plus, minus, period):
         weights = shell[1:] / r**2
         a = weights.sum()
         center = (weights @ r) / a if a else 0.0
-        return a, shell[1:].sum(), a * (weights @ ((r - center) ** 2))
+        return a, a * center, shell[1:].sum(), a * (weights @ ((r - center) ** 2))
 
-    a, c, d = moments(plus)
-    x, z, e = moments(minus)
-    if not (a + x) or not (c + z):
-        return 0.0
-    return float(((z / (c + z)) * d + (c / (c + z)) * e) / (a + x))
+    a, b, c, d = moments(plus)
+    x, y, z, e = moments(minus)
+    S, G = a + x, c + z
+    if not S or not G:
+        return {
+            "shell_cost": 0.0,
+            "lift": None,
+            "discriminant": 0.0,
+            "S": float(S),
+            "G": float(G),
+        }
+
+    # Equal-norm quaternion pair in S^7. The first quaternion records
+    # dissipation fractions. The second splits coherent and dispersed
+    # parts of each sign. Missing signs contribute two zeros.
+    q = np.sqrt([c / G, z / G, 0.0, 0.0])
+
+    def component(first, second, spread):
+        if not second:
+            return 0.0, 0.0
+        scale = np.sqrt(S) * np.sqrt(second)
+        return first / scale, np.sqrt(spread) / scale
+
+    u, v = component(b, c, d)
+    w, f = component(y, z, e)
+    p = np.array([u, w, v, f])
+    # 4M/(S G²) = (1-beta²)(1-eta²) - (theta-beta*eta)²
+    # with beta=q0*p0+q1*p1, eta=q0*p0-q1*p1, theta=q0²-q1².
+    # Avoid subtracting close terms at the boundary. With Sobolev
+    # constant K, |transfer|/G <= K^3 sqrt(S * delta). The unit lift
+    # omits both scales and cannot distinguish v from -v.
+    delta = 4 * (q[0] * q[1]) ** 2 * (v * v + f * f)
+    return {
+        "shell_cost": float(G * delta / 4),
+        "lift": (np.concatenate((q, p)) / np.sqrt(2)).tolist(),
+        "discriminant": float(delta),
+        "S": float(S),
+        "G": float(G),
+    }
 
 
 def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
@@ -181,7 +215,7 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
         diagnostics["projection"] = _transfer_projection(
             k, wave, radius, v, omega, packed, field.real
         )
-        diagnostics["projection"]["shell_cost"] = _shell_cost(plus, minus, period)
+        diagnostics["projection"].update(_shell_geometry(plus, minus, period))
     return coeff, diagnostics
 
 
@@ -232,6 +266,20 @@ def controls():
         c, d = curvature(modes, 1, transfer=True)
         info = d["projection"]
         transfer = info["transfer"]
+        if info["lift"] is not None:
+            q, p = (np.sqrt(2) * np.asarray(info["lift"])).reshape(2, 4)
+            beta = q @ p
+            eta = q[0] * p[0] - q[1] * p[1]
+            theta = q[0] ** 2 - q[1] ** 2
+            np.testing.assert_allclose([q @ q, p @ p], 1, atol=1e-13, rtol=0)
+            np.testing.assert_allclose(
+                info["discriminant"],
+                (1 - beta**2) * (1 - eta**2) - (theta - beta * eta) ** 2,
+                atol=1e-13,
+                rtol=0,
+            )
+        elif info["G"] != 0:
+            raise ArithmeticError("missing nonzero lift")
         if name in ("constant", "beltrami"):
             np.testing.assert_allclose(info["shell_cost"], 0, atol=1e-13)
         if (
@@ -263,6 +311,10 @@ def controls():
         if name == "beltrami" and info["constraint_rank"] != 1:
             raise ArithmeticError("lost the singular Gram case")
         if name == "triad":
+            _, flipped = curvature({k: -v for k, v in modes.items()}, 1, transfer=True)
+            opposite = flipped["projection"]
+            np.testing.assert_allclose(opposite["lift"], info["lift"])
+            np.testing.assert_allclose(opposite["transfer"], -transfer)
             if not info["shell_cost"] > 0:
                 raise ArithmeticError("mixed radial spread missing")
             if (
@@ -278,6 +330,10 @@ def controls():
                     ("transfer_bound", 2),
                     ("projected_force", 0.5),
                     ("shell_cost", 3),
+                    ("S", 1),
+                    ("G", 3),
+                    ("discriminant", 0),
+                    ("lift", 0),
                 ):
                     np.testing.assert_allclose(
                         test["projection"][key], info[key] * scale**power, rtol=1e-11
@@ -309,7 +365,11 @@ if __name__ == "__main__":
     pair = np.array([0.0, 1.0, 0.0, 0.0, 4.0])
     single = np.array([0.0, 1.0, 0.0, 0.0, 0.0])
     for first, second in ((pair, single), (single, pair)):
-        np.testing.assert_allclose(_shell_cost(first, second, 2 * pi), 1 / 18)
-    np.testing.assert_allclose(_shell_cost(single, single, 2 * pi), 0)
-    np.testing.assert_allclose(_shell_cost(pair, single * 0, 2 * pi), 0)
+        np.testing.assert_allclose(
+            _shell_geometry(first, second, 2 * pi)["shell_cost"], 1 / 18
+        )
+    np.testing.assert_allclose(_shell_geometry(single, single, 2 * pi)["shell_cost"], 0)
+    np.testing.assert_allclose(
+        _shell_geometry(pair, single * 0, 2 * pi)["shell_cost"], 0
+    )
     controls()
