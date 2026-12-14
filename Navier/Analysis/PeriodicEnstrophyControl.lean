@@ -3765,6 +3765,494 @@ theorem cellNetCost_eq
   exact tendsto_nhds_unique lim (tendsto_const_nhds.max
     ((ls.const_sub (cellForceCost u r)).div_const σ))
 
+
+/-- Positive net work from the modes outside the chosen finite set. -/
+def cellTailNetCost (u : VelocityEvolution) (σ : ℝ)
+    (S : Finset (Fin 3 → ℤ)) (r : ℝ) : ℝ :=
+  max 0 ((∑' k, if k ∈ S then 0 else
+    (cellFrequency k)⁻¹ * ‖periodicLambForce cellSolenoidal u r k‖^2 -
+      heatRemainder σ (cellFrequency k)
+        (cellSpectrum (fun x => euclideanVelocity u (r,x)) k)
+        (periodicLambForce cellSolenoidal u r k)) / σ)
+
+theorem cellTailNetCost_aemeasurable
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    (σ : ℝ) (S : Finset (Fin 3 → ℤ)) {T : ℝ} :
+    AEMeasurable (cellTailNetCost u σ S) (volume.restrict (Icc 0 T)) := by
+  unfold cellTailNetCost
+  refine aemeasurable_const.max ((AEMeasurable.tsum ?_).div_const σ)
+  intro k
+  by_cases hk : k ∈ S
+  · simp only [ite_eq_left hk]
+    exact aemeasurable_const
+  · simp only [ite_eq_right hk]
+    have hv : ContinuousOn (euclideanVelocity u) (slab 0 T) :=
+      (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth).continuousOn.mono
+        (fun _ hz => ⟨hz.1.1, hz.2⟩)
+    have hf : ContinuousOn (fun r => periodicLambForce cellSolenoidal u r k) (Icc 0 T) :=
+      (cellSolenoidal k).starProjection.continuous.comp_continuousOn
+        (cellSpectrum_continuousOn (cellLamb_continuousOn hs (le_refl (0 : ℝ)) T) k)
+    have hd := (continuousOn_const (c := σ * cellFrequency k^2)).smul
+      (cellSpectrum_continuousOn hv k)
+    have hχ : ContinuousOn (fun _ : ℝ => (cellFrequency k)⁻¹) (Icc 0 T) := continuousOn_const
+    exact ((hχ.mul (hf.norm.pow 2)).sub (hχ.mul ((hf.sub hd).norm.pow 2))).aemeasurable
+      measurableSet_Icc
+
+/-- A pointwise upper bound on the squared heat remainder at any frequency. -/
+theorem heatRemainder_le {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (σ l : ℝ) (hl : 0 ≤ l) (u f : E) :
+    heatRemainder σ l u f ≤ 2 * (l⁻¹ * ‖f‖^2) + 2 * σ^2 * (l^3 * ‖u‖^2) := by
+  have hsq : ‖f - (σ * l^2) • u‖^2 ≤ 2 * ‖f‖^2 + 2 * ‖(σ * l^2) • u‖^2 := by
+    have ht := pow_le_pow_left₀ (norm_nonneg _) (norm_sub_le f ((σ * l^2) • u)) 2
+    have hn := sq_nonneg (‖f‖ - ‖(σ * l^2) • u‖)
+    nlinarith only [ht, hn]
+  have hw := mul_le_mul_of_nonneg_left hsq (inv_nonneg.mpr hl)
+  rw [norm_smul, Real.norm_eq_abs, mul_pow, sq_abs] at hw
+  by_cases hz : l = 0
+  · simp [hz, heatRemainder]
+  have he : l⁻¹ * (2 * ‖f‖^2 + 2 * ((σ * l^2)^2 * ‖u‖^2)) =
+      2 * (l⁻¹ * ‖f‖^2) + 2 * σ^2 * (l^3 * ‖u‖^2) := by
+    field_simp
+  exact hw.trans_eq he
+
+/-- The signed heat cost has a sharper absolute bound since its positive
+part never exceeds the weighted force. -/
+theorem abs_heatCost_le {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (σ l : ℝ) (hl : 0 ≤ l) (u f : E) :
+    |l⁻¹ * ‖f‖^2 - heatRemainder σ l u f| ≤
+      l⁻¹ * ‖f‖^2 + 2 * σ^2 * (l^3 * ‖u‖^2) := by
+  have h := heatRemainder_le σ l hl u f
+  have h₀ : 0 ≤ heatRemainder σ l u f :=
+    mul_nonneg (inv_nonneg.mpr hl) (sq_nonneg _)
+  have hδ : 0 ≤ 2 * σ^2 * (l^3 * ‖u‖^2) := by positivity
+  exact abs_le.mpr ⟨by linarith only [h], by linarith only [h₀, hδ]⟩
+
+private theorem cellEnergy_continuousOn
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (T : ℝ) :
+    ContinuousOn (unitCellKineticEnergy u) (Icc 0 T) := by
+  have hu := euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth
+  have hslab : ContDiffOn ℝ ∞ (euclideanVelocity u) (slab 0 T) :=
+    hu.mono (fun _ hx => ⟨hx.1.1, hx.2⟩)
+  have hzero : ContDiffOn ℝ ∞ (0 : EVelocityField) (slab 0 T) := contDiffOn_const
+  exact (energy_continuousOn hslab hzero).const_mul (1 / 2 : ℝ)
+
+/-- Exact time budget for dissipation weighted by kinetic energy. -/
+theorem unitCell_energy_square_dissipation_identity
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {T : ℝ} (ht : 0 ≤ T) :
+    (∫ r in (0 : ℝ)..T, 2 * unitCellKineticEnergy u r * unitCellDissipation u r) =
+      (unitCellKineticEnergy u 0 ^ 2 - unitCellKineticEnergy u T ^ 2) / ν := by
+  let E := unitCellKineticEnergy u
+  let D := unitCellDissipation u
+  have hE : ContinuousOn E (Icc 0 T) := cellEnergy_continuousOn hs T
+  have hd (r : ℝ) (hr : r ∈ Ioo (0 : ℝ) T) :
+      HasDerivWithinAt (fun q => E q ^ 2) (-ν * (2 * E r * D r)) (Ioi r) r := by
+    have h := ((unitCellKineticEnergy_hasDerivAt hs hr.1).pow 2).hasDerivWithinAt (s := Ioi r)
+    convert h using 1
+    dsimp only [E, D]
+    simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one]
+    ring
+  have hint : IntervalIntegrable (fun r => -ν * (2 * E r * D r)) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact continuousOn_const.mul ((hE.const_mul 2).mul (unitCellDissipation_continuousOn hs T))
+  have hftc := intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le ht (hE.pow 2) hd hint
+  rw [intervalIntegral.integral_const_mul] at hftc
+  change -ν * (∫ r in (0 : ℝ)..T, 2 * E r * D r) = E T ^ 2 - E 0 ^ 2 at hftc
+  apply (eq_div_iff hn.ne').mpr
+  change (∫ r in (0 : ℝ)..T, 2 * E r * D r) * ν = E 0 ^ 2 - E T ^ 2
+  linarith only [hftc]
+
+/-- A vector Fourier coefficient has norm at most the physical integral
+of the vector norm. The phase has unit modulus in every mode. -/
+theorem norm_cellSpectrum_le_cubeIntegral_norm {g : ESpace → ESpace}
+    (hg : Continuous g) (k : Fin 3 → ℤ) :
+    ‖cellSpectrum g k‖ ≤ cubeIntegral (fun x => ‖g x‖) := by
+  let a := fun x : ESpace => (WithLp.toLp 2 (fun i => (g x i : ℂ)) :
+    EuclideanSpace ℂ (Fin 3))
+  let c := fun x => Complex.exp (unitCellFourierPhase k x)
+  have ha : Continuous a := (PiLp.continuous_toLp 2 (fun _ : Fin 3 => ℂ)).comp
+    (continuous_pi fun i => Complex.continuous_ofReal.comp ((EuclideanSpace.proj i).continuous.comp hg))
+  have hc : Continuous c := Complex.continuous_exp.comp (unitCellFourierPhase k).continuous
+  have hca : Continuous (fun x => c x • a x) := hc.smul ha
+  have he : cellSpectrum g k = cubeIntegral (fun x => c x • a x) := by
+    ext i
+    have hi := (EuclideanSpace.proj (𝕜 := ℂ) i).integral_comp_comm
+      (integrable_cube hca)
+    change unitCellFourierCoeff (fun x => (g x i : ℂ)) k = _
+    rw [unitCellFourierCoeff_eq_cubeIntegral]
+    exact hi
+  have hnorm (x : ESpace) : ‖a x‖ = ‖g x‖ := by
+    apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
+    simp only [PiLp.norm_sq_eq_of_L2, a, Complex.norm_real]
+  have hphase (x : ESpace) : (unitCellFourierPhase k x).re = 0 := by
+    simp only [unitCellFourierPhase, sum_apply, smul_apply, smul_eq_mul,
+      ContinuousLinearMap.comp_apply, Complex.ofRealCLM_apply,
+      Complex.re_sum, Complex.mul_re, Complex.mul_im, Complex.ofReal_re,
+      Complex.ofReal_im, Complex.I_re, Complex.I_im, Complex.intCast_re,
+      Complex.intCast_im, Complex.neg_re, Complex.neg_im, Complex.re_ofNat,
+      Complex.im_ofNat, mul_zero, zero_mul, sub_zero, neg_zero,
+      add_zero, zero_add, Finset.sum_const_zero]
+  calc
+    ‖cellSpectrum g k‖ = ‖cubeIntegral (fun x => c x • a x)‖ := congrArg norm he
+    _ ≤ cubeIntegral (fun x => ‖c x • a x‖) := norm_integral_le_integral_norm _
+    _ = cubeIntegral (fun x => ‖g x‖) := by
+      congr 1
+      funext x
+      rw [norm_smul, show ‖c x‖ = 1 by simp [c, Complex.norm_exp, hphase], one_mul, hnorm]
+
+/-- Cauchy–Schwarz for the physical cube, using its finite restricted measure. -/
+private theorem cubeIntegral_norm_mul_le {v w : ESpace → ESpace}
+    (hv : Continuous v) (hw : Continuous w) :
+    cubeIntegral (fun x => ‖v x‖ * ‖w x‖) ≤
+      Real.sqrt (cubeIntegral (fun x => ‖v x‖ ^ 2)) *
+      Real.sqrt (cubeIntegral (fun x => ‖w x‖ ^ 2)) := by
+  let f := fun y => ‖v (toSpace y)‖
+  let g := fun y => ‖w (toSpace y)‖
+  have hfm : AEStronglyMeasurable f cubeMeasure :=
+    (hv.comp toSpace.continuous).norm.aestronglyMeasurable
+  have hgm : AEStronglyMeasurable g cubeMeasure :=
+    (hw.comp toSpace.continuous).norm.aestronglyMeasurable
+  have hf2 : Integrable (fun y => f y ^ 2) cubeMeasure := integrable_cube (hv.norm.pow 2)
+  have hg2 : Integrable (fun y => g y ^ 2) cubeMeasure := integrable_cube (hw.norm.pow 2)
+  have hpq : Real.HolderConjugate 2 2 := Real.HolderConjugate.two_two
+  have hmemf : MemLp f 2 cubeMeasure := (memLp_two_iff_integrable_sq hfm).mpr hf2
+  have hmemg : MemLp g 2 cubeMeasure := (memLp_two_iff_integrable_sq hgm).mpr hg2
+  have key := integral_mul_le_Lp_mul_Lq_of_nonneg (μ := cubeMeasure) hpq
+    (f := f) (g := g) (Eventually.of_forall fun _ => norm_nonneg _)
+    (Eventually.of_forall fun _ => norm_nonneg _)
+    (by simpa using hmemf) (by simpa using hmemg)
+  simpa only [cubeIntegral, Real.sqrt_eq_rpow, Real.rpow_two, one_div, f, g] using key
+
+/-- Each projected Lamb mode is bounded by the kinetic and enstrophy
+energies with the full vector norm on the physical cube. -/
+theorem periodicLamb_mode_square_le_energy_dissipation
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {t : ℝ} (ht : 0 ≤ t) (k : Fin 3 → ℤ) :
+    ‖periodicLambForce cellSolenoidal u t k‖ ^ 2 ≤
+      2 * unitCellKineticEnergy u t * unitCellDissipation u t := by
+  let v := fun x => euclideanVelocity u (t,x)
+  let w := fun x => euclideanVorticity u (t,x)
+  let g := fun x => cellLamb (v x) (w x)
+  have hv : ContDiff ℝ ∞ v := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth) ht
+  have hw : ContDiff ℝ ∞ w := eFutureSpatialSlice_contDiff
+    (euclideanVelocity_smoothOnNonnegativeTime (vorticity_smoothOnNonnegativeTime hs)) ht
+  have hg : Continuous g := cellLamb_continuous hv.continuous hw.continuous
+  have hprod : cubeIntegral (fun x => ‖g x‖) ≤ cubeIntegral (fun x => ‖v x‖ * ‖w x‖) := by
+    apply cubeIntegral_mono hg.norm (hv.continuous.norm.mul hw.continuous.norm)
+    intro x
+    apply (sq_le_sq₀ (norm_nonneg _) (mul_nonneg (norm_nonneg _) (norm_nonneg _))).mp
+    change ‖cellLamb (v x) (w x)‖ ^ 2 ≤ (‖v x‖ * ‖w x‖) ^ 2
+    rw [cellLamb_square, mul_pow]
+    exact sub_le_self _ (sq_nonneg _)
+  have hP : ‖periodicLambForce cellSolenoidal u t k‖ ≤ ‖cellSpectrum g k‖ := by
+    simpa only [periodicLambForce, g, v, w, one_mul] using
+      (cellSolenoidal k).starProjection.le_of_opNorm_le
+        (cellSolenoidal k).starProjection_norm_le (cellSpectrum g k)
+  have hcs := cubeIntegral_norm_mul_le hv.continuous hw.continuous
+  have h := hP.trans ((norm_cellSpectrum_le_cubeIntegral_norm hg k).trans (hprod.trans hcs))
+  have he : cubeIntegral (fun x => ‖v x‖ ^ 2) = 2 * unitCellKineticEnergy u t := by
+    simp [unitCellKineticEnergy, energy, v]
+  have hd : cubeIntegral (fun x => ‖w x‖ ^ 2) = unitCellDissipation u t := by
+    rw [unitCellDissipation_eq_twice_enstrophy u t hv
+      (euclideanVelocity_unitPeriods hs.velocity_periodic ht)
+      (euclidean_spatialDivergence_zero hs ht)]
+    simp [unitCellEnstrophy, energy, w]
+  have he₀ : 0 ≤ cubeIntegral (fun x => ‖v x‖ ^ 2) := cubeIntegral_nonneg fun _ => sq_nonneg _
+  have hd₀ : 0 ≤ cubeIntegral (fun x => ‖w x‖ ^ 2) := cubeIntegral_nonneg fun _ => sq_nonneg _
+  have h' := pow_le_pow_left₀ (norm_nonneg _) h 2
+  rw [mul_pow, Real.sq_sqrt he₀, Real.sq_sqrt hd₀, he, hd] at h'
+  exact h'
+
+private theorem clipped_tail_diff {ι : Type*} [DecidableEq ι] (S : Finset ι)
+    (q : ι → ℝ) (hq : Summable q) {σ : ℝ} (hσ : 0 < σ) :
+    |max 0 ((∑' k, q k) / σ) -
+     max 0 ((∑' k, if k ∈ S then 0 else q k) / σ)| ≤
+      (∑ k ∈ S, |q k|) / σ := by
+  let a := fun k => if k ∈ S then q k else 0
+  have ha : HasSum a (∑ k ∈ S, q k) := by
+    have h : HasSum a (∑ k ∈ S, a k) :=
+      hasSum_sum_of_ne_finset_zero (fun k hk => by simp [a,hk])
+    simpa only [Finset.sum_congr rfl (show ∀ k ∈ S, a k = q k from
+      fun k hk => ite_eq_left hk)] using h
+  have he : (∑' k, if k ∈ S then 0 else q k) = (∑' k, q k) - ∑ k ∈ S, q k := by
+    rw [← (hq.hasSum.sub ha).tsum_eq]
+    exact tsum_congr fun k => by by_cases hk : k ∈ S <;> simp [a,hk]
+  rw [he, sub_div]
+  have hb : |(∑ k ∈ S, q k) / σ| ≤ (∑ k ∈ S, |q k|) / σ := by
+    rw [abs_div, abs_of_pos hσ]
+    exact div_le_div_of_nonneg_right (Finset.abs_sum_le_sum_abs _ _) hσ.le
+  apply le_trans _ hb
+  generalize (∑' k, q k) / σ = x
+  generalize (∑ k ∈ S, q k) / σ = y
+  rw [abs_le]
+  constructor <;> simp only [max_def] <;> split_ifs <;>
+    linarith [neg_le_abs y, le_abs_self y]
+
+private theorem tail_point
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {r σ K : ℝ} (hr : 0 ≤ r) (hσ : 0 < σ) (hK : 0 ≤ K)
+    (S : Finset (Fin 3 → ℤ)) (hS : ∀ k ∈ S, cellFrequency k ≤ K)
+    (hlow : ∀ k, ‖periodicLambForce cellSolenoidal u r k‖^2 ≤
+        2 * unitCellKineticEnergy u r * unitCellDissipation u r) :
+    |cellNetCost u σ r - cellTailNetCost u σ S r| ≤
+      ((∑ k ∈ S, (cellFrequency k)⁻¹) / σ) *
+        (2 * unitCellKineticEnergy u r * unitCellDissipation u r) +
+        (2 * σ * K) * unitCellDissipation u r := by
+  let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+  let F := periodicLambForce cellSolenoidal u r
+  let H := fun k => heatRemainder σ (cellFrequency k) (U k) (F k)
+  let f := fun k => (cellFrequency k)⁻¹ * ‖F k‖^2
+  have hv := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    hs.velocity_smooth) hr
+  have hw := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) hr
+  have hf : Summable f :=
+    (projected_cell_force cellSolenoidal cellFrequency cellFrequency_inverse_bound
+      (cellLamb_continuous hv.continuous hw.continuous)).1
+  obtain ⟨hH,he⟩ := cellNetCost_eq hs hr hσ
+  have hgrad : HasSum (fun k => cellFrequency k ^ 2 * ‖U k‖^2) (unitCellDissipation u r) :=
+    cellSpectrum_gradient_hasSum hv (euclideanVelocity_unitPeriods hs.velocity_periodic hr)
+  have hg := (hgrad.summable.sum_le_tsum S
+    (fun k _ => mul_nonneg (sq_nonneg _) (sq_nonneg _))).trans_eq hgrad.tsum_eq
+  rw [he]
+  change |max 0 (((∑' k, f k) - ∑' k, H k) / σ) - _| ≤ _
+  rw [← hf.tsum_sub hH]
+  refine (clipped_tail_diff S (fun k => f k - H k) (hf.sub hH) hσ).trans ?_
+  let M := 2 * unitCellKineticEnergy u r * unitCellDissipation u r
+  have h : (∑ k ∈ S, |f k - H k|) ≤ ∑ k ∈ S,
+      ((cellFrequency k)⁻¹ * M + (2 * σ^2 * K) * (cellFrequency k^2 * ‖U k‖^2)) := by
+    apply Finset.sum_le_sum
+    intro k hk
+    refine (abs_heatCost_le σ (cellFrequency k) (norm_nonneg _) (U k) (F k)).trans ?_
+    apply add_le_add (mul_le_mul_of_nonneg_left (hlow k) (cellFrequency_inverse_bound k).1)
+    rw [pow_succ (cellFrequency k) 2]
+    linarith only [mul_le_mul_of_nonneg_left (hS k hk)
+      (show 0 ≤ 2 * σ^2 * cellFrequency k^2 * ‖U k‖^2 by positivity)]
+  rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.mul_sum] at h
+  apply (div_le_iff₀ hσ).mpr
+  rw [div_mul_eq_mul_div, add_mul, div_mul_cancel₀ _ hσ.ne']
+  unfold M at h
+  linarith only [h, mul_le_mul_of_nonneg_left hg (show 0 ≤ 2 * σ^2 * K by positivity)]
+
+/-- Integrated comparison with the independently defined signed tail.
+The error is bounded uniformly in the horizon, with terminal energy credit. -/
+theorem cumulative_tail_comparison
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {T σ K : ℝ} (ht : 0 ≤ T) (hσ : 0 < σ) (hδ : 0 < 2 * ν - σ)
+    (hK : 0 ≤ K) (S : Finset (Fin 3 → ℤ)) (hS : ∀ k ∈ S, cellFrequency k ≤ K) :
+    let E := unitCellKineticEnergy u
+    IntervalIntegrable (cellTailNetCost u σ S) volume 0 T ∧
+    |(∫ r in (0:ℝ)..T, cellNetCost u σ r) -
+      (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r)| ≤
+      ((∑ k ∈ S, (cellFrequency k)⁻¹) / σ) * ((E 0 ^ 2 - E T ^ 2) / ν) +
+        (2 * σ * K) * ((E 0 - E T) / ν) := by
+  intro E
+  let D := unitCellDissipation u
+  let W := (∑ k ∈ S, (cellFrequency k)⁻¹) / σ
+  let B := cellNetCost u σ
+  let G := cellTailNetCost u σ S
+  let A := fun r => W * (2 * E r * D r) + (2 * σ * K) * D r
+  have hp (r) (hr : r ∈ Icc (0:ℝ) T) : |B r - G r| ≤ A r :=
+    tail_point hs hr.1 hσ hK S hS (periodicLamb_mode_square_le_energy_dissipation hs hr.1)
+  have hB : IntervalIntegrable B volume 0 T := by
+    have h := (periodic_cumulative_all_modes hs hn hδ
+      (by linarith : 0 < 2 * ν - (2 * ν - σ)) le_rfl ht).1
+    rwa [show 2 * ν - (2 * ν - σ) = σ by ring] at h
+  have hE : ContinuousOn E (Icc 0 T) := cellEnergy_continuousOn hs T
+  have hD : ContinuousOn D (Icc 0 T) := unitCellDissipation_continuousOn hs T
+  have hi : IntervalIntegrable (fun r => W * (2 * E r * D r)) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact continuousOn_const.mul ((continuousOn_const.mul hE).mul hD)
+  have hj : IntervalIntegrable (fun r => (2 * σ * K) * D r) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact continuousOn_const.mul hD
+  have hA : IntervalIntegrable A volume 0 T := hi.add hj
+  have hG : IntervalIntegrable G volume 0 T := by
+    have h := hB.add hA
+    rw [intervalIntegrable_iff_integrableOn_Icc_of_le ht] at h ⊢
+    refine h.mono' (cellTailNetCost_aemeasurable hs σ S).aestronglyMeasurable ?_
+    filter_upwards [ae_restrict_mem measurableSet_Icc] with r hr
+    rw [Real.norm_eq_abs, abs_of_nonneg (show 0 ≤ G r from le_max_left _ _)]
+    change G r ≤ B r + A r
+    linarith only [(abs_le.mp (hp r hr)).1]
+  refine ⟨hG, ?_⟩
+  have hb : |(∫ r in (0:ℝ)..T, B r) - (∫ r in (0:ℝ)..T, G r)| ≤
+      ∫ r in (0:ℝ)..T, A r := by
+    apply abs_le.mpr
+    have h₁ := intervalIntegral.integral_mono_on_of_le_Ioo ht hG (hB.add hA)
+      (fun r hr => show G r ≤ B r + A r by
+        linarith only [(abs_le.mp (hp r (Ioo_subset_Icc_self hr))).1])
+    have h₂ := intervalIntegral.integral_mono_on_of_le_Ioo ht hB (hG.add hA)
+      (fun r hr => show B r ≤ G r + A r by
+        linarith only [(abs_le.mp (hp r (Ioo_subset_Icc_self hr))).2])
+    rw [intervalIntegral.integral_add hB hA] at h₁
+    rw [intervalIntegral.integral_add hG hA] at h₂
+    constructor <;> linarith only [h₁,h₂]
+  have he : (∫ r in (0:ℝ)..T, D r) = (E 0 - E T) / ν := by
+    rw [eq_div_iff hn.ne']
+    unfold E D
+    linarith only [unitCell_energy_dissipation_identity hs ht]
+  unfold A at hb
+  rw [intervalIntegral.integral_add hi hj, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_const_mul, he] at hb
+  have hm : (∫ r in (0:ℝ)..T, 2 * E r * D r) = (E 0^2 - E T^2) / ν :=
+    unitCell_energy_square_dissipation_identity hs hn ht
+  rw [hm] at hb
+  exact hb
+
+/-- A one-sided high-frequency work condition. A mode may have arbitrarily
+large forcing orthogonal to its velocity. Only the parallel work enters. -/
+def highModeWorkBound (u : VelocityEvolution) (σ C : ℝ)
+    (S : Finset (Fin 3 → ℤ)) (r : ℝ) : Prop :=
+  ∀ k ∉ S, let U := cellSpectrum (fun x => euclideanVelocity u (r,x)) k
+           2 * ⟪periodicLambForce cellSolenoidal u r k, U⟫_ℝ ≤
+             (σ * cellFrequency k ^ 2 + C * cellFrequency k) * ‖U‖^2
+
+private theorem high_work_mode {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (u f : E) {σ C l : ℝ} (hl : 0 ≤ l)
+    (hw : 2 * ⟪f,u⟫_ℝ ≤ (σ * l^2 + C * l) * ‖u‖^2) (hσ : 0 < σ) :
+    l⁻¹ * ‖f‖^2 - heatRemainder σ l u f ≤ σ * C * (l^2 * ‖u‖^2) := by
+  have h := mode_heat_identity σ σ l u f
+  rw [show 2 * σ - σ = σ by ring, inner_sub_left, real_inner_smul_left,
+    real_inner_self_eq_norm_sq] at h
+  linarith only [h, mul_le_mul_of_nonneg_left hw (mul_nonneg hσ.le hl)]
+
+private theorem cellNetCost_of_high_work
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {r σ C : ℝ} (hr : 0 ≤ r) (hσ : 0 < σ) (hC : 0 ≤ C)
+    (S : Finset (Fin 3 → ℤ)) (hw : highModeWorkBound u σ C S r) :
+    cellNetCost u σ r ≤ ((∑ k ∈ S, (cellFrequency k)⁻¹) / σ) *
+        (2 * unitCellKineticEnergy u r * unitCellDissipation u r) +
+        C * unitCellDissipation u r := by
+  let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+  let F := periodicLambForce cellSolenoidal u r
+  let H := fun k => heatRemainder σ (cellFrequency k) (U k) (F k)
+  let f := fun k => (cellFrequency k)⁻¹ * ‖F k‖^2
+  let D := unitCellDissipation u r
+  let M := 2 * unitCellKineticEnergy u r * D
+  let a := fun k => if k ∈ S then (cellFrequency k)⁻¹ * M else 0
+  have ha : HasSum a ((∑ k ∈ S, (cellFrequency k)⁻¹) * M) := by
+    have h : HasSum a (∑ k ∈ S, a k) := hasSum_sum_of_ne_finset_zero (fun k hk => by simp [a,hk])
+    rw [Finset.sum_mul]
+    simpa only [Finset.sum_congr rfl (show ∀ k ∈ S, a k = (cellFrequency k)⁻¹ * M from
+      fun k hk => ite_eq_left hk)] using h
+  have hv := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    hs.velocity_smooth) hr
+  have hω := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) hr
+  have hf : Summable f :=
+    (projected_cell_force cellSolenoidal cellFrequency cellFrequency_inverse_bound
+      (cellLamb_continuous hv.continuous hω.continuous)).1
+  have hgrad : HasSum (fun k => cellFrequency k ^ 2 * ‖U k‖^2) D :=
+    cellSpectrum_gradient_hasSum hv (euclideanVelocity_unitPeriods hs.velocity_periodic hr)
+  obtain ⟨hH,he⟩ := cellNetCost_eq hs hr hσ
+  have hbound : (∑' k, f k) - ∑' k, H k ≤ (∑ k ∈ S, (cellFrequency k)⁻¹) * M + σ * C * D := by
+    refine hasSum_le ?_ (hf.hasSum.sub hH.hasSum) (ha.add (hgrad.mul_left (σ * C)))
+    intro k
+    change f k - H k ≤ a k + σ * C * (cellFrequency k ^ 2 * ‖U k‖^2)
+    by_cases hk : k ∈ S
+    · rw [show a k = _ from ite_eq_left hk]
+      have h₀ : 0 ≤ H k := mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
+      exact le_trans (sub_le_self _ h₀) (le_add_of_le_of_nonneg
+        (mul_le_mul_of_nonneg_left (periodicLamb_mode_square_le_energy_dissipation hs hr k)
+          (cellFrequency_inverse_bound k).1) (by positivity))
+    · simp only [a, ite_eq_right hk, zero_add]
+      exact high_work_mode (U k) (F k) (norm_nonneg _) (hw k hk) hσ
+  rw [he]
+  apply max_le
+  · exact add_nonneg (mul_nonneg (div_nonneg (Finset.sum_nonneg fun k _ =>
+      (cellFrequency_inverse_bound k).1) hσ.le) (mul_nonneg
+      (mul_nonneg (by norm_num) (unitCellKineticEnergy_nonneg _ _)) (unitCellDissipation_nonneg _ _)))
+      (mul_nonneg hC (unitCellDissipation_nonneg _ _))
+  · rw [div_le_iff₀ hσ, div_mul_eq_mul_div, add_mul, div_mul_cancel₀ _ hσ.ne']
+    exact hbound.trans_eq (by unfold M D; ring)
+
+/-- A horizon-independent budget. The high-mode hypothesis only restricts
+instantaneous signed work outside a finite exceptional set. -/
+theorem uniform_cumulative_net_of_high_work
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {σ C : ℝ} (hσ : 0 < σ) (hδ : 0 < 2 * ν - σ) (hC : 0 ≤ C)
+    (S : Finset (Fin 3 → ℤ)) {T : ℝ} (ht : 0 ≤ T)
+    (hw : ∀ r ∈ Ioo (0:ℝ) T, highModeWorkBound u σ C S r) :
+    let E := unitCellKineticEnergy u
+    let W := (∑ k ∈ S, (cellFrequency k)⁻¹) / σ
+    (∫ r in (0:ℝ)..T, cellNetCost u σ r) ≤
+      W * ((E 0 ^ 2 - E T ^ 2) / ν) + C * ((E 0 - E T) / ν) ∧
+    (∫ r in (0:ℝ)..T, cellNetCost u σ r) ≤ W * (E 0 ^ 2 / ν) + C * (E 0 / ν) := by
+  intro E W
+  let D := unitCellDissipation u
+  have hB := (periodic_cumulative_all_modes hs hn hδ
+    (by linarith : 0 < 2 * ν - (2 * ν - σ)) le_rfl ht).1
+  rw [show 2 * ν - (2 * ν - σ) = σ by ring] at hB
+  have hc := cellEnergy_continuousOn hs T
+  have hd : ContinuousOn D (Icc 0 T) := unitCellDissipation_continuousOn hs T
+  have hi : IntervalIntegrable (fun r => W * (2 * E r * D r)) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact continuousOn_const.mul ((continuousOn_const.mul hc).mul hd)
+  have hj : IntervalIntegrable (fun r => C * D r) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact continuousOn_const.mul hd
+  have h := intervalIntegral.integral_mono_on_of_le_Ioo ht hB (hi.add hj)
+    (fun r hr => cellNetCost_of_high_work hs hr.1.le hσ hC S (hw r hr))
+  have hm : (∫ r in (0:ℝ)..T, 2 * E r * D r) = (E 0^2 - E T^2) / ν :=
+    unitCell_energy_square_dissipation_identity hs hn ht
+  have he : (∫ r in (0:ℝ)..T, D r) = (E 0 - E T) / ν := by
+    rw [eq_div_iff hn.ne']
+    unfold E D
+    linarith only [unitCell_energy_dissipation_identity hs ht]
+  rw [intervalIntegral.integral_add hi hj, intervalIntegral.integral_const_mul,
+    intervalIntegral.integral_const_mul, hm, he] at h
+  have hW : 0 ≤ W := div_nonneg (Finset.sum_nonneg fun k _ =>
+    (cellFrequency_inverse_bound k).1) hσ.le
+  exact ⟨h,h.trans (add_le_add
+    (mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right
+      (sub_le_self _ (sq_nonneg _)) hn.le) hW)
+    (mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right
+      (sub_le_self _ (unitCellKineticEnergy_nonneg u T)) hn.le) hC))⟩
+
+/-- Uniform cumulative control is equivalent to control of the signed
+tail after deleting any fixed finite set of frequencies. -/
+theorem uniform_cumulative_net_iff_tail
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {σ K : ℝ} (hσ : 0 < σ) (hδ : 0 < 2 * ν - σ)
+    (hK : 0 ≤ K) (S : Finset (Fin 3 → ℤ)) (hS : ∀ k ∈ S, cellFrequency k ≤ K)
+    (horizons : Set ℝ) :
+    (∃ M : ℝ, ∀ T ∈ horizons, 0 ≤ T → (∫ r in (0:ℝ)..T, cellNetCost u σ r) ≤ M) ↔
+    (∃ M : ℝ, ∀ T ∈ horizons, 0 ≤ T → (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r) ≤ M) := by
+  let E := unitCellKineticEnergy u
+  let W := (∑ k ∈ S, (cellFrequency k)⁻¹) / σ
+  let A := W * (E 0 ^ 2 / ν) + 2 * σ * K * (E 0 / ν)
+  have hW : 0 ≤ W := div_nonneg (Finset.sum_nonneg fun k _ =>
+    (cellFrequency_inverse_bound k).1) hσ.le
+  have h (T) (ht : 0 ≤ T) :
+      |(∫ r in (0:ℝ)..T, cellNetCost u σ r) -
+       (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r)| ≤ A := by
+    refine (cumulative_tail_comparison hs hn ht hσ hδ hK S hS).2.trans ?_
+    exact add_le_add (mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right
+      (sub_le_self _ (sq_nonneg _)) hn.le) hW)
+      (mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right
+        (sub_le_self _ (unitCellKineticEnergy_nonneg u T)) hn.le) (by positivity))
+  constructor
+  · rintro ⟨M,hM⟩
+    exact ⟨M+A,fun T hT ht => by linarith only [hM T hT ht, (abs_le.mp (h T ht)).1]⟩
+  · rintro ⟨M,hM⟩
+    exact ⟨M+A,fun T hT ht => by linarith only [hM T hT ht, (abs_le.mp (h T ht)).2]⟩
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
