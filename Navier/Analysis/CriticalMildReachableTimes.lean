@@ -1,13 +1,13 @@
-import Navier.Analysis.CriticalMildRestrictionCompatibility
+import Navier.Analysis.CriticalMildDirectLimit
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 
 /-!
 # Reachable horizons for the critical mild chart
 
-This is an exact set-valued record of horizons carrying the established local
-critical-mild fixed-point equation.  It neither asserts maximality nor an
-unbounded continuation theorem.
+Reachable horizons carry the established local
+critical-mild fixed-point equation. Uniqueness on overlaps turns unbounded
+reachability into one global trajectory. The logarithmic budget remains a hypothesis.
 -/
 
 noncomputable section
@@ -246,18 +246,22 @@ theorem finite_boundary_log_cost
   change 64 * (b - s) * ‖u.1 ⟨s, hs⟩‖ ^ 2 ≤ ‖u.1 ⟨s, hs⟩‖ ^ 2 * (b - s) * 64
   exact le_of_eq (by ring)
 
-/-- One chart per reached horizon suffices. The budget can depend on the
-finite cap and may even grow logarithmically with coefficient below ν/64. -/
-theorem unbounded_of_subcritical_log_budget
-    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
-    (budget : ∀ b : ℝ, 0 < b → ∃ C c : ℝ, c < ν / 64 ∧
+/-- A per-cap integral bound with subcritical logarithmic growth. -/
+def SubcriticalLogBudget (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach) : Prop :=
+  ∀ b : ℝ, 0 < b → ∃ C c : ℝ, c < ν / 64 ∧
       ∀ T ∈ reachableHorizons ν hν a, T < b →
         ∃ hT : 0 ≤ T, ∃ R : ℝ, ∃ u : CriticalMildPathBall T R,
           (∀ τ : Set.Icc (0 : ℝ) T,
             u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension T hT u.1)
               (criticalMildPathBallExtension_divergenceFree hT u) τ.1 τ.2.1) ∧
           (∫ s in (0 : ℝ)..T, ‖criticalMildPathExtension T hT u.1 s‖ ^ 2) ≤
-            C + c * (Real.log b - Real.log (b - T))) :
+            C + c * (Real.log b - Real.log (b - T))
+
+/-- One chart per reached horizon suffices. The budget can depend on the
+finite cap and may even grow logarithmically with coefficient below ν/64. -/
+theorem unbounded_of_subcritical_log_budget
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (budget : SubcriticalLogBudget ν hν a) :
     ¬ BddAbove (reachableHorizons ν hν a) := by
   intro hb
   let b := criticalMildMaximalTime ν hν a
@@ -283,6 +287,169 @@ theorem unbounded_of_subcritical_log_budget
     linarith
   exact (sub_lt_self b (show 0 < δ from Real.exp_pos _)).not_ge hup
 
+open Set Filter MeasureTheory
+open scoped Topology
+open Navier.Analysis.CriticalMildRestart
+open Navier.Analysis.CriticalMildPathIntegrand
+open Navier.Analysis.CriticalMildDirectLimit
+
+/-- Translate the actual restart tail to the elapsed-time Duhamel operator. -/
+theorem restart_tail_translate (ν : ℝ) (hν : 0 < ν)
+    (u : ℝ → WeightedLatticeBanach) (hu : ∀ s, LatticeDivergenceFree (u s))
+    (t r : ℝ) :
+    criticalMildDuhamelRestartTail ν hν u hu t r =
+      criticalMildDuhamel ν hν (fun s => u (t+s)) (fun s => hu (t+s)) r := by
+  unfold criticalMildDuhamelRestartTail criticalMildDuhamel
+  apply integral_congr_ae
+  filter_upwards with s
+  unfold criticalMildPathIntegrand
+  rw [add_sub_add_left_eq_sub]
+
+/-- Uniqueness on arbitrary bounded charts. Only the elapsed interval at a
+point of agreement must be short, independently of the original horizon. -/
+theorem bounded_mild_unique
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (u v : ℝ → WeightedLatticeBanach) (cu : Continuous u) (cv : Continuous v)
+    (du : ∀ s, LatticeDivergenceFree (u s)) (dv : ∀ s, LatticeDivergenceFree (v s))
+    {T R : ℝ} (hT : 0 ≤ T) (hR : 0 ≤ R)
+    (bu : ∀ s, ‖u s‖ ≤ R) (bv : ∀ s, ‖v s‖ ≤ R)
+    (mu : ∀ s ∈ Icc 0 T, ∀ hs : 0 ≤ s, u s = criticalMildImage ν hν a u du s hs)
+    (mv : ∀ s ∈ Icc 0 T, ∀ hs : 0 ≤ s, v s = criticalMildImage ν hν a v dv s hs) :
+    EqOn u v (Icc 0 T) := by
+  change Icc 0 T ⊆ {s | u s = v s}
+  apply IsClosed.Icc_subset_of_forall_exists_gt ((isClosed_eq cu cv).inter isClosed_Icc)
+  · change u 0 = v 0
+    rw [mu 0 ⟨le_rfl, hT⟩ le_rfl, mv 0 ⟨le_rfl, hT⟩ le_rfl,
+      criticalMildImage_zero_nonlinear, criticalMildImage_zero_nonlinear]
+  rintro t ⟨(he : u t = v t), ht, htT⟩ y (hy : t < y)
+  have hc : Continuous (fun s : ℝ => 4 * Real.sqrt s / Real.sqrt ν * R) := by
+    fun_prop
+  have hev : ∀ᶠ s in 𝓝[>] (0 : ℝ), 4 * Real.sqrt s / Real.sqrt ν * R < 1 :=
+    hc.continuousAt.continuousWithinAt.eventually (gt_mem_nhds (by simp))
+  obtain ⟨d, hd, hd'⟩ := (hev.and (Ioo_mem_nhdsGT
+    (lt_min (sub_pos.mpr htT) (sub_pos.mpr hy)))).exists
+  obtain ⟨hd0, hdT, hdy⟩ := show 0 < d ∧ d < T-t ∧ d < y-t from
+    ⟨hd'.1, lt_min_iff.mp hd'.2⟩
+  let f := fun s => ‖u (t+s) - v (t+s)‖
+  obtain ⟨r, hr, hmax⟩ := isCompact_Icc.exists_isMaxOn (nonempty_Icc.mpr hd0.le)
+    (show ContinuousOn f (Icc 0 d) from (show Continuous f by unfold f; fun_prop).continuousOn)
+  have htr : t+r ∈ Icc 0 T := ⟨add_nonneg ht hr.1, by linarith [hr.2]⟩
+  have eu := criticalMildRestartImage_eq_shifted_trajectory ν hν a u cu du hR ht hr.1
+    (fun s _ => bu s) (mu t ⟨ht, htT.le⟩ ht) (mu _ htr htr.1)
+  have ev := criticalMildRestartImage_eq_shifted_trajectory ν hν a v cv dv hR ht hr.1
+    (fun s _ => bv s) (mv t ⟨ht, htT.le⟩ ht) (mv _ htr htr.1)
+  have hm : f r ≤ (4 * Real.sqrt r / Real.sqrt ν * R) * f r := by
+    change ‖u (t+r) - v (t+r)‖ ≤ _ * f r
+    conv_lhs =>
+      rw [← eu, ← ev]
+      unfold criticalMildRestartImage criticalMildTerminalData
+      rw [he, add_sub_add_left_eq_sub, restart_tail_translate, restart_tail_translate]
+    exact norm_criticalMildDuhamel_sub_le ν hν (fun s => u (t+s)) (fun s => v (t+s))
+      (cu.comp (continuous_const.add continuous_id)) (cv.comp (continuous_const.add continuous_id))
+      (fun s => du (t+s)) (fun s => dv (t+s)) hR (norm_nonneg _) hr.1
+      (fun s _ => bu _) (fun s _ => bv _) (fun s hs => hmax ⟨hs.1.le, hs.2.trans hr.2⟩)
+  have hlt : 4 * Real.sqrt r / Real.sqrt ν * R < 1 := by
+    refine lt_of_le_of_lt ?_ hd
+    gcongr
+    exact hr.2
+  have hn : f r ≤ 0 := by
+    by_contra! hp
+    exact (mul_lt_of_lt_one_left hp hlt).not_ge hm
+  refine ⟨t+d, ?_, by linarith, by linarith⟩
+  exact sub_eq_zero.mp (norm_le_zero_iff.mp ((hmax ⟨hd0.le, le_rfl⟩).trans hn))
+
+/-- Arbitrarily long charts automatically form one coherent cofinal chain.
+Choose charts independently at integer times, then use uniqueness on overlaps. -/
+theorem cofinal_chain_of_unbounded
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (h : ¬ BddAbove (reachableHorizons ν hν a)) :
+    ∃ C : CriticalMildCoherentChain ν hν a, C.CofinalLifespan := by
+  have charts : ∀ n : ℕ, ∃ R : ℝ, ∃ u : CriticalMildPathBall (n : ℝ) R,
+      ∀ τ : Icc (0 : ℝ) (n : ℝ),
+        u.1 τ = criticalMildImage ν hν a (criticalMildPathExtension n (Nat.cast_nonneg n) u.1)
+          (criticalMildPathBallExtension_divergenceFree (Nat.cast_nonneg n) u) τ.1 τ.2.1 := by
+    intro n
+    obtain ⟨T, ⟨ht, R, u, hu⟩, hn⟩ := not_bddAbove_iff.mp h (n : ℝ)
+    exact ⟨R, criticalMildPathBallRestrict hn.le u,
+      criticalMildPathBallRestrict_satisfies_original_mild ν hν a
+        (Nat.cast_nonneg n) ht hn.le u hu⟩
+  choose R u hu using charts
+  let U := fun n : ℕ => criticalMildPathExtension n (Nat.cast_nonneg n) (u n).1
+  have du := fun n : ℕ => criticalMildPathBallExtension_divergenceFree (Nat.cast_nonneg n) (u n)
+  have bu := fun n : ℕ => criticalMildPathBallExtension_norm_le (Nat.cast_nonneg n) (u n)
+  have cu := fun n : ℕ => continuous_criticalMildPathExtension n (Nat.cast_nonneg n) (u n).1
+  have mu : ∀ n : ℕ, ∀ s ∈ Icc (0 : ℝ) (n : ℝ), ∀ hs : 0 ≤ s,
+      U n s = criticalMildImage ν hν a (U n) (du n) s hs := by
+    intro n s hs _
+    exact (criticalMildPathExtension_apply n (Nat.cast_nonneg n) (u n).1 hs).trans (hu n ⟨s, hs⟩)
+  have mono : Monotone (fun n : ℕ => (n : ℝ)) := fun _ _ hmn => Nat.cast_le.mpr hmn
+  refine ⟨{ horizon := fun n => n
+            radius := R
+            horizon_nonneg := Nat.cast_nonneg
+            path := u
+            mild := hu
+            horizon_mono := mono
+            pairwise := ?_
+            strict_local_extension := fun n => by simp }, ?_⟩
+  · intro m n hmn
+    have hle : (m : ℝ) ≤ n := mono hmn
+    have he := bounded_mild_unique ν hν a (U n) (U m) (cu n) (cu m) (du n) (du m)
+      (Nat.cast_nonneg m) ((norm_nonneg _).trans ((bu n 0).trans (le_max_left _ (R m))))
+      (fun s => (bu n s).trans (le_max_left _ _)) (fun s => (bu m s).trans (le_max_right _ _))
+      (fun s hs => mu n s ⟨hs.1, hs.2.trans hle⟩) (mu m)
+    apply ContinuousMap.ext
+    intro τ
+    have hv := he τ.2
+    unfold U at hv
+    rw [criticalMildPathExtension_apply n (Nat.cast_nonneg n) (u n).1 ⟨τ.2.1, τ.2.2.trans hle⟩,
+      criticalMildPathExtension_apply m (Nat.cast_nonneg m) (u m).1 τ.2] at hv
+    exact hv
+  · intro t ht
+    obtain ⟨n, hn⟩ := exists_nat_gt t
+    exact ⟨n, ht, hn.le⟩
+
+/-- A single continuous global mild trajectory, without an additional
+compatibility or uniform radius assumption. -/
+theorem global_mild_of_unbounded
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (h : ¬ BddAbove (reachableHorizons ν hν a)) :
+    ∃ U : ℝ → WeightedLatticeBanach, ∃ d : ∀ s, LatticeDivergenceFree (U s),
+      Continuous (fun t : Ici (0 : ℝ) => U t.1) ∧
+      ∀ t : ℝ, ∀ ht : 0 ≤ t, U t = criticalMildImage ν hν a U d t ht := by
+  obtain ⟨C, hc⟩ := cofinal_chain_of_unbounded ν hν a h
+  exact ⟨C.totalExtension, C.totalExtension_divergenceFree,
+    C.continuous_totalExtension_on_nonneg_of_cofinal hc,
+    C.totalExtension_satisfies_mild_of_cofinal hc⟩
+
+/-- Exactly the cofinal-chain obligation. In the reverse direction one long
+chart supplies all shorter witnesses with c = 0. -/
+theorem log_budget_iff_cofinal_chain
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach) :
+    SubcriticalLogBudget ν hν a ↔
+      ∃ C : CriticalMildCoherentChain ν hν a, C.CofinalLifespan := by
+  constructor
+  · exact fun h => cofinal_chain_of_unbounded ν hν a
+      (unbounded_of_subcritical_log_budget ν hν a h)
+  rintro ⟨C, hc⟩ b hb
+  obtain ⟨n, _, hn⟩ := hc b hb.le
+  refine ⟨b * C.radius n ^ 2, 0, by positivity, ?_⟩
+  rintro T ⟨hT, _⟩ hTb
+  have hle := hTb.le.trans hn
+  let u := criticalMildPathBallRestrict hle (C.path n)
+  refine ⟨hT, C.radius n, u, criticalMildPathBallRestrict_satisfies_original_mild
+    ν hν a hT (C.horizon_nonneg n) hle (C.path n) (C.mild n), ?_⟩
+  rw [zero_mul, add_zero]
+  calc
+    _ ≤ ∫ _s in (0 : ℝ)..T, C.radius n ^ 2 := by
+      apply intervalIntegral.integral_mono_on hT
+        (((continuous_criticalMildPathExtension T hT u.1).norm.pow 2).intervalIntegrable _ _)
+        intervalIntegrable_const
+      intro s _
+      exact pow_le_pow_left₀ (norm_nonneg _) (criticalMildPathBallExtension_norm_le hT u s) 2
+    _ ≤ _ := by
+      rw [intervalIntegral.integral_const, sub_zero, smul_eq_mul]
+      exact mul_le_mul_of_nonneg_right hTb.le (sq_nonneg _)
+
 end Navier.Analysis.CriticalMildReachableTimes
 
 #print axioms Navier.Analysis.CriticalMildReachableTimes.exists_pos_reachableHorizon
@@ -295,3 +462,8 @@ end Navier.Analysis.CriticalMildReachableTimes
 #print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_forces_concentration
 #print axioms Navier.Analysis.CriticalMildReachableTimes.finite_boundary_log_cost
 #print axioms Navier.Analysis.CriticalMildReachableTimes.unbounded_of_subcritical_log_budget
+#print axioms Navier.Analysis.CriticalMildReachableTimes.restart_tail_translate
+#print axioms Navier.Analysis.CriticalMildReachableTimes.bounded_mild_unique
+#print axioms Navier.Analysis.CriticalMildReachableTimes.cofinal_chain_of_unbounded
+#print axioms Navier.Analysis.CriticalMildReachableTimes.global_mild_of_unbounded
+#print axioms Navier.Analysis.CriticalMildReachableTimes.log_budget_iff_cofinal_chain
