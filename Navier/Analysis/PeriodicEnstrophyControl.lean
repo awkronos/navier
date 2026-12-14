@@ -6427,6 +6427,113 @@ theorem radial_pressure_growth {Z M P D R A Q G : ℝ → ℝ} {ν S s t : ℝ}
   simp only [Pi.mul_apply, Function.comp_apply]
   linarith only [mul_le_mul_of_nonneg_right a e,mul_le_mul_of_nonneg_right b e]
 
+
+/-- Integrate the discarded dissipation using a shifted reciprocal.
+The endpoint is kept with its sign, even on rising excursions. -/
+theorem reciprocal_drain {Z P J : ℝ → ℝ} {a C s t : ℝ}
+    (hst : s ≤ t) (hz : ContinuousOn Z (Icc s t))
+    (hj : ContinuousOn J (Icc s t)) (pos : ∀ x ∈ Icc s t, 0 < a + Z x)
+    (hd : ∀ x ∈ Ioo s t, HasDerivAt Z (P x) x)
+    (hp : ∀ x ∈ Ioo s t, P x + J x ≤ C * Z x * (a + Z x)^2) :
+    (∫ x in s..t, J x / (a + Z x)^2) ≤
+      C * (∫ x in s..t, Z x) + (a + Z t)⁻¹ - (a + Z s)⁻¹ := by
+  let q := fun x => J x / (a + Z x)^2
+  have den : ContinuousOn (fun x => a + Z x) (Icc s t) := continuousOn_const.add hz
+  have cq : ContinuousOn q (Icc s t) :=
+    hj.div (den.pow 2) (fun x hx => pow_ne_zero 2 (pos x hx).ne')
+  let F := fun y => ∫ x in s..y, q x
+  let B := fun y => ∫ x in s..y, Z x
+  have f : ContinuousOn F (Icc s t) ∧ ∀ x ∈ Ioo s t, HasDerivAt F (q x) x := by
+    simpa only [zero_add] using slab_primitive cq 0
+  have b : ContinuousOn B (Icc s t) ∧ ∀ x ∈ Ioo s t, HasDerivAt B (Z x) x := by
+    simpa only [zero_add] using slab_primitive hz 0
+  let H := fun x => F x - C * B x - (a + Z x)⁻¹
+  have d (x) (hx : x ∈ Ioo s t) : HasDerivAt H
+      (q x - C*Z x - -P x / (a + Z x)^2) x :=
+    ((f.2 x hx).sub ((b.2 x hx).const_mul C)).sub
+      (((hd x hx).const_add a).inv (pos x (Ioo_subset_Icc_self hx)).ne')
+  have anti : AntitoneOn H (Icc s t) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Icc s t)
+      ((f.1.sub (b.1.const_mul C)).sub (den.inv₀ fun x hx => (pos x hx).ne'))
+    · rw [interior_Icc]
+      exact fun x h => (d x h).differentiableAt.differentiableWithinAt
+    · rw [interior_Icc]
+      intro x h
+      change deriv H x ≤ 0
+      rw [(d x h).deriv]
+      have e := (div_le_iff₀ (pow_pos (pos x (Ioo_subset_Icc_self h)) 2)).mpr (hp x h)
+      unfold q
+      rw [add_div] at e
+      rw [neg_div]
+      linarith only [e]
+  have h := anti ⟨le_rfl,hst⟩ ⟨hst,le_rfl⟩ hst
+  unfold H F B q at h
+  rw [intervalIntegral.integral_same,intervalIntegral.integral_same] at h
+  linarith only [h]
+
+/-- Transfer a spatial pressure estimate to an absolute time budget.
+K² ≥ Z(a+Z)² is enough. No upper bound on the peak of Z is used. -/
+theorem ultraviolet_pressure_charge {Q K Z D a L : ℝ}
+    (hk : 0 < K) (hd : 0 ≤ D) (hl : 0 ≤ L)
+    (cut : Z*(a+Z)^2 ≤ K^2) (h : |Q| * K^2 ≤ L * D * Z) :
+    |Q| * (a+Z)^2 ≤ L * D := by
+  apply le_of_mul_le_mul_right _ (pow_pos hk 2)
+  calc
+    _ = (|Q| * K^2) * (a+Z)^2 := by ring
+    _ ≤ L * D * Z * (a+Z)^2 := mul_le_mul_of_nonneg_right h (sq_nonneg _)
+    _ = L * D * (Z * (a+Z)^2) := by ring
+    _ ≤ _ := mul_le_mul_of_nonneg_left cut (mul_nonneg hl hd)
+
+/-- The high-frequency pressure work has a finite absolute budget
+from the energy integral and a reciprocal endpoint. The spatial
+estimate and the retained dissipation are explicit inputs. -/
+theorem ultraviolet_pressure_integral {Z P Q K D : ℝ → ℝ} {a C s t : ℝ}
+    (hst : s ≤ t) (hz : ContinuousOn Z (Icc s t))
+    (hq : ContinuousOn Q (Icc s t)) (pos : ∀ x ∈ Icc s t, 0 < a + Z x)
+    (hd : ∀ x ∈ Ioo s t, HasDerivAt Z (P x) x)
+    (hp : ∀ x ∈ Ioo s t, P x + D x ≤ C * Z x * (a + Z x)^2)
+    (cut : ∀ x ∈ Ioo s t, 0 < K x ∧ 0 ≤ D x ∧ Z x * (a+Z x)^2 ≤ K x^2)
+    (work : ∀ x ∈ Ioo s t, |Q x| * K x^2 ≤ D x * Z x) :
+    (∫ x in s..t, |Q x|) ≤
+      C * (∫ x in s..t, Z x) + (a + Z t)⁻¹ - (a + Z s)⁻¹ := by
+  have den : ContinuousOn (fun x => a + Z x) (Icc s t) := continuousOn_const.add hz
+  have h := reciprocal_drain (C := C) hst hz (hq.abs.mul (den.pow 2)) pos hd (by
+    intro x hx
+    obtain ⟨k,d,c⟩ := cut x hx
+    have w := ultraviolet_pressure_charge (Q := Q x) k d (show (0:ℝ) ≤ 1 by norm_num) c
+      (by simpa only [one_mul] using work x hx)
+    simp only [one_mul] at w
+    exact (add_le_add_right w (P x)).trans (hp x hx))
+  refine le_trans (le_of_eq ?_) h
+  apply intervalIntegral.integral_congr
+  intro x hx
+  rw [uIcc_of_le hst] at hx
+  exact (mul_div_cancel_right₀ |Q x| (pow_ne_zero 2 (pos x hx).ne')).symm
+
+/-- Apply the radial cancellation using a moving pressure band.
+The low part is charged to enstrophy. The high part consumes a
+fraction θ of angular dissipation. Only the middle stays signed. -/
+theorem pressure_band_growth {Z M P D R A U V W : ℝ → ℝ} {ν S s t B θ : ℝ}
+    (hn : 0 < ν) (hs : 0 ≤ S) (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hm : ContinuousOn M (Icc s t))
+    (hv : ContinuousOn V (Icc s t)) (ha : ContinuousOn A (Icc s t))
+    (dz : ∀ x ∈ Ioo s t, HasDerivAt Z (P x - ν*D x) x)
+    (dm : ∀ x ∈ Ioo s t, HasDerivAt M
+      (U x + V x + W x - 2*ν*R x - ν*A x) x)
+    (pos : ∀ x ∈ Ioo s t, 0 ≤ Z x ∧ 0 ≤ R x ∧ 0 ≤ D x)
+    (prod : ∀ x ∈ Ioo s t, P x^3 ≤ (9/2)*S^3*R x*Z x*D x^2)
+    (low : ∀ x ∈ Ioo s t, |U x| ≤ B * Z x)
+    (high : ∀ x ∈ Ioo s t, |W x| ≤ θ * ν * A x) :
+    let k := S^3/(3*ν^3)
+    Z t * Real.exp (k*M t) ≤ Z s * Real.exp (k*M s) *
+      Real.exp (∫ x in s..t, k*(B*Z x + V x - (1-θ)*ν*A x)) := by
+  refine radial_pressure_growth (Q := fun x => U x + V x + W x)
+    (G := fun x => B*Z x + V x - (1-θ)*ν*A x)
+    hn hs hst hz hm (((hz.const_mul B).add hv).sub (ha.const_mul ((1-θ)*ν)))
+    dz dm pos prod ?_
+  intro x hx
+  linarith only [(le_abs_self _).trans (low x hx),(le_abs_self _).trans (high x hx)]
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
