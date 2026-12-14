@@ -522,6 +522,56 @@ theorem viscousHelicityDissipationDensity_euler_zero (u : VelocityField) (x : Sp
     viscousHelicityDissipationDensity 0 u x = 0 := by
   simp [viscousHelicityDissipationDensity]
 
+/-! ## Spacetime obstruction to a single simple curvature
+
+Write F = dt ∧ E♭ + ι_B vol in the orientation dt ∧ vol. Its wedge
+square has coefficient 2 E·B. For A = u♭ − (p + |u|²/2) dt the momentum
+equation prescribes E = u × ω − ν curl ω. Below we work on those
+components. We do not assume that a spatial lift supplies the time component. -/
+
+def wedgeSpatial (a b : Space) : Space :=
+  ![a 1 * b 2 - a 2 * b 1, a 2 * b 0 - a 0 * b 2, a 0 * b 1 - a 1 * b 0]
+
+def wedgeSquareDensity (E B : Space) : ℝ := 2 * ∑ i, E i * B i
+
+def momentumComponent (nu : ℝ) (u : VelocityField) (x : Space) : Space :=
+  fun i => wedgeSpatial (u x) (staticCurl u x) i -
+    nu * staticCurl (staticCurl u) x i
+
+/-- Plücker relation for the wedge of (s dt + a) and (t dt + b). -/
+theorem simple_wedgeSquare_zero (a b : Space) (s t : ℝ) :
+    wedgeSquareDensity (fun i => s * b i - t * a i) (wedgeSpatial a b) = 0 := by
+  simp [wedgeSquareDensity, Fin.sum_univ_succ, wedgeSpatial]
+  ring
+
+theorem momentum_wedgeSquare (nu : ℝ) (u : VelocityField) (x : Space) :
+    wedgeSquareDensity (momentumComponent nu u x) (staticCurl u x) =
+      viscousHelicityDissipationDensity nu u x := by
+  simp [wedgeSquareDensity, momentumComponent, wedgeSpatial, Fin.sum_univ_succ,
+    viscousHelicityDissipationDensity, curlCurlDensity]
+  ring
+
+/-- Matching the spatial vorticity by a single simple two-form forces a
+temporal mismatch in the vorticity direction whenever viscous helicity
+production is nonzero. The estimate is division-free at a vorticity zero. -/
+theorem simple_temporal_error (nu : ℝ) (u : VelocityField) (x : Space)
+    (a b : Space) (s t : ℝ) (h : wedgeSpatial a b = staticCurl u x) :
+    let d : Space := fun i => momentumComponent nu u x i - (s * b i - t * a i)
+    (nu * curlCurlDensity u x)^2 ≤
+      (∑ i, d i ^ 2) * (∑ i, staticCurl u x i ^ 2) := by
+  intro d
+  have hz := simple_wedgeSquare_zero a b s t
+  rw [h] at hz
+  have hm := momentum_wedgeSquare nu u x
+  unfold wedgeSquareDensity at hz hm
+  unfold viscousHelicityDissipationDensity at hm
+  have he : ∑ i, d i * staticCurl u x i = -(nu * curlCurlDensity u x) := by
+    simp only [d, sub_mul, Finset.sum_sub_distrib]
+    simp only [sub_mul, Finset.sum_sub_distrib] at hz
+    linarith
+  rw [← neg_sq (nu * curlCurlDensity u x), ← he]
+  exact Finset.sum_mul_sq_le_sq_mul_sq Finset.univ d (staticCurl u x)
+
 /-- Named conditional producer hypothesis (NOT proved in this slice):
 for a velocity evolution `u`, the time derivative of total helicity
 equals the integrated viscous dissipation density.  The producer is
@@ -588,3 +638,6 @@ end Navier.Analysis.SpinorMadelungYangMillsBridge
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.euler_helicity_time_derivative_zero_of_law
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscous_helicity_time_derivative_of_law
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicity_euler_vs_viscous_contrast
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.simple_wedgeSquare_zero
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.momentum_wedgeSquare
+#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.simple_temporal_error
