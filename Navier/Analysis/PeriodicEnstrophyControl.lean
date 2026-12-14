@@ -5155,6 +5155,195 @@ theorem periodic_uv_shannon
   · simp [W,hk]
   · exact (nn r k).trans (pay r hr k hk)
 
+
+/-- A signed local linear envelope gives a precise multiplicative bound.
+Only the closed subinterval under consideration is used. -/
+theorem signed_linear_growth {Z P c : ℝ → ℝ} {s t : ℝ} (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hc : ContinuousOn c (Icc s t))
+    (hd : ∀ r ∈ Ioo s t, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s t, P r ≤ c r * Z r) :
+    Z t ≤ Z s * Real.exp (∫ r in s..t, c r) := by
+  let m := fun x => ∫ r in s..x, c r
+  have prim : ContinuousOn m (Icc s t) ∧
+      ∀ r ∈ Ioo s t, HasDerivAt m (c r) r := by
+    simpa only [zero_add] using slab_primitive (f := fun r => c r)
+      hc 0
+  let F := fun r => Z r * Real.exp (-m r)
+  have d (r) (h : r ∈ Ioo s t) := (hd r h).mul (prim.2 r h).neg.exp
+  have anti : AntitoneOn F (Icc s t) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Icc s t)
+      (hz.mul (Real.continuous_exp.comp_continuousOn prim.1.neg))
+    · rw [interior_Icc]
+      exact fun r h => (d r h).differentiableAt.differentiableWithinAt
+    · rw [interior_Icc]
+      intro r hr
+      change deriv F r ≤ 0
+      have eq : deriv F r = _ := (d r hr).deriv
+      rw [eq]
+      simp only [Pi.neg_apply]
+      linarith only [mul_le_mul_of_nonneg_right (hp r hr) (Real.exp_pos (-m r)).le]
+  have a := anti ⟨le_rfl,hst⟩ ⟨hst,le_rfl⟩ hst
+  unfold F at a
+  rw [show m s = 0 by simp [m],neg_zero,Real.exp_zero,mul_one,Real.exp_neg,
+    ← div_eq_mul_inv,div_le_iff₀ (Real.exp_pos _)] at a
+  exact a
+
+/-- A signed local cubic envelope gives a precise multiplicative bound.
+Only the closed subinterval under consideration is used. -/
+theorem signed_cubic_growth {Z P c : ℝ → ℝ} {s t : ℝ} (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hc : ContinuousOn c (Icc s t))
+    (hd : ∀ r ∈ Ioo s t, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s t, P r ≤ c r * Z r ^ 3) :
+    Z t ≤ Z s * Real.exp (∫ r in s..t, c r * Z r ^ 2) := by
+  refine signed_linear_growth (c := fun r => c r * Z r ^ 2) hst hz (hc.mul (hz.pow 2)) hd ?_
+  intro r hr
+  linarith only [hp r hr]
+
+/-- Choose the smaller rate before integrating. This also works through
+zeros and switches between the two comparisons without differentiating them. -/
+theorem signed_mixed_growth {Z P G c : ℝ → ℝ} {s t : ℝ} (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hG : ContinuousOn G (Icc s t))
+    (hc : ContinuousOn c (Icc s t)) (hd : ∀ r ∈ Ioo s t, HasDerivAt Z (P r) r)
+    (hg : ∀ r ∈ Ioo s t, P r ≤ G r * Z r)
+    (hp : ∀ r ∈ Ioo s t, P r ≤ c r * Z r ^ 3) :
+    Z t ≤ Z s * Real.exp (∫ r in s..t, min (G r) (c r * Z r ^ 2)) := by
+  refine signed_linear_growth (c := fun r => min (G r) (c r * Z r ^ 2)) hst hz
+    (hG.inf (hc.mul (hz.pow 2))) hd ?_
+  intro r hr
+  rcases le_total (G r) (c r * Z r ^ 2) with h|h
+  · rw [min_eq_left h]
+    exact hg r hr
+  · rw [min_eq_right h]
+    linarith only [hp r hr]
+
+/-- Backward time and dissipation tests for the same signed envelope.
+The positivity needed to divide is recovered from the terminal height. -/
+theorem signed_cubic_inverse {Z P c : ℝ → ℝ} {s t : ℝ} (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hc : ContinuousOn c (Icc s t))
+    (hd : ∀ r ∈ Ioo s t, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s t, P r ≤ c r * Z r ^ 3) (ht : 0 < Z t) :
+    0 < Z s ∧
+    (Z s)⁻¹ - (Z t)⁻¹ ≤ (∫ r in s..t, c r * Z r) ∧
+    ((Z s)^2)⁻¹ - ((Z t)^2)⁻¹ ≤ 2 * ∫ r in s..t, c r := by
+  have pos (r) (hr : r ∈ Icc s t) : 0 < Z r := by
+    have sub : Icc r t ⊆ Icc s t := Icc_subset_Icc_left hr.1
+    have h := signed_cubic_growth hr.2 (hz.mono sub) (hc.mono sub)
+      (fun x hx => hd x ⟨hr.1.trans_lt hx.1,hx.2⟩)
+      (fun x hx => hp x ⟨hr.1.trans_lt hx.1,hx.2⟩)
+    by_contra! hn
+    exact ht.not_ge (h.trans (mul_nonpos_of_nonpos_of_nonneg hn (Real.exp_pos _).le))
+  refine ⟨pos s ⟨le_rfl,hst⟩,?_,?_⟩
+  · have H := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+      (g := fun r => -(Z r)⁻¹) (g' := fun r => -(-P r / (Z r)^2))
+      (φ := fun r => c r * Z r) hst (hz.inv₀ (fun r h => (pos r h).ne')).neg
+      (fun r h => ((hd r h).inv (pos r (Ioo_subset_Icc_self h)).ne').neg.hasDerivWithinAt)
+      (hc.mul hz).integrableOn_Icc (fun r h => by
+        have hr := pos r (Ioo_subset_Icc_self h)
+        rw [neg_div,neg_neg,div_le_iff₀ (by positivity : 0 < (Z r)^2)]
+        linarith only [hp r h])
+    linarith only [H]
+  · have H := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+      (g := fun r => -((Z r)^2)⁻¹) (g' := fun r => -(-(2 * Z r * P r) / ((Z r)^2)^2))
+      (φ := fun r => 2 * c r) hst
+      ((hz.pow 2).inv₀ (fun r h => pow_ne_zero _ (pos r h).ne')).neg
+      (fun r h => by
+        have d := (((hd r h).pow 2).inv
+          (pow_ne_zero _ (pos r (Ioo_subset_Icc_self h)).ne')).neg.hasDerivWithinAt (s := Ioi r)
+        simp only [Nat.cast_ofNat,Nat.reduceSub,pow_one] at d
+        exact d)
+      (hc.const_mul 2).integrableOn_Icc (fun r h => by
+        have hr := pos r (Ioo_subset_Icc_self h)
+        rw [neg_div,neg_neg,div_le_iff₀ (by positivity : 0 < ((Z r)^2)^2)]
+        linarith only [mul_le_mul_of_nonneg_left (hp r h) hr.le])
+    rw [intervalIntegral.integral_const_mul] at H
+    linarith only [H]
+
+/-- Necessary simultaneous tests at a finite singular endpoint.
+No solution or continuity is required at T. The coefficient may be
+negative, so all three integrals retain cancellation. -/
+theorem signed_concentration_cone {Z P c : ℝ → ℝ} {s T : ℝ}
+    (hz : ContinuousOn Z (Ico s T)) (hc : ContinuousOn c (Ico s T))
+    (hd : ∀ r ∈ Ioo s T, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s T, P r ≤ c r * Z r ^ 3)
+    (hu : ∀ R : ℝ, ∃ t ∈ Ioo s T, R < Z t) :
+    0 < Z s ∧ ∀ ε : ℝ, 0 < ε → ∀ R : ℝ, ∃ t ∈ Ioo s T,
+      R < Z t ∧
+      ((Z s)^2)⁻¹ - ε < 2 * (∫ r in s..t, c r) ∧
+      (Z s)⁻¹ - ε < (∫ r in s..t, c r * Z r) ∧
+      R < ∫ r in s..t, c r * Z r ^ 2 := by
+  have sub (t) (ht : t ∈ Ioo s T) : Icc s t ⊆ Ico s T :=
+    fun _ h => ⟨h.1,h.2.trans_lt ht.2⟩
+  have inn (t) (ht : t ∈ Ioo s T) : Ioo s t ⊆ Ioo s T :=
+    fun _ h => ⟨h.1,h.2.trans ht.2⟩
+  have back (t) (ht : t ∈ Ioo s T) (h : 0 < Z t) :=
+    signed_cubic_inverse ht.1.le (hz.mono (sub t ht)) (hc.mono (sub t ht))
+      (fun r hr => hd r (inn t ht hr)) (fun r hr => hp r (inn t ht hr)) h
+  obtain ⟨u,hu₁,hu₂⟩ := hu 0
+  have hs := (back u hu₁ hu₂).1
+  refine ⟨hs,?_⟩
+  intro ε he R
+  obtain ⟨t,ht,large⟩ := hu (max (max R (Z s * Real.exp R)) (max 1 ε⁻¹))
+  obtain ⟨⟨hr,hg⟩,h1,hi⟩ := And.intro (max_lt_iff.mp (max_lt_iff.mp large).1)
+    (max_lt_iff.mp (max_lt_iff.mp large).2)
+  have ht₀ : 0 < Z t := by linarith only [h1]
+  have small : (Z t)⁻¹ < ε := by
+    rw [inv_lt_comm₀ ht₀ he]
+    exact hi
+  have small₂ : ((Z t)^2)⁻¹ < ε := by
+    refine lt_of_le_of_lt ?_ small
+    exact (inv_le_inv₀ (by positivity) ht₀).mpr (by nlinarith only [h1])
+  have b := back t ht ht₀
+  refine ⟨t,ht,hr,by linarith only [b.2.2,small₂],by linarith only [b.2.1,small],?_⟩
+  have grow := signed_cubic_growth ht.1.le (hz.mono (sub t ht)) (hc.mono (sub t ht))
+    (fun r h => hd r (inn t ht h)) (fun r h => hp r (inn t ht h))
+  exact Real.exp_lt_exp.mp ((mul_lt_mul_iff_right₀ hs).mp (hg.trans_le grow))
+
+/-- A target height can be certified by a different test at each endpoint.
+The three thresholds are attained together along Z' = c Z³. -/
+theorem signed_cubic_height {Z P c : ℝ → ℝ} {s t L : ℝ}
+    (hst : s ≤ t) (hL : 0 < L)
+    (hz : ContinuousOn Z (Icc s t)) (hc : ContinuousOn c (Icc s t))
+    (hd : ∀ r ∈ Ioo s t, HasDerivAt Z (P r) r)
+    (hp : ∀ r ∈ Ioo s t, P r ≤ c r * Z r ^ 3)
+    (budget : 2 * (∫ r in s..t, c r) ≤ ((Z s)^2)⁻¹ - (L^2)⁻¹ ∨
+      (∫ r in s..t, c r * Z r) ≤ (Z s)⁻¹ - L⁻¹ ∨
+      Z s * Real.exp (∫ r in s..t, c r * Z r ^ 2) ≤ L) :
+    Z t ≤ L := by
+  by_contra! large
+  have pos := hL.trans large
+  have b := signed_cubic_inverse hst hz hc hd hp pos
+  rcases budget with time|mass|critical
+  · have h := (inv_lt_inv₀ (pow_pos pos 2) (pow_pos hL 2)).mpr
+      (show L^2 < Z t ^2 by nlinarith only [large,hL])
+    linarith only [h,b.2.2,time]
+  · have h := (inv_lt_inv₀ pos hL).mpr large
+    linarith only [h,b.2.1,mass]
+  · exact large.not_ge ((signed_cubic_growth hst hz hc hd hp).trans critical)
+
+/-- A local strain comparison for either geometry. D is the squared
+vorticity gradient and M bounds the cubic strain moment. A signed
+saving q Z³ accounts for orientation or a cutoff remainder. -/
+theorem strain_window_height {Z P D M S q : ℝ → ℝ} {ν s t L : ℝ}
+    (hn : 0 < ν) (hst : s ≤ t) (hL : 0 < L)
+    (hz : ContinuousOn Z (Icc s t)) (hz₀ : ∀ r ∈ Ioo s t, 0 ≤ Z r)
+    (hd : ∀ r ∈ Ioo s t, HasDerivAt Z (P r) r)
+    (hD : ∀ r ∈ Ioo s t, 0 ≤ D r)
+    (hi : ∀ r ∈ Ioo s t, 8 * M r ^ 4 ≤ S r ^ 6 * Z r ^ 3 * D r ^ 3)
+    (ha : ∀ r ∈ Ioo s t, P r + ν * D r + q r * Z r ^ 3 ≤ 4 / Real.sqrt 54 * M r)
+    (hS : ContinuousOn S (Icc s t)) (hq : ContinuousOn q (Icc s t))
+    (budget : let c := fun r => S r ^ 6 / (864 * ν^3) - q r
+      2 * (∫ r in s..t, c r) ≤ ((Z s)^2)⁻¹ - (L^2)⁻¹ ∨
+      (∫ r in s..t, c r * Z r) ≤ (Z s)⁻¹ - L⁻¹ ∨
+      Z s * Real.exp (∫ r in s..t, c r * Z r ^ 2) ≤ L) :
+    Z t ≤ L := by
+  let c := fun r => S r ^ 6 / (864 * ν^3) - q r
+  have hc : ContinuousOn c (Icc s t) := ((hS.pow 6).div_const _).sub hq
+  refine signed_cubic_height hst hL hz hc hd ?_ budget
+  intro r hr
+  have e := strain_viscous_envelope (hz₀ r hr) (hD r hr) hn (hi r hr)
+  unfold c
+  linarith only [e,ha r hr]
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
