@@ -3969,20 +3969,28 @@ theorem periodicLamb_mode_square_le_energy_dissipation
   rw [mul_pow, Real.sq_sqrt he₀, Real.sq_sqrt hd₀, he, hd] at h'
   exact h'
 
-private theorem clipped_tail_diff {ι : Type*} [DecidableEq ι] (S : Finset ι)
-    (q : ι → ℝ) (hq : Summable q) {σ : ℝ} (hσ : 0 < σ) :
-    |max 0 ((∑' k, q k) / σ) -
-     max 0 ((∑' k, if k ∈ S then 0 else q k) / σ)| ≤
-      (∑ k ∈ S, |q k|) / σ := by
+private theorem signed_tail_split {ι : Type*} [DecidableEq ι] (S : Finset ι)
+    (q : ι → ℝ) (hq : Summable q) :
+    Summable (fun k => if k ∈ S then 0 else q k) ∧
+    (∑' k, if k ∈ S then 0 else q k) = (∑' k, q k) - ∑ k ∈ S, q k := by
   let a := fun k => if k ∈ S then q k else 0
   have ha : HasSum a (∑ k ∈ S, q k) := by
     have h : HasSum a (∑ k ∈ S, a k) :=
       hasSum_sum_of_ne_finset_zero (fun k hk => by simp [a,hk])
     simpa only [Finset.sum_congr rfl (show ∀ k ∈ S, a k = q k from
       fun k hk => ite_eq_left hk)] using h
-  have he : (∑' k, if k ∈ S then 0 else q k) = (∑' k, q k) - ∑ k ∈ S, q k := by
-    rw [← (hq.hasSum.sub ha).tsum_eq]
-    exact tsum_congr fun k => by by_cases hk : k ∈ S <;> simp [a,hk]
+  have h : HasSum (fun k => if k ∈ S then 0 else q k) ((∑' k, q k) - ∑ k ∈ S, q k) := by
+    convert hq.hasSum.sub ha using 1
+    funext k
+    by_cases hk : k ∈ S <;> simp [a,hk]
+  exact ⟨h.summable,h.tsum_eq⟩
+
+private theorem clipped_tail_diff {ι : Type*} [DecidableEq ι] (S : Finset ι)
+    (q : ι → ℝ) (hq : Summable q) {σ : ℝ} (hσ : 0 < σ) :
+    |max 0 ((∑' k, q k) / σ) -
+     max 0 ((∑' k, if k ∈ S then 0 else q k) / σ)| ≤
+      (∑ k ∈ S, |q k|) / σ := by
+  have he := (signed_tail_split S q hq).2
   rw [he, sub_div]
   have hb : |(∑ k ∈ S, q k) / σ| ≤ (∑ k ∈ S, |q k|) / σ := by
     rw [abs_div, abs_of_pos hσ]
@@ -4652,6 +4660,344 @@ theorem periodic_transient_loss_cap
       hd continuousOn_const rfl dh he (by simpa [d,sub_pos] using pos)
     simpa [hm,d] using cap
   · simpa only [eq,neg_zero,Real.exp_zero,mul_one] using B.2
+
+
+/-- Compact dominated convergence upgraded to one cutoff for every
+horizon, even when the set has no largest member. -/
+theorem uniform_prefix_integrals {ι : Type*} [Countable ι]
+    (F : ℝ → ℝ) (G : Finset ι → ℝ → ℝ)
+    (hi : ∀ T, 0 ≤ T → IntervalIntegrable F volume 0 T)
+    (hg : ∀ S T, 0 ≤ T → IntervalIntegrable (G S) volume 0 T)
+    (hb : ∀ S t, 0 ≤ t → 0 ≤ G S t ∧ G S t ≤ F t)
+    (hl : ∀ t, 0 ≤ t → Tendsto (fun S => G S t) atTop (𝓝 0))
+    (D : Set ℝ) {M : ℝ} (hM : ∀ T ∈ D, 0 ≤ T → (∫ t in (0:ℝ)..T, F t) ≤ M)
+    {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ S in atTop, ∀ T ∈ D, 0 ≤ T → (∫ t in (0:ℝ)..T, G S t) < ε := by
+  let J := fun T => ∫ t in (0:ℝ)..T, F t
+  let A := J '' (D ∩ Ici 0)
+  have ba : BddAbove A := by
+    refine ⟨M, ?_⟩
+    rintro _ ⟨T,⟨hT,ht⟩,rfl⟩
+    exact hM T hT ht
+  by_cases ne : A.Nonempty
+  · obtain ⟨_,⟨R,⟨_,hr⟩,rfl⟩,hR⟩ := exists_lt_of_lt_csSup ne
+      (show sSup A - ε / 2 < sSup A by linarith)
+    change 0 ≤ R at hr
+    have sub : uIoc 0 R ⊆ Icc 0 R := by rw [uIoc_of_le hr]; exact Ioc_subset_Icc_self
+    have conv : Tendsto (fun S => ∫ t in (0:ℝ)..R, G S t) atTop (𝓝 0) := by
+      have H : Tendsto (fun S => ∫ t in (0:ℝ)..R, G S t) atTop
+          (𝓝 (∫ _ in (0:ℝ)..R, (0:ℝ))) := by
+        apply intervalIntegral.tendsto_integral_filter_of_dominated_convergence (bound := F)
+        · exact Eventually.of_forall fun S => (hg S R hr).aestronglyMeasurable_restrict_uIoc
+        · exact Eventually.of_forall fun S => Eventually.of_forall fun t ht => by
+            have b := hb S t (sub ht).1
+            rw [Real.norm_eq_abs,abs_of_nonneg b.1]
+            exact b.2
+        · exact hi R hr
+        · exact Eventually.of_forall fun t ht => hl t (sub ht).1
+      simpa using H
+    filter_upwards [conv.eventually (gt_mem_nhds (half_pos he))] with S hs
+    intro T hT ht
+    rcases le_total T R with le|le
+    · exact (intervalIntegral.integral_mono_interval le_rfl ht le
+        ((ae_restrict_mem measurableSet_Ioc).mono fun t h => (hb S t h.1.le).1)
+        (hg S R hr)).trans_lt (hs.trans (half_lt_self he))
+    · have mono := intervalIntegral.integral_mono_interval (μ := volume)
+        (f := fun t => F t - G S t) (a := 0) (c := 0) le_rfl hr le
+        ((ae_restrict_mem measurableSet_Ioc).mono fun t h => sub_nonneg.mpr (hb S t h.1.le).2)
+        ((hi T ht).sub (hg S T ht))
+      rw [intervalIntegral.integral_sub (hi R hr) (hg S R hr),
+        intervalIntegral.integral_sub (hi T ht) (hg S T ht)] at mono
+      have hsup : J T ≤ sSup A := le_csSup ba ⟨T,⟨hT,ht⟩,rfl⟩
+      unfold J at hsup hR
+      linarith only [hs,hsup,hR,mono]
+  · exact Eventually.of_forall fun _ T hT ht => (ne ⟨J T,T,⟨hT,ht⟩,rfl⟩).elim
+private theorem periodic_work_summable
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {r σ : ℝ} (hr : 0 ≤ r) (hσ : 0 < σ) :
+    let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+    let F := periodicLambForce cellSolenoidal u r
+    let f := fun k => (cellFrequency k)⁻¹ * ‖F k‖^2
+    Summable f ∧ Summable (fun k => f k - heatRemainder σ (cellFrequency k) (U k) (F k)) := by
+  intro U F f
+  have hv := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    hs.velocity_smooth) hr
+  have hw := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) hr
+  have hf : Summable f :=
+    (projected_cell_force cellSolenoidal cellFrequency cellFrequency_inverse_bound
+      (cellLamb_continuous hv.continuous hw.continuous)).1
+  exact ⟨hf,hf.sub (cellNetCost_eq hs hr hσ).1⟩
+
+
+/-- The clipped ultraviolet tail vanishes pointwise and has a common
+majorant independent of the finite set. No monotonicity of clipped
+signed sums under deletion is assumed. -/
+theorem periodic_tail_limit
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {r σ : ℝ} (hr : 0 ≤ r) (hσ : 0 < σ) :
+    Tendsto (fun S => cellTailNetCost u σ S r) atTop (𝓝 0) ∧
+    ∀ S, 0 ≤ cellTailNetCost u σ S r ∧ cellTailNetCost u σ S r ≤ cellForceCost u r / σ := by
+  let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+  let F := periodicLambForce cellSolenoidal u r
+  let H := fun k => heatRemainder σ (cellFrequency k) (U k) (F k)
+  let f := fun k => (cellFrequency k)⁻¹ * ‖F k‖^2
+  let q := fun k => f k - H k
+  have hf : Summable f := (periodic_work_summable hs hr hσ).1
+  have hq : Summable q := (periodic_work_summable hs hr hσ).2
+  constructor
+  · have h : Tendsto (fun S : Finset (Fin 3 → ℤ) =>
+        (∑' k, if k ∈ S then 0 else q k)) atTop (𝓝 0) := by
+      simp_rw [fun S => (signed_tail_split S q hq).2]
+      have a := (tendsto_const_nhds (x := ∑' k, q k)).sub hq.hasSum
+      rw [sub_self] at a
+      exact a
+    have b :=
+      (tendsto_const_nhds (x := (0:ℝ))).max (h.div_const σ)
+    rw [zero_div,max_self] at b
+    exact b
+  · intro S
+    have nn (k) : 0 ≤ f k := mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
+    refine ⟨le_max_left _ _, max_le (div_nonneg (tsum_nonneg nn) hσ.le)
+      (div_le_div_of_nonneg_right ?_ hσ.le)⟩
+    refine Summable.tsum_le_tsum ?_ (signed_tail_split S q hq).1 hf
+    intro k
+    split
+    · exact nn k
+    · exact sub_le_self _ (mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _))
+
+/-- One cutoff suffices over the entire family of horizons whenever
+the positive tail admits an integrable majorant with bounded mass.
+In particular the force cost divided by σ works on every compact slab. -/
+theorem periodic_uniform_tail
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {σ : ℝ} (hσ : 0 < σ) (D : Set ℝ) {F : ℝ → ℝ}
+    (hi : ∀ T, 0 ≤ T → IntervalIntegrable F volume 0 T)
+    (hb : ∀ S t, 0 ≤ t → cellTailNetCost u σ S t ≤ F t)
+    {M : ℝ} (hM : ∀ T ∈ D, 0 ≤ T → (∫ r in (0:ℝ)..T, F r) ≤ M)
+    {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ S in atTop, ∀ T ∈ D, 0 ≤ T →
+      (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r) < ε := by
+  refine uniform_prefix_integrals F (cellTailNetCost u σ) hi ?_
+    (fun S t ht => ⟨le_max_left _ _,hb S t ht⟩)
+    (fun t ht => (periodic_tail_limit hs ht hσ).1) D hM he
+  intro S T ht
+  have h := hi T ht
+  rw [intervalIntegrable_iff_integrableOn_Icc_of_le ht] at h ⊢
+  refine h.mono' (cellTailNetCost_aemeasurable hs σ S).aestronglyMeasurable ?_
+  filter_upwards [ae_restrict_mem measurableSet_Icc] with t ht'
+  rw [Real.norm_eq_abs,abs_of_nonneg (show 0 ≤ cellTailNetCost u σ S t from le_max_left _ _)]
+  exact hb S t ht'.1
+
+/-- Uniform vanishing needs no additional spatial comparison on a fixed
+compact interval. The cutoff is independent of the endpoint in that interval. -/
+theorem periodic_compact_tail
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {σ T ε : ℝ} (hσ : 0 < σ) (ht : 0 ≤ T) (he : 0 < ε) :
+    ∀ᶠ S in atTop, ∀ s ∈ Icc (0:ℝ) T,
+      (∫ r in (0:ℝ)..s, cellTailNetCost u σ S r) < ε := by
+  let F := fun r => cellForceCost u r / σ
+  have hi (s) (h : 0 ≤ s) : IntervalIntegrable F volume 0 s :=
+    ((cellForceCost_continuousOn hs le_rfl s).div_const σ).intervalIntegrable_of_Icc h
+  have hb (S t) (h : 0 ≤ t) : cellTailNetCost u σ S t ≤ F t :=
+    ((periodic_tail_limit hs h hσ).2 S).2
+  have hM (s) (h : s ∈ Icc (0:ℝ) T) (_ : 0 ≤ s) :
+      (∫ r in (0:ℝ)..s, F r) ≤ ∫ r in (0:ℝ)..T, F r :=
+    intervalIntegral.integral_mono_interval le_rfl h.1 h.2
+      ((ae_restrict_mem measurableSet_Ioc).mono fun r hr =>
+        (show 0 ≤ cellTailNetCost u σ ∅ r from le_max_left _ _).trans (hb ∅ r hr.1.le))
+      (hi T ht)
+  filter_upwards [periodic_uniform_tail hs hσ (Icc 0 T) hi hb hM he] with S h
+  exact fun s h' => h s h' h'.1
+
+/-- Backward comparison integrated over all restart times. Equality holds
+for the growing cubic ODE. No lower bound on Z and no small initial
+value are needed. -/
+theorem cubic_terminal_mass {Z P : ℝ → ℝ} {C T : ℝ}
+    (ht : 0 ≤ T) (hC : 0 ≤ C)
+    (hc : ContinuousOn Z (Icc 0 T)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t ∈ Ioo 0 T, HasDerivAt Z (P t) t)
+    (hp : ∀ t ∈ Ioo 0 T, P t ≤ C * Z t ^ 3) :
+    let M := ∫ t in (0:ℝ)..T, Z t
+    (T - C / 2 * M ^ 2) * Z T ≤ M := by
+  intro M
+  let m := fun s => ∫ t in (0:ℝ)..s, Z t
+  have prim : ContinuousOn m (Icc 0 T) ∧ ∀ s ∈ Ioo 0 T, HasDerivAt m (Z s) s := by
+    simpa only [zero_add] using slab_primitive hc 0
+  let D := fun s => 1 + C * m s * Z s
+  have pos (s) (hs : s ∈ Icc 0 T) : 0 < D s := by
+    have hm : 0 ≤ m s := intervalIntegral.integral_nonneg hs.1 (fun t _ => hz t)
+    exact add_pos_of_pos_of_nonneg one_pos (mul_nonneg (mul_nonneg hC hm) (hz s))
+  have dD (s) (hs : s ∈ Ioo 0 T) : HasDerivAt D
+      (C * Z s * Z s + C * m s * P s) s :=
+    (((prim.2 s hs).const_mul C).mul (hd s hs)).const_add 1
+  have anti : AntitoneOn (fun s => Z s / D s) (Icc 0 T) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Icc 0 T)
+      (hc.div (continuousOn_const.add ((prim.1.const_mul C).mul hc)) (fun s hs => (pos s hs).ne'))
+    · rw [interior_Icc]
+      exact fun s hs => ((hd s hs).div (dD s hs) (pos s (Ioo_subset_Icc_self hs)).ne').differentiableAt.differentiableWithinAt
+    · rw [interior_Icc]
+      intro s hs
+      have d := (hd s hs).div (dD s hs) (pos s (Ioo_subset_Icc_self hs)).ne'
+      change deriv (Z / D) s ≤ 0
+      rw [d.deriv]
+      apply div_nonpos_of_nonpos_of_nonneg _ (sq_nonneg _)
+      unfold D
+      linarith only [hp s hs]
+  let L := fun s => Z T * (s + C / 2 * (M - m s)^2) - m s
+  have dL (s) (hs : s ∈ Ioo 0 T) := (((hasDerivAt_id' s).add
+    ((((prim.2 s hs).const_sub M).pow 2).const_mul (C / 2))).const_mul (Z T)).sub (prim.2 s hs)
+  have dec : AntitoneOn L (Icc 0 T) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Icc 0 T)
+      ((continuousOn_const.mul (continuousOn_id.add
+        (((continuousOn_const.sub prim.1).pow 2).const_mul (C/2)))).sub prim.1)
+    · rw [interior_Icc]
+      exact fun s hs => (dL s hs).differentiableAt.differentiableWithinAt
+    · rw [interior_Icc]
+      intro s hs
+      have a := (div_le_div_iff₀ (pos T ⟨ht,le_rfl⟩) (pos s (Ioo_subset_Icc_self hs))).mp
+        (anti (Ioo_subset_Icc_self hs) ⟨ht,le_rfl⟩ hs.2.le)
+      have eq : deriv L s = _ := (dL s hs).deriv
+      change deriv L s ≤ 0
+      rw [eq]
+      simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one]
+      unfold D at a
+      change Z T * (1 + C * m s * Z s) ≤ Z s * (1 + C * M * Z T) at a
+      linarith only [a]
+  have b := dec ⟨le_rfl,ht⟩ ⟨ht,le_rfl⟩ ht
+  unfold L at b
+  rw [show m 0 = 0 by simp [m], show m T = M from rfl] at b
+  linarith only [b]
+
+/-- On an already global trajectory, a cubic growth estimate and a
+finite mass budget imply a uniform height bound, with a quantitative
+decay estimate past the initial interval. -/
+theorem cubic_finite_mass_decay {Z P : ℝ → ℝ} {C M : ℝ}
+    (hC : 0 ≤ C) (hM : 0 ≤ M)
+    (hc : ∀ T, ContinuousOn Z (Icc 0 T)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t, 0 < t → HasDerivAt Z (P t) t)
+    (hp : ∀ t, 0 < t → P t ≤ C * Z t ^ 3)
+    (hm : ∀ T, 0 ≤ T → (∫ t in (0:ℝ)..T, Z t) ≤ M) :
+    (∀ T, C / 2 * M ^ 2 < T → Z T ≤ M / (T - C / 2 * M ^ 2)) ∧
+    ∃ K : ℝ, 0 ≤ K ∧ ∀ t, 0 ≤ t → Z t ≤ K := by
+  have rate (T) (ht : C / 2 * M ^ 2 < T) : Z T ≤ M / (T - C / 2 * M ^ 2) := by
+    have hT : 0 ≤ T := (by positivity : 0 ≤ C / 2 * M ^ 2).trans ht.le
+    have lo := cubic_terminal_mass hT hC (hc T) hz
+      (fun t h => hd t h.1) (fun t h => hp t h.1)
+    have h := hm T hT
+    have h₂ := pow_le_pow_left₀ (intervalIntegral.integral_nonneg hT (fun t _ => hz t)) h 2
+    rw [le_div_iff₀ (sub_pos.mpr ht)]
+    linarith only [lo,h,mul_le_mul_of_nonneg_right h₂
+      (mul_nonneg hC (hz T))]
+  refine ⟨rate,?_⟩
+  obtain ⟨R,hR⟩ := isCompact_Icc.exists_bound_of_continuousOn (hc (C / 2 * M ^ 2 + 1))
+  refine ⟨max R M,hM.trans (le_max_right _ _),fun t ht => ?_⟩
+  rcases le_total t (C / 2 * M ^ 2 + 1) with h|h
+  · exact (le_abs_self _).trans ((hR t ⟨ht,h⟩).trans (le_max_left _ _))
+  · exact (rate t (by linarith)).trans ((div_le_self hM (by linarith)).trans (le_max_right _ _))
+
+/-- A single finite set works for every future endpoint, conditional
+only on spatial bounds along the given global classical trajectory.
+The time-integrated force budget is derived, not supplied. -/
+theorem periodic_lifetime_uv
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {σ S A B : ℝ} (hσ : 0 < σ) (hA : 0 ≤ A) (hB : 0 ≤ B)
+    (hi : ∀ t, 0 < t → 8 * strainCubic u t ^ 4 ≤
+      S^6 * unitCellEnstrophy u t ^ 3 * unitCellVorticityDissipation u t ^ 3)
+    (hf : ∀ t, 0 ≤ t → cellForceCost u t ≤
+      A * unitCellEnstrophy u t ^ 2 + B * unitCellEnstrophy u t)
+    {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ D in atTop, ∀ T, 0 ≤ T →
+      (∫ r in (0:ℝ)..T, cellTailNetCost u σ D r) < ε := by
+  let Z := unitCellEnstrophy u
+  let C := S^6 / (864 * ν^3)
+  let M := unitCellKineticEnergy u 0 / (2 * ν)
+  have hm : 0 ≤ M := div_nonneg (unitCellKineticEnergy_nonneg u 0) (by positivity)
+  have hc : ∀ T, ContinuousOn Z (Icc 0 T) := cellEnstrophy_continuousOn hs
+  have hd (t) (ht : 0 < t) : HasDerivAt Z (deriv Z t) t := by
+    rw [(unitCellEnstrophy_hasDerivAt hs ht).deriv]
+    exact unitCellEnstrophy_hasDerivAt hs ht
+  have hp (t) (ht : 0 < t) : deriv Z t ≤ C * Z t ^ 3 := by
+    have h := periodic_strain_damped_rate (h := 0) hs ht hn (hi t ht) (by simp)
+    rwa [zero_mul,add_zero] at h
+  have mass (T) (ht : 0 ≤ T) : (∫ r in (0:ℝ)..T, Z r) ≤ M :=
+    unitCellEnstrophy_integral_le hs hn ht
+  obtain ⟨K,hK,bound⟩ := (cubic_finite_mass_decay (by unfold C; positivity : 0 ≤ C)
+    hm hc (unitCellEnstrophy_nonneg u) hd hp mass).2
+  let L := (A * K + B) / σ
+  have hL : 0 ≤ L := by unfold L; positivity
+  have maj (D t) (ht : 0 ≤ t) : cellTailNetCost u σ D t ≤ L * Z t := by
+    refine ((periodic_tail_limit hs ht hσ).2 D).2.trans ?_
+    unfold L
+    rw [div_mul_eq_mul_div]
+    apply div_le_div_of_nonneg_right _ hσ.le
+    refine (hf t ht).trans ?_
+    have hz : 0 ≤ Z t := unitCellEnstrophy_nonneg u t
+    change A * Z t ^ 2 + B * Z t ≤ _
+    linarith only [mul_le_mul_of_nonneg_left (bound t ht) (mul_nonneg hA hz)]
+  have integr (T) (ht : 0 ≤ T) : IntervalIntegrable (fun t => L * Z t) volume 0 T :=
+    ((hc T).const_mul L).intervalIntegrable_of_Icc ht
+  have tot (T) (_ : T ∈ (univ : Set ℝ)) (ht : 0 ≤ T) :
+      (∫ t in (0:ℝ)..T, L * Z t) ≤ L * M := by
+    rw [intervalIntegral.integral_const_mul]
+    exact mul_le_mul_of_nonneg_left (mass T ht) hL
+  filter_upwards [periodic_uniform_tail hs hσ univ integr maj tot he] with D h
+  exact fun T => h T (mem_univ T)
+
+/-- Quantitative resolution test. A half-derivative force budget controls
+the positive net work above frequency K with a two-power gain. -/
+theorem periodic_uv_resolution
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {σ K T : ℝ} (hσ : 0 < σ) (hK : 0 < K) (ht : 0 ≤ T)
+    (S : Finset (Fin 3 → ℤ)) (cut : ∀ k ∉ S, K ≤ cellFrequency k)
+    {J : ℝ → ℝ} (hi : IntervalIntegrable J volume 0 T)
+    (hf : ∀ r ∈ Icc 0 T, HasSum (fun k => cellFrequency k *
+      ‖periodicLambForce cellSolenoidal u r k‖ ^ 2) (J r)) :
+    (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r) ≤
+      (∫ r in (0:ℝ)..T, J r) / (σ * K^2) := by
+  have hj : IntervalIntegrable (fun r => J r / (σ * K^2)) volume 0 T :=
+    hi.div_const _
+  have bound (r) (hr : r ∈ Icc (0:ℝ) T) : cellTailNetCost u σ S r ≤ J r / (σ * K^2) := by
+    let F := periodicLambForce cellSolenoidal u r
+    let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+    let q := fun k => if k ∈ S then 0 else (cellFrequency k)⁻¹ * ‖F k‖^2 -
+      heatRemainder σ (cellFrequency k) (U k) (F k)
+    have m := (hf r hr).mul_left (K^2)⁻¹
+    have hp : 0 ≤ (K^2)⁻¹ * J r := by
+      rw [← m.tsum_eq]
+      exact tsum_nonneg fun k => mul_nonneg (by positivity) (mul_nonneg (norm_nonneg _) (sq_nonneg _))
+    have h : (∑' k, q k) ≤ (K^2)⁻¹ * J r := by
+      have hq : Summable q := (signed_tail_split S _ (periodic_work_summable hs hr.1 hσ).2).1
+      rw [← m.tsum_eq]
+      refine Summable.tsum_le_tsum ?_ hq m.summable
+      intro k
+      unfold q
+      split
+      · exact mul_nonneg (by positivity) (mul_nonneg (norm_nonneg _) (sq_nonneg _))
+      next hk =>
+        have hl := hK.trans_le (cut k hk)
+        have hratio : (cellFrequency k)⁻¹ ≤ (K^2)⁻¹ * cellFrequency k := by
+          field_simp
+          exact pow_le_pow_left₀ hK.le (cut k hk) 2
+        rw [← mul_assoc]
+        exact (sub_le_self _ (mul_nonneg (inv_nonneg.mpr hl.le) (sq_nonneg _))).trans
+          (mul_le_mul_of_nonneg_right hratio (sq_nonneg _))
+    rw [show J r / (σ * K^2) = ((K^2)⁻¹ * J r) / σ by ring]
+    exact max_le (div_nonneg hp hσ.le) (div_le_div_of_nonneg_right h hσ.le)
+  have hg : IntervalIntegrable (cellTailNetCost u σ S) volume 0 T := by
+    rw [intervalIntegrable_iff_integrableOn_Icc_of_le ht] at hj ⊢
+    refine hj.mono' (cellTailNetCost_aemeasurable hs σ S).aestronglyMeasurable ?_
+    filter_upwards [ae_restrict_mem measurableSet_Icc] with r hr
+    rw [Real.norm_eq_abs,abs_of_nonneg (show 0 ≤ cellTailNetCost u σ S r from le_max_left _ _)]
+    exact bound r hr
+  simpa only [intervalIntegral.integral_div] using
+    intervalIntegral.integral_mono_on ht hg hj bound
 
 end Betchov
 
