@@ -893,6 +893,148 @@ theorem concentration_witness {u : VelocityEvolution} {a T ν : ℝ}
   rw [← stretching_eq_strain_det u t (hu t ht) (hp t ht)]
   exact h
 
+
+/-- An increasing change of variable converts an upper growth envelope into
+a budget on every compact window. No integrability of the rate is required. -/
+theorem transformed_growth_le {Z P q Φ w : ℝ → ℝ} {a b : ℝ} (hab : a ≤ b)
+    (hc : ContinuousOn Z (Icc a b)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t ∈ Ioo a b, HasDerivAt Z (P t) t)
+    (hw : ∀ x, 0 ≤ x → 0 < w x)
+    (hΦ : ∀ x, 0 ≤ x → HasDerivAt Φ (w x)⁻¹ x)
+    (hi : IntegrableOn q (Icc a b))
+    (hp : ∀ t ∈ Ioo a b, P t ≤ q t * w (Z t)) :
+    Φ (Z b) - Φ (Z a) ≤ ∫ t in a..b, q t := by
+  have hcont : ContinuousOn (Φ ∘ Z) (Icc a b) :=
+    fun t ht => (hΦ _ (hz t)).continuousAt.comp_continuousWithinAt (hc t ht)
+  refine intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+    (g' := fun t => (w (Z t))⁻¹ * P t) hab hcont ?_ hi ?_
+  · intro t ht
+    exact ((hΦ _ (hz t)).comp t (hd t ht)).hasDerivWithinAt
+  · intro t ht
+    rw [← div_eq_inv_mul]
+    exact (div_le_iff₀ (hw _ (hz t))).mpr (hp t ht)
+
+/-- Osgood comparison at the logarithmic improvement of quadratic growth. -/
+theorem loglog_growth_le {Z P q : ℝ → ℝ} {a b : ℝ} (hab : a ≤ b)
+    (hc : ContinuousOn Z (Icc a b)) (hz : ∀ t, 0 ≤ Z t)
+    (hd : ∀ t ∈ Ioo a b, HasDerivAt Z (P t) t)
+    (hi : IntegrableOn q (Icc a b))
+    (hp : ∀ t ∈ Ioo a b, P t ≤ q t * ((2 + Z t) * Real.log (2 + Z t))) :
+    2 + Z b ≤ Real.exp (Real.log (2 + Z a) * Real.exp (∫ t in a..b, q t)) := by
+  have hpos (x : ℝ) (hx : 0 ≤ x) : 0 < Real.log (2 + x) :=
+    Real.log_pos (by linarith)
+  have h := transformed_growth_le (Φ := fun x => Real.log (Real.log (2 + x)))
+    (w := fun x => (2 + x) * Real.log (2 + x)) hab hc hz hd
+    (fun x hx => mul_pos (by linarith) (hpos x hx)) (by
+      intro x hx
+      have d : HasDerivAt (fun y : ℝ => 2 + y) 1 x := (hasDerivAt_id' x).const_add 2
+      simpa only [one_mul, div_eq_mul_inv, mul_inv] using
+        ((d.log (by dsimp; linarith)).log (hpos x hx).ne')) hi hp
+  rw [← Real.log_le_iff_le_exp (by linarith [hz b])]
+  have he := Real.exp_le_exp.mpr (sub_le_iff_le_add'.mp h)
+  rw [Real.exp_log (hpos _ (hz b)), Real.exp_add, Real.exp_log (hpos _ (hz a))] at he
+  exact he
+
+/-- Unbounded enstrophy forces a violation of every finite transformed
+budget. The signed determinant, dissipation and strain moment refer to
+one and the same physical slice. -/
+theorem loglog_concentration_witness {u : VelocityEvolution} {a T ν M : ℝ}
+    (hc : ContinuousOn (unitCellEnstrophy u) (Ico a T))
+    (hu : ∀ t ∈ Ioo a T, ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hp : ∀ t ∈ Ioo a T, UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hd : ∀ t ∈ Ioo a T, ∀ x, staticDivergence (u t) x = 0)
+    (hl : ∀ t ∈ Ioo a T, HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t)
+    (hb : ∀ L : ℝ, ∃ b ∈ Ioo a T, L < unitCellEnstrophy u b)
+    (hM : ∀ b ∈ Ioo a T, (∫ s in a..b, unitCellEnstrophy u s) ≤ M)
+    {R : ℝ} (hr : 0 ≤ R) :
+    ∃ t ∈ Ioo a T,
+      let z := unitCellEnstrophy u t
+      let cost := R * z * ((2 + z) * Real.log (2 + z)) + ν * unitCellVorticityDissipation u t
+      cost < -4 * cubeIntegral (fun x => (strainAt (u t) (toNative x)).det) ∧
+      cost < 4 / Real.sqrt 54 * strainCubic u t := by
+  obtain ⟨b, hbt, hbig⟩ := hb (Real.exp (Real.log (2 + unitCellEnstrophy u a) * Real.exp (R * M)))
+  have hsub : Ioo a b ⊆ Ioo a T := fun _ hx => ⟨hx.1, hx.2.trans hbt.2⟩
+  have hcb := hc.mono (show Icc a b ⊆ Ico a T from fun _ hx => ⟨hx.1, hx.2.trans_lt hbt.2⟩)
+  by_contra hn
+  have h := loglog_growth_le (q := fun t => R * unitCellEnstrophy u t)
+    (P := fun t => unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t)
+    hbt.1.le hcb (unitCellEnstrophy_nonneg u) (fun t ht => hl t (hsub ht))
+    (continuousOn_const.mul hcb).integrableOn_Icc (by
+      intro t ht
+      have ht' := hsub ht
+      apply le_of_not_gt
+      intro hg
+      have hs := lt_sub_iff_add_lt.mp hg
+      apply hn
+      refine ⟨t, ht', ?_, hs.trans_le (stretching_le_strainCubic u t (hu t ht') (hp t ht') (hd t ht'))⟩
+      rw [← stretching_eq_strain_det u t (hu t ht') (hp t ht')]
+      exact hs)
+  rw [intervalIntegral.integral_const_mul] at h
+  have hlog : 0 ≤ Real.log (2 + unitCellEnstrophy u a) :=
+    Real.log_nonneg (by linarith [unitCellEnstrophy_nonneg u a])
+  have bound := h.trans (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left
+    (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left (hM b hbt) hr)) hlog))
+  linarith only [bound, hbig]
+
+/-- Squaring the logarithm destroys this comparison method. Every primitive
+for the reciprocal weight is bounded above on the nonnegative axis. -/
+theorem logSquared_primitive_bounded {Φ : ℝ → ℝ}
+    (hd : ∀ x, 0 ≤ x → HasDerivAt Φ ((2 + x) * Real.log (2 + x) ^ 2)⁻¹ x)
+    {b : ℝ} (hb : 0 ≤ b) :
+    Φ b < Φ 0 + (Real.log 2)⁻¹ := by
+  let F := fun x => Φ x + (Real.log (2 + x))⁻¹
+  have hp (x : ℝ) (hx : 0 ≤ x) : 0 < Real.log (2 + x) := Real.log_pos (by linarith)
+  have hf (x : ℝ) (hx : 0 ≤ x) : HasDerivAt F 0 x := by
+    have d : HasDerivAt (fun y : ℝ => 2 + y) 1 x := (hasDerivAt_id' x).const_add 2
+    have hi := (d.log (by dsimp; linarith)).inv (hp x hx).ne'
+    convert (hd x hx).add hi using 1
+    simp [div_eq_mul_inv, mul_comm]
+  have he : F b = F 0 := by
+    rcases hb.eq_or_lt with h | h
+    · rw [h]
+    obtain ⟨c, _, hs⟩ := exists_hasDerivAt_eq_slope F (fun _ => 0) h
+      (fun x hx => (hf x hx.1).continuousAt.continuousWithinAt)
+      (fun x hx => hf x hx.1.le)
+    have hz := (eq_div_iff (sub_ne_zero.mpr h.ne')).mp hs
+    linarith only [hz]
+  simp only [F, add_zero] at he
+  linarith only [he, inv_pos.mpr (hp b hb)]
+
+/-- Obstruction at the level of localized dilation laws. If a seed has
+positive net production P, scaling its enstrophy by λ and net rate by λ³
+defeats every fixed logarithmic comparison coefficient, even at
+arbitrarily large dilations. This lemma assumes the scaling laws as
+scalar inputs and makes no assertion of persistence in time. -/
+theorem localized_scaling_obstruction {Z P R L : ℝ} (hz : 0 ≤ Z)
+    (hp : 0 < P) (hr : 0 ≤ R) :
+    ∃ s : ℝ, L < s ∧ 1 ≤ s ∧
+      R * (s * Z) * ((2 + s * Z) * Real.log (2 + s * Z)) < s ^ 3 * P := by
+  obtain ⟨n, hn⟩ := exists_gt (max (max L 1) (2 * R * Z * (2 + Z)^2 / P))
+  obtain ⟨h1, h2⟩ := max_lt_iff.mp hn
+  obtain ⟨hl, ho⟩ := max_lt_iff.mp h1
+  have hn0 : 0 < n := by linarith
+  have hs : n ≤ n^2 := by nlinarith
+  have h3 := (div_lt_iff₀ hp).mp h2
+  have ha : 2 + n^2 * Z ≤ n^2 * (2 + Z) := by linarith
+  have hc : 2 + n^2 * Z ≤ (n * (2 + Z))^2 := by
+    rw [mul_pow]
+    exact ha.trans (mul_le_mul_of_nonneg_left (by nlinarith) (sq_nonneg n))
+  have hlog : Real.log (2 + n^2 * Z) ≤ 2 * (n * (2 + Z)) := by
+    have h := Real.log_le_log (by positivity) hc
+    rw [Real.log_pow] at h
+    norm_num at h
+    linarith only [h, Real.log_le_sub_one_of_pos (show 0 < n * (2 + Z) by positivity)]
+  refine ⟨n^2, hl.trans_le hs, ho.le.trans hs, ?_⟩
+  calc
+    _ ≤ R * (n^2 * Z) * ((n^2 * (2 + Z)) * (2 * (n * (2 + Z)))) :=
+      mul_le_mul_of_nonneg_left
+        ((mul_le_mul_of_nonneg_left hlog (by positivity)).trans
+          (mul_le_mul_of_nonneg_right ha (by positivity))) (by positivity)
+    _ = 2 * R * Z * (2 + Z)^2 * n^5 := by ring
+    _ < n * P * n^5 := mul_lt_mul_of_pos_right h3 (by positivity)
+    _ = _ := by ring
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
