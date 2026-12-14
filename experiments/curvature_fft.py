@@ -770,7 +770,147 @@ def controls():
         print(name, d["side"], d["mean"], d["rms"], pos, neg, np.max(abs(c - ref)))
 
 
+def support_controls():
+    """Test the optimal derivative restricted to the initial velocity support."""
+    n = 18
+    x, y, z = np.meshgrid(*([2 * pi * np.arange(n) / n] * 3), indexing="ij")
+    a, b = np.sin(x), np.sin(y)
+    for name, field, expected in [
+        (
+            "Taylor-Green",
+            [a * np.cos(y) * np.cos(z), -np.cos(x) * b * np.cos(z), 0 * z],
+            {8: 1 / 64},
+        ),
+        (
+            "Madelung",
+            [b, a, 4 + np.cos(x) * np.cos(y) + a * b * (np.cos(x) + np.cos(y))],
+            {4: 1 / 4, 8: 1 / 4, 10: 1 / 32},
+        ),
+    ]:
+        half = np.fft.rfftn(np.array(field), axes=(1, 2, 3))
+        modes = {
+            k: v for k, v in solver_modes(half, 2).items() if np.linalg.norm(v) > 1e-12
+        }
+        projection = curvature(modes, 0.1, derivative={}, simulate_qft=True)[1][
+            "projection"
+        ]
+        stationary = projection["momentum"]
+        check_momentum(modes, {}, 0.1, 2 * pi, stationary)
+        residual = stationary["coefficients"]
+        side = len(residual)
+        freq = np.rint(np.fft.fftfreq(side) * side).astype(int)
+        full = {
+            tuple(freq[list(index)]): -residual[index]
+            for index in zip(*np.where(np.linalg.norm(residual, axis=-1) > 1e-12))
+        }
+        restricted = {k: v for k, v in full.items() if k in modes}
+        for rate, target in [(restricted, expected), (full, {})]:
+            result = curvature(modes, 0.1, derivative=rate)[1]["projection"]["momentum"]
+            check_momentum(modes, rate, 0.1, 2 * pi, result)
+            powers = np.zeros_like(result["shell_power"])
+            for shell, power in target.items():
+                powers[shell] = power
+            np.testing.assert_allclose(
+                result["shell_power"], powers, rtol=0, atol=1e-12
+            )
+            np.testing.assert_allclose(
+                result["rms"],
+                stationary["unoccupied_rms"] if target else 0,
+                atol=1e-11,
+                rtol=0,
+            )
+        print(
+            name,
+            "restricted RMS",
+            stationary["unoccupied_rms"],
+            "stretch",
+            projection["stretch"],
+            "bound",
+            projection["stretch_bound_min"],
+        )
+
+
+def solver_checks(ns):
+    """Compare Reality's dealiased Taylor-Green evolution with the full equation."""
+    nu = 0.1
+
+    def initial(n):
+        sp = ns.spectral(n)
+        return sp, ns.leray(ns.forward(ns.taylor_green_field(n)), sp) * sp.dealias
+
+    def rate(u, sp, cutoff):
+        return solver_modes(-ns.nonlinear_hat(u, sp, True) - nu * sp.k2 * u, cutoff)
+
+    print("N cutoff inside outside stretch previous new qft_max_abs_error")
+    previous = np.inf
+    for n in (12, 18, 24, 36, 48):
+        sp, start = initial(n)
+        u = ns.evolve(start, sp, nu, 0.005, 100, True)
+        cutoff = (n - 1) // 3
+        modes = solver_modes(u, cutoff)
+        derivative = rate(u, sp, cutoff)
+        p, q = (
+            curvature(modes, nu, derivative=derivative, simulate_qft=flag)[1][
+                "projection"
+            ]
+            for flag in (False, True)
+        )
+        r = p["momentum"]["coefficients"]
+        error = np.max(abs(q["momentum"]["coefficients"] - r))
+        np.testing.assert_allclose([error, q["stretch"] - p["stretch"]], 0, atol=1e-11)
+        # Test the declared solver band independently of floating-point support.
+        j = np.minimum(np.arange(len(r)), len(r) - np.arange(len(r))) <= cutoff
+        mask = j[:, None, None] & j[None, :, None] & j[None, None, :]
+        inside, outside = np.linalg.norm(r[mask]), np.linalg.norm(r[~mask])
+        if not (inside < 1e-11 and outside < previous):
+            raise ArithmeticError(f"unexpected residual at N={n}: {inside}, {outside}")
+        previous = outside
+        print(
+            n,
+            cutoff,
+            inside,
+            outside,
+            p["stretch"],
+            p["stretch_bound"],
+            p["stretch_bound_min"],
+            error,
+            flush=True,
+        )
+
+    n = 24
+    cutoff = (n - 1) // 3
+    sp, start = initial(n)
+    dt = 0.0005
+    print("time width linear_RMS cubic_RMS")
+    state = start
+    last = 0
+    samples = {}
+    widths = (40, 20, 10, 5, 2, 1)
+    for tick in sorted(1000 + sign * w for w in widths for sign in (-1, 1)):
+        state = ns.evolve(state, sp, nu, dt, tick - last, True)
+        samples[tick] = solver_modes(state, cutoff), rate(state, sp, cutoff)
+        last = tick
+    for w in widths:
+        a, da = samples[1000 - w]
+        b, db = samples[1000 + w]
+        width = 2 * dt * w
+        linear = segment_residual(a, b, width, nu)["rms"]
+        cubic = segment_residual(a, b, width, nu, slopes=(da, db))["rms"]
+        if not (0 < cubic < linear < np.inf):
+            raise ArithmeticError(f"unexpected reconstruction at width {width}")
+        print(0.5, width, linear, cubic, flush=True)
+
+
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--reality",
+        action="store_true",
+        help="run solver sweeps with Reality's solvers/navier on PYTHONPATH",
+    )
+    args = parser.parse_args()
     # Unit weights at signed radii 1, 2, -1 give M=1, S=3, G=6.
     pair = np.array([0.0, 1.0, 0.0, 0.0, 4.0])
     single = np.array([0.0, 1.0, 0.0, 0.0, 0.0])
@@ -783,3 +923,8 @@ if __name__ == "__main__":
         _shell_geometry(pair, single * 0, 2 * pi)["shell_cost"], 0
     )
     controls()
+    support_controls()
+    if args.reality:
+        import navier_spectral_core
+
+        solver_checks(navier_spectral_core)
