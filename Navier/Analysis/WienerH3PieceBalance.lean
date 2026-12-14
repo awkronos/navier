@@ -41,8 +41,8 @@ re-states the board in the `E`-form, working with `Z = log(1 + EWk 3 w)` directl
 F-025 this must come from the physical-side `‖∇u‖∞` (div-free commutator /
 Kato–Ponce), *not* from the Wiener L1 mass.  (ii) Exhibiting `BoardE`: the
 `HasDerivAt` clause needs the mild fixed point `hfix` on the piece (supplied by
-`WienerPiece`), `vortLevel` continuity on the stripped evolution, and a
-single `Good` family `w` glued across pieces (global Rep family).  (iii)
+`WienerPiece`), along with a single `Good` family `w` glued across pieces
+(global Rep family). The first Fourier moment gives `vortLevel` continuity.  (iii)
 `APrioriIn RegularOnCompacts bkmVorticityControl` (the BKM a priori, Clay-hard).
 -/
 
@@ -387,6 +387,126 @@ theorem vorticityRate_ne_top_of_regularOnCompacts {T : ℝ}
   exact (OfficialABEncoding.officialEuclideanNorm_le _).trans
     (mul_le_mul_of_nonneg_left (hcurl x) (Real.sqrt_nonneg 3))
 
+/-- A represented Wiener evolution has a continuous vorticity rate.
+Dominated convergence in the first Fourier moment gives convergence of all
+first derivatives uniformly in space. The vorticity supremum preserves that
+modulus of continuity. -/
+theorem continuousOn_vortLevel_of_good_rep {T : ℝ}
+    {u : VelocityEvolution} {p : PressureEvolution} (hR : RegularOnCompacts T u p)
+    {w : ℝ → ES → ComplexSpace} (hG : Good T w)
+    (hrep : ∀ t ∈ Ico (0 : ℝ) T, Rep (u t) (w t)) :
+    ContinuousOn (vortLevel u) (Ico (0 : ℝ) T) := by
+  obtain ⟨hm, M, hM, hb, hmom, hc⟩ := hG
+  let g (s t : ℝ) (ξ : ES) := ‖ξ‖ * ‖w t ξ - w s ξ‖
+  let D (s t : ℝ) := ∫ ξ, g s t ξ
+  let B (ξ : ES) := 2 * (‖ξ‖ * (M ξ).toReal)
+  have hB : Integrable B := by
+    simpa only [B, pow_one] using (integrable_weight_toReal hM hmom 1).const_mul 2
+  have hmeas (s t : ℝ) : AEStronglyMeasurable (g s t) :=
+    continuous_norm.aestronglyMeasurable.mul (((hm t).sub (hm s)).norm.aestronglyMeasurable)
+  have hdom (s t : ℝ) (hs : s ∈ Icc 0 T) (ht : t ∈ Icc 0 T) :
+      ∀ᵐ ξ ∂(volume : Measure ES), ‖g s t ξ‖ ≤ B ξ := by
+    filter_upwards [hb, ae_lt_top hM (lintegral_ne_top_of_mom hmom)] with ξ hξ hfin
+    have hnorm (r : ℝ) (hr : r ∈ Icc 0 T) : ‖w r ξ‖ ≤ (M ξ).toReal := by
+      simpa only [← ofReal_norm, ENNReal.toReal_ofReal (norm_nonneg _)] using
+        ENNReal.toReal_mono hfin.ne (hξ r hr)
+    rw [Real.norm_eq_abs, abs_of_nonneg (by dsimp [g]; positivity)]
+    dsimp [g, B]
+    calc
+      ‖ξ‖ * ‖w t ξ - w s ξ‖ ≤ ‖ξ‖ * (‖w t ξ‖ + ‖w s ξ‖) :=
+        mul_le_mul_of_nonneg_left (norm_sub_le _ _) (norm_nonneg _)
+      _ ≤ ‖ξ‖ * ((M ξ).toReal + (M ξ).toReal) :=
+        mul_le_mul_of_nonneg_left (add_le_add (hnorm t ht) (hnorm s hs)) (norm_nonneg _)
+      _ = 2 * (‖ξ‖ * (M ξ).toReal) := by ring
+  have hDnn (s t : ℝ) : 0 ≤ D s t :=
+    integral_nonneg fun ξ => mul_nonneg (norm_nonneg _) (norm_nonneg _)
+  have hDsym (s t : ℝ) : D t s = D s t := by
+    apply MeasureTheory.integral_congr_ae
+    exact Eventually.of_forall fun ξ => by simp only [g, norm_sub_rev (w s ξ) (w t ξ)]
+  have hDcont (s : ℝ) (hs : s ∈ Icc 0 T) : ContinuousOn (D s) (Icc 0 T) := by
+    refine continuousOn_of_dominated (bound := B) (fun t _ => hmeas s t)
+      (fun t ht => hdom s t hs ht) hB ?_
+    filter_upwards [hc] with ξ hξ
+    exact continuousOn_const.mul ((hξ.sub continuousOn_const).norm)
+  have hcoord (s t : ℝ) (hs : s ∈ Ico 0 T) (ht : t ∈ Ico 0 T)
+      (x : Space) (i j : Fin 3) :
+      ‖fderiv ℝ (u t) x (basisVector j) i - fderiv ℝ (u s) x (basisVector j) i‖ ≤ D s t := by
+    let F (r : ℝ) (ξ : ES) := ((ξ j : ℝ) : ℂ) * w r ξ i
+    let y := ContinuousLeiLinPhysicalVelocity.euclidPoint x
+    have htI : Integrable (F t) := LittlewoodPaleyBlock.integrable_moment (hrep t ht).datum i j
+    have hsI : Integrable (F s) := LittlewoodPaleyBlock.integrable_moment (hrep s hs).datum i j
+    rw [(hrep t ht).fderiv_coord_im x i j, (hrep s hs).fderiv_coord_im x i j]
+    change ‖(𝓕⁻ (F t) y).im - (𝓕⁻ (F s) y).im‖ ≤ D s t
+    rw [Real.norm_eq_abs, ← Complex.sub_im, ← fourierInv_sub_apply htI hsI y]
+    refine (Complex.abs_im_le_norm _).trans
+      ((WienerPlancherel.norm_fourierInv_le_integral _ y).trans ?_)
+    refine integral_mono (htI.sub hsI).norm
+      (hB.mono' (hmeas s t) (hdom s t (Ico_subset_Icc_self hs) (Ico_subset_Icc_self ht))) ?_
+    intro ξ
+    change ‖F t ξ - F s ξ‖ ≤ g s t ξ
+    rw [show F t ξ - F s ξ = ((ξ j : ℝ) : ℂ) * (w t ξ i - w s ξ i) from
+      (mul_sub _ _ _).symm, norm_mul, Complex.norm_real]
+    exact mul_le_mul (PiLp.norm_apply_le ξ j)
+      (norm_le_pi_norm (w t ξ - w s ξ) i) (norm_nonneg _) (norm_nonneg _)
+  let c := Real.sqrt 3 * 2
+  have hcurl (s t : ℝ) (hs : s ∈ Ico 0 T) (ht : t ∈ Ico 0 T) (x : Space) :
+      OfficialABEncoding.officialEuclideanNorm (Vorticity.vorticity u t x -
+        Vorticity.vorticity u s x) ≤ c * D s t := by
+    have hsum (a b a' b' : ℝ) (ha : ‖a - a'‖ ≤ D s t) (hb' : ‖b - b'‖ ≤ D s t) :
+        ‖a - b - (a' - b')‖ ≤ 2 * D s t := by
+      rw [show a - b - (a' - b') = a - a' - (b - b') by ring]
+      exact (norm_sub_le _ _).trans (by linarith)
+    have hpi : ‖Vorticity.vorticity u t x - Vorticity.vorticity u s x‖ ≤ 2 * D s t := by
+      refine (pi_norm_le_iff_of_nonneg (mul_nonneg (by norm_num) (hDnn s t))).mpr fun i => ?_
+      change ‖Vorticity.staticCurl (u t) x i - Vorticity.staticCurl (u s) x i‖ ≤ 2 * D s t
+      fin_cases i
+      · change ‖Vorticity.staticCurl (u t) x 0 - Vorticity.staticCurl (u s) x 0‖ ≤ 2 * D s t
+        simp only [LittlewoodPaleyBlock.staticCurl_comp_zero]
+        exact hsum _ _ _ _ (hcoord s t hs ht x 2 1) (hcoord s t hs ht x 1 2)
+      · change ‖Vorticity.staticCurl (u t) x 1 - Vorticity.staticCurl (u s) x 1‖ ≤ 2 * D s t
+        simp only [LittlewoodPaleyBlock.staticCurl_comp_one]
+        exact hsum _ _ _ _ (hcoord s t hs ht x 0 2) (hcoord s t hs ht x 2 0)
+      · change ‖Vorticity.staticCurl (u t) x 2 - Vorticity.staticCurl (u s) x 2‖ ≤ 2 * D s t
+        simp only [LittlewoodPaleyBlock.staticCurl_comp_two]
+        exact hsum _ _ _ _ (hcoord s t hs ht x 1 0) (hcoord s t hs ht x 0 1)
+    simpa only [c, mul_assoc] using
+      (OfficialABEncoding.officialEuclideanNorm_le _).trans
+        (mul_le_mul_of_nonneg_left hpi (Real.sqrt_nonneg 3))
+  have hlevel (s t : ℝ) (hs : s ∈ Ico 0 T) (ht : t ∈ Ico 0 T) :
+      vortLevel u t ≤ vortLevel u s + c * D s t := by
+    refine ENNReal.toReal_le_of_le_ofReal (by
+      have : 0 ≤ D s t := hDnn s t
+      dsimp [vortLevel, c]
+      positivity) (iSup_le fun x => ENNReal.ofReal_le_ofReal ?_)
+    have hsx : OfficialABEncoding.officialEuclideanNorm (Vorticity.vorticity u s x) ≤
+        vortLevel u s := by
+      have h := ENNReal.toReal_mono (vorticityRate_ne_top_of_regularOnCompacts hR hs)
+        (le_iSup (fun y : Space => ENNReal.ofReal
+          (OfficialABEncoding.officialEuclideanNorm (Vorticity.vorticity u s y))) x)
+      simpa only [vortLevel, ENNReal.toReal_ofReal
+        (OfficialABEncoding.officialEuclideanNorm_nonneg _)] using h
+    have habs := (CZNearField.abs_officialEuclideanNorm_sub_officialEuclideanNorm_le
+      (Vorticity.vorticity u t x) (Vorticity.vorticity u s x)).trans (hcurl s t hs ht x)
+    linarith [le_abs_self
+      (OfficialABEncoding.officialEuclideanNorm (Vorticity.vorticity u t x) -
+        OfficialABEncoding.officialEuclideanNorm (Vorticity.vorticity u s x))]
+  intro s hs
+  have hmcont : ContinuousWithinAt (fun t => c * D s t) (Ico 0 T) s :=
+    ((continuousOn_const.mul (hDcont s (Ico_subset_Icc_self hs))).mono Ico_subset_Icc_self) s hs
+  rw [Metric.continuousWithinAt_iff] at hmcont ⊢
+  intro ε hε
+  obtain ⟨δ, hδ, hclose⟩ := hmcont ε hε
+  refine ⟨δ, hδ, fun t ht hts => ?_⟩
+  have hsmall := hclose ht hts
+  have hsame : D s s = 0 := by simp only [D, g, sub_self, norm_zero, mul_zero, MeasureTheory.integral_zero]
+  have hnn : 0 ≤ c * D s t := mul_nonneg (by dsimp [c]; positivity) (hDnn s t)
+  rw [Real.dist_eq, hsame, mul_zero, sub_zero, abs_of_nonneg hnn] at hsmall
+  rw [Real.dist_eq, abs_lt]
+  have hts' := hlevel s t hs ht
+  have hst' := hlevel t s ht hs
+  rw [hDsym s t] at hst'
+  constructor <;> linarith
+
 /-- **The `E`-form `H³` rate board** at a datum `(ν, u₀)` and vorticity budget `M`.
 
 For every horizon and every `SolvesBefore` + `RegularOnCompacts` member from the
@@ -403,8 +523,8 @@ and the trilinear term obeys the `gradSupLogHyp_proved` envelope
 The derivative clause is the content of `WienerHigherEnergy.hasDerivAt_EWk` +
 `integral_weighted_dW` given the mild fixed point, so it is stated as a clause
 rather than reproved; the trilinear clause is the genuinely open estimate (next
-obligation (i) in the module header), and `vortLevel` continuity plus
-the global `Good`/`Rep` family are obligations (ii). -/
+obligation (i) in the module header). The global `Good`/`Rep` family
+supplies continuity of `vortLevel` through the first Fourier moment. -/
 def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop :=
   ∃ (C E₀ : ℝ), 0 ≤ C ∧ 1 ≤ E₀ ∧
     ∀ (T : ℝ), 0 < T → ∀ (u : VelocityEvolution) (p : PressureEvolution),
@@ -414,7 +534,6 @@ def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop
         (∀ t ∈ Ico (0 : ℝ) T, Rep (u t) (w t)) ∧
         Good T w ∧ 0 ≤ R ∧
         (∀ᵐ ξ ∂(volume : Measure ES), ∀ t ∈ Icc (0 : ℝ) T, ‖w t ξ‖ ≤ R) ∧
-        ContinuousOn (vortLevel u) (Ico (0 : ℝ) T) ∧
         (∀ t ∈ Ioo (0 : ℝ) T,
           HasDerivAt (EWk 3 w) (-(2 * ν) * EWk 4 w t + 2 * (TWk 3 w t).re) t) ∧
         ∀ t ∈ Ioo (0 : ℝ) T,
@@ -464,8 +583,9 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   refine ⟨64 * ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2),
     mul_nonneg (by norm_num) (add_nonneg hBnn (sq_nonneg E₀)), ?_⟩
   intro T hT u p hinit hsol hR hN τ hτ0 hτT b hb i
-  obtain ⟨w, R, hrep, hG, hR0, hRb, hvortC, hderiv, hTri₁⟩ :=
+  obtain ⟨w, R, hrep, hG, hR0, hRb, hderiv, hTri₁⟩ :=
     hinst T hT u p hinit hsol hR hN
+  have hvortC := continuousOn_vortLevel_of_good_rep hR hG hrep
   have hYinit : profH3 (w 0) ≤ Y₀ := by
     have h0 := hrep 0 ⟨le_rfl, hT⟩
     rw [show u 0 = (fun x => u₀ x) from funext hinit] at h0
@@ -738,6 +858,7 @@ theorem wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 #check Navier.Analysis.WienerH3PieceBalance.EWk_dissipation
 #check Navier.Analysis.WienerH3PieceBalance.h3EZ_threshold_ineq
 #check Navier.Analysis.WienerH3PieceBalance.vorticityRate_ne_top_of_regularOnCompacts
+#check Navier.Analysis.WienerH3PieceBalance.continuousOn_vortLevel_of_good_rep
 #check Navier.Analysis.WienerH3PieceBalance.wienerH3Apriori_of_h3DampedRateBoardE
 #check Navier.Analysis.WienerH3PieceBalance.wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 
@@ -747,6 +868,7 @@ theorem wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 #print axioms Navier.Analysis.WienerH3PieceBalance.EWk_dissipation
 #print axioms Navier.Analysis.WienerH3PieceBalance.h3EZ_threshold_ineq
 #print axioms Navier.Analysis.WienerH3PieceBalance.vorticityRate_ne_top_of_regularOnCompacts
+#print axioms Navier.Analysis.WienerH3PieceBalance.continuousOn_vortLevel_of_good_rep
 #print axioms Navier.Analysis.WienerH3PieceBalance.wienerH3Apriori_of_h3DampedRateBoardE
 #print axioms Navier.Analysis.WienerH3PieceBalance.wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 
