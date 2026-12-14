@@ -6534,6 +6534,105 @@ theorem pressure_band_growth {Z M P D R A U V W : ℝ → ℝ} {ν S s t B θ : 
   intro x hx
   linarith only [(le_abs_self _).trans (low x hx),(le_abs_self _).trans (high x hx)]
 
+
+/-- For an odd two-point pressure kernel the symmetric component is
+invisible. This also permits a different subtraction on each scale. -/
+theorem skew_pressure_sum {ι : Type*} (s : Finset ι) (F : ι → ι → ℝ) :
+    2 * (∑ x ∈ s, ∑ y ∈ s, F x y) =
+      ∑ x ∈ s, ∑ y ∈ s, (F x y + F y x) := by
+  simp only [Finset.sum_add_distrib]
+  rw [two_mul,Finset.sum_comm (s := s) (t := s) (f := fun x y => F y x)]
+
+/-- The transverse pressure coupling has a sharp two-variable
+envelope. The nonnegative multiplier L may be tested without roots. -/
+theorem transverse_envelope {a b X Y A L : ℝ}
+    (hl : 0 < L) (cost : X^2/2 + Y^2 ≤ A)
+    (root : 2*a*L + b^2/2 ≤ L^2) :
+    a*X^2 + b*X*Y ≤ L*A := by
+  apply le_of_mul_le_mul_left _ hl
+  linarith only [mul_le_mul_of_nonneg_right root (sq_nonneg X),
+    mul_le_mul_of_nonneg_left cost (sq_nonneg L),sq_nonneg (2*L*Y-b*X)]
+
+/-- A local direction change enters the Schur coefficient through a
+two by two matrix. Squared Frobenius bound with an antipodal deficit. -/
+theorem angular_pair_bound {x y b c d f s t : ℝ}
+    (hs : 2*s^2 + d^2 = 1) (ht : 2*t^2 + f^2 = 1) :
+    ((f-d)*x*y + t*x*c - s*b*y)^2 ≤
+    (1 + 3/4*(f-d)^2 - 1/4*(f+d)^2) * (x^2+b^2) * (y^2+c^2) := by
+  have h : 1 + 3/4*(f-d)^2 - 1/4*(f+d)^2 = (f-d)^2 + s^2 + t^2 := by
+    linarith only [hs,ht]
+  rw [h]
+  linarith only [sq_nonneg (x*(-s*y)-b*((f-d)*y+t*c)),
+    mul_nonneg (add_nonneg (sq_nonneg x) (sq_nonneg b))
+      (add_nonneg (sq_nonneg ((f-d)*c-t*y)) (sq_nonneg (s*c)))]
+
+/-- Fuse two certified budgets per scale before adding the signed
+work. The exact saving is half the summed disagreement. -/
+theorem pressure_scale_fusion {ι : Type*} (s : Finset ι) (V X Y : ι → ℝ)
+    (hx : ∀ i ∈ s, |V i| ≤ X i) (hy : ∀ i ∈ s, |V i| ≤ Y i) :
+    |∑ i ∈ s, V i| ≤
+      ((∑ i ∈ s, X i) + (∑ i ∈ s, Y i) - ∑ i ∈ s, |X i - Y i|) / 2 := by
+  rw [le_div_iff₀ (by norm_num : (0:ℝ) < 2)]
+  refine (mul_le_mul_of_nonneg_right (Finset.abs_sum_le_sum_abs V s)
+    (by norm_num : (0:ℝ) ≤ 2)).trans ?_
+  rw [Finset.sum_mul, ← Finset.sum_add_distrib, ← Finset.sum_sub_distrib]
+  apply Finset.sum_le_sum
+  intro i hi
+  rcases le_total (Y i) (X i) with h|h
+  · rw [abs_of_nonneg (sub_nonneg.mpr h)]
+    linarith only [hy i hi]
+  · rw [abs_of_nonpos (sub_nonpos.mpr h)]
+    linarith only [hx i hi]
+
+/-- Feed directional bounds and increment bounds into the actual
+growth estimate. The signed work on each scale may have either sign. -/
+theorem fused_pressure_growth {ι : Type*} (I : Finset ι)
+    {Z M P D R A U W G : ℝ → ℝ} {V X Y : ℝ → ι → ℝ} {ν S s t B θ : ℝ}
+    (hn : 0 < ν) (hs : 0 ≤ S) (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hm : ContinuousOn M (Icc s t))
+    (hg : ContinuousOn G (Icc s t))
+    (dz : ∀ x ∈ Ioo s t, HasDerivAt Z (P x - ν*D x) x)
+    (dm : ∀ x ∈ Ioo s t, HasDerivAt M
+      (U x + (∑ i ∈ I, V x i) + W x - 2*ν*R x - ν*A x) x)
+    (pos : ∀ x ∈ Ioo s t, 0 ≤ Z x ∧ 0 ≤ R x ∧ 0 ≤ D x)
+    (prod : ∀ x ∈ Ioo s t, P x^3 ≤ (9/2)*S^3*R x*Z x*D x^2)
+    (low : ∀ x ∈ Ioo s t, |U x| ≤ B * Z x)
+    (high : ∀ x ∈ Ioo s t, |W x| ≤ θ * ν * A x)
+    (hx : ∀ x ∈ Ioo s t, ∀ i ∈ I, |V x i| ≤ X x i)
+    (hy : ∀ x ∈ Ioo s t, ∀ i ∈ I, |V x i| ≤ Y x i)
+    (budget : ∀ x ∈ Ioo s t,
+      ((∑ i ∈ I, X x i) + (∑ i ∈ I, Y x i) - ∑ i ∈ I, |X x i - Y x i|) / 2
+        ≤ (1-θ)*ν*A x + G x) :
+    let k := S^3/(3*ν^3)
+    Z t * Real.exp (k*M t) ≤ Z s * Real.exp (k*M s) *
+      Real.exp (∫ x in s..t, k*(B*Z x + G x)) := by
+  refine radial_pressure_growth (Q := fun x => U x + (∑ i ∈ I, V x i) + W x)
+    (G := fun x => B*Z x + G x) hn hs hst hz hm ((hz.const_mul B).add hg)
+    dz dm pos prod ?_
+  intro x h
+  have f := pressure_scale_fusion I (V x) (X x) (Y x) (hx x h) (hy x h)
+  linarith only [(le_abs_self _).trans (low x h),(le_abs_self _).trans (high x h),
+    (le_abs_self _).trans (f.trans (budget x h))]
+
+/-- Optimize a terminal energy gap bound over all heat cutoffs.
+Here J is the time-integrated cubic flux majorant with kernel constant.
+No positive lower bound on J is required. -/
+theorem terminal_heat_flux {δ Z J : ℝ} (hδ : 0 < δ) (hj : 0 ≤ J)
+    (cut : ∀ K : ℝ, 0 < K → δ*K^2 ≤ Z + J*K^3) :
+    4*δ^3 ≤ 27*Z*J^2 := by
+  rcases hj.eq_or_lt with h|h
+  · subst J
+    obtain ⟨n,hn⟩ := exists_nat_gt (max (Z/δ) 1)
+    have a := lt_of_le_of_lt (le_max_left _ _) hn
+    have b := lt_of_le_of_lt (le_max_right _ _) hn
+    have c := cut n (by linarith)
+    have e := (div_lt_iff₀ hδ).mp a
+    nlinarith only [c,e,mul_le_mul_of_nonneg_left
+      (show (n:ℝ) ≤ (n:ℝ)^2 by nlinarith only [b]) hδ.le]
+  · have e := cut (2*δ/(3*J)) (by positivity)
+    field_simp at e
+    linarith only [e]
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
