@@ -28,9 +28,10 @@ still required.
 The periodic helicity and projected balances below use the native PDE.
 The Fourier transfer uses the angular frequency 2πk and the transverse
 projection of u × ω. Finite spectral tests converge on compact slabs.
-The projected force budget and cumulative square estimate depend on
-a transverse speed cap. Compactness supplies such a cap on each slab,
-with no claim of uniformity as a putative singular time is approached.
+The partition estimate charges transverse speed against energy loss.
+The all-mode estimate instead subtracts the full heat remainder from
+projected forcing before taking the positive part. Uniform control near
+a potential singular time remains a separate question.
 
 Reference: Majda--Bertozzi, *Vorticity and Incompressible Flow*, §3.3.
 -/
@@ -1851,22 +1852,32 @@ theorem unitCellEnstrophy_excess_bound
 
 open Filter
 
+/-- The exact square discarded by the half-order heat inequality.
+With σ = ν the residual inside the norm is the mode time derivative. -/
+def heatRemainder {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (σ l : ℝ) (u f : E) : ℝ := l⁻¹ * ‖f - (σ * l^2) • u‖^2
+
+theorem mode_heat_identity {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (ν δ l : ℝ) (u f : E) :
+    (2 * ν - δ) * (2 * l * ⟪f - (ν * l^2) • u, u⟫_ℝ + δ * (l^3 * ‖u‖^2)) =
+      l⁻¹ * ‖f‖^2 - heatRemainder (2 * ν - δ) l u f := by
+  by_cases hl : l = 0
+  · simp [hl, heatRemainder]
+  unfold heatRemainder
+  rw [norm_sub_sq_real, real_inner_smul_right, norm_smul, Real.norm_eq_abs,
+    mul_pow (|(2 * ν - δ) * l ^ 2|), sq_abs, inner_sub_left, real_inner_smul_left,
+    real_inner_self_eq_norm_sq]
+  field_simp
+  ring
+
 /-- The square left by testing one Fourier equation with its half-order weight.
 The case of zero frequency contributes zero to every tested term. -/
 private theorem fractional_mode_test {E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] {ν δ l : ℝ} (hσ : 0 < 2 * ν - δ) (hl : 0 ≤ l) (u f : E) :
     2 * l * ⟪f - (ν * l^2) • u, u⟫_ℝ + δ * (l^3 * ‖u‖^2) ≤
       (l⁻¹ * ‖f‖^2) / (2 * ν - δ) := by
-  rcases hl.eq_or_lt with e | hp
-  · simp [← e]
-  have h := sq_nonneg ‖f - ((2 * ν - δ)*l^2) • u‖
-  rw [norm_sub_sq_real, real_inner_smul_right, norm_smul, Real.norm_eq_abs,
-    mul_pow, sq_abs] at h
-  simp only [inner_sub_left, real_inner_smul_left, real_inner_self_eq_norm_sq]
-  rw [← div_eq_inv_mul]
-  apply (le_div_iff₀ hσ).mpr
-  apply (le_div_iff₀ hp).mpr
-  nlinarith only [h]
+  rw [le_div_iff₀ hσ, mul_comm, mode_heat_identity]
+  exact sub_le_self _ (mul_nonneg (inv_nonneg.mpr hl) (sq_nonneg _))
 
 /-- Testing each forced Fourier equation with frequency times its velocity
 coefficient gives the half-order energy inequality on any finite mode set. -/
@@ -2981,26 +2992,27 @@ theorem integral_sq_of_partial_sums {ι : Type*}
   rw [div_mul_eq_mul_div, div_lt_iff₀ (show 0 < |t - s| + 1 by positivity)]
   linarith
 
-/-- The squared budget controls cumulative order-one energy on every finite
-set of modes, with the endpoint half-order energy retained. -/
-theorem finite_fractional_cumulative_bound {ι E : Type*} [NormedAddCommGroup E]
+private theorem finite_cumulative_work {ι E : Type*} [NormedAddCommGroup E]
     [InnerProductSpace ℝ E] (S : Finset ι) (l : ι → ℝ) (hl : ∀ k ∈ S, 0 ≤ l k)
-    (u f : ℝ → ι → E) {ν s t : ℝ} (hν : 0 < ν) (hst : s ≤ t)
+    (u f : ℝ → ι → E) {ν s t : ℝ} (hν : 0 < ν) {δ : ℝ} (hδ : 0 < δ) (hst : s ≤ t)
     (A a' : ℝ → ℝ) (hA : ContinuousOn A (Icc s t))
     (hu : ∀ k ∈ S, ContinuousOn (fun r => u r k) (Icc s t))
     (hstart : (∑ k ∈ S, l k * ‖u s k‖^2) ≤ A s)
     (ha : ∀ r ∈ Ioo s t, HasDerivAt A (a' r) r)
     (heq : ∀ r ∈ Ioo s t, ∀ k ∈ S, HasDerivAt (fun τ => u τ k)
       (f r k - (ν * l k^2) • u r k) r)
-    (hforce : ∀ r ∈ Ioo s t, (∑ k ∈ S, (l k)⁻¹ * ‖f r k‖^2) / ν ≤ a' r) :
-    2 * ν * (∫ r in s..t, (∑ k ∈ S, l k^2 * ‖u r k‖^2)^2) ≤
+    (ha₀ : ∀ r ∈ Ioo s t, 0 ≤ a' r)
+    (hwork : ∀ r ∈ Ioo s t,
+      (∑ k ∈ S, 2 * l k * ⟪f r k - (ν * l k^2) • u r k, u r k⟫_ℝ) +
+        δ * (∑ k ∈ S, l k^3 * ‖u r k‖^2) ≤ a' r) :
+    2 * δ * (∫ r in s..t, (∑ k ∈ S, l k^2 * ‖u r k‖^2)^2) ≤
       (A t^2 - (∑ k ∈ S, l k * ‖u t k‖^2)^2) -
         (A s^2 - (∑ k ∈ S, l k * ‖u s k‖^2)^2) := by
   let Y (r : ℝ) := ∑ k ∈ S, l k * ‖u r k‖^2
   let Z (r : ℝ) := ∑ k ∈ S, l k^2 * ‖u r k‖^2
   let X (r : ℝ) := ∑ k ∈ S, l k^3 * ‖u r k‖^2
   let y' (r : ℝ) := ∑ k ∈ S, 2 * l k * ⟪f r k - (ν * l k^2) • u r k, u r k⟫_ℝ
-  change 2 * ν * (∫ r in s..t, Z r ^ 2) ≤ (A t^2 - Y t^2) - (A s^2 - Y s^2)
+  change 2 * δ * (∫ r in s..t, Z r ^ 2) ≤ (A t^2 - Y t^2) - (A s^2 - Y s^2)
   have hcont (w : ι → ℝ) :
       ContinuousOn (fun r => ∑ k ∈ S, w k * ‖u r k‖^2) (Icc s t) :=
     continuousOn_finsetSum S fun k hk => continuousOn_const.mul ((hu k hk).norm.pow 2)
@@ -3010,13 +3022,10 @@ theorem finite_fractional_cumulative_bound {ι E : Type*} [NormedAddCommGroup E]
     Finset.sum_nonneg fun k hk => mul_nonneg (hl k hk) (sq_nonneg _)
   have X₀ (r : ℝ) : 0 ≤ X r :=
     Finset.sum_nonneg fun k hk => mul_nonneg (pow_nonneg (hl k hk) _) (sq_nonneg _)
-  have ha₀ (r : ℝ) (hr : r ∈ Ioo s t) : 0 ≤ a' r :=
-    (div_nonneg (Finset.sum_nonneg fun k hk =>
-      mul_nonneg (inv_nonneg.mpr (hl k hk)) (sq_nonneg _)) hν.le).trans (hforce r hr)
   have hmode (r : ℝ) (hr : r ∈ Ioo s t) :
-      HasDerivAt Y (y' r) r ∧ y' r + ν * X r ≤ a' r := by
-    obtain ⟨hderiv, hheat⟩ := hasDerivAt_finite_fractional_heat S l hl u f hν (heq r hr)
-    exact ⟨hderiv, hheat.trans (hforce r hr)⟩
+      HasDerivAt Y (y' r) r ∧ y' r + δ * X r ≤ a' r := by
+    obtain ⟨hderiv, _⟩ := hasDerivAt_finite_fractional_heat S l hl u f hν (heq r hr)
+    exact ⟨hderiv, hwork r hr⟩
   have hmono : MonotoneOn (fun r => A r - Y r) (Icc s t) := by
     refine monotoneOn_of_hasDerivWithinAt_nonneg (convex_Icc s t) (hA.sub hY)
       (f' := fun r => a' r - y' r) ?_ ?_
@@ -3024,7 +3033,7 @@ theorem finite_fractional_cumulative_bound {ι E : Type*} [NormedAddCommGroup E]
       exact fun r hr => ((ha r hr).sub (hmode r hr).1).hasDerivWithinAt
     · rw [interior_Icc]
       intro r hr
-      linarith only [(hmode r hr).2, mul_nonneg hν.le (X₀ r)]
+      linarith only [(hmode r hr).2, mul_nonneg hδ.le (X₀ r)]
   have hfit (r : ℝ) (hr : r ∈ Ioo s t) : Y r ≤ A r := by
     have h := hmono (left_mem_Icc.mpr hst) (Ioo_subset_Icc_self hr) hr.1.le
     dsimp only at h
@@ -3040,7 +3049,28 @@ theorem finite_fractional_cumulative_bound {ι E : Type*} [NormedAddCommGroup E]
   · intro r hr
     have hi : Z r ^ 2 ≤ Y r * X r := finite_fractional_interpolation S l hl (u r)
     linarith only [mul_le_mul_of_nonneg_left (hmode r hr).2 (Y₀ r),
-      mul_le_mul_of_nonneg_left hi hν.le, mul_le_mul_of_nonneg_right (hfit r hr) (ha₀ r hr)]
+      mul_le_mul_of_nonneg_left hi hδ.le, mul_le_mul_of_nonneg_right (hfit r hr) (ha₀ r hr)]
+
+/-- The squared budget controls cumulative order-one energy on every finite
+set of modes, with the endpoint half-order energy retained. -/
+theorem finite_fractional_cumulative_bound {ι E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] (S : Finset ι) (l : ι → ℝ) (hl : ∀ k ∈ S, 0 ≤ l k)
+    (u f : ℝ → ι → E) {ν s t : ℝ} (hν : 0 < ν) (hst : s ≤ t)
+    (A a' : ℝ → ℝ) (hA : ContinuousOn A (Icc s t))
+    (hu : ∀ k ∈ S, ContinuousOn (fun r => u r k) (Icc s t))
+    (hstart : (∑ k ∈ S, l k * ‖u s k‖^2) ≤ A s)
+    (ha : ∀ r ∈ Ioo s t, HasDerivAt A (a' r) r)
+    (heq : ∀ r ∈ Ioo s t, ∀ k ∈ S, HasDerivAt (fun τ => u τ k)
+      (f r k - (ν * l k^2) • u r k) r)
+    (hforce : ∀ r ∈ Ioo s t, (∑ k ∈ S, (l k)⁻¹ * ‖f r k‖^2) / ν ≤ a' r) :
+    2 * ν * (∫ r in s..t, (∑ k ∈ S, l k^2 * ‖u r k‖^2)^2) ≤
+      (A t^2 - (∑ k ∈ S, l k * ‖u t k‖^2)^2) -
+        (A s^2 - (∑ k ∈ S, l k * ‖u s k‖^2)^2) := by
+  apply finite_cumulative_work S l hl u f hν hν hst A a' hA hu hstart ha heq
+  · exact fun r hr => (div_nonneg (Finset.sum_nonneg fun k hk =>
+      mul_nonneg (inv_nonneg.mpr (hl k hk)) (sq_nonneg _)) hν.le).trans (hforce r hr)
+  · exact fun r hr => (hasDerivAt_finite_fractional_heat S l hl u f hν (heq r hr)).2.trans
+      (hforce r hr)
 
 /-- The transverse cap exists on every compact slab of a smooth trajectory.
 Its dependence on the trajectory matters when taking a lifespan limit. -/
@@ -3064,34 +3094,24 @@ theorem periodic_transverse_cap
 def cellHalfEnergy (u : VelocityEvolution) (r : ℝ) :=
   ∑' k, cellFrequency k * ‖cellSpectrum (fun x => euclideanVelocity u (r,x)) k‖^2
 
-/-- Cumulative enstrophy square from the actual unforced periodic dynamics.
-The right side depends on the transverse speed cap and energy lost in the slab.
-No auxiliary forcing, spectral evolution, derivative majorant or cubic rate
-is assumed. -/
-theorem periodic_cumulative_from_dynamics
+private theorem periodic_cumulative_work
     {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
     (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
-    {s t R : ℝ} (hs₀ : 0 ≤ s) (hst : s ≤ t)
-    (hR : ∀ r ∈ Icc s t, ∀ z ∈ cube, ∃ c : ℝ,
-      ‖euclideanVelocity u (r,toSpace z) - c • euclideanVorticity u (r,toSpace z)‖^2 ≤ R) :
-    8 * ν * (∫ r in s..t, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u t ^ 2 ≤
-      (cellHalfEnergy u s + (2 * Real.pi)⁻¹ * R / (ν * ν) *
-        (unitCellKineticEnergy u s - unitCellKineticEnergy u t)) ^ 2 := by
+    {s t δ : ℝ} (hδ : 0 < δ) (hs₀ : 0 ≤ s) (hst : s ≤ t)
+    (A rate : ℝ → ℝ) (hA : ContinuousOn A (Icc s t)) (hstart : A s = cellHalfEnergy u s)
+    (ha : ∀ r ∈ Ioo s t, HasDerivAt A (rate r) r) (ha₀ : ∀ r ∈ Ioo s t, 0 ≤ rate r)
+    (hwork : ∀ᶠ S : Finset (Fin 3 → ℤ) in atTop, ∀ r ∈ Ioo s t,
+      let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+      let f := periodicLambForce cellSolenoidal u r
+      (∑ k ∈ S, 2 * cellFrequency k * ⟪f k - (ν * cellFrequency k^2) • U k, U k⟫_ℝ) +
+        δ * (∑ k ∈ S, cellFrequency k^3 * ‖U k‖^2) ≤ rate r) :
+    8 * δ * (∫ r in s..t, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u t ^ 2 ≤ A t ^ 2 := by
   let U := fun r => cellSpectrum (fun x => euclideanVelocity u (r,x))
-  let b := (2 * Real.pi)⁻¹
-  let A := fun r => cellHalfEnergy u s + b * R / (ν * ν) *
-    (unitCellKineticEnergy u s - unitCellKineticEnergy u r)
-  let rate := fun r => b * R * unitCellDissipation u r / ν
   let X := fun r k => cellFrequency k ^ 2 * ‖U r k‖^2
   let Y := fun r k => cellFrequency k * ‖U r k‖^2
   have hv := euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth
   have hslab : ContDiffOn ℝ ∞ (euclideanVelocity u) (slab s t) :=
     hv.mono (by intro z hz; exact ⟨hs₀.trans hz.1.1, Set.mem_univ _⟩)
-  have hzero : ContDiffOn ℝ ∞ (0 : EVelocityField) (slab s t) := contDiffOn_const
-  have hE : ContinuousOn (unitCellKineticEnergy u) (Icc s t) :=
-    (energy_continuousOn hslab hzero).const_mul (1 / 2 : ℝ)
-  have hA : ContinuousOn A (Icc s t) :=
-    continuousOn_const.add (continuousOn_const.mul (continuousOn_const.sub hE))
   have hY (r : ℝ) (hr : 0 ≤ r) : HasSum (Y r) (cellHalfEnergy u r) := by
     have h := cellSpectrum_frequency_summable (eFutureSpatialSlice_contDiff hv hr)
       (euclideanVelocity_unitPeriods hs.velocity_periodic hr) (p := 1) (by decide)
@@ -3113,40 +3133,181 @@ theorem periodic_cumulative_from_dynamics
       (euclidean_spatialDivergence_zero hs (hs₀.trans hr.1))).symm
   have lim := integral_sq_of_partial_sums X _ hc hZ
     (fun _ _ _ => mul_nonneg (sq_nonneg _) (sq_nonneg _)) hsum hst
+  have fin : ∀ᶠ S : Finset (Fin 3 → ℤ) in atTop,
+      2 * δ * (∫ r in s..t, (∑ k ∈ S, X r k)^2) ≤
+        (A t^2 - (∑ k ∈ S, Y t k)^2) - (A s^2 - (∑ k ∈ S, Y s k)^2) := by
+    filter_upwards [hwork] with S hS
+    apply finite_cumulative_work S cellFrequency (fun _ _ => norm_nonneg _)
+      U (periodicLambForce cellSolenoidal u) hn hδ hst A rate hA (fun k _ => hu k)
+    · rw [hstart]
+      exact Summable.sum_le_tsum S
+        (fun k _ => mul_nonneg (norm_nonneg _) (sq_nonneg _)) (hY s hs₀).summable
+    · exact ha
+    · exact fun r hr k _ => periodic_velocity_mode_ode hs (hs₀.trans_lt hr.1) k
+    · exact ha₀
+    · exact hS
+  have htlim : Tendsto (fun S : Finset (Fin 3 → ℤ) => ∑ k ∈ S, Y t k) atTop
+      (𝓝 (cellHalfEnergy u t)) := hY t (hs₀.trans hst)
+  have hslim : Tendsto (fun S : Finset (Fin 3 → ℤ) => ∑ k ∈ S, Y s k) atTop
+      (𝓝 (cellHalfEnergy u s)) := hY s hs₀
+  have bound := le_of_tendsto_of_tendsto (lim.const_mul (2 * δ))
+    (((htlim.pow 2).const_sub (A t ^ 2)).sub ((hslim.pow 2).const_sub (A s ^ 2)))
+    fin
+  rw [hstart] at bound
+  simp only [mul_pow, intervalIntegral.integral_const_mul] at bound
+  linarith only [bound]
+
+/-- Cumulative enstrophy square from the actual unforced periodic dynamics.
+The right side depends on the transverse speed cap and energy lost in the slab.
+No auxiliary forcing, spectral evolution, derivative majorant or cubic rate
+is assumed. -/
+theorem periodic_cumulative_from_dynamics
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {s t R : ℝ} (hs₀ : 0 ≤ s) (hst : s ≤ t)
+    (hR : ∀ r ∈ Icc s t, ∀ z ∈ cube, ∃ c : ℝ,
+      ‖euclideanVelocity u (r,toSpace z) - c • euclideanVorticity u (r,toSpace z)‖^2 ≤ R) :
+    8 * ν * (∫ r in s..t, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u t ^ 2 ≤
+      (cellHalfEnergy u s + (2 * Real.pi)⁻¹ * R / (ν * ν) *
+        (unitCellKineticEnergy u s - unitCellKineticEnergy u t)) ^ 2 := by
+  let b := (2 * Real.pi)⁻¹
+  let A := fun r => cellHalfEnergy u s + b * R / (ν * ν) *
+    (unitCellKineticEnergy u s - unitCellKineticEnergy u r)
+  let rate := fun r => b * R * unitCellDissipation u r / ν
+  have hv := euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth
+  have hslab : ContDiffOn ℝ ∞ (euclideanVelocity u) (slab s t) :=
+    hv.mono (by intro z hz; exact ⟨hs₀.trans hz.1.1, Set.mem_univ _⟩)
+  have hzero : ContDiffOn ℝ ∞ (0 : EVelocityField) (slab s t) := contDiffOn_const
+  have hE : ContinuousOn (unitCellKineticEnergy u) (Icc s t) :=
+    (energy_continuousOn hslab hzero).const_mul (1 / 2 : ℝ)
+  have hA : ContinuousOn A (Icc s t) :=
+    continuousOn_const.add (continuousOn_const.mul (continuousOn_const.sub hE))
   have hb : 0 ≤ b := by unfold b; positivity
   have budget (r) (hr : r ∈ Ioo s t) := periodicLamb_budget hs hn cellSolenoidal cellFrequency
     hb hn cellFrequency_inverse_bound s (cellHalfEnergy u s) (hs₀.trans_lt hr.1)
     (hR r (Ioo_subset_Icc_self hr))
   have hstart : A s = cellHalfEnergy u s := by simp [A]
-  have fin (S : Finset (Fin 3 → ℤ)) :
-      2 * ν * (∫ r in s..t, (∑ k ∈ S, X r k)^2) ≤
-        (A t^2 - (∑ k ∈ S, Y t k)^2) - (A s^2 - (∑ k ∈ S, Y s k)^2) := by
-    apply finite_fractional_cumulative_bound S cellFrequency (fun _ _ => norm_nonneg _)
-      U (periodicLambForce cellSolenoidal u) hn hst A rate hA (fun k _ => hu k)
-    · rw [hstart]
-      exact Summable.sum_le_tsum S
-        (fun k _ => mul_nonneg (norm_nonneg _) (sq_nonneg _)) (hY s hs₀).summable
-    · exact fun r hr => (budget r hr).2.2
-    · exact fun r hr k _ => periodic_velocity_mode_ode hs (hs₀.trans_lt hr.1) k
-    · intro r hr
-      refine le_trans (div_le_div_of_nonneg_right ?_ hn.le) (budget r hr).2.1
-      exact Summable.sum_le_tsum S (fun k _ => mul_nonneg (cellFrequency_inverse_bound k).1
-        (sq_nonneg _)) (budget r hr).1
-  have htlim : Tendsto (fun S : Finset (Fin 3 → ℤ) => ∑ k ∈ S, Y t k) atTop
-      (𝓝 (cellHalfEnergy u t)) := hY t (hs₀.trans hst)
-  have hslim : Tendsto (fun S : Finset (Fin 3 → ℤ) => ∑ k ∈ S, Y s k) atTop
-      (𝓝 (cellHalfEnergy u s)) := hY s hs₀
-  have bound := le_of_tendsto_of_tendsto (lim.const_mul (2 * ν))
-    (((htlim.pow 2).const_sub (A t ^ 2)).sub ((hslim.pow 2).const_sub (A s ^ 2)))
-    (Eventually.of_forall fin)
-  rw [hstart] at bound
-  simp only [mul_pow, intervalIntegral.integral_const_mul] at bound
-  change _ ≤ A t ^ 2
-  linarith only [bound]
+  refine periodic_cumulative_work hs hn hn hs₀ hst A rate hA hstart
+    (fun r hr => (budget r hr).2.2) ?_ ?_
+  · intro r hr
+    exact (div_nonneg (tsum_nonneg fun k =>
+      mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)) hn.le).trans (budget r hr).2.1
+  · apply Eventually.of_forall
+    intro S r hr
+    have H := (hasDerivAt_finite_fractional_heat S cellFrequency (fun _ _ => norm_nonneg _)
+      (fun q => cellSpectrum (fun x => euclideanVelocity u (q,x)))
+      (periodicLambForce cellSolenoidal u) hn
+      (fun k _ => periodic_velocity_mode_ode hs (hs₀.trans_lt hr.1) k)).2
+    refine H.trans ((div_le_div_of_nonneg_right ?_ hn.le).trans (budget r hr).2.1)
+    exact Summable.sum_le_tsum S (fun k _ => mul_nonneg (cellFrequency_inverse_bound k).1
+      (sq_nonneg _)) (budget r hr).1
 
 /-- Actual inverse-frequency cost of the projected quadratic force. -/
 def cellForceCost (u : VelocityEvolution) (r : ℝ) : ℝ :=
   ∑' k, (cellFrequency k)⁻¹ * ‖periodicLambForce cellSolenoidal u r k‖^2
+
+private theorem cellLamb_continuousOn
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {a : ℝ} (ha : 0 ≤ a) (b : ℝ) :
+    ContinuousOn (fun z => cellLamb (euclideanVelocity u z) (euclideanVorticity u z))
+      (slab a b) := by
+  have hv : ContinuousOn (euclideanVelocity u) (slab a b) :=
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth).continuousOn.mono
+      (fun _ hz => ⟨ha.trans hz.1.1, hz.2⟩)
+  have hw : ContinuousOn (euclideanVorticity u) (slab a b) :=
+    (euclideanVelocity_smoothOnNonnegativeTime
+      (vorticity_smoothOnNonnegativeTime hs)).continuousOn.mono
+        (fun _ hz => ⟨ha.trans hz.1.1, hz.2⟩)
+  exact toEuclidean.continuous.comp_continuousOn
+    ((IsModuleTopology.continuous_bilinear_of_pi_fintype (Fin 3) crossProduct).comp_continuousOn
+      ((toNative.continuous.comp_continuousOn hv).prodMk (toNative.continuous.comp_continuousOn hw)))
+
+/-- Continuous nonnegative terms have a continuous sum on a compact set
+when dominated by continuous terms with a continuous sum. -/
+theorem continuousOn_tsum_of_nonneg_dominated {α ι : Type*}
+    [TopologicalSpace α] {K : Set α} (hK : IsCompact K)
+    (f g : α → ι → ℝ) (G : α → ℝ)
+    (hf : ∀ k, ContinuousOn (fun r => f r k) K)
+    (hg : ∀ k, ContinuousOn (fun r => g r k) K)
+    (hG : ContinuousOn G K)
+    (hfg : ∀ r ∈ K, ∀ k, 0 ≤ f r k ∧ f r k ≤ g r k)
+    (hs : ∀ r ∈ K, HasSum (g r) (G r)) :
+    ContinuousOn (fun r => ∑' k, f r k) K := by
+  classical
+  have hsF (r : α) (hr : r ∈ K) : Summable (f r) :=
+    Summable.of_nonneg_of_le (fun k => (hfg r hr k).1) (fun k => (hfg r hr k).2)
+      (hs r hr).summable
+  have hGnonneg (r : α) (hr : r ∈ K) (k : ι) : 0 ≤ g r k :=
+    (hfg r hr k).1.trans (hfg r hr k).2
+  have hGlim : TendstoUniformlyOn (fun (S : Finset ι) r => ∑ k ∈ S, g r k) G atTop K := by
+    apply Monotone.tendstoUniformlyOn_of_forall_tendsto hK
+    · exact fun S => continuousOn_finsetSum S fun k _ => hg k
+    · exact fun r hr A B hAB => Finset.sum_le_sum_of_subset_of_nonneg hAB fun k _ _ =>
+        hGnonneg r hr k
+    · exact hG
+    · exact hs
+  have htail (r : α) (hr : r ∈ K) (S : Finset ι) :
+      (∑' k, f r k) - (∑ k ∈ S, f r k) ≤ G r - (∑ k ∈ S, g r k) := by
+    have hfl : Tendsto (fun T : Finset ι => ∑ k ∈ T, f r k) atTop
+        (𝓝 (∑' k, f r k)) := (hsF r hr).hasSum
+    have hgl : Tendsto (fun T : Finset ι => ∑ k ∈ T, g r k) atTop
+        (𝓝 (G r)) := hs r hr
+    apply le_of_tendsto_of_tendsto
+      (hfl.sub (tendsto_const_nhds (x := ∑ k ∈ S, f r k)))
+      (hgl.sub (tendsto_const_nhds (x := ∑ k ∈ S, g r k)))
+    filter_upwards [eventually_ge_atTop S] with T hST
+    change (∑ k ∈ T, f r k) - (∑ k ∈ S, f r k) ≤
+      (∑ k ∈ T, g r k) - (∑ k ∈ S, g r k)
+    rw [← Finset.sum_sdiff hST (f := f r), ← Finset.sum_sdiff hST (f := g r),
+      add_sub_cancel_right, add_sub_cancel_right]
+    exact Finset.sum_le_sum fun k _ => (hfg r hr k).2
+  have hFlim : TendstoUniformlyOn (fun (S : Finset ι) r => ∑ k ∈ S, f r k)
+      (fun r => ∑' k, f r k) atTop K := by
+    rw [Metric.tendstoUniformlyOn_iff]
+    intro ε hε
+    filter_upwards [Metric.tendstoUniformlyOn_iff.mp hGlim ε hε] with S hS r hr
+    have h₁ : (∑ k ∈ S, f r k) ≤ ∑' k, f r k :=
+      (hsF r hr).sum_le_tsum S fun k _ => (hfg r hr k).1
+    rw [Real.dist_eq, abs_of_nonneg (sub_nonneg.mpr h₁)]
+    exact (htail r hr S).trans_lt ((le_abs_self _).trans_lt (hS r hr))
+  exact hFlim.continuousOn ((Eventually.of_forall fun S =>
+    continuousOn_finsetSum S fun k _ => hf k).frequently)
+
+/-- The exact projected force cost is continuous up to both endpoints of
+every closed slab of a classical periodic solution. -/
+theorem cellForceCost_continuousOn
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {a : ℝ} (ha : 0 ≤ a) (b : ℝ) :
+    ContinuousOn (cellForceCost u) (Icc a b) := by
+  let w := fun z => cellLamb (euclideanVelocity u z) (euclideanVorticity u z)
+  let C : ℝ := (2 * Real.pi)⁻¹
+  let F := fun r k => (cellFrequency k)⁻¹ * ‖periodicLambForce cellSolenoidal u r k‖^2
+  let G := fun r k => C * ‖cellSpectrum (fun x => w (r, x)) k‖^2
+  have hW : ContinuousOn w (slab a b) := cellLamb_continuousOn hs ha b
+  have hS (k : Fin 3 → ℤ) := cellSpectrum_continuousOn hW k
+  change ContinuousOn (fun r => ∑' k, F r k) (Icc a b)
+  refine continuousOn_tsum_of_nonneg_dominated isCompact_Icc F G
+    (fun r => C * cubeIntegral (fun x => ‖w (r, x)‖^2)) ?_ ?_ ?_ ?_ ?_
+  · intro k
+    have h := (cellSolenoidal k).starProjection.continuous.comp_continuousOn (hS k)
+    exact continuousOn_const.mul (h.norm.pow 2)
+  · exact fun k => continuousOn_const.mul ((hS k).norm.pow 2)
+  · exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hW.norm.pow 2))
+  · intro r _ k
+    have hl := cellFrequency_inverse_bound k
+    have hp := (cellSolenoidal k).starProjection.le_of_opNorm_le
+      (cellSolenoidal k).starProjection_norm_le (cellSpectrum (fun x => w (r,x)) k)
+    rw [one_mul] at hp
+    exact ⟨mul_nonneg hl.1 (sq_nonneg _),
+      (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hp 2) hl.1).trans
+        (mul_le_mul_of_nonneg_right hl.2 (sq_nonneg _))⟩
+  · intro r hr
+    have hm : MapsTo (fun x : ESpace => (r, x)) univ (slab a b) :=
+      fun x _ => ⟨hr, mem_univ x⟩
+    have h := hW.comp (continuous_const.prodMk continuous_id).continuousOn hm
+    exact (cellSpectrum_parseval (continuousOn_univ.mp h)).mul_left C
 
 /-- Integrated projected force budget. The right side uses actual energy
 lost, so any terminal kinetic energy is retained. -/
@@ -3159,23 +3320,6 @@ theorem periodic_force_integral
     IntervalIntegrable (cellForceCost u) volume 0 T ∧
     ν * (∫ r in (0:ℝ)..T, cellForceCost u r) ≤ (2 * Real.pi)⁻¹ * R *
       (unitCellKineticEnergy u 0 - unitCellKineticEnergy u T) := by
-  let g := fun z => cellLamb (euclideanVelocity u z) (euclideanVorticity u z)
-  have hv : ContinuousOn (euclideanVelocity u) (slab 0 T) :=
-    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth).continuousOn.mono
-      (fun _ hz => ⟨hz.1.1, hz.2⟩)
-  have hw : ContinuousOn (euclideanVorticity u) (slab 0 T) :=
-    (euclideanVelocity_smoothOnNonnegativeTime
-      (vorticity_smoothOnNonnegativeTime hs)).continuousOn.mono (fun _ hz => ⟨hz.1.1, hz.2⟩)
-  have hg : ContinuousOn g (slab 0 T) := toEuclidean.continuous.comp_continuousOn
-    ((IsModuleTopology.continuous_bilinear_of_pi_fintype (Fin 3) crossProduct).comp_continuousOn
-      ((toNative.continuous.comp_continuousOn hv).prodMk (toNative.continuous.comp_continuousOn hw)))
-  have hm : AEMeasurable (cellForceCost u) (volume.restrict (Ioc 0 T)) := by
-    unfold cellForceCost
-    apply AEMeasurable.tsum
-    intro k
-    have hc : ContinuousOn (fun r => periodicLambForce cellSolenoidal u r k) (Icc 0 T) :=
-      (cellSolenoidal k).starProjection.continuous.comp_continuousOn (cellSpectrum_continuousOn hg k)
-    exact (continuousOn_const.mul ((hc.mono Ioc_subset_Icc_self).norm.pow 2)).aemeasurable measurableSet_Ioc
   let b := (2 * Real.pi)⁻¹ * R
   have hle (r) (hr : r ∈ Ioc (0:ℝ) T) : cellForceCost u r ≤ b * unitCellDissipation u r := by
     simpa only [cellForceCost, b, div_one] using
@@ -3186,19 +3330,440 @@ theorem periodic_force_integral
     rw [uIcc_of_le ht]
     exact continuousOn_const.mul (unitCellDissipation_continuousOn hs T)
   have hf : IntervalIntegrable (cellForceCost u) volume 0 T := by
-    rw [intervalIntegrable_iff_integrableOn_Ioc_of_le ht] at hi ⊢
-    refine hi.mono' hm.aestronglyMeasurable ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioc] with r hr
-    have hpos : 0 ≤ cellForceCost u r :=
-      tsum_nonneg fun k => mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
-    rw [Real.norm_eq_abs, abs_of_nonneg hpos]
-    exact hle r hr
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le ht]
+    exact cellForceCost_continuousOn hs le_rfl T
   refine ⟨hf, ?_⟩
   have h := intervalIntegral.integral_mono_on_of_le_Ioo ht hf hi
     (fun r hr => hle r (Ioo_subset_Ioc_self hr))
   rw [intervalIntegral.integral_const_mul] at h
   rw [← unitCell_energy_dissipation_identity hs ht, add_sub_cancel_left]
   exact (mul_le_mul_of_nonneg_left h hn.le).trans_eq (mul_left_comm _ _ _)
+
+/-- The cumulative periodic estimate sums over a finite nondecreasing time
+partition. Each cap is weighted by the kinetic energy lost on its own
+interval. The terminal half-order energy is retained. -/
+theorem periodic_cumulative_from_partition
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    (n : ℕ) (τ R : ℕ → ℝ) (hτ₀ : 0 ≤ τ 0)
+    (hτ : ∀ j < n, τ j ≤ τ (j + 1))
+    (hR : ∀ j < n, ∀ r ∈ Icc (τ j) (τ (j + 1)), ∀ z ∈ cube, ∃ c : ℝ,
+      ‖euclideanVelocity u (r,toSpace z) - c • euclideanVorticity u (r,toSpace z)‖^2 ≤ R j) :
+    (∀ j < n, 0 ≤ unitCellKineticEnergy u (τ j) - unitCellKineticEnergy u (τ (j + 1))) ∧
+    8 * ν * (∫ r in τ 0..τ n, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u (τ n) ^ 2 ≤
+      (cellHalfEnergy u (τ 0) + ∑ j ∈ Finset.range n,
+        (2 * Real.pi)⁻¹ * R j / (ν * ν) *
+          (unitCellKineticEnergy u (τ j) - unitCellKineticEnergy u (τ (j + 1)))) ^ 2 := by
+  have hmono : Monotone (fun j => τ (min j n)) := by
+    apply monotone_nat_of_le_succ
+    intro j
+    by_cases hj : j < n
+    · simpa only [Nat.min_eq_left hj.le, Nat.min_eq_left (Nat.succ_le_of_lt hj)] using hτ j hj
+    · have hnj : n ≤ j := Nat.le_of_not_gt hj
+      simp only [Nat.min_eq_right hnj, Nat.min_eq_right (hnj.trans (Nat.le_succ _)), le_refl]
+  have horder {i j : ℕ} (hij : i ≤ j) (hjn : j ≤ n) : τ i ≤ τ j := by
+    simpa only [Nat.min_eq_left (hij.trans hjn), Nat.min_eq_left hjn] using hmono hij
+  have hτpos {j : ℕ} (hj : j ≤ n) : 0 ≤ τ j := hτ₀.trans (horder (Nat.zero_le j) hj)
+  let E := unitCellKineticEnergy u
+  let Y := cellHalfEnergy u
+  let Z := unitCellEnstrophy u
+  let M (j : ℕ) := (2 * Real.pi)⁻¹ * R j / (ν * ν) * (E (τ j) - E (τ (j + 1)))
+  let B (m : ℕ) := Y (τ 0) + ∑ j ∈ Finset.range m, M j
+  have hD {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) :
+      IntervalIntegrable (unitCellDissipation u) volume a b := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hab]
+    exact (unitCellDissipation_continuousOn hs b).mono (Icc_subset_Icc_left ha)
+  have hLoss (j : ℕ) (hj : j < n) : 0 ≤ E (τ j) - E (τ (j + 1)) := by
+    have hj₀ := hτpos hj.le
+    have he₁ := unitCell_energy_dissipation_identity hs hj₀
+    have he₂ := unitCell_energy_dissipation_identity hs (hj₀.trans (hτ j hj))
+    rw [← intervalIntegral.integral_add_adjacent_intervals (hD le_rfl hj₀)
+      (hD hj₀ (hτ j hj))] at he₂
+    have hd := intervalIntegral.integral_nonneg (μ := volume) (hτ j hj) (fun r _ => unitCellDissipation_nonneg u r)
+    dsimp only [E]
+    linarith only [he₁, he₂, mul_nonneg hn.le hd]
+  have hM (j : ℕ) (hj : j < n) : 0 ≤ M j := by
+    have hz : (0 : Fin 3 → ℝ) ∈ cube := left_mem_Icc.mpr (fun _ => zero_le_one)
+    obtain ⟨c, hc⟩ := hR j hj (τ j) (left_mem_Icc.mpr (hτ j hj)) 0 hz
+    have hcap : 0 ≤ R j := (sq_nonneg _).trans hc
+    exact mul_nonneg (div_nonneg (mul_nonneg (by positivity) hcap) (mul_nonneg hn.le hn.le)) (hLoss j hj)
+  have hY (r : ℝ) : 0 ≤ Y r :=
+    tsum_nonneg fun k => mul_nonneg (norm_nonneg _) (sq_nonneg _)
+  have hB (m : ℕ) (hm : m ≤ n) : 0 ≤ B m := by
+    exact add_nonneg (hY _) (Finset.sum_nonneg fun j hj => hM j ((Finset.mem_range.mp hj).trans_le hm))
+  have hv := euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth
+  have hZ₂ : ContinuousOn (fun r => 2 * Z r) (Icc 0 (τ n)) := by
+    refine (unitCellDissipation_continuousOn hs (τ n)).congr (fun r hr => ?_)
+    exact (unitCellDissipation_eq_twice_enstrophy u r (eFutureSpatialSlice_contDiff hv hr.1)
+      (euclideanVelocity_unitPeriods hs.velocity_periodic hr.1)
+      (euclidean_spatialDivergence_zero hs hr.1)).symm
+  have hZ : ContinuousOn Z (Icc 0 (τ n)) := by
+    convert hZ₂.const_mul (1 / 2 : ℝ) using 1
+    ext r
+    ring
+  have hI {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) (hb : b ≤ τ n) :
+      IntervalIntegrable (fun r => Z r^2) volume a b := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hab]
+    exact (hZ.pow 2).mono (Icc_subset_Icc ha hb)
+  have aux (m : ℕ) (hm : m ≤ n) :
+      8 * ν * (∫ r in τ 0..τ m, Z r ^ 2) + Y (τ m)^2 ≤ B m^2 := by
+    induction m with
+    | zero => simp [B]
+    | succ m ih =>
+      have hmn : m < n := hm
+      have hm₀ := hτpos hmn.le
+      have h0m := horder (Nat.zero_le m) hmn.le
+      have hmend := horder hm (le_refl n)
+      have hmnext := hτ m hmn
+      have hstep : 8 * ν * (∫ r in τ m..τ (m + 1), Z r ^ 2) +
+          Y (τ (m + 1))^2 ≤ (Y (τ m) + M m)^2 :=
+        periodic_cumulative_from_dynamics hs hn hm₀ hmnext (hR m hmn)
+      have prev := ih hmn.le
+      have hprev₀ := intervalIntegral.integral_nonneg (μ := volume) h0m (fun r _ => sq_nonneg (Z r))
+      have hYle : Y (τ m) ≤ B m := by
+        apply (sq_le_sq₀ (hY _) (hB m hmn.le)).mp
+        linarith only [prev, mul_nonneg (show 0 ≤ 8 * ν by positivity) hprev₀]
+      have cross := mul_le_mul_of_nonneg_right hYle (hM m hmn)
+      rw [← intervalIntegral.integral_add_adjacent_intervals
+        (hI hτ₀ h0m (hmnext.trans hmend)) (hI hm₀ hmnext hmend)]
+      change 8 * ν * _ + _ ≤ B (m + 1)^2
+      have hsum : B (m + 1) = B m + M m := by simp [B, Finset.sum_range_succ, add_assoc]
+      rw [hsum]
+      nlinarith only [prev, hstep, cross]
+  exact ⟨hLoss, aux n le_rfl⟩
+
+/-- The inverse-frequency force estimate separates the cost discarded by
+orthogonal projection from the reduced weight on the retained component.
+Their sum, together with the projected cost, recovers the physical energy
+with the maximal inverse-frequency weight. -/
+theorem cellSpectrum_force_loss
+    (P : (Fin 3 → ℤ) → Submodule ℂ (EuclideanSpace ℂ (Fin 3)))
+    {g : ESpace → ESpace} (hg : Continuous g) :
+    let b := (2 * Real.pi)⁻¹
+    let projectionLoss := fun k => b * ‖(P k)ᗮ.starProjection (cellSpectrum g k)‖^2
+    let frequencyLoss := fun k =>
+      (b - (cellFrequency k)⁻¹) * ‖(P k).starProjection (cellSpectrum g k)‖^2
+    let cost := fun k => (cellFrequency k)⁻¹ * ‖(P k).starProjection (cellSpectrum g k)‖^2
+    (∀ k, 0 ≤ projectionLoss k ∧ 0 ≤ frequencyLoss k) ∧
+      Summable projectionLoss ∧ Summable frequencyLoss ∧ Summable cost ∧
+      (∑' k, cost k) + (∑' k, projectionLoss k) + (∑' k, frequencyLoss k) =
+        b * cubeIntegral (fun x => ‖g x‖^2) := by
+  intro b projectionLoss frequencyLoss cost
+  have hb : 0 ≤ b := by dsimp [b]; positivity
+  have hn (k : Fin 3 → ℤ) : 0 ≤ projectionLoss k ∧ 0 ≤ frequencyLoss k :=
+    ⟨mul_nonneg hb (sq_nonneg _),
+      mul_nonneg (sub_nonneg.mpr (cellFrequency_inverse_bound k).2) (sq_nonneg _)⟩
+  have hc₀ (k : Fin 3 → ℤ) : 0 ≤ cost k :=
+    mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
+  have hsum (k : Fin 3 → ℤ) :
+      cost k + projectionLoss k + frequencyLoss k = b * ‖cellSpectrum g k‖^2 := by
+    have h := (P k).norm_sq_eq_add_norm_sq_starProjection (cellSpectrum g k)
+    dsimp only [cost, projectionLoss, frequencyLoss]
+    rw [h]
+    ring
+  have hPhysical := (cellSpectrum_parseval hg).mul_left b
+  have hp := Summable.of_nonneg_of_le (fun k => (hn k).1) (fun k => by
+    linarith only [hsum k, hc₀ k, (hn k).2]) hPhysical.summable
+  have hf := Summable.of_nonneg_of_le (fun k => (hn k).2) (fun k => by
+    linarith only [hsum k, hc₀ k, (hn k).1]) hPhysical.summable
+  have hc := (projected_cell_force P cellFrequency cellFrequency_inverse_bound hg).1
+  have hid : HasSum (fun k => cost k + projectionLoss k + frequencyLoss k)
+      (b * cubeIntegral fun x => ‖g x‖^2) := by
+    rw [show (fun k => cost k + projectionLoss k + frequencyLoss k) =
+      (fun k => b * ‖cellSpectrum g k‖^2) from funext hsum]
+    exact hPhysical
+  refine ⟨hn, hp, hf, hc, ?_⟩
+  rw [← hc.tsum_add hp, ← (hc.add hp).tsum_add hf]
+  exact hid.tsum_eq
+
+/-- High modes of a projected cell force cost at most the inverse cube
+of the frequency cutoff times the Dirichlet energy of the unprojected field. -/
+theorem projected_cell_force_tail
+    (P : (Fin 3 → ℤ) → Submodule ℂ (EuclideanSpace ℂ (Fin 3)))
+    {K : ℝ} (hK : 0 < K) {g : ESpace → ESpace}
+    (hg : ContDiff ℝ ∞ g) (hgp : UnitPeriods g) :
+    let cost := fun k => if K ≤ cellFrequency k then
+      (cellFrequency k)⁻¹ * ‖(P k).starProjection (cellSpectrum g k)‖ ^ 2 else 0
+    Summable cost ∧ (∑' k, cost k) ≤ (K ^ 3)⁻¹ *
+      ∑ i : Fin 3, cubeIntegral (fun x => ‖spatialPartial i g x‖ ^ 2) := by
+  classical
+  intro cost
+  have hs := (cellSpectrum_gradient_hasSum hg hgp).mul_left (K ^ 3)⁻¹
+  have hn (k : Fin 3 → ℤ) : 0 ≤ cellFrequency k := norm_nonneg _
+  have hb (k : Fin 3 → ℤ) : cost k ≤
+      (K ^ 3)⁻¹ * (cellFrequency k ^ 2 * ‖cellSpectrum g k‖ ^ 2) := by
+    by_cases hk : K ≤ cellFrequency k
+    · have hFreq : 0 < cellFrequency k := hK.trans_le hk
+      have hratio : (cellFrequency k)⁻¹ ≤ (K ^ 3)⁻¹ * cellFrequency k ^ 2 := by
+        apply (mul_le_mul_iff_of_pos_right hFreq).mp
+        rw [inv_mul_cancel₀ hFreq.ne', mul_assoc, ← pow_succ]
+        simpa only [inv_mul_cancel₀ (pow_ne_zero 3 hK.ne')] using
+          mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hK.le hk 3)
+            (inv_nonneg.mpr (pow_nonneg hK.le 3))
+      have hp := (P k).starProjection.le_of_opNorm_le (P k).starProjection_norm_le (cellSpectrum g k)
+      rw [one_mul] at hp
+      simp only [cost, ite_eq_left hk]
+      rw [← mul_assoc]
+      exact (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) hp 2)
+        (inv_nonneg.mpr (hn k))).trans
+        (mul_le_mul_of_nonneg_right hratio (sq_nonneg _))
+    · simpa only [cost, ite_eq_right hk] using
+        mul_nonneg (inv_nonneg.mpr (pow_nonneg hK.le 3))
+          (mul_nonneg (sq_nonneg (cellFrequency k)) (sq_nonneg ‖cellSpectrum g k‖))
+  have hc : Summable cost := Summable.of_nonneg_of_le
+    (fun k => by
+      by_cases hk : K ≤ cellFrequency k
+      · simpa only [cost, ite_eq_left hk] using
+          mul_nonneg (inv_nonneg.mpr (hn k)) (sq_nonneg ‖(P k).starProjection (cellSpectrum g k)‖)
+      · simp only [cost, ite_eq_right hk, le_refl])
+    hb hs.summable
+  exact ⟨hc, (hc.tsum_le_tsum hb hs.summable).trans_eq hs.tsum_eq⟩
+
+private theorem cellLamb_contDiff {v w : ESpace → ESpace}
+    (hv : ContDiff ℝ ∞ v) (hw : ContDiff ℝ ∞ w) :
+    ContDiff ℝ ∞ (fun x => cellLamb (v x) (w x)) := by
+  let V := fun x => toNative (v x)
+  let W := fun x => toNative (w x)
+  have hV : ContDiff ℝ ∞ V := toNative.contDiff.comp hv
+  have hW : ContDiff ℝ ∞ W := toNative.contDiff.comp hw
+  have he : (fun x => crossProduct (V x) (W x)) =
+      fun x => ∑ j : Fin 3, V x j • crossProduct (basisVector j) (W x) := by
+    funext x
+    conv_lhs => rw [space_eq_sum_basis (V x)]
+    simp only [map_sum, LinearMap.sum_apply, map_smul, LinearMap.smul_apply]
+  change ContDiff ℝ ∞ (fun x => EuclideanPDETransport.toEuclidean (crossProduct (V x) (W x)))
+  apply EuclideanPDETransport.toEuclidean.contDiff.comp
+  rw [he]
+  apply ContDiff.sum
+  intro j _
+  exact (((LinearMap.proj j).toContinuousLinearMap).contDiff.comp hV).smul
+    ((crossProduct (basisVector j)).toContinuousLinearMap.contDiff.comp hW)
+
+/-- The high-frequency projected Lamb force of a classical periodic
+solution is controlled by the physical gradient energy of its Lamb vector. -/
+theorem periodicLamb_force_tail
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) {t K : ℝ}
+    (ht : 0 ≤ t) (hK : 0 < K) :
+    let g := fun x => cellLamb (euclideanVelocity u (t,x)) (euclideanVorticity u (t,x))
+    let cost := fun k => if K ≤ cellFrequency k then
+      (cellFrequency k)⁻¹ * ‖periodicLambForce cellSolenoidal u t k‖ ^ 2 else 0
+    Summable cost ∧ (∑' k, cost k) ≤ (K ^ 3)⁻¹ *
+      ∑ i : Fin 3, cubeIntegral (fun x => ‖spatialPartial i g x‖ ^ 2) := by
+  intro g cost
+  have hv := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    hs.velocity_smooth) ht
+  have hw := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) ht
+  have hpv := euclideanVelocity_unitPeriods hs.velocity_periodic ht
+  have hpw : UnitPeriods (fun x => euclideanVorticity u (t,x)) := euclideanVelocity_unitPeriods (vorticity_periodic hs.velocity_periodic) ht
+  have hg : UnitPeriods g := fun x i => by simp only [g, hpv x i, hpw x i]
+  exact projected_cell_force_tail cellSolenoidal hK (cellLamb_contDiff hv hw) hg
+
+/-- Continuity of a primitive on its closed integration slab and differentiation
+at every interior time. -/
+theorem slab_primitive {f : ℝ → ℝ} {s t : ℝ} (h : ContinuousOn f (Icc s t)) (y : ℝ) :
+    ContinuousOn (fun r => y + ∫ x in s..r, f x) (Icc s t) ∧
+      ∀ r ∈ Ioo s t, HasDerivAt (fun z => y + ∫ x in s..z, f x) (f r) r := by
+  by_cases hst : s ≤ t
+  · have hi : IntegrableOn f (Icc s t) := h.integrableOn_Icc
+    have hc : ContinuousOn (fun r => ∫ x in s..r, f x) (Icc s t) :=
+      uIcc_of_le hst ▸ intervalIntegral.continuousOn_primitive_interval ((uIcc_of_le hst).symm ▸ hi)
+    refine ⟨continuousOn_const.add hc, ?_⟩
+    intro r hr
+    have hmem : Icc s t ∈ 𝓝 r :=
+      Filter.mem_of_superset (isOpen_Ioo.mem_nhds hr) Ioo_subset_Icc_self
+    have hisr : IntervalIntegrable f volume s r :=
+      (h.mono (Icc_subset_Icc_right hr.2.le)).intervalIntegrable_of_Icc hr.1.le
+    exact (intervalIntegral.integral_hasDerivAt_right hisr
+      ⟨Icc s t, hmem, hi.aestronglyMeasurable⟩
+      ((h r (Ioo_subset_Icc_self hr)).continuousAt hmem)).const_add y
+  · refine ⟨fun r hr => (hst (hr.1.trans hr.2)).elim, fun r hr => ?_⟩
+    exact (hst (hr.1.le.trans hr.2.le)).elim
+
+/-- Any finite observation set D gives a lower bound on heat loss.
+The truncation S only needs to contain D. -/
+private theorem finite_mode_net_work {ι E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    {D S : Finset ι} (hDS : D ⊆ S) (l : ι → ℝ) (hl : ∀ k, 0 ≤ l k)
+    (u f : ι → E) {ν δ : ℝ} (hσ : 0 < 2 * ν - δ)
+    (hf : Summable fun k => (l k)⁻¹ * ‖f k‖^2) :
+    (∑ k ∈ S, 2 * l k * ⟪f k - (ν * l k^2) • u k, u k⟫_ℝ) +
+      δ * (∑ k ∈ S, l k^3 * ‖u k‖^2) ≤
+      ((∑' k, (l k)⁻¹ * ‖f k‖^2) -
+        ∑ k ∈ D, heatRemainder (2 * ν - δ) (l k) (u k) (f k)) / (2 * ν - δ) := by
+  rw [le_div_iff₀ hσ, mul_comm _ (2 * ν - δ), Finset.mul_sum,
+    ← Finset.sum_add_distrib, Finset.mul_sum]
+  simp_rw [mode_heat_identity, Finset.sum_sub_distrib]
+  exact sub_le_sub (Summable.sum_le_tsum S (fun k _ =>
+    mul_nonneg (inv_nonneg.mpr (hl k)) (sq_nonneg _)) hf)
+    (Finset.sum_le_sum_of_subset_of_nonneg hDS (fun k _ _ =>
+      mul_nonneg (inv_nonneg.mpr (hl k)) (sq_nonneg _)))
+
+/-- Positive part after subtracting the measured mode losses from the
+projected force. The clipping happens after the modes have been combined. -/
+def cellNetRate (u : VelocityEvolution) (σ : ℝ) (D : Finset (Fin 3 → ℤ)) (r : ℝ) : ℝ :=
+  max 0 ((cellForceCost u r - ∑ k ∈ D, heatRemainder σ (cellFrequency k)
+    (cellSpectrum (fun x => euclideanVelocity u (r,x)) k)
+    (periodicLambForce cellSolenoidal u r k)) / σ)
+
+theorem cellNetRate_antitone (u : VelocityEvolution) {σ : ℝ} (hσ : 0 < σ) (r : ℝ) :
+    Antitone (fun D => cellNetRate u σ D r) := by
+  intro D S hDS
+  exact max_le_max le_rfl (div_le_div_of_nonneg_right
+    (sub_le_sub_left (Finset.sum_le_sum_of_subset_of_nonneg hDS
+      (fun k _ _ => mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _))) _) hσ.le)
+
+theorem cellNetRate_continuousOn
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {s : ℝ} (hs₀ : 0 ≤ s) (t σ : ℝ) (D : Finset (Fin 3 → ℤ)) :
+    ContinuousOn (cellNetRate u σ D) (Icc s t) := by
+  have hv : ContinuousOn (euclideanVelocity u) (slab s t) :=
+    (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth).continuousOn.mono
+      (fun _ hz => ⟨hs₀.trans hz.1.1, hz.2⟩)
+  have hW := cellLamb_continuousOn hs hs₀ t
+  have hm (k : Fin 3 → ℤ) : ContinuousOn (fun r => heatRemainder σ (cellFrequency k)
+      (cellSpectrum (fun x => euclideanVelocity u (r,x)) k)
+      (periodicLambForce cellSolenoidal u r k)) (Icc s t) := by
+    have hf : ContinuousOn (fun r => periodicLambForce cellSolenoidal u r k) (Icc s t) :=
+      (cellSolenoidal k).starProjection.continuous.comp_continuousOn
+        (cellSpectrum_continuousOn hW k)
+    have hd := (continuousOn_const (c := σ * cellFrequency k^2)).smul
+      (cellSpectrum_continuousOn hv k)
+    exact (continuousOn_const (c := (cellFrequency k)⁻¹)).mul ((hf.sub hd).norm.pow 2)
+  exact (continuousOn_const (c := (0:ℝ))).sup (((cellForceCost_continuousOn hs hs₀ t).sub
+    (continuousOn_finsetSum D fun k _ => hm k)).div_const σ)
+
+/-- A bound from the actual projected cost, with any finite set of
+measured losses removed. No transverse cap or uniform series majorant
+is required. Increasing D only decreases the budget. -/
+theorem periodic_cumulative_net
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {s t δ : ℝ} (hδ : 0 < δ) (hσ : 0 < 2 * ν - δ) (hs₀ : 0 ≤ s) (hst : s ≤ t)
+    (D : Finset (Fin 3 → ℤ)) :
+    8 * δ * (∫ r in s..t, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u t ^ 2 ≤
+      (cellHalfEnergy u s + ∫ r in s..t, cellNetRate u (2 * ν - δ) D r) ^ 2 := by
+  have hW := cellLamb_continuousOn hs hs₀ t
+  have hc := cellNetRate_continuousOn hs hs₀ t (2 * ν - δ) D
+  obtain ⟨ha, hd⟩ := slab_primitive hc (cellHalfEnergy u s)
+  refine periodic_cumulative_work hs hn hδ hs₀ hst _ (cellNetRate u (2 * ν - δ) D) ha (by simp) hd
+    (fun _ _ => le_max_left _ _) ?_
+  filter_upwards [eventually_ge_atTop D] with S hDS
+  intro r hr
+  have hm : MapsTo (fun x : ESpace => (r,x)) univ (slab s t) :=
+    fun x _ => ⟨Ioo_subset_Icc_self hr, mem_univ x⟩
+  have hcont := hW.comp (continuous_const.prodMk continuous_id).continuousOn hm
+  have hf := (projected_cell_force cellSolenoidal cellFrequency cellFrequency_inverse_bound
+    (continuousOn_univ.mp hcont)).1
+  exact (finite_mode_net_work hDS cellFrequency (fun _ => norm_nonneg _)
+    (cellSpectrum (fun x => euclideanVelocity u (r,x))) (periodicLambForce cellSolenoidal u r)
+    hσ hf).trans (le_max_right _ _)
+
+/-- The infimum subtracts the losses of all modes before clipping.
+It is also the decreasing limit along every cofinal exhaustion. -/
+def cellNetCost (u : VelocityEvolution) (σ r : ℝ) : ℝ :=
+  ⨅ D : Finset (Fin 3 → ℤ), cellNetRate u σ D r
+
+theorem cellNetCost_bounds (u : VelocityEvolution) {σ : ℝ} (hσ : 0 < σ) (r : ℝ) :
+    0 ≤ cellNetCost u σ r ∧ cellNetCost u σ r ≤ cellForceCost u r / σ := by
+  have hp (D : Finset (Fin 3 → ℤ)) : 0 ≤ cellNetRate u σ D r := le_max_left _ _
+  have hf : 0 ≤ cellForceCost u r := tsum_nonneg fun k =>
+    mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
+  refine ⟨le_ciInf hp, (ciInf_le (f := fun D => cellNetRate u σ D r)
+    ⟨0, forall_mem_range.mpr hp⟩ ∅).trans ?_⟩
+  simp only [cellNetRate, Finset.sum_empty, sub_zero, max_eq_right (div_nonneg hf hσ.le)]
+  exact le_rfl
+
+/-- Full nonlinear comparison on each compact slab of the physical solution.
+The input is the positive net rate after every frequency has been accounted for.
+The parameter δ can be chosen anywhere between 0 and 2ν. -/
+theorem periodic_cumulative_all_modes
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p) (hn : 0 < ν)
+    {s t δ : ℝ} (hδ : 0 < δ) (hσ : 0 < 2 * ν - δ) (hs₀ : 0 ≤ s) (hst : s ≤ t) :
+    IntervalIntegrable (cellNetCost u (2 * ν - δ)) volume s t ∧
+    8 * δ * (∫ r in s..t, unitCellEnstrophy u r ^ 2) + cellHalfEnergy u t ^ 2 ≤
+      (cellHalfEnergy u s + ∫ r in s..t, cellNetCost u (2 * ν - δ) r) ^ 2 := by
+  let σ := 2 * ν - δ
+  let G := cellNetRate u σ
+  have hc (D) : ContinuousOn (G D) (Icc s t) := cellNetRate_continuousOn hs hs₀ t σ D
+  have hp (r : ℝ) (D) : 0 ≤ G D r := le_max_left _ _
+  have htend (r : ℝ) : Tendsto (fun D => G D r) atTop (𝓝 (cellNetCost u σ r)) :=
+    tendsto_atTop_ciInf (cellNetRate_antitone u hσ r) ⟨0, forall_mem_range.mpr (hp r)⟩
+  have hsub : uIoc s t ⊆ Icc s t := by
+    rw [← uIcc_of_le hst]
+    exact uIoc_subset_uIcc
+  have hi : IntervalIntegrable (G ∅) volume s t := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le hst]
+    exact hc ∅
+  have hdom (D) (r) : ‖G D r‖ ≤ G ∅ r := by
+    rw [Real.norm_eq_abs, abs_of_nonneg (hp r D)]
+    exact cellNetRate_antitone u hσ r (Finset.empty_subset D)
+  have lim : Tendsto (fun D => ∫ r in s..t, G D r) atTop
+      (𝓝 (∫ r in s..t, cellNetCost u σ r)) := by
+    apply intervalIntegral.tendsto_integral_filter_of_dominated_convergence (bound := G ∅)
+    · exact Eventually.of_forall fun D => ((hc D).mono hsub).aestronglyMeasurable measurableSet_uIoc
+    · exact Eventually.of_forall fun D => Eventually.of_forall fun r _ => hdom D r
+    · exact hi
+    · exact Eventually.of_forall fun r _ => htend r
+  constructor
+  · rw [intervalIntegrable_iff_integrableOn_Ioc_of_le hst] at hi ⊢
+    refine hi.mono' ?_ (Eventually.of_forall fun r =>
+      le_of_tendsto (htend r).norm (Eventually.of_forall fun D => hdom D r))
+    exact (AEMeasurable.iInf (fun D =>
+      ((hc D).mono Ioc_subset_Icc_self).aemeasurable measurableSet_Ioc)).aestronglyMeasurable
+  · exact ge_of_tendsto ((lim.const_add (cellHalfEnergy u s)).pow 2)
+      (Eventually.of_forall fun D => periodic_cumulative_net hs hn hδ hσ hs₀ hst D)
+
+/-- The all-mode infimum is the actual projected cost minus the
+inverse-frequency residual, clipped only after summation. -/
+theorem cellNetCost_eq
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {r σ : ℝ} (hr : 0 ≤ r) (hσ : 0 < σ) :
+    let U := cellSpectrum (fun x => euclideanVelocity u (r,x))
+    let F := periodicLambForce cellSolenoidal u r
+    let H := fun k => heatRemainder σ (cellFrequency k) (U k) (F k)
+    Summable H ∧ cellNetCost u σ r = max 0 ((cellForceCost u r - ∑' k, H k) / σ) := by
+  intro U F H
+  have hv := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    hs.velocity_smooth) hr
+  have hw := eFutureSpatialSlice_contDiff (euclideanVelocity_smoothOnNonnegativeTime
+    (vorticity_smoothOnNonnegativeTime hs)) hr
+  have hf : Summable fun k => (cellFrequency k)⁻¹ * ‖F k‖^2 :=
+    (projected_cell_force cellSolenoidal cellFrequency cellFrequency_inverse_bound
+      (cellLamb_continuous hv.continuous hw.continuous)).1
+  have h₃ := cellSpectrum_frequency_summable hv
+    (euclideanVelocity_unitPeriods hs.velocity_periodic hr) (p := 3) (by decide)
+  have hH : Summable H := by
+    apply ((hf.mul_left 2).add (h₃.mul_left (2 * σ^2))).of_nonneg_of_le
+    · exact fun k => mul_nonneg (cellFrequency_inverse_bound k).1 (sq_nonneg _)
+    · intro k
+      let l := cellFrequency k
+      change l⁻¹ * ‖F k - (σ * l^2) • U k‖^2 ≤
+        2 * (l⁻¹ * ‖F k‖^2) + 2 * σ^2 * (l^3 * ‖U k‖^2)
+      have hl : 0 ≤ l := norm_nonneg _
+      rcases hl.eq_or_lt with e|h
+      · simp [← e]
+      have h1 := norm_sub_le (F k) ((σ * l^2) • U k)
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ σ * l^2)] at h1
+      have h2 := pow_le_pow_left₀ (norm_nonneg _) h1 2
+      field_simp
+      rw [mul_comm σ (l^2)] at h2
+      nlinarith only [h2, sq_nonneg (‖F k‖ - σ * l^2 * ‖U k‖)]
+  refine ⟨hH, ?_⟩
+  have lim : Tendsto (fun D => cellNetRate u σ D r) atTop (𝓝 (cellNetCost u σ r)) :=
+    tendsto_atTop_ciInf (cellNetRate_antitone u hσ r)
+      ⟨0, forall_mem_range.mpr (fun _ => le_max_left _ _)⟩
+  have ls : Tendsto (fun D : Finset (Fin 3 → ℤ) => ∑ k ∈ D, H k)
+      atTop (𝓝 (∑' k, H k)) := hH.hasSum
+  exact tendsto_nhds_unique lim (tendsto_const_nhds.max
+    ((ls.const_sub (cellForceCost u r)).div_const σ))
 
 end Betchov
 
