@@ -1,5 +1,6 @@
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.InnerProductSpace.Calculus
+import Mathlib.Analysis.Calculus.Deriv.Inv
 
 /-!
 # Integrated energy-dissipation identity for the projected (Galerkin) system
@@ -121,5 +122,109 @@ theorem dissipation_integral_le_forward
   rw [intervalIntegral.integral_of_le hT] at hid
   rw [le_div_iff₀ (by positivity : (0 : ℝ) < 2 * ν)]
   nlinarith [hid, sq_nonneg ‖u T‖]
+
+/-- Tangency at z=q, strict elsewhere for q>0. -/
+theorem cubic_tangent {z q : ℝ} (hz : 0 ≤ z) (hq : 0 ≤ q) :
+    z^3*(q-z) ≤ q^3*(q-z) := by
+  have h : 0 ≤ (z-q)^2 * (z^2+z*q+q^2) := by positivity
+  linarith only [h]
+
+/-- Multiply the stretching estimate by shifted enstrophy. Here z = √G,
+e is enstrophy plus a nonnegative shift, and Y bounds G²/e. -/
+theorem shifted_stretching {e d z ν k Y : ℝ} (he : 0 < e) (hn : 0 < ν)
+    (hinterp : z^4 ≤ e*Y) (hstretch : d + 2*ν*Y ≤ 2*ν*k*z^3) :
+    e*d ≤ 2*ν*(z^3*(k*e-z)) := by
+  linarith only [mul_le_mul_of_nonneg_left hstretch he.le,
+    mul_le_mul_of_nonneg_left hinterp hn.le]
+
+/-- Pay for √G by enstrophy and the endpoint correction. -/
+theorem enstrophy_step {e d z ν k : ℝ} (he : 0 < e) (hz : 0 ≤ z)
+    (hn : 0 < ν) (hk : 0 < k)
+    (h : e*d ≤ 2*ν*(z^3*(k*e-z))) :
+    z ≤ k*e + (-d/e^2)/(2*ν*k^3) := by
+  have ht := h.trans (mul_le_mul_of_nonneg_left
+    (cubic_tangent hz (mul_pos hk he).le) (by positivity))
+  rw [← sub_le_iff_le_add', le_div_iff₀ (by positivity), le_div_iff₀ (by positivity)]
+  apply le_of_mul_le_mul_left _ he
+  linarith only [ht]
+
+/-- Integrate a majorant with an exact reciprocal-enstrophy correction. -/
+theorem integrate_enstrophy_majorant {e d E z : ℝ → ℝ} {T ν k L : ℝ}
+    (hT : 0 ≤ T) (hn : 0 < ν) (hk : 0 < k)
+    (he : ∀ t ∈ Icc 0 T, 0 < e t)
+    (hc : ContinuousOn z (Icc 0 T)) (hd : ContinuousOn d (Icc 0 T))
+    (hE : ∀ t ∈ Icc 0 T, HasDerivAt E (-2*ν*(e t-L)) t)
+    (hder : ∀ t ∈ Icc 0 T, HasDerivAt e (d t) t)
+    (h : ∀ t ∈ Icc 0 T, z t ≤ k*e t + (-d t/(e t)^2)/(2*ν*k^3)) :
+    (∫ t in (0:ℝ)..T, z t) ≤ k/(2*ν)*(E 0-E T) + k*L*T +
+      ((e T)⁻¹ - (e 0)⁻¹)/(2*ν*k^3) := by
+  let F := fun t => -(k/(2*ν))*E t + k*L*t + (e t)⁻¹/(2*ν*k^3)
+  let g := fun t => k*e t + (-d t/(e t)^2)/(2*ν*k^3)
+  have ce : ContinuousOn e (Icc 0 T) :=
+    fun t ht => (hder t ht).continuousAt.continuousWithinAt
+  have cg : ContinuousOn g (Icc 0 T) :=
+    (continuousOn_const.mul ce).add ((hd.neg.div (ce.pow 2)
+      (fun t ht => pow_ne_zero _ (he t ht).ne')).div_const _)
+  have hg : IntervalIntegrable g MeasureTheory.volume 0 T :=
+    (show ContinuousOn g (uIcc 0 T) by rwa [uIcc_of_le hT]).intervalIntegrable
+  have hz' : IntervalIntegrable z MeasureTheory.volume 0 T :=
+    (show ContinuousOn z (uIcc 0 T) by rwa [uIcc_of_le hT]).intervalIntegrable
+  have hf : ∀ t ∈ uIcc 0 T, HasDerivAt F (g t) t := by
+    rw [uIcc_of_le hT]
+    intro t ht
+    have hh := (((hE t ht).const_mul (-(k/(2*ν)))).add
+      ((hasDerivAt_id' t).const_mul (k*L))).add
+      (((hder t ht).inv (he t ht).ne').div_const (2*ν*k^3))
+    convert hh using 1
+    dsimp [g]
+    have het := he t ht
+    field_simp; ring
+  have hm := intervalIntegral.integral_mono_on hT hz' hg
+    h
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hf hg] at hm
+  exact hm.trans (le_of_eq (by dsimp [F]; ring))
+/-- E is energy, e is enstrophy plus a constant shift, z is sqrt G. -/
+theorem enstrophy_budget {e d E z : ℝ → ℝ} {T ν k L : ℝ}
+    (hT : 0 ≤ T) (hn : 0 < ν) (hk : 0 < k)
+    (he : ∀ t ∈ Icc 0 T, 0 < e t)
+    (hz : ∀ t ∈ Icc 0 T, 0 ≤ z t)
+    (hc : ContinuousOn z (Icc 0 T)) (hd : ContinuousOn d (Icc 0 T))
+    (hE : ∀ t ∈ Icc 0 T, HasDerivAt E (-2*ν*(e t-L)) t)
+    (hder : ∀ t ∈ Icc 0 T, HasDerivAt e (d t) t)
+    (h : ∀ t ∈ Icc 0 T, e t*d t ≤ 2*ν*((z t)^3*(k*e t-z t))) :
+    (∫ t in (0:ℝ)..T, z t) ≤ k/(2*ν)*(E 0-E T) + k*L*T +
+      ((e T)⁻¹ - (e 0)⁻¹)/(2*ν*k^3) := by
+  exact integrate_enstrophy_majorant hT hn hk he hc hd hE hder
+    (fun t ht => enstrophy_step (he t ht) (hz t ht) hn hk (h t ht))
+
+/-- A fourth-order tangent also pays for fluctuations about k e. -/
+theorem fourth_step {e d z ν k : ℝ} (he : 0 < e) (hz : 0 ≤ z)
+    (hn : 0 < ν) (hk : 0 < k)
+    (h : e*d ≤ 2*ν*(z^3*(k*e-z))) :
+    (3*(k*e)+z^4/(k*e)^3)/4 ≤ k*e + (-d/e^2)/(2*ν*k^3) := by
+  have ht : 0 ≤ (z-k*e)^2*(3*z^2+2*z*(k*e)+(k*e)^2) := by positivity
+  field_simp
+  linarith only [h, mul_nonneg hn.le ht]
+
+/-- Integrated fourth-order majorant. Weighted AM–GM bounds z by the
+integrand. Keeping the fourth power controls bursts with z much larger
+than k e. No smallness assumption enters either budget. -/
+theorem weighted_fourth_budget {e d E z : ℝ → ℝ} {T ν k L : ℝ}
+    (hT : 0 ≤ T) (hn : 0 < ν) (hk : 0 < k)
+    (he : ∀ t ∈ Icc 0 T, 0 < e t)
+    (hz : ∀ t ∈ Icc 0 T, 0 ≤ z t)
+    (hc : ContinuousOn z (Icc 0 T)) (hd : ContinuousOn d (Icc 0 T))
+    (hE : ∀ t ∈ Icc 0 T, HasDerivAt E (-2*ν*(e t-L)) t)
+    (hder : ∀ t ∈ Icc 0 T, HasDerivAt e (d t) t)
+    (h : ∀ t ∈ Icc 0 T, e t*d t ≤ 2*ν*((z t)^3*(k*e t-z t))) :
+    (∫ t in (0:ℝ)..T, (3*(k*e t)+(z t)^4/(k*e t)^3)/4) ≤ k/(2*ν)*(E 0-E T) + k*L*T +
+      ((e T)⁻¹ - (e 0)⁻¹)/(2*ν*k^3) := by
+  have ce : ContinuousOn e (Icc 0 T) :=
+    fun t ht => (hder t ht).continuousAt.continuousWithinAt
+  have cq : ContinuousOn (fun t => k*e t) (Icc 0 T) := continuousOn_const.mul ce
+  refine integrate_enstrophy_majorant hT hn hk he ?_ hd hE hder
+    (fun t ht => fourth_step (he t ht) (hz t ht) hn hk (h t ht))
+  exact ((continuousOn_const.mul cq).add ((hc.pow 4).div (cq.pow 3)
+    (fun t ht => pow_ne_zero _ (mul_pos hk (he t ht)).ne'))).div_const _
 
 end Navier.Analysis.EnergyDissipation
