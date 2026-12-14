@@ -1,3 +1,4 @@
+import Navier.Analysis.CriticalMildReachableTimes
 import Navier.Analysis.CriticalMildPathFixedPoint
 import Navier.Analysis.CriticalMildZeroMode
 import Navier.Analysis.CriticalMildHeatSmoothing
@@ -1783,6 +1784,211 @@ theorem smallDataGlobal_navierStokesBody_on_positiveTime
     (fun _ hx => smallDataGlobalDriver_mild (rawMildViscosity ν₀)
       (by unfold rawMildViscosity; positivity) a ha ha16 hx) ht
 
+open Navier.Analysis.CriticalMildReachableTimes
+open Navier.Analysis.CriticalMildRestart
+open Navier.Analysis.CriticalMildBoundedContinuation
+
+/-- At normalized elapsed time x² = νt, minimize (1-px) exp(x²)
+by factoring its derivative. Its first stationary point is exactly 223/500. -/
+theorem early_heat_barrier {x : ℝ} (hx : 0 ≤ x) (hx2 : x^2 ≤ 5/4) :
+    Real.exp (-(x^2)) * 0.64933 + (111500/174729) * x * 0.74394 < 0.74394 := by
+  let p : ℝ := 111500/174729
+  let z : ℝ := 223/500
+  let f := fun t : ℝ => (1 - p*t) * Real.exp (t^2)
+  have hc : Continuous f := by unfold f; fun_prop
+  have hd (t : ℝ) : deriv f t =
+      (t-z) * (500/446-t) * (2*p) * Real.exp (t^2) := by
+    have h := ((hasDerivAt_id' t).const_mul p).const_sub 1
+    have hder : HasDerivAt f _ t := h.mul ((hasDerivAt_id' t).pow 2).exp
+    rw [hder.deriv]
+    simp only [Pi.pow_apply, p, z]
+    ring
+  have hdif : Differentiable ℝ f := by unfold f; fun_prop
+  have hp : 0 < p := by unfold p; norm_num
+  have hmin : f z ≤ f x := by
+    rcases le_total x z with h|h
+    · have hm : AntitoneOn f (Icc x z) := by
+        apply antitoneOn_of_deriv_nonpos (convex_Icc _ _) hc.continuousOn hdif.differentiableOn
+        intro t ht
+        have ht' : t ≤ z := (interior_subset ht).2
+        rw [hd]
+        exact mul_nonpos_of_nonpos_of_nonneg (mul_nonpos_of_nonpos_of_nonneg
+          (mul_nonpos_of_nonpos_of_nonneg (sub_nonpos.mpr ht')
+            (by unfold z at ht'; linarith)) (by positivity)) (by positivity)
+      exact hm (left_mem_Icc.mpr h) (right_mem_Icc.mpr h) h
+    · have hm : MonotoneOn f (Icc z x) := by
+        apply monotoneOn_of_deriv_nonneg (convex_Icc _ _) hc.continuousOn hdif.differentiableOn
+        intro t ht
+        have ht' : t ∈ Icc z x := interior_subset ht
+        rw [hd]
+        exact mul_nonneg (mul_nonneg (mul_nonneg (sub_nonneg.mpr ht'.1)
+          (by nlinarith [ht'.2, show x ≤ 1.12 by nlinarith])) (by positivity)) (by positivity)
+      exact hm (left_mem_Icc.mpr h) (right_mem_Icc.mpr h) h
+  have hb : (0.64933 : ℝ) < f z * 0.74394 := by
+    have he := Real.sum_le_exp_of_nonneg (sq_nonneg z) 5
+    norm_num [Finset.sum_range_succ, Nat.factorial, z] at he
+    unfold f p z
+    linarith
+  have h := hb.trans_le (mul_le_mul_of_nonneg_right hmin (by norm_num))
+  rw [Real.exp_neg, inv_mul_eq_div, ← lt_sub_iff_add_lt, div_lt_iff₀ (Real.exp_pos _)]
+  unfold f p at h
+  linarith
+
+theorem late_heat_barrier {x : ℝ} (hx : x^2 = 5/4) :
+    Real.exp (-(x^2)) + (111500/174729) * x < 1 := by
+  have he := Real.sum_le_exp_of_nonneg (by norm_num : (0 : ℝ) ≤ 5/4) 8
+  norm_num [Finset.sum_range_succ, Nat.factorial] at he
+  have hu : x ≤ 1.11804 := by nlinarith
+  rw [hx, Real.exp_neg]
+  have hh : (Real.exp (5/4))⁻¹ < 0.28653 := by
+    rw [← one_div, div_lt_iff₀ (Real.exp_pos _)]
+    linarith
+  linarith
+
+theorem sharp_heat_quadratic (ν t : ℝ) (hν : 0 < ν) (ht : 0 ≤ t) :
+    2 * Real.sqrt t / Real.sqrt (2 * Real.exp 1 * ν) * (0.74394 * ν)^2 ≤
+      (111500/174729) * Real.sqrt (ν*t) * (0.74394 * ν) := by
+  have he := Real.sum_le_exp_of_nonneg (by norm_num : (0 : ℝ) ≤ 1) 8
+  norm_num [Finset.sum_range_succ, Nat.factorial] at he
+  rw [div_mul_eq_mul_div, div_le_iff₀ (by positivity)]
+  apply (sq_le_sq₀ (by positivity) (by positivity)).mp
+  rw [mul_pow, mul_pow, Real.sq_sqrt ht, mul_pow _ (Real.sqrt _), Real.sq_sqrt (by positivity),
+    mul_pow (_ * Real.sqrt _) _, mul_pow _ (Real.sqrt _), Real.sq_sqrt (by positivity)]
+  have h : (2 : ℝ)^2 * 0.74394^4 ≤ (111500/174729)^2 * 0.74394^2 * (2*Real.exp 1) := by
+    linarith
+  linarith only [mul_le_mul_of_nonneg_right h (show 0 ≤ t * ν^4 by positivity)]
+
+/-- A first hit of the barrier is impossible. Before 5/(4ν) use the
+original heat orbit. Later, restart exactly one such window earlier, using
+zero-mode conservation and retaining the entire earlier chart. -/
+theorem smallData_terminal_barrier (ν : ℝ) (hν : 0 < ν)
+    (a : WeightedLatticeBanach) (ha : a 0 = 0) (hsize : ‖a‖ ≤ 0.64933 * ν) :
+    CriticalMildTerminalNormBound ν hν a (0.74394 * ν) := by
+  intro T R hT u hu
+  let U := criticalMildPathExtension T hT u.1
+  let Q := 0.74394 * ν
+  have hQ : 0 < Q := by unfold Q; positivity
+  have cu : Continuous U := continuous_criticalMildPathExtension T hT u.1
+  have du := criticalMildPathBallExtension_divergenceFree hT u
+  have bu := criticalMildPathBallExtension_norm_le hT u
+  have hr := (norm_nonneg _).trans (bu 0)
+  have mu : ∀ s ∈ Icc 0 T, ∀ hs : 0 ≤ s, U s = criticalMildImage ν hν a U du s hs :=
+    fun s hs _ => (criticalMildPathExtension_apply T hT u.1 hs).trans (hu ⟨s, hs⟩)
+  have hstart : ‖U 0‖ < Q := by
+    rw [mu 0 ⟨le_rfl,hT⟩ le_rfl, criticalMildImage_zero_nonlinear]
+    exact (norm_weightedHeatFlow_le ν 0 hν.le le_rfl a).trans_lt
+      (hsize.trans_lt (by unfold Q; linarith))
+  rw [← criticalMildPathExtension_apply T hT u.1 ⟨hT,le_rfl⟩]
+  change ‖U T‖ ≤ Q
+  by_contra! hend
+  obtain ⟨w, hw, hwq⟩ := intermediate_value_Icc hT cu.norm.continuousOn
+    (show Q ∈ Icc _ _ from ⟨hstart.le, hend.le⟩)
+  obtain ⟨t, ⟨⟨ht, htT⟩, he⟩, hmin⟩ :=
+    (isCompact_Icc.inter_right (isClosed_eq cu.norm (continuous_const (y := Q)))).exists_isLeast
+      (show (Icc 0 T ∩ {s | ‖U s‖ = Q}).Nonempty from ⟨w, hw, hwq⟩)
+  change ‖U t‖ = Q at he
+  have hcap (s : ℝ) (hs : 0 ≤ s) (hst : s ≤ t) : ‖U s‖ ≤ Q := by
+    by_contra! h
+    obtain ⟨p, hpr, hp⟩ := intermediate_value_Icc hs cu.norm.continuousOn ⟨hstart.le,h.le⟩
+    have htp : t ≤ p := hmin ⟨⟨hpr.1,hpr.2.trans (hst.trans htT)⟩, hp⟩
+    rw [le_antisymm hst (htp.trans hpr.2), he] at h
+    exact lt_irrefl _ h
+  by_cases hshort : ν*t ≤ 5/4
+  · have hb := early_heat_barrier (Real.sqrt_nonneg (ν*t))
+      (by rwa [Real.sq_sqrt (mul_nonneg hν.le ht)])
+    rw [Real.sq_sqrt (mul_nonneg hν.le ht)] at hb
+    have hlin := (norm_weightedHeatFlow_le_gap_exp ν t hν ht a ha).trans
+      (mul_le_mul_of_nonneg_left hsize (Real.exp_pos _).le)
+    have hnon := (sharp_duhamel_bound ν hν U cu du hQ.le ht
+      (fun s hs => hcap s hs.1.le hs.2)).trans (sharp_heat_quadratic ν t hν ht)
+    have hm := mu t ⟨ht,htT⟩ ht
+    unfold criticalMildImage at hm
+    rw [hm] at he
+    have h := (norm_add_le _ _).trans (add_le_add hlin hnon)
+    rw [he, neg_mul] at h
+    unfold Q at h
+    linarith only [h, mul_lt_mul_of_pos_right hb hν]
+  · let r := (5/4)/ν
+    let b := t-r
+    have hr0 : 0 < r := by unfold r; positivity
+    have hb : 0 ≤ b := sub_nonneg.mpr ((div_le_iff₀ hν).mpr (by linarith))
+    have hj : b+r = t := sub_add_cancel _ _
+    have hbt : b ≤ t := by linarith
+    have hmb := mu b ⟨hb,hbt.trans htT⟩ hb
+    have hz : U b 0 = 0 := by
+      rw [hmb, criticalMildImage_zero_mode ν hν a U cu du hr hb (fun s _ => bu s), ha]
+    have hm := criticalMildRestartImage_eq_shifted_trajectory ν hν a U cu du hr hb hr0.le
+      (fun s _ => bu s) hmb (mu _ (by rw [hj]; exact ⟨ht,htT⟩) _)
+    unfold criticalMildRestartImage criticalMildTerminalData at hm
+    rw [restart_tail_translate, hj] at hm
+    have hlin := (norm_weightedHeatFlow_le_gap_exp ν r hν hr0.le (U b) hz).trans
+      (mul_le_mul_of_nonneg_left (hcap b hb hbt) (Real.exp_pos _).le)
+    have hnon := (sharp_duhamel_bound ν hν (fun s => U (b+s))
+      (cu.comp (continuous_const.add continuous_id)) (fun s => du _) hQ.le hr0.le
+      (fun s hs => hcap _ (add_nonneg hb hs.1.le) (by linarith [hs.2]))).trans
+        (sharp_heat_quadratic ν r hν hr0.le)
+    have h := (norm_add_le _ _).trans (add_le_add hlin hnon)
+    rw [hm, he, neg_mul] at h
+    have hs : (Real.sqrt (ν*r))^2 = 5/4 := by
+      rw [Real.sq_sqrt (by positivity)]
+      unfold r
+      field_simp
+    have hl := late_heat_barrier hs
+    rw [Real.sq_sqrt (by positivity)] at hl
+    unfold Q at h hQ
+    linarith only [h, mul_lt_mul_of_pos_right hl hQ]
+
+/-- A uniform bound on every finite chart produces a single bounded
+continuous mild solution on the entire nonnegative time axis. -/
+theorem global_mild_of_heat_barrier (ν : ℝ) (hν : 0 < ν)
+    (a : WeightedLatticeBanach) (ha : a 0 = 0) (hsize : ‖a‖ ≤ 0.64933 * ν) :
+    ∃ U : ℝ → WeightedLatticeBanach, ∃ d : ∀ s, LatticeDivergenceFree (U s),
+      Continuous (fun t : Ici (0 : ℝ) => U t.1) ∧
+      (∀ t : ℝ, 0 ≤ t → ‖U t‖ ≤ 0.74394 * ν) ∧
+      ∀ t : ℝ, ∀ ht : 0 ≤ t, U t = criticalMildImage ν hν a U d t ht := by
+  have h : CriticalMildTerminalNormBound ν hν a (0.74394 * ν) :=
+    fun ht u hu => smallData_terminal_barrier ν hν a ha hsize ht u hu
+  have hp : 0 ≤ 0.74394 * ν := by positivity
+  have h0 : ‖a‖ ≤ 0.74394 * ν := by linarith
+  let C := boundedCoherentChain ν hν a _ hp h0 h
+  exact ⟨C.totalExtension, C.totalExtension_divergenceFree,
+    continuous_bounded_global_mild_on_nonneg_of_terminalNormBound ν hν a _ hp h0 h,
+    norm_totalExtension_le ν hν a _ hp h0 h,
+    bounded_global_mild_of_terminalNormBound ν hν a _ hp h0 h⟩
+
+/-- Extend the single trajectory continuously by its initial value to the
+negative half-line. All positive-time moment orders hold on this same path,
+with one budget per order on each compact positive interval. -/
+theorem heat_barrier_all_moments (ν : ℝ) (hν : 0 < ν)
+    (a : WeightedLatticeBanach) (ha : a 0 = 0) (hadf : LatticeDivergenceFree a)
+    (hsize : ‖a‖ ≤ 0.64933 * ν) :
+    ∃ U : ℝ → WeightedLatticeBanach, ∃ d : ∀ s, LatticeDivergenceFree (U s),
+      Continuous U ∧ (∀ t, ‖U t‖ ≤ 0.74394 * ν) ∧
+      (∀ t : ℝ, ∀ ht : 0 ≤ t, U t = criticalMildImage ν hν a U d t ht) ∧
+      ∀ b T : ℝ, 0 < b → b ≤ T → ∃ B : ℕ → ℝ, (∀ n, 0 ≤ B n) ∧
+        ∀ n t, t ∈ Icc b T →
+          LatticePolynomialMoment (iteratedHalfOrder 2 n) (U t) ∧
+          polynomialMoment (iteratedHalfOrder 2 n) (U t) ≤ B n := by
+  obtain ⟨v, dv, cv, bv, mv⟩ := global_mild_of_heat_barrier ν hν a ha hsize
+  let U := fun t : ℝ => v (max t 0)
+  have du : ∀ s, LatticeDivergenceFree (U s) := fun s => dv _
+  have cu : Continuous U :=
+    cv.comp ((continuous_id.max continuous_const).subtype_mk (fun t => le_max_right t (0 : ℝ)))
+  have bu : ∀ t, ‖U t‖ ≤ 0.74394 * ν := fun t => bv _ (le_max_right _ _)
+  have mu : ∀ t : ℝ, ∀ ht : 0 ≤ t, U t = criticalMildImage ν hν a U du t ht := by
+    intro t ht
+    refine (show U t = v t by unfold U; rw [max_eq_left ht]).trans ((mv t ht).trans ?_)
+    unfold criticalMildImage criticalMildDuhamel
+    apply congrArg (fun z : WeightedLatticeBanach => weightedHeatFlow ν t hν.le ht a + z)
+    apply integral_congr_ae
+    filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs
+    unfold criticalMildPathIntegrand
+    simp only [U, max_eq_left hs.1.le]
+  refine ⟨U, du, cu, bu, mu, ?_⟩
+  intro b T hb hT
+  exact exists_uniform_all_iteratedHalfOrder_on_compactPositiveInterval ν hν a hadf U cu du
+    (by positivity : 0 ≤ 0.74394 * ν) hb hT (fun s _ => bu s) (fun s hs => mu s hs.1)
+
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.abs_latticeFrequency_apply_le_norm
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.latticeFrequency_gap
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.complexHeatDecay_latticeFrequency_eq
@@ -1854,4 +2060,10 @@ theorem smallDataGlobal_navierStokesBody_on_positiveTime
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallDataGlobalDriver_mild
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallDataGlobal_uniformAllHalfOrderMoments
 #print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallDataGlobal_navierStokesBody_on_positiveTime
+#print axioms Navier.Analysis.CriticalMildSmallDataGlobal.early_heat_barrier
+#print axioms Navier.Analysis.CriticalMildSmallDataGlobal.late_heat_barrier
+#print axioms Navier.Analysis.CriticalMildSmallDataGlobal.sharp_heat_quadratic
+#print axioms Navier.Analysis.CriticalMildSmallDataGlobal.smallData_terminal_barrier
+#print axioms Navier.Analysis.CriticalMildSmallDataGlobal.global_mild_of_heat_barrier
+#print axioms Navier.Analysis.CriticalMildSmallDataGlobal.heat_barrier_all_moments
 end Navier.Analysis.CriticalMildSmallDataGlobal
