@@ -416,6 +416,15 @@ import Navier.Analysis.CarrierTimeContinuityObstruction
 -- `scripts/AuditAllAxioms.lean` and the Mathlib cache see it rather than leaving an
 -- unimported module behind.
 import Navier.Routes.RH.CharacteristicFold
+-- Import leg for the catastrophe bridge
+-- (`Navier/Routes/RH/CatastropheBridge.lean`, lane CATAS-1214-CONNECT, 2026-12-14).
+-- It binds the fold carrier to `docs/CATASTROPHE_CONNECTIONS.md`: the cusp
+-- discriminant/cardinality package, the exact affine fold `t* = -1/beta = 1/M^-`,
+-- the non-degenerate quadratic A_1 instance with its caustic fiber trichotomy, and
+-- the computed no-fold zone of the similarity branch (regular for tau > 0; fold
+-- curve strictly negative).  It proves nothing about Navier--Stokes; the leg exists
+-- so the closure check, axiom auditors and the Mathlib cache see it.
+import Navier.Routes.RH.CatastropheBridge
 
 /-!
 # Navier

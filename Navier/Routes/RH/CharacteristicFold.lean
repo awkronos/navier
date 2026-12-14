@@ -48,6 +48,19 @@ would be phrased on the zero locus of `characteristicStretch` and on the thresho
 in the critical-path `Navier/Analysis` cone consumes this module yet — which is why it sits under
 `Navier/Routes/` and is wired into `Navier.lean` only so the axiom auditors and the import-closure
 ratchet see it.
+
+**Downstream binding (CATAS-1214-CONNECT, 2026-12-14; comment-only edit, no statement changed).**
+`Navier/Routes/RH/CatastropheBridge.lean` connects this carrier to `docs/CATASTROPHE_CONNECTIONS.md`
+as checked functions between named sets: the cusp discriminant/cardinality package
+(`cuspFold_iff_discrim`, `cuspUniqueRoot_iff`, `cuspFoldBranches`); the exact affine fold
+(`affine_injective_iff`, `affine_negativeSlope`, `affine_foldTime_exact`: `t* = -1/beta = 1/M⁻`);
+the non-degenerate quadratic `A₁` instance with its caustic fiber trichotomy
+(`quadFold_nondegenerate`, `quadFiber_two`/`unique`/`none`, `quadCaustic_eq_discrim`); and the
+computed no-fold zone of the similarity branch (`foldMargin_similarity`, `similarity_foldCurve`,
+`similarity_rootFoldGap`, with `forwardScalar a z · = characteristicMap (fun w ↦ −z²·w^a) 1 ·`).
+The fold-locus claims here are used, not restated: `affine_fold_iff_beta_neg` discharges through
+`foldLocus_nonempty_iff` and `affine_injective_of_lt_foldTime` through
+`injective_characteristicMap_of_lt_fold`.
 -/
 
 set_option autoImplicit false
