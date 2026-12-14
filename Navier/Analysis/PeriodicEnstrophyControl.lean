@@ -3985,6 +3985,24 @@ private theorem signed_tail_split {ι : Type*} [DecidableEq ι] (S : Finset ι)
     by_cases hk : k ∈ S <;> simp [a,hk]
   exact ⟨h.summable,h.tsum_eq⟩
 
+/-- ReLU is firmly nonexpansive. The squared discrepancy actually
+discarded is the square of the difference of negative parts. -/
+theorem relu_error_budget (x y : ℝ) :
+    (max 0 x - max 0 y)^2 + (max 0 (-x) - max 0 (-y))^2 ≤ (x-y)^2 := by
+  rcases le_total 0 x with hx|hx <;> rcases le_total 0 y with hy|hy
+  · simp [max_eq_right hx,max_eq_right hy,max_eq_left (neg_nonpos.mpr hx),
+      max_eq_left (neg_nonpos.mpr hy)]
+  · rw [max_eq_right hx,max_eq_left hy,max_eq_left (neg_nonpos.mpr hx),
+      max_eq_right (neg_nonneg.mpr hy)]
+    nlinarith [mul_nonpos_of_nonneg_of_nonpos hx hy]
+  · rw [max_eq_left hx,max_eq_right hy,max_eq_right (neg_nonneg.mpr hx),
+      max_eq_left (neg_nonpos.mpr hy)]
+    nlinarith [mul_nonpos_of_nonpos_of_nonneg hx hy]
+  · rw [max_eq_left hx,max_eq_left hy,max_eq_right (neg_nonneg.mpr hx),
+      max_eq_right (neg_nonneg.mpr hy)]
+    ring_nf
+    exact le_rfl
+
 private theorem clipped_tail_diff {ι : Type*} [DecidableEq ι] (S : Finset ι)
     (q : ι → ℝ) (hq : Summable q) {σ : ℝ} (hσ : 0 < σ) :
     |max 0 ((∑' k, q k) / σ) -
@@ -3998,9 +4016,9 @@ private theorem clipped_tail_diff {ι : Type*} [DecidableEq ι] (S : Finset ι)
   apply le_trans _ hb
   generalize (∑' k, q k) / σ = x
   generalize (∑ k ∈ S, q k) / σ = y
-  rw [abs_le]
-  constructor <;> simp only [max_def] <;> split_ifs <;>
-    linarith [neg_le_abs y, le_abs_self y]
+  have h := relu_error_budget x (x - y)
+  rw [sub_sub_cancel] at h
+  exact sq_le_sq.mp ((le_add_of_nonneg_right (sq_nonneg _)).trans h)
 
 private theorem tail_point
     {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
@@ -4949,16 +4967,84 @@ theorem periodic_lifetime_uv
   filter_upwards [periodic_uniform_tail hs hσ univ integr maj tot he] with D h
   exact fun T => h T (mem_univ T)
 
-/-- Quantitative resolution test. A half-derivative force budget controls
-the positive net work above frequency K with a two-power gain. -/
-theorem periodic_uv_resolution
+
+/-- A product with input bandwidths A,B cannot alias into a retained
+box of radius R when each grid length strictly exceeds A+B+R. Set
+B=0 for linear sampling. The bounds can vary by coordinate. -/
+theorem retained_product_no_alias {ι : Type*} {p q k A B R N : ι → ℤ}
+    (hp : ∀ i, |p i| ≤ A i) (hq : ∀ i, |q i| ≤ B i) (hk : ∀ i, |k i| ≤ R i)
+    (grid : ∀ i, A i + B i + R i < N i)
+    (hwrap : ∀ i, N i ∣ p i + q i - k i) : p + q = k := by
+  funext i
+  have a := abs_le.mp (hp i)
+  have b := abs_le.mp (hq i)
+  have c := abs_le.mp (hk i)
+  have n := grid i
+  have h : (p i + q i - k i).natAbs < (N i).natAbs := by omega
+  exact sub_eq_zero.mp (Int.eq_zero_of_dvd_of_natAbs_lt_natAbs (hwrap i) h)
+
+/-- At the exact boundary the two positive input endpoints collide
+with the negative retained endpoint. -/
+theorem retained_product_boundary {A B R : ℤ} (h : 0 < A+B+R) :
+    (A+B+R ∣ A+B-(-R)) ∧ A+B ≠ -R := by
+  rw [sub_neg_eq_add]
+  exact ⟨dvd_refl _, by omega⟩
+
+/-- Clipping after fusion removes exactly the matched positive and
+negative work. This applies to any finite Fourier block. -/
+theorem relu_fusion_loss {ι : Type*} (S : Finset ι) (f : ι → ℝ) :
+    (∑ i ∈ S, max 0 (f i)) - max 0 (∑ i ∈ S, f i) =
+      min (∑ i ∈ S, max 0 (f i)) (∑ i ∈ S, max 0 (-f i)) := by
+  have e : (∑ i ∈ S, f i) = (∑ i ∈ S, max 0 (f i)) - ∑ i ∈ S, max 0 (-f i) := by
+    rw [← Finset.sum_sub_distrib]
+    apply Finset.sum_congr rfl
+    intro i _
+    rcases le_total 0 (f i) with h|h
+    · rw [max_eq_right h, max_eq_left (neg_nonpos.mpr h),sub_zero]
+    · rw [max_eq_left h, max_eq_right (neg_nonneg.mpr h),zero_sub,neg_neg]
+  rw [e]
+  simp only [max_def,min_def]
+  split_ifs <;> linarith
+
+/-- One real alias class, including a nonlinear output map. Coherent
+amplitudes add before the nonlinearity. The factor on the right is
+attained by the identity map and a proportional residual. -/
+theorem contractive_alias_bound {ι : Type*} (S : Finset ι) (x : ℝ)
+    (a w : ι → ℝ) (hw : ∀ i ∈ S, w i ≠ 0) (φ : ℝ → ℝ)
+    (hc : ∀ r s, (φ r - φ s)^2 ≤ (r-s)^2) :
+    (φ (x + ∑ i ∈ S, a i) - φ x)^2 ≤
+      (∑ i ∈ S, ((w i)⁻¹)^2) * ∑ i ∈ S, (w i * a i)^2 := by
+  refine (hc _ _).trans ?_
+  rw [add_sub_cancel_left]
+  have cs := Finset.sum_mul_sq_le_sq_mul_sq S (fun i => (w i)⁻¹) (fun i => w i * a i)
+  have eq : (∑ i ∈ S, (w i)⁻¹ * (w i * a i)) = ∑ i ∈ S, a i := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [← mul_assoc, inv_mul_cancel₀ (hw i hi),one_mul]
+  rwa [eq] at cs
+
+/-- Any nonnegative kernel on pairs, including a discrete fractional
+Sobolev kernel, contracts under a ReLU layer. -/
+theorem relu_increment_energy {ι : Type*} (S : Finset (ι × ι))
+    (v : ι → ℝ) (w : ι × ι → ℝ) (hw : ∀ e ∈ S, 0 ≤ w e) :
+    (∑ e ∈ S, w e * (max 0 (v e.1) - max 0 (v e.2))^2) ≤
+    ∑ e ∈ S, w e * (v e.1 - v e.2)^2 := by
+  apply Finset.sum_le_sum
+  intro e he
+  exact mul_le_mul_of_nonneg_left
+    ((le_add_of_nonneg_right (sq_nonneg _)).trans (relu_error_budget _ _)) (hw e he)
+/-- Only omitted modes need to be covered. This allows spectral or information-based budgets. -/
+theorem periodic_uv_majorant
     {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
     (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
     {σ K T : ℝ} (hσ : 0 < σ) (hK : 0 < K) (ht : 0 ≤ T)
     (S : Finset (Fin 3 → ℤ)) (cut : ∀ k ∉ S, K ≤ cellFrequency k)
+    {W : ℝ → (Fin 3 → ℤ) → ℝ}
+    (wn : ∀ r ∈ Icc 0 T, ∀ k, 0 ≤ W r k)
+    (cover : ∀ r ∈ Icc 0 T, ∀ k ∉ S, cellFrequency k *
+      ‖periodicLambForce cellSolenoidal u r k‖ ^ 2 ≤ W r k)
     {J : ℝ → ℝ} (hi : IntervalIntegrable J volume 0 T)
-    (hf : ∀ r ∈ Icc 0 T, HasSum (fun k => cellFrequency k *
-      ‖periodicLambForce cellSolenoidal u r k‖ ^ 2) (J r)) :
+    (hf : ∀ r ∈ Icc 0 T, HasSum (W r) (J r)) :
     (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r) ≤
       (∫ r in (0:ℝ)..T, J r) / (σ * K^2) := by
   have hj : IntervalIntegrable (fun r => J r / (σ * K^2)) volume 0 T :=
@@ -4971,7 +5057,7 @@ theorem periodic_uv_resolution
     have m := (hf r hr).mul_left (K^2)⁻¹
     have hp : 0 ≤ (K^2)⁻¹ * J r := by
       rw [← m.tsum_eq]
-      exact tsum_nonneg fun k => mul_nonneg (by positivity) (mul_nonneg (norm_nonneg _) (sq_nonneg _))
+      exact tsum_nonneg fun k => mul_nonneg (by positivity) (wn r hr k)
     have h : (∑' k, q k) ≤ (K^2)⁻¹ * J r := by
       have hq : Summable q := (signed_tail_split S _ (periodic_work_summable hs hr.1 hσ).2).1
       rw [← m.tsum_eq]
@@ -4979,12 +5065,14 @@ theorem periodic_uv_resolution
       intro k
       unfold q
       split
-      · exact mul_nonneg (by positivity) (mul_nonneg (norm_nonneg _) (sq_nonneg _))
+      · exact mul_nonneg (by positivity) (wn r hr k)
       next hk =>
         have hl := hK.trans_le (cut k hk)
         have hratio : (cellFrequency k)⁻¹ ≤ (K^2)⁻¹ * cellFrequency k := by
           field_simp
           exact pow_le_pow_left₀ hK.le (cut k hk) 2
+        refine le_trans ?_ (mul_le_mul_of_nonneg_left (cover r hr k hk)
+          (by positivity : 0 ≤ (K^2)⁻¹))
         rw [← mul_assoc]
         exact (sub_le_self _ (mul_nonneg (inv_nonneg.mpr hl.le) (sq_nonneg _))).trans
           (mul_le_mul_of_nonneg_right hratio (sq_nonneg _))
@@ -4998,6 +5086,74 @@ theorem periodic_uv_resolution
     exact bound r hr
   simpa only [intervalIntegral.integral_div] using
     intervalIntegral.integral_mono_on ht hg hj bound
+
+/-- Quantitative resolution test. A half-derivative force budget controls
+the positive net work above frequency K with a two-power gain. -/
+theorem periodic_uv_resolution
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {σ K T : ℝ} (hσ : 0 < σ) (hK : 0 < K) (ht : 0 ≤ T)
+    (S : Finset (Fin 3 → ℤ)) (cut : ∀ k ∉ S, K ≤ cellFrequency k)
+    {J : ℝ → ℝ} (hi : IntervalIntegrable J volume 0 T)
+    (hf : ∀ r ∈ Icc 0 T, HasSum (fun k => cellFrequency k *
+      ‖periodicLambForce cellSolenoidal u r k‖ ^ 2) (J r)) :
+    (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r) ≤
+      (∫ r in (0:ℝ)..T, J r) / (σ * K^2) := by
+  exact periodic_uv_majorant hs hσ hK ht S cut
+    (fun _ _ _ => mul_nonneg (norm_nonneg _) (sq_nonneg _))
+    (fun _ _ _ _ => le_rfl) hi hf
+
+/-- If all unresolved atoms carry at least b nats of information each,
+their total Shannon contribution pays for their mass. Zero total weight
+and zero atoms need no positivity convention for the logarithm. -/
+theorem shannon_atom_charge {x J b : ℝ} (hx : 0 ≤ x) (hj : 0 ≤ J) (hb : 0 < b)
+    (cap : x ≤ J * Real.exp (-b)) :
+    x ≤ J / b * (-(x / J) * Real.log (x / J)) := by
+  rcases hx.eq_or_lt with h|h
+  · simp [← h]
+  have pos : 0 < J := by
+    by_contra! hn
+    rw [le_antisymm hn hj, zero_mul] at cap
+    exact h.not_ge cap
+  have l := Real.log_le_log (div_pos h pos) ((div_le_iff₀ pos).mpr (by rwa [mul_comm]))
+  rw [Real.log_exp] at l
+  field_simp
+  linarith only [l]
+
+/-- Hybrid spectral and Shannon certificate. H counts only the omitted
+atoms of the normalized half-derivative force spectrum, in nats.
+The finite set can include heavy outliers above the radial cutoff. -/
+theorem periodic_uv_shannon
+    {ν : ℝ} {u₀ : VelocityField} {u : VelocityEvolution} {p : PressureEvolution}
+    (hs : IsPeriodicClassicalSolution ν zeroForce u₀ u p)
+    {σ K T b : ℝ} (hσ : 0 < σ) (hK : 0 < K) (ht : 0 ≤ T) (hb : 0 < b)
+    (S : Finset (Fin 3 → ℤ)) (cut : ∀ k ∉ S, K ≤ cellFrequency k)
+    {J H : ℝ → ℝ}
+    (hf : ∀ r ∈ Icc 0 T, HasSum (fun k => cellFrequency k *
+      ‖periodicLambForce cellSolenoidal u r k‖ ^ 2) (J r))
+    (cap : ∀ r ∈ Icc 0 T, ∀ k ∉ S, cellFrequency k *
+      ‖periodicLambForce cellSolenoidal u r k‖ ^ 2 ≤ J r * Real.exp (-b))
+    (hh : ∀ r ∈ Icc 0 T, HasSum (fun k => if k ∈ S then 0 else
+      let x := cellFrequency k * ‖periodicLambForce cellSolenoidal u r k‖ ^ 2 / J r;
+      -x * Real.log x) (H r))
+    (hi : IntervalIntegrable (fun r => J r / b * H r) volume 0 T) :
+    (∫ r in (0:ℝ)..T, cellTailNetCost u σ S r) ≤
+      (∫ r in (0:ℝ)..T, J r / b * H r) / (σ * K^2) := by
+  let f := fun r k => cellFrequency k * ‖periodicLambForce cellSolenoidal u r k‖ ^ 2
+  let W := fun r k => J r / b * (if k ∈ S then 0 else
+    -(f r k / J r) * Real.log (f r k / J r))
+  have nn (r k) : 0 ≤ f r k := mul_nonneg (norm_nonneg _) (sq_nonneg _)
+  have pay (r) (hr : r ∈ Icc 0 T) (k) (hk : k ∉ S) : f r k ≤ W r k := by
+    have pos : 0 ≤ J r := (tsum_nonneg (nn r)).trans_eq (hf r hr).tsum_eq
+    unfold W
+    rw [ite_eq_right hk]
+    exact shannon_atom_charge (nn r k) pos hb (cap r hr k hk)
+  refine periodic_uv_majorant hs hσ hK ht S cut (W := W) ?_ pay hi
+    (fun r hr => (hh r hr).mul_left (J r / b))
+  intro r hr k
+  by_cases hk : k ∈ S
+  · simp [W,hk]
+  · exact (nn r k).trans (pay r hr k hk)
 
 end Betchov
 
