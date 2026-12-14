@@ -6247,6 +6247,120 @@ theorem separator_residual_floor {W R : ESpace → ESpace} {E : ℝ}
     Real.sq_sqrt (cubeIntegral_nonneg (fun x => sq_nonneg ‖R x‖))] at h
   exact h
 
+
+/-- Orthogonal extraction of a measured momentum defect. The displayed
+component is the least-norm correction for this one constraint. -/
+theorem defect_split {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℝ H]
+    (R W : H) {m : ℝ} (hw : 0 < ‖W‖^2) (hit : ⟪W,R⟫_ℝ = m) :
+    let F := (m / ‖W‖^2) • W
+    ⟪W,R-F⟫_ℝ = 0 ∧ ‖R‖^2 = m^2 / ‖W‖^2 + ‖R-F‖^2 := by
+  intro F
+  constructor
+  · unfold F
+    rw [inner_sub_right,real_inner_smul_right,real_inner_self_eq_norm_sq,hit,div_mul_cancel₀ _ hw.ne',sub_self]
+  · unfold F
+    rw [norm_sub_sq_real,real_inner_smul_right,real_inner_comm W R,hit,norm_smul,Real.norm_eq_abs,
+      mul_pow,sq_abs]
+    have hn : ‖W‖ ≠ 0 := fun q => hw.ne' (by rw [q]; norm_num)
+    field_simp
+    <;> ring
+
+/-- Aggregation for a finite family of disjoint tests. Local absolute
+production is charged to the local residual norm and the square root
+of local dissipation. The bound is independent of the number of tests. -/
+theorem disjoint_defect_budget {ι : Type*} (S : Finset ι) (P R D : ι → ℝ)
+    {C ν : ℝ} (hn : 0 < ν)
+    (h : ∀ i ∈ S, |P i| ≤ C * (R i * D i)) :
+    let prod := ∑ i ∈ S, P i
+    let loss := ∑ i ∈ S, D i ^ 2
+    let cost := ∑ i ∈ S, R i ^ 2
+    prod^2 ≤ C^2 * cost * loss ∧
+    4 * ν * (prod - ν * loss) ≤ C^2 * cost := by
+  intro prod loss cost
+  have hsum : |prod| ≤ C * ∑ i ∈ S, R i * D i := by
+    rw [Finset.mul_sum]
+    exact (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum h)
+  have cs := Finset.sum_mul_sq_le_sq_mul_sq S R D
+  have sq := pow_le_pow_left₀ (abs_nonneg prod) hsum 2
+  rw [sq_abs,mul_pow] at sq
+  refine ⟨sq.trans ((mul_le_mul_of_nonneg_left cs (sq_nonneg C)).trans_eq (mul_assoc _ _ _).symm),?_⟩
+  have charge (i) (hi : i ∈ S) :
+      4*ν*(P i-ν*D i^2) ≤ C^2*R i^2 := by
+    have e := (le_abs_self (P i)).trans (h i hi)
+    linarith only [sq_nonneg (C*R i-2*ν*D i),mul_le_mul_of_nonneg_left e hn.le]
+  unfold prod loss cost
+  rw [Finset.mul_sum,← Finset.sum_sub_distrib,Finset.mul_sum,Finset.mul_sum]
+  exact Finset.sum_le_sum charge
+
+/-- Finite time-integrated squared residual excludes an unbounded
+enstrophy rise for families with a uniform local production constant. -/
+theorem accumulated_defect_control {Z P D R : ℝ → ℝ} {ν C s t : ℝ}
+    (hn : 0 < ν) (hst : s ≤ t)
+    (hz : ContinuousOn Z (Icc s t)) (hr : ContinuousOn R (Icc s t))
+    (der : ∀ x ∈ Ioo s t, HasDerivAt Z (P x - ν * D x) x)
+    (charge : ∀ x ∈ Ioo s t, 4*ν*(P x-ν*D x) ≤ C^2 * R x^2) :
+    Z t ≤ Z s + C^2 / (4*ν) * ∫ x in s..t, R x^2 := by
+  let F := fun y => ∫ x in s..y, R x^2
+  have p : ContinuousOn F (Icc s t) ∧ ∀ x ∈ Ioo s t, HasDerivAt F (R x^2) x := by
+    simpa only [zero_add, Pi.pow_apply,F] using slab_primitive (hr.pow 2) 0
+  let K := C^2 / (4*ν)
+  have d (x) (h : x ∈ Ioo s t) := (der x h).sub ((p.2 x h).const_mul K)
+  have anti : AntitoneOn (fun x => Z x - K * F x) (Icc s t) := by
+    apply antitoneOn_of_deriv_nonpos (convex_Icc s t) (hz.sub (p.1.const_mul K))
+    · rw [interior_Icc]
+      exact fun x h => (d x h).differentiableAt.differentiableWithinAt
+    · rw [interior_Icc]
+      intro x h
+      change deriv (Z - fun y => K * F y) x ≤ 0
+      rw [(d x h).deriv,sub_nonpos]
+      unfold K
+      rw [div_mul_eq_mul_div,le_div_iff₀ (by positivity : 0 < 4*ν),mul_comm]
+      exact charge x h
+  have a := anti ⟨le_rfl,hst⟩ ⟨hst,le_rfl⟩ hst
+  dsimp only at a
+  rw [show F s = 0 by simp [F],mul_zero,sub_zero,sub_le_iff_le_add] at a
+  exact a
+
+/-- A local test can lose a fraction δ of its signal. Here l is the
+square root of the spatial length and X the absolute amplitude. -/
+theorem local_packet_charge {X l R e d p b δ : ℝ} (hx : 0 ≤ X) (hl : 0 < l)
+    (he : 0 < e) (hd : 0 < d) (hp : 0 ≤ p) (hs : δ < 1)
+    (hit : 2*e*X^2*l^6 ≤ b*l^5*R + δ*(2*e*X^2*l^6)) :
+    p*X^3 ≤ b*p/(2*e*d*(1-δ)) * (R*(d*X/l)) := by
+  have h : (1-δ)*(2*e*X^2*l^6) ≤ b*l^5*R := by linarith only [hit]
+  have g := sub_pos.mpr hs
+  calc
+    _ = (1-δ)*(2*e*X^2*l^6)*(p*X/(2*e*l^6*(1-δ))) := by field_simp <;> ring
+    _ ≤ _ := mul_le_mul_of_nonneg_right h (by positivity)
+    _ = _ := by field_simp <;> ring
+
+/-- Exhaust spatial cutoffs at each time before integrating. The cutoff
+may vary with time. Only the upper growth rate needs a uniform budget. -/
+theorem exhausted_growth {Z P D g : ℝ → ℝ} {ν s t : ℝ}
+    (hst : s ≤ t) (hz : ContinuousOn Z (Icc s t)) (hg : ContinuousOn g (Icc s t))
+    (hd : ∀ x ∈ Ioo s t, HasDerivAt Z (P x - ν * D x) x)
+    (budget : ∀ x ∈ Ioo s t, ∃ p d err : ℕ → ℝ,
+      Tendsto p atTop (𝓝 (P x)) ∧ Tendsto d atTop (𝓝 (D x)) ∧
+      Tendsto err atTop (𝓝 0) ∧
+      ∀ᶠ n in atTop, p n - ν * d n ≤ g x * Z x + err n) :
+    Z t ≤ Z s * Real.exp (∫ x in s..t, g x) := by
+  refine signed_linear_growth hst hz hg hd ?_
+  intro x hx
+  obtain ⟨p,d,err,hp,hd',he,h⟩ := budget x hx
+  have a : P x - ν * D x ≤ g x * Z x + 0 :=
+    le_of_tendsto_of_tendsto (hp.sub (hd'.const_mul ν)) (he.const_add (g x * Z x)) h
+  rwa [add_zero] at a
+
+/-- A low-frequency velocity bound B and a high-frequency charge H
+against dissipation leave a positive viscosity margin. Optimize over
+the square root y of the dissipation before integrating in time. -/
+theorem split_viscosity_margin {P B H y z ν : ℝ} (h : H < ν)
+    (hp : P ≤ B * z * y + H * y^2) :
+    P - ν*y^2 ≤ B^2 / (2*(ν-H)) * (z^2/2) := by
+  have m := sub_pos.mpr h
+  rw [div_mul_eq_mul_div,le_div_iff₀ (by positivity : 0 < 2*(ν-H))]
+  linarith only [sq_nonneg (2*(ν-H)*y-B*z),mul_le_mul_of_nonneg_left hp m.le]
+
 end Betchov
 
 end Navier.Analysis.PeriodicEnstrophyControl
