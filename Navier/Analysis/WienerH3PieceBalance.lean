@@ -89,6 +89,59 @@ theorem profL2_sq_eq_EWk0 (w : ℝ → ES → ComplexSpace) (t : ℝ) :
   exact integral_congr_ae (Eventually.of_forall fun ξ => by
     simp [eWk, eW, profL2Density])
 
+/-- The real Wiener representative carries the physical energy, with the
+normalization factor of `physU`. -/
+theorem profL2_sq_eq_kineticEnergy {u : VelocityEvolution} {t : ℝ}
+    {a : ES → ComplexSpace} (hr : Rep (u t) a) :
+    profL2 a ^ 2 = (2 * Real.pi) ^ 2 * kineticEnergy u t := by
+  let c : ℝ := 1 / (2 * Real.pi)
+  obtain ⟨A, -, hb⟩ := hr.bdd
+  have hfin (i : Fin 3) : (∫⁻ ξ, ‖a ξ i‖ₑ ^ 2) ≠ ⊤ :=
+    WienerLocalClassical.lintegral_sq_ne_top (hr.datum.integrable i)
+      (hb.mono fun ξ h => h i)
+  have hsq (i : Fin 3) : Integrable (fun ξ => ‖a ξ i‖ ^ 2) :=
+    WienerLocalClassical.integrable_norm_sq_of_lintegral'
+      (hr.datum.integrable i).aestronglyMeasurable (hfin i)
+  have hPl (i : Fin 3) :
+      ∫⁻ y, ‖𝓕⁻ (fun ξ => a ξ i) y‖ₑ ^ 2 = ∫⁻ ξ, ‖a ξ i‖ₑ ^ 2 :=
+    FourierL2Agree.lintegral_sq_fourierInv_eq (hr.datum.integrable i)
+      ((memLp_two_iff_integrable_sq_norm
+        (hr.datum.integrable i).aestronglyMeasurable).mpr (hsq i))
+  have hinv (i : Fin 3) : Integrable (fun y => ‖𝓕⁻ (fun ξ => a ξ i) y‖ ^ 2) :=
+    WienerLocalClassical.integrable_norm_sq_of_lintegral'
+      (WienerSmoothPath.continuous_fourierInv (hr.datum.integrable i)).aestronglyMeasurable
+      ((hPl i).trans_ne (hfin i))
+  have hP (i : Fin 3) : ∫ y, ‖𝓕⁻ (fun ξ => a ξ i) y‖ ^ 2 = ∫ ξ, ‖a ξ i‖ ^ 2 :=
+    WienerPiece.integral_sq_eq_of_lintegral (hinv i) (hsq i) (hPl i)
+  have hreal (i : Fin 3) (y : ES) : (𝓕⁻ (fun ξ => a ξ i) y).im = 0 := by
+    apply Complex.conj_eq_iff_im.mp
+    rw [WienerReality.conj_fourierInv]
+    refine WienerSmoothPath.fourierInv_congr ?_ y
+    filter_upwards [hr.datum.sym i] with ξ hξ
+    simp [WienerReality.reflC, hξ]
+  have hpoint (x : Space) : ∑ i : Fin 3, (u t x i) ^ 2 =
+      c ^ 2 * ∑ i : Fin 3, ‖𝓕⁻ (fun ξ => a ξ i)
+        (ContinuousLeiLinPhysicalVelocity.euclidPoint x)‖ ^ 2 := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [hr.eq x]
+    exact WienerLocalClassical.physU_sq_eq (fun _ => a) 0 x i (hreal i _)
+  have hsum : ∑ i : Fin 3, (∫ ξ, ‖a ξ i‖ ^ 2) = profL2 a ^ 2 := by
+    rw [← integral_profL2Density, ← integral_finsetSum _ (fun i _ => hsq i)]
+    rfl
+  have hK : kineticEnergy u t = c ^ 2 * profL2 a ^ 2 := by
+    unfold kineticEnergy
+    simp_rw [hpoint]
+    rw [WienerLocalClassical.integral_space_euclid
+      (fun y => c ^ 2 * ∑ i : Fin 3, ‖𝓕⁻ (fun ξ => a ξ i) y‖ ^ 2),
+      MeasureTheory.integral_const_mul,
+      integral_finsetSum _ (fun i _ => hinv i)]
+    simp_rw [hP, hsum]
+  have hc : (2 * Real.pi) ^ 2 * c ^ 2 = 1 := by
+    dsimp [c]
+    field_simp [Real.pi_ne_zero]
+  rw [hK, ← mul_assoc, hc, one_mul]
+
 /-- The weighted energy density is pointwise nonnegative. -/
 theorem eWk_nonneg (w : ℝ → ES → ComplexSpace) (k : ℕ) (t : ℝ) (ξ : ES) :
     0 ≤ eWk k w t ξ := by
@@ -310,8 +363,8 @@ theorem h3EZ_threshold_ineq {C ν E₀ E E4 TR y : ℝ} (hC : 0 ≤ C) (hν : 0 
 
 For every horizon and every `SolvesBefore` + `RegularOnCompacts` member from the
 datum whose BKM vorticity control stays below `M`, there is a single `Rep` profile
-family `w` along the evolution, with an initial `Ḣ³` bound `Y₀` and a uniform
-`L²` bound `E₀ ≥ 1`, such that the weighted energy `E3 t := EWk 3 w t` is differentiable
+family `w` along the evolution, with an initial `Ḣ³` bound `Y₀` and a parameter
+`E₀ ≥ 1` in the trilinear estimate. The weighted energy `E3 t := EWk 3 w t` is differentiable
 on `(0,T)` with the dissipation/trilinear split
 
     E3' t = -2ν · EWk 4 w t + 2 · Re TW3 w t,
@@ -333,7 +386,7 @@ def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop
         (∀ t ∈ Ico (0 : ℝ) T, Rep (u t) (w t)) ∧
         Good T w ∧ 0 ≤ R ∧
         (∀ᵐ ξ ∂(volume : Measure ES), ∀ t ∈ Icc (0 : ℝ) T, ‖w t ξ‖ ≤ R) ∧
-        profH3 (w 0) ≤ Y₀ ∧ (∀ t, profL2 (w t) ≤ E₀) ∧
+        profH3 (w 0) ≤ Y₀ ∧
         ContinuousOn (vortLevel u) (Ico (0 : ℝ) T) ∧
         (∀ t ∈ Ico (0 : ℝ) T, vorticityRate u t ≠ ⊤) ∧
         (∀ t ∈ Ioo (0 : ℝ) T,
@@ -347,14 +400,20 @@ def H3DampedRateBoardE (ν : ℝ) (u₀ : SchwartzVelocity) (M : ℝ≥0) : Prop
 vorticity budget, `WienerH3Apriori bkmVorticityControl` holds.  The endpoint
 `t = 0`, where `HasDerivAt` is unavailable, is handled by a `δ`-shift and an
 `ε`-limit through continuity of `Z`.  The produced constant is explicit:
-`K = 64 · ((exp((c + max(log(1+Y₀²), Λ))·exp(2C·M) − c) − 1) + E₀²)`
-(matching the §1 bridges, so no square on the exponential term). -/
+`K = 64 · ((exp((c + max(log(1+Y₀²), Λ))·exp(2C·M) − c) − 1) + E₀²)`.
+Here `E₀` is enlarged to bound the initial physical energy in the Wiener
+normalization; the solution's energy inequality supplies the needed `L²`
+bound on preterminal slices. -/
 theorem wienerH3Apriori_of_h3DampedRateBoardE
     (hboard : ∀ (ν : ℝ) (hν : 0 < ν) (u₀ : SchwartzVelocity) (hdiv : DivergenceFreeInitial u₀)
       (M : ℝ≥0), H3DampedRateBoardE ν u₀ M) :
     WienerH3Apriori bkmVorticityControl := by
   intro ν hν u₀ hdiv M
-  obtain ⟨C, Y₀, E₀, hC, hY₀, hE₀1, hinst⟩ := hboard ν hν u₀ hdiv M
+  obtain ⟨C, Y₀, E₁, hC, hY₀, hE₁1, hinst⟩ := hboard ν hν u₀ hdiv M
+  let Edata : ℝ := kineticEnergy (fun _ x => u₀ x) 0
+  let E₀ : ℝ := max E₁ (Real.sqrt ((2 * Real.pi) ^ 2 * Edata))
+  have hE₁E₀ : E₁ ≤ E₀ := le_max_left _ _
+  have hE₀1 : 1 ≤ E₀ := hE₁1.trans hE₁E₀
   have hE₀p : 0 < E₀ := by linarith
   obtain ⟨L, hL1, hred1, hred0⟩ := h3Reduction_at_one hC hν hE₀p (show (0 : ℝ) < 2 / 3 by norm_num)
   set c : ℝ := cBracket E₀ with hcdef
@@ -376,8 +435,16 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   refine ⟨64 * ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2),
     mul_nonneg (by norm_num) (add_nonneg hBnn (sq_nonneg E₀)), ?_⟩
   intro T hT u p hinit hsol hR hN τ hτ0 hτT b hb i
-  obtain ⟨w, R, hrep, hG, hR0, hRb, hYinit, hEle, hvortC, hvortfin, hderiv, hTri⟩ :=
+  obtain ⟨w, R, hrep, hG, hR0, hRb, hYinit, hvortC, hvortfin, hderiv, hTri₁⟩ :=
     hinst T hT u p hinit hsol hR hN
+  have hEle (t : ℝ) (ht : t ∈ Ico (0 : ℝ) T) : profL2 (w t) ≤ E₀ := by
+    have hEt : kineticEnergy u t ≤ Edata :=
+      (hsol.energy_le_initial t ht.1 ht.2).trans_eq (by
+        unfold Edata kineticEnergy
+        simp_rw [hinit])
+    rw [← Real.sqrt_sq (profL2_nonneg _), profL2_sq_eq_kineticEnergy (hrep t ht)]
+    exact (Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_left hEt (sq_nonneg _))).trans
+      (le_max_right _ _)
   set y : ℝ → ℝ := vortLevel u with hydef
   set Z : ℝ → ℝ := fun t => Real.log (1 + EWk 3 w t) with hZdef
   set Z' : ℝ → ℝ := fun t => (-(2 * ν) * EWk 4 w t + 2 * (TWk 3 w t).re) /
@@ -387,22 +454,23 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
   have hT'T : T' < T := by linarith [hτT]
   have hE3nn : ∀ t, 0 ≤ EWk 3 w t := fun t => EWk_nonneg w 3 t
   have hE4nn : ∀ t, 0 ≤ EWk 4 w t := fun t => EWk_nonneg w 4 t
-  have hE0prof : ∀ t, EWk 0 w t ≤ E₀ ^ 2 := by
-    intro t
+  have hE0prof : ∀ t ∈ Ico (0 : ℝ) T, EWk 0 w t ≤ E₀ ^ 2 := by
+    intro t ht
     rw [← profL2_sq_eq_EWk0 w t]
-    exact pow_le_pow_left₀ (profL2_nonneg _) (hEle t) 2
+    exact pow_le_pow_left₀ (profL2_nonneg _) (hEle t ht) 2
   have hI : ∀ (k : ℕ) (t : ℝ), t ∈ Icc (0 : ℝ) T → Integrable (eWk k w t) := by
     intro k t ht
     obtain ⟨Bd, hBd, -, -, hb, -⟩ := weighted_bounds hν hG hRb k
     refine hBd.mono' (measurable_eWk hG k t).aestronglyMeasurable ?_
     filter_upwards [hb] with ξ h
     rw [Real.norm_eq_abs]; exact h t ht
-  have hDissAt : ∀ t ∈ Icc (0 : ℝ) T,
+  have hDissAt : ∀ t ∈ Ico (0 : ℝ) T,
       ν * E₀ ^ (-(2 / 3 : ℝ)) * (EWk 3 w t) ^ (4 / 3 : ℝ) ≤ ν * EWk 4 w t := by
     intro t ht
-    have hd := EWk_dissipation hG (hI 0 t ht) (hI 3 t ht) (hI 4 t ht)
+    have ht' := Ico_subset_Icc_self ht
+    have hd := EWk_dissipation hG (hI 0 t ht') (hI 3 t ht') (hI 4 t ht')
     have h01 : (EWk 0 w t) ^ (1 / 3 : ℝ) ≤ (E₀ ^ 2) ^ (1 / 3 : ℝ) :=
-      Real.rpow_le_rpow (EWk_nonneg w 0 t) (hE0prof t) (by norm_num)
+      Real.rpow_le_rpow (EWk_nonneg w 0 t) (hE0prof t ht) (by norm_num)
     have h02 : (E₀ ^ 2 : ℝ) ^ (1 / 3 : ℝ) = E₀ ^ (2 / 3 : ℝ) := by
       rw [← Real.rpow_natCast E₀ 2, ← Real.rpow_mul hE₀p.le]
       congr 1
@@ -459,7 +527,8 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       _ ≤ ENNReal.ofReal (64 *
             ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2)) := by
             refine ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left ?_ (by norm_num))
-            exact add_le_add hYbound2 (pow_le_pow_left₀ (profL2_nonneg _) (hEle 0) 2)
+            exact add_le_add hYbound2
+              (pow_le_pow_left₀ (profL2_nonneg _) (hEle 0 ⟨le_rfl, hT⟩) 2)
   · have hτpos : 0 < τ := lt_of_le_of_ne hτ0 (Ne.symm hτz)
     have hZcShift : ∀ δ : ℝ, 0 < δ → δ < T' →
         ContinuousOn (fun sh => Z (sh + δ)) (Icc (0 : ℝ) (T' - δ)) := by
@@ -523,8 +592,16 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
           unfold Z Λ
           exact Real.log_le_log (by linarith [hE3nn (t + δ)]) (by linarith [h])
         linarith [hgt, hle]
-      have hTri' := hTri (t + δ) ⟨by linarith [ht.1, hδ0], htT.2⟩
-      have hDiss' := hDissAt (t + δ) (Ico_subset_Icc_self htT)
+      have hTri₀ := hTri₁ (t + δ) ⟨by linarith [ht.1, hδ0], htT.2⟩
+      have hy₀ : 0 ≤ vortLevel u (t + δ) := ENNReal.toReal_nonneg
+      have hlog : Real.log (1 + E₁ / vortLevel u (t + δ)) ≤
+          Real.log (1 + E₀ / vortLevel u (t + δ)) :=
+        Real.log_le_log (by positivity)
+          (add_le_add le_rfl (div_le_div_of_nonneg_right hE₁E₀ hy₀))
+      have hTri' := hTri₀.trans (mul_le_mul_of_nonneg_right
+        (mul_le_mul_of_nonneg_left (add_le_add le_rfl hlog) (mul_nonneg hC hy₀))
+        (hE3nn (t + δ)))
+      have hDiss' := hDissAt (t + δ) htT
       have h := h3EZ_threshold_ineq hC hν hE₀1 hE₀p (ENNReal.toReal_nonneg) (hE3nn _) (hE4nn _)
         hL1 hΛZ hred1 hred0 hTri' hDiss'
       unfold Z' Z c
@@ -592,7 +669,8 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
       _ ≤ ENNReal.ofReal (64 *
             ((Real.exp ((c + max Zb Λ) * Real.exp (2 * C * (M : ℝ)) - c) - 1) + E₀ ^ 2)) := by
             refine ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left ?_ (by norm_num))
-            exact add_le_add hYbound2 (pow_le_pow_left₀ (profL2_nonneg _) (hEle τ) 2)
+            exact add_le_add hYbound2
+              (pow_le_pow_left₀ (profL2_nonneg _) (hEle τ ⟨hτ0, hτT⟩) 2)
 
 /-! ## 5. The crown -/
 
@@ -612,6 +690,7 @@ theorem wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 
 #check Navier.Analysis.WienerH3PieceBalance.profH3_sq_eq_EWk3
 #check Navier.Analysis.WienerH3PieceBalance.profL2_sq_eq_EWk0
+#check Navier.Analysis.WienerH3PieceBalance.profL2_sq_eq_kineticEnergy
 #check Navier.Analysis.WienerH3PieceBalance.EWk_dissipation
 #check Navier.Analysis.WienerH3PieceBalance.h3EZ_threshold_ineq
 #check Navier.Analysis.WienerH3PieceBalance.wienerH3Apriori_of_h3DampedRateBoardE
@@ -619,6 +698,7 @@ theorem wholeSpaceGlobalRegularity_of_boardE_and_bkmApriori
 
 #print axioms Navier.Analysis.WienerH3PieceBalance.profH3_sq_eq_EWk3
 #print axioms Navier.Analysis.WienerH3PieceBalance.profL2_sq_eq_EWk0
+#print axioms Navier.Analysis.WienerH3PieceBalance.profL2_sq_eq_kineticEnergy
 #print axioms Navier.Analysis.WienerH3PieceBalance.EWk_dissipation
 #print axioms Navier.Analysis.WienerH3PieceBalance.h3EZ_threshold_ineq
 #print axioms Navier.Analysis.WienerH3PieceBalance.wienerH3Apriori_of_h3DampedRateBoardE
