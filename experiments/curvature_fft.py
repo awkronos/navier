@@ -39,7 +39,7 @@ def solver_modes(half, cutoff, *, tolerance=1e-12):
     return modes
 
 
-def _shell_geometry(plus, minus, period):
+def _shell_geometry(plus, minus, period, *, channels=None):
     """M/(S G) from the two helical H^(3/2) shell energies.
 
     For each sign with H^(1/2) weights m, let A,B,C be the moments
@@ -64,6 +64,7 @@ def _shell_geometry(plus, minus, period):
     if not S or not G:
         return {
             "shell_cost": 0.0,
+            "growth_cost": 0.0,
             "lift": None,
             "discriminant": 0.0,
             "S": float(S),
@@ -90,7 +91,21 @@ def _shell_geometry(plus, minus, period):
     # constant K, |transfer|/G <= K^3 sqrt(S * delta). The unit lift
     # omits both scales and cannot distinguish v from -v.
     delta = 4 * (q[0] * q[1]) ** 2 * (v * v + f * f)
+    # Rescaling u+ and u- independently bounds the odd channels in an
+    # ellipse with squared axes proportional to C+ D- and C- D+.
+    # Retain only positive channels for a one-sided growth diagnostic.
+    active = delta
+    if channels is not None:
+        plus_odd, minus_odd = channels
+        active = (
+            4
+            * (q[0] * q[1]) ** 2
+            * ((f * f if plus_odd > 0 else 0.0) + (v * v if minus_odd > 0 else 0.0))
+            if plus_odd + minus_odd > 0
+            else 0.0
+        )
     return {
+        "growth_cost": float(G * active / 4),
         "shell_cost": float(G * delta / 4),
         "lift": (np.concatenate((q, p)) / np.sqrt(2)).tolist(),
         "discriminant": float(delta),
@@ -116,10 +131,18 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     w = omega[keep]
     # Reuse the dealiased transform buffer. Subtract mean by Galilean shift.
     packed.fill(0)
-    packed[idx] = u
-    velocity = np.fft.ifftn(packed, axes=(0, 1, 2), norm="forward").real
+    # J = curl / Λ is an involution. Pack u + iJu into the same FFT
+    # pair. Integrating the complex volume det(Λu, u+iJu, curl u)
+    # yields tau(u) - i tau(Ju) since curl(Ju)=Λu and ΛJu=curl u.
+    packed[idx] = u + 1j * w / r
+    velocity = np.fft.ifftn(packed, axes=(0, 1, 2), norm="forward")
     lamb = np.cross(velocity, curl_field)
-    raw = np.fft.fftn(lamb, axes=(0, 1, 2), norm="forward")[idx]
+    del velocity
+    spectrum = np.fft.fftn(lamb, axes=(0, 1, 2), norm="forward")
+    combined = spectrum[idx]
+    dual = -float(np.vdot(r * u, combined).imag)
+    raw = (combined + spectrum[tuple(-k[keep].T)].conj()) / 2
+    del spectrum, lamb
     unit = wave[keep] / r
     projected = raw - unit * (unit * raw).sum(axis=1, keepdims=True)
     root = np.sqrt(r)
@@ -141,8 +164,14 @@ def _transfer_projection(k, wave, radius, v, omega, packed, curl_field):
     norm_y = np.linalg.norm(y)
     norm_f = np.linalg.norm(f)
     norm_r = np.linalg.norm(residual)
+    tau = float(f @ y)
+    # Only mixed helicity triples survive. The signs below label the
+    # single (odd multiplicity) helicity, not the repeated one.
     return {
-        "transfer": float(f @ y),
+        "transfer": tau,
+        "transfer_J": dual,
+        "odd_plus": (tau + dual) / 2,
+        "odd_minus": (tau - dual) / 2,
         "transfer_residual": float(f @ residual),
         "transfer_before_gram": float(norm_f * norm_y),
         "transfer_bound": float(norm_f * norm_r),
@@ -215,7 +244,12 @@ def curvature(modes, nu, *, period=2 * pi, max_side=128, transfer=False):
         diagnostics["projection"] = _transfer_projection(
             k, wave, radius, v, omega, packed, field.real
         )
-        diagnostics["projection"].update(_shell_geometry(plus, minus, period))
+        info = diagnostics["projection"]
+        info.update(
+            _shell_geometry(
+                plus, minus, period, channels=(info["odd_plus"], info["odd_minus"])
+            )
+        )
     return coeff, diagnostics
 
 
@@ -311,6 +345,37 @@ def controls():
         if name == "beltrami" and info["constraint_rank"] != 1:
             raise ArithmeticError("lost the singular Gram case")
         if name == "triad":
+            # Break reflection symmetry for a nontrivial parity control.
+            perturbed = {k: v.copy() for k, v in modes.items()}
+            perturbed[1, 0, 1] = perturbed[1, 0, 1] + np.array([1.0, 0.0, -1.0])
+            perturbed[-1, 0, -1] = perturbed[1, 0, 1].conj()
+            _, base = curvature(perturbed, 1, transfer=True)
+            parity = base["projection"]
+            if abs(parity["transfer_J"]) < 1e-9:
+                raise ArithmeticError("degenerate parity test")
+            for a, b in [*product((-1, 1), repeat=2), (2, -3), (0, 1), (1, 0)]:
+                rotated = {
+                    k: ((a + b) * v + (a - b) * 1j * np.cross(k, v) / np.linalg.norm(k))
+                    / 2
+                    for k, v in perturbed.items()
+                }
+                _, out = curvature(rotated, 1, transfer=True)
+                test = out["projection"]
+                if abs(a) == abs(b) == 1:
+                    np.testing.assert_allclose(test["lift"], parity["lift"], atol=1e-12)
+                if not 0 <= test["growth_cost"] <= test["shell_cost"] + 1e-12:
+                    raise ArithmeticError("growth envelope exceeded")
+                if (a, b) == (1, -1) and not 0 < test["growth_cost"] < test[
+                    "shell_cost"
+                ]:
+                    raise ArithmeticError("opposing channel did not tighten cost")
+                np.testing.assert_allclose(
+                    test["transfer"],
+                    a * b * b * parity["odd_plus"] + b * a * a * parity["odd_minus"],
+                    atol=1e-11,
+                    rtol=1e-12,
+                )
+            print("parity", parity)
             _, flipped = curvature({k: -v for k, v in modes.items()}, 1, transfer=True)
             opposite = flipped["projection"]
             np.testing.assert_allclose(opposite["lift"], info["lift"])
