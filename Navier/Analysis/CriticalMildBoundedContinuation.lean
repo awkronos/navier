@@ -66,17 +66,93 @@ theorem terminal_norm_le_heatDuhamel_budget
   rw [hmild ⟨T, ⟨hT, le_rfl⟩⟩]
   exact norm_criticalMildImage_le ν hν a ext hextc hextdf hR hT hextR
 
-/-- The explicit restart duration determined only by viscosity and `M`. -/
-abbrev boundedRestartDuration (ν M : ℝ) : ℝ :=
-  criticalMildBoundedHorizon ν M
+/-- The radius that balances the self-map cost and half-contraction.
+For zero data any positive radius works, so choose one. -/
+def restartRadius (M : ℝ) : ℝ := if 0 < M then 4 * M / 3 else 1
 
-theorem boundedRestartDuration_pos (ν : ℝ) (hν : 0 < ν) (M : ℝ) (hM : 0 ≤ M) :
+theorem restartRadius_pos (M : ℝ) : 0 < restartRadius M := by
+  unfold restartRadius
+  split <;> positivity
+
+/-- With a positive budget this is exactly 9ν/(1024 M²). -/
+def boundedRestartDuration (ν M : ℝ) : ℝ :=
+  (Real.sqrt ν / (8 * restartRadius M)) ^ 2
+
+theorem boundedRestartDuration_pos (ν : ℝ) (hν : 0 < ν) (M : ℝ) (_hM : 0 ≤ M) :
     0 < boundedRestartDuration ν M := by
-  unfold boundedRestartDuration criticalMildBoundedHorizon criticalMildBoundedRadius
-  have hs : 0 < Real.sqrt ν := Real.sqrt_pos.2 hν
-  have hR : 0 < M + 1 := by linarith
-  have hden : 0 < 8 * (M + 1) ^ 2 := by positivity
-  exact sq_pos_of_pos (div_pos hs hden)
+  have := restartRadius_pos M
+  unfold boundedRestartDuration
+  positivity
+
+/-- Optimize over every positive radius satisfying the same self-map and
+half-contraction estimates. This bounds the selector, not the lifespan. -/
+theorem restartDuration_maximal {ν M R T : ℝ} (hν : 0 < ν) (hM : 0 < M)
+    (hR : 0 < R)
+    (hb : M + (2 * Real.sqrt T / Real.sqrt ν) * R ^ 2 ≤ R)
+    (hc : (4 * Real.sqrt T / Real.sqrt ν) * R ≤ 1 / 2) :
+    T ≤ boundedRestartDuration ν M := by
+  have hs := Real.sqrt_pos.mpr hν
+  have hi := restartRadius_pos M
+  have he : restartRadius M = 4 * M / 3 := by simp [restartRadius, hM]
+  have h : Real.sqrt T / Real.sqrt ν * (8 * restartRadius M) ≤ 1 := by
+    rcases le_total (restartRadius M) R with h | h
+    · calc
+        _ ≤ Real.sqrt T / Real.sqrt ν * (8 * R) :=
+          mul_le_mul_of_nonneg_left (by linarith) (by positivity)
+        _ ≤ 1 := by rw [mul_div_assoc] at hc; linarith
+    · have hx : 4 * restartRadius M * (R - M) ≤ R ^ 2 := by
+        nlinarith [mul_nonneg (sub_nonneg.mpr h)
+          (show 0 ≤ 3 * restartRadius M - R by linarith),
+          congrArg (fun v : ℝ => v * restartRadius M) he]
+      apply le_of_mul_le_mul_right _ (sq_pos_of_pos hR)
+      rw [mul_div_assoc] at hb
+      linarith [mul_le_mul_of_nonneg_left hb (show 0 ≤ 4 * restartRadius M by positivity)]
+  rw [div_mul_eq_mul_div, div_le_iff₀ hs, one_mul] at h
+  have hle := (le_div_iff₀ (show 0 < 8 * restartRadius M by positivity)).mpr h
+  unfold boundedRestartDuration
+  rcases le_total T 0 with hT | hT
+  · exact hT.trans (sq_nonneg _)
+  · nlinarith [Real.sq_sqrt hT, Real.sqrt_nonneg T]
+
+/-- The same norm budget gives a strictly longer restart for all positive M. -/
+theorem old_horizon_lt_restartDuration {ν M : ℝ} (hν : 0 < ν) (hM : 0 < M) :
+    criticalMildBoundedHorizon ν M < boundedRestartDuration ν M := by
+  have hr := restartRadius_pos M
+  have h : restartRadius M < (criticalMildBoundedRadius M) ^ 2 := by
+    simp only [restartRadius, hM, ↓reduceIte, criticalMildBoundedRadius]
+    nlinarith [sq_nonneg M]
+  have hd : 8 * restartRadius M < 8 * (criticalMildBoundedRadius M) ^ 2 := by linarith
+  have hx := div_lt_div_of_pos_left (Real.sqrt_pos.mpr hν) (by positivity) hd
+  unfold criticalMildBoundedHorizon boundedRestartDuration
+  have hp : 0 < 8 * (criticalMildBoundedRadius M) ^ 2 := by linarith
+  exact pow_lt_pow_left₀ hx (by positivity) (by decide)
+
+theorem exists_restart_trajectory
+    (ν : ℝ) (hν : 0 < ν) (M : ℝ) (hM : 0 ≤ M)
+    (a : WeightedLatticeBanach) (ha : ‖a‖ ≤ M) :
+    ∃ hT : 0 < boundedRestartDuration ν M,
+      ∃ u : CriticalMildPathBall (boundedRestartDuration ν M)
+      (restartRadius M),
+      ∀ τ : Icc (0 : ℝ) (boundedRestartDuration ν M),
+        u.1 τ = criticalMildImage ν hν a
+          (criticalMildPathExtension (boundedRestartDuration ν M)
+            hT.le u.1)
+          (criticalMildPathBallExtension_divergenceFree hT.le u) τ.1 τ.2.1 := by
+  have hr := restartRadius_pos M
+  have hs := Real.sqrt_pos.mpr hν
+  have hT := boundedRestartDuration_pos ν hν M hM
+  have he : Real.sqrt (boundedRestartDuration ν M) =
+      Real.sqrt ν / (8 * restartRadius M) :=
+    Real.sqrt_sq (by positivity)
+  have hb : ‖a‖ + (2 * Real.sqrt (boundedRestartDuration ν M) / Real.sqrt ν) *
+      restartRadius M ^ 2 ≤ restartRadius M := by
+    rw [he, show 2 * (Real.sqrt ν / (8 * restartRadius M)) / Real.sqrt ν *
+      restartRadius M ^ 2 = restartRadius M / 4 by field_simp; norm_num]
+    unfold restartRadius
+    split <;> linarith
+  have hc : (4 * Real.sqrt (boundedRestartDuration ν M) / Real.sqrt ν) *
+      restartRadius M = 1 / 2 := by rw [he]; field_simp; norm_num
+  exact ⟨hT, exists_criticalMild_trajectory ν hν a hT.le hr.le hb (by rw [hc]; norm_num)⟩
 
 /-- A finite original-data chart, retaining the terminal estimate needed for
 the next exact-duration restart. -/
@@ -101,9 +177,9 @@ theorem exists_initial_boundedState (ν : ℝ) (hν : 0 < ν)
     ∃ x : CriticalMildBoundedState ν hν a M,
       x.horizon = boundedRestartDuration ν M := by
   obtain ⟨hT, u, hu⟩ :=
-    exists_criticalMild_trajectory_at_bounded_selector ν hν M hM a ha
+    exists_restart_trajectory ν hν M hM a ha
   let x : CriticalMildBoundedState ν hν a M :=
-    ⟨boundedRestartDuration ν M, criticalMildBoundedRadius M, hT.le, u, hu,
+    ⟨boundedRestartDuration ν M, restartRadius M, hT.le, u, hu,
       hbound hT.le u hu,
       terminal_norm_le_heatDuhamel_budget ν hν a hT.le u hu⟩
   exact ⟨x, rfl⟩
@@ -121,7 +197,7 @@ theorem exists_bounded_successor (ν : ℝ) (hν : 0 < ν)
   let b : WeightedLatticeBanach := x.path.1 ⟨x.horizon, ⟨x.horizon_nonneg, le_rfl⟩⟩
   have hb : ‖b‖ ≤ M := x.terminal_norm_le
   obtain ⟨hS, v, hv⟩ :=
-    exists_criticalMild_trajectory_at_bounded_selector ν hν M hM b hb
+    exists_restart_trajectory ν hν M hM b hb
   have hbdf : LatticeDivergenceFree b :=
     criticalMildPathBall_divergenceFree x.path
       ⟨x.horizon, ⟨x.horizon_nonneg, le_rfl⟩⟩
@@ -132,7 +208,7 @@ theorem exists_bounded_successor (ν : ℝ) (hν : 0 < ν)
       ν hν.le b hbdf] at hz
     exact hz
   let w : CriticalMildPathBall (x.horizon + boundedRestartDuration ν M)
-      (max x.radius (criticalMildBoundedRadius M)) :=
+      (max x.radius (restartRadius M)) :=
     ⟨criticalMildTwoIntervalPath x.horizon_nonneg hS.le x.path v hjoin, by
       intro τ
       exact ⟨criticalMildTwoIntervalExtension_divergenceFree
@@ -151,7 +227,7 @@ theorem exists_bounded_successor (ν : ℝ) (hν : 0 < ν)
       (criticalMildPathBallExtension_divergenceFree hw_nonneg w) τ
   let y : CriticalMildBoundedState ν hν a M :=
     ⟨x.horizon + boundedRestartDuration ν M,
-      max x.radius (criticalMildBoundedRadius M), hw_nonneg, w, hw_mild,
+      max x.radius (restartRadius M), hw_nonneg, w, hw_mild,
       hbound hw_nonneg w hw_mild,
       terminal_norm_le_heatDuhamel_budget ν hν a hw_nonneg w hw_mild⟩
   have hxy : x.horizon < y.horizon := by
@@ -316,6 +392,19 @@ theorem boundedCoherentChain_cofinal (ν : ℝ) (hν : 0 < ν)
   intro t ht
   obtain ⟨n, hn⟩ := boundedContinuationChain_cofinal ν hν a M hM ha hbound t ht
   exact ⟨n, ht, hn⟩
+
+/-- Restriction at the requested time recovers the terminal budget even
+between adjacent restart nodes, without paying the larger restart radius. -/
+theorem norm_totalExtension_le (ν : ℝ) (hν : 0 < ν)
+    (a : WeightedLatticeBanach) (M : ℝ) (hM : 0 ≤ M) (ha : ‖a‖ ≤ M)
+    (hbound : CriticalMildTerminalNormBound ν hν a M) (t : ℝ) (ht : 0 ≤ t) :
+    ‖(boundedCoherentChain ν hν a M hM ha hbound).totalExtension t‖ ≤ M := by
+  let C := boundedCoherentChain ν hν a M hM ha hbound
+  obtain ⟨n, hn⟩ := boundedCoherentChain_cofinal ν hν a M hM ha hbound t ht
+  rw [C.totalExtension_eq_stage n hn]
+  exact hbound ht (criticalMildPathBallRestrict hn.2 (C.path n))
+    (criticalMildPathBallRestrict_satisfies_original_mild ν hν a ht
+      (C.horizon_nonneg n) hn.2 (C.path n) (C.mild n))
 
 theorem bounded_global_mild_of_terminalNormBound (ν : ℝ) (hν : 0 < ν)
     (a : WeightedLatticeBanach) (M : ℝ) (hM : 0 ≤ M) (ha : ‖a‖ ≤ M)
