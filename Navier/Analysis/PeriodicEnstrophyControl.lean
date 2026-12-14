@@ -1147,14 +1147,31 @@ def beltramiCost (u : VelocityEvolution) (t : ℝ) (c : ESpace → ℝ) : ℝ :=
     ‖fderiv ℝ (fun y => euclideanVelocity u (t,y)) x‖ * ‖r‖^2 -
       ‖euclideanVelocity u (t,x)‖^2 * fderiv ℝ c x r
 
-theorem stretching_le_beltramiCost (u : VelocityEvolution) (t : ℝ)
+/-- Quadratic residual in the semidefinite metric ‖A‖I − sym A. -/
+def strainGap (A : ESpace →L[ℝ] ESpace) (r : ESpace) : ℝ :=
+  ‖A‖ * ‖r‖^2 - ⟪r, A r⟫_ℝ
+
+theorem strainGap_nonneg (A : ESpace →L[ℝ] ESpace) (r : ESpace) :
+    0 ≤ strainGap A r := by
+  apply sub_nonneg.mpr
+  calc
+    _ ≤ |⟪r, A r⟫_ℝ| := le_abs_self _
+    _ ≤ ‖r‖ * ‖A r‖ := abs_real_inner_le_norm _ _
+    _ ≤ ‖r‖ * (‖A‖ * ‖r‖) := mul_le_mul_of_nonneg_left (A.le_opNorm r) (norm_nonneg _)
+    _ = _ := by ring
+
+/-- Exact excess above the signed production. Both coefficient transport
+terms cancel in the difference, even for a spatially varying fit. -/
+theorem beltramiCost_gap (u : VelocityEvolution) (t : ℝ)
     (c : ESpace → ℝ) (hc : ContDiff ℝ ∞ c) (hpc : UnitPeriods c)
     (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
     (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
     (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
     (hq : UnitPeriods (fun x => euclideanVorticity u (t,x)))
     (hd : ∀ x, staticDivergence (u t) x = 0) :
-    unitCellVortexStretching u t ≤ beltramiCost u t c := by
+    beltramiCost u t c - unitCellVortexStretching u t =
+      cubeIntegral (fun x => strainGap (fderiv ℝ (fun y => euclideanVelocity u (t,y)) x)
+        (euclideanVorticity u (t,x) - c x • euclideanVelocity u (t,x))) := by
   rw [stretching_eq_beltrami_defect u t c hc hpc hu hw hp hq hd]
   let v := fun x => euclideanVelocity u (t,x)
   let r := fun x => euclideanVorticity u (t,x) - c x • v x
@@ -1163,18 +1180,58 @@ theorem stretching_le_beltramiCost (u : VelocityEvolution) (t : ℝ)
   have ca : Continuous A := hu.continuous_fderiv (by simp)
   have cf : Continuous (fun x => ‖v x‖^2 * fderiv ℝ c x (r x)) :=
     (hu.continuous.norm.pow 2).mul ((hc.continuous_fderiv (by simp)).clm_apply cr)
-  apply cubeIntegral_mono_on_cube
-  · exact (cr.inner (𝕜 := ℝ) (ca.clm_apply cr)).sub cf
+  unfold beltramiCost
+  rw [← cubeIntegral_sub]
+  · apply congrArg cubeIntegral
+    funext x
+    exact sub_sub_sub_cancel_right _ _ _
   · exact (ca.norm.mul (cr.norm.pow 2)).sub cf
-  intro y _
-  let x := toSpace y
-  refine sub_le_sub ?_ le_rfl
-  calc
-    ⟪r x, A x (r x)⟫_ℝ ≤ |⟪r x, A x (r x)⟫_ℝ| := le_abs_self _
-    _ ≤ ‖r x‖ * ‖A x (r x)‖ := abs_real_inner_le_norm _ _
-    _ ≤ ‖r x‖ * (‖A x‖ * ‖r x‖) :=
-      mul_le_mul_of_nonneg_left ((A x).le_opNorm _) (norm_nonneg _)
-    _ = ‖A x‖ * ‖r x‖ ^ 2 := by ring
+  · exact (cr.inner (𝕜 := ℝ) (ca.clm_apply cr)).sub cf
+
+/-- A single extra direction in the fit has an exact quadratic gain.
+The slope pairing includes both orientations, so A need not be symmetric. -/
+theorem strainGap_fit (A : ESpace →L[ℝ] ESpace) (w v : ESpace) (c : ℝ) :
+    let b := 2 * ‖A‖ * ⟪w,v⟫_ℝ - ⟪w,A v⟫_ℝ - ⟪v,A w⟫_ℝ
+    strainGap A (w - c • v) = strainGap A w - c*b + c^2 * strainGap A v := by
+  dsimp only [strainGap]
+  rw [norm_sub_sq_real, norm_smul, Real.norm_eq_abs, mul_pow, sq_abs, map_sub, map_smul]
+  simp only [inner_sub_left, inner_sub_right, real_inner_smul_left, real_inner_smul_right]
+  ring
+
+/-- Even a degenerate direction has a well-defined optimal saving.
+Real division by zero is zero; in that case the linear term must vanish. -/
+theorem strainGap_optimal (A : ESpace →L[ℝ] ESpace) (w v : ESpace) (c : ℝ) :
+    let b := 2 * ‖A‖ * ⟪w,v⟫_ℝ - ⟪w,A v⟫_ℝ - ⟪v,A w⟫_ℝ
+    let d := strainGap A v
+    strainGap A (w - c • v) =
+      strainGap A w - b^2/(4*d) + d * (c - b/(2*d))^2 := by
+  let b := 2 * ‖A‖ * ⟪w,v⟫_ℝ - ⟪w,A v⟫_ℝ - ⟪v,A w⟫_ℝ
+  let d := strainGap A v
+  change _ = strainGap A w - b^2/(4*d) + d * (c - b/(2*d))^2
+  have e (x : ℝ) : strainGap A (w - x • v) = strainGap A w - x*b + x^2*d :=
+    strainGap_fit A w v x
+  rw [e]
+  by_cases hd : d = 0
+  · have hb : b = 0 := by
+      by_contra hn
+      have h := strainGap_nonneg A (w - ((strainGap A w + 1)/b) • v)
+      rw [e, hd, div_mul_cancel₀ _ hn] at h
+      linarith
+    simp [hd, hb]
+  field_simp
+  ring
+
+theorem stretching_le_beltramiCost (u : VelocityEvolution) (t : ℝ)
+    (c : ESpace → ℝ) (hc : ContDiff ℝ ∞ c) (hpc : UnitPeriods c)
+    (hu : ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hp : UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hq : UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (hd : ∀ x, staticDivergence (u t) x = 0) :
+    unitCellVortexStretching u t ≤ beltramiCost u t c := by
+  apply sub_nonneg.mp
+  rw [beltramiCost_gap u t c hc hpc hu hw hp hq hd]
+  exact cubeIntegral_nonneg fun _ => strainGap_nonneg _ _
 
 /-- No constant-speed assumption, and even the proportionality factor
 may vary. The cancellation is integrated over the periodic cell. -/
@@ -1284,6 +1341,218 @@ theorem enstrophy_rate_le_helicity_defect
   dsimp only
   rw [(unitCellEnstrophy_hasDerivAt hs ht).deriv, sub_add_cancel]
   exact h.trans hle
+
+/-- The normalized squared residual for the velocity span, with totalized
+division at vanishing vorticity. K=∫|u|², W=∫|ω|², H=∫⟨ω,u⟩. -/
+def helicityGhost (K W H : ℝ) : ℝ := (W - H^2/K)/W
+
+/-- The optimal constant-pitch projection realizes exactly the relative
+ghost fraction in the real L² metric. -/
+theorem helicityGhost_projection (v w : ESpace → ESpace)
+    (hv : Continuous v) (hw : Continuous w)
+    (hk : 0 < cubeIntegral (fun x => ‖v x‖^2)) :
+    let K := cubeIntegral (fun x => ‖v x‖^2)
+    let W := cubeIntegral (fun x => ‖w x‖^2)
+    let H := cubeIntegral (fun x => ⟪w x,v x⟫_ℝ)
+    helicityGhost K W H = cubeIntegral (fun x => ‖w x - (H/K) • v x‖^2)/W ∧
+      helicityGhost K W H ∈ Icc (0:ℝ) 1 := by
+  intro K W H
+  have h : cubeIntegral (fun x => ‖w x - (H/K) • v x‖^2) = W - H^2/K := by
+    simpa only [H, K, sub_self, zero_pow (by decide : 2 ≠ 0), mul_zero, add_zero] using
+      beltrami_projection v w hv hw hk (H/K)
+  have hw0 : 0 ≤ W := cubeIntegral_nonneg (fun _ => sq_nonneg _)
+  unfold helicityGhost
+  rw [h]
+  refine ⟨rfl, div_nonneg (h ▸ cubeIntegral_nonneg (fun x => sq_nonneg ‖w x - (H/K) • v x‖)) hw0, ?_⟩
+  exact div_le_one_of_le₀ (sub_le_self _ (div_nonneg (sq_nonneg _) hk.le)) hw0
+
+/-- Algebraic four-dimensional lift: optimize 1−2|cH|/(W+c²K).
+Only the action and charge moments enter. No spacetime field equation
+is asserted. The two optimizers generally differ. -/
+theorem helicityGhost_calibration {K W H : ℝ} (hk : 0 < K) (hw : 0 < W)
+    (c : ℝ) :
+    let d := 1 - |H| / Real.sqrt (K*W)
+    helicityGhost K W H = d * (2 - d) ∧
+      d ≤ 1 - 2 * |c*H| / (W + c^2*K) := by
+  intro d
+  have hs := Real.sqrt_pos.mpr (mul_pos hk hw)
+  constructor
+  · unfold helicityGhost d
+    field_simp
+    rw [show W*K * (Real.sqrt (W*K) - |H|) * (Real.sqrt (W*K) * 2 -
+        (Real.sqrt (W*K) - |H|)) = W*K * (Real.sqrt (W*K)^2 - |H|^2) by ring]
+    rw [Real.sq_sqrt (by positivity), sq_abs]
+    ring
+  · unfold d
+    apply sub_le_sub_left
+    rw [div_le_div_iff₀ (by positivity) hs, abs_mul]
+    have hj := sq_nonneg (Real.sqrt W - |c| * Real.sqrt K)
+    rw [sub_sq, mul_pow, sq_abs, Real.sq_sqrt hw.le, Real.sq_sqrt hk.le] at hj
+    rw [Real.sqrt_mul hk.le]
+    nlinarith only [mul_nonneg (abs_nonneg H) hj]
+
+/-- Differentiating the optimal residual costs no derivative of the
+minimizing coefficient. J is the vorticity/curl pairing. The energy,
+helicity and enstrophy laws are explicit hypotheses. -/
+theorem projected_enstrophy_derivative {K H Z : ℝ → ℝ} {t ν B D J : ℝ}
+    (hk : 0 < K t) (dk : HasDerivAt K (-4*ν*Z t) t)
+    (dh : HasDerivAt H (-2*ν*J) t) (dz : HasDerivAt Z (B - ν*D) t) :
+    HasDerivAt (fun s => Z s - H s ^ 2 / (2 * K s))
+      (B - ν * (D - 2*(H t/K t)*J + (H t/K t)^2 * (2*Z t))) t := by
+  convert dz.sub ((dh.pow 2).div (dk.const_mul 2) (by simpa using hk.ne')) using 1
+  dsimp
+  field_simp
+  ring
+
+/-- An unbounded trajectory exhausts every finite normalized excess
+budget. One endpoint defeats all integrable envelopes, with a possibly
+different smooth spatial fit at every time. No time regularity of the
+selected coefficients is required. -/
+theorem beltrami_excess_unbounded {u : VelocityEvolution} {a T ν M : ℝ}
+    (hc : ContinuousOn (unitCellEnstrophy u) (Ico a T))
+    (hu : ∀ t ∈ Ioo a T, ContDiff ℝ ∞ (fun x => euclideanVelocity u (t,x)))
+    (hw : ∀ t ∈ Ioo a T, ContDiff ℝ ∞ (fun x => euclideanVorticity u (t,x)))
+    (hq : ∀ t ∈ Ioo a T, UnitPeriods (fun x => euclideanVorticity u (t,x)))
+    (hp : ∀ t ∈ Ioo a T, UnitPeriods (fun x => euclideanVelocity u (t,x)))
+    (hd : ∀ t ∈ Ioo a T, ∀ x, staticDivergence (u t) x = 0)
+    (hl : ∀ t ∈ Ioo a T, HasDerivAt (unitCellEnstrophy u)
+      (unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t) t)
+    (hb : ∀ L : ℝ, ∃ b ∈ Ioo a T, L < unitCellEnstrophy u b)
+    (hM : ∀ b ∈ Ioo a T, (∫ s in a..b, unitCellEnstrophy u s) ≤ M)
+    {R : ℝ} (hr : 0 ≤ R) (L : ℝ) :
+    ∃ b ∈ Ioo a T, ∀ q : ℝ → ℝ, IntegrableOn q (Icc a b) →
+      (∀ t ∈ Ioo a b, ∃ c : ESpace → ℝ, ContDiff ℝ ∞ c ∧ UnitPeriods c ∧
+        beltramiCost u t c - ν * unitCellVorticityDissipation u t ≤
+          (R * unitCellEnstrophy u t + q t) *
+            ((2 + unitCellEnstrophy u t) * Real.log (2 + unitCellEnstrophy u t))) →
+      L < ∫ s in a..b, q s := by
+  obtain ⟨b, hbt, hbig⟩ := hb (Real.exp (Real.log (2 + unitCellEnstrophy u a) *
+    Real.exp (R * M + L)))
+  refine ⟨b, hbt, ?_⟩
+  intro q hi hqfit
+  have hsub : Ioo a b ⊆ Ioo a T := fun _ hx => ⟨hx.1, hx.2.trans hbt.2⟩
+  have hcb := hc.mono (show Icc a b ⊆ Ico a T from fun _ hx => ⟨hx.1, hx.2.trans_lt hbt.2⟩)
+  have hR : ContinuousOn (fun t => R * unitCellEnstrophy u t) (Icc a b) :=
+    continuousOn_const.mul hcb
+  have h := loglog_growth_le (q := fun t => R * unitCellEnstrophy u t + q t)
+    (P := fun t => unitCellVortexStretching u t - ν * unitCellVorticityDissipation u t)
+    hbt.1.le hcb (unitCellEnstrophy_nonneg u) (fun t ht => hl t (hsub ht))
+    (hR.integrableOn_Icc.add hi) (by
+      intro t ht
+      obtain ⟨c, cs, cp, bound⟩ := hqfit t ht
+      have ht' := hsub ht
+      exact (sub_le_sub (stretching_le_beltramiCost u t c cs cp
+        (hu t ht') (hw t ht') (hp t ht') (hq t ht') (hd t ht')) le_rfl).trans bound)
+  rw [intervalIntegral.integral_add
+    (hR.intervalIntegrable_of_Icc hbt.1.le)
+    (intervalIntegrable_iff_integrableOn_Icc_of_le hbt.1.le |>.mpr hi),
+    intervalIntegral.integral_const_mul] at h
+  by_contra! hn
+  have hlog : 0 ≤ Real.log (2 + unitCellEnstrophy u a) :=
+    Real.log_nonneg (by linarith [unitCellEnstrophy_nonneg u a])
+  have bound := h.trans (Real.exp_le_exp.mpr (mul_le_mul_of_nonneg_left
+    (Real.exp_le_exp.mpr (add_le_add (mul_le_mul_of_nonneg_left (hM b hbt) hr) hn)) hlog))
+  linarith only [bound, hbig]
+
+/-- A completed square in any real Hilbert model of a curl chain
+u, w=curl u, k=curl w. Only the two indicated moment identities enter.
+The result controls dissipation of the moving residual without a lower
+bound on kinetic energy. -/
+theorem curlResidual_square {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (u w k : E) (c : ℝ) (h₁ : ⟪w,u⟫_ℝ = c * ‖u‖^2)
+    (h₂ : ⟪k,u⟫_ℝ = ‖w‖^2) :
+    4 * ‖k‖^2 - 3 * ‖k - c • w‖^2 = ‖k + (3*c) • w - (6*c^2) • u‖^2 := by
+  simp only [norm_sub_sq_real, norm_add_sq_real, inner_add_left, real_inner_smul_left,
+    real_inner_smul_right, norm_smul, Real.norm_eq_abs, mul_pow, sq_abs, h₁, h₂]
+  ring
+
+/-- The derivative of the enstrophy is subject to two simultaneous
+constraints when the gradient-killing part F of the Lamb vector pairs
+with k=curl ω. The pairing is an explicit premise. -/
+theorem lamb_witness_floor {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (F k : E) {ν A : ℝ} (hn : 0 < ν) (hp : A + ν * ‖k‖^2 < ⟪F,k⟫_ℝ) :
+    4 * ν * A + ‖F - (2*ν) • k‖^2 < ‖F‖^2 := by
+  rw [norm_sub_sq_real, real_inner_smul_right, norm_smul, Real.norm_eq_abs, mul_pow, sq_abs]
+  linarith only [mul_lt_mul_of_pos_left hp hn]
+
+/-- Sharp scalar absorption for a fourth-power production estimate.
+The polynomial remainder vanishes at B = 4νD/3. -/
+theorem residual_absorption {B ν D M : ℝ} (hn : 0 < ν) (hd : 0 ≤ D)
+    (hm : 0 ≤ M) (h : B^4 ≤ M * D^3) :
+    B - ν*D ≤ 27*M/(256*ν^3) := by
+  rcases hd.eq_or_lt with hz | hp
+  · subst D
+    simp only [zero_pow (by decide : 3 ≠ 0), mul_zero] at h
+    have hb : B ≤ 0 := by
+      by_contra! hh
+      exact (not_lt.mpr h) (by positivity)
+    rw [mul_zero, sub_zero]
+    exact hb.trans (by positivity)
+  apply (le_div_iff₀ (by positivity)).mpr
+  apply le_of_mul_le_mul_right _ (show 0 < D^3 by positivity)
+  have p : 0 ≤ 3 * B^2 + 8 * B * (ν*D) + 16 * (ν*D)^2 := by
+    nlinarith only [sq_nonneg (B + 4*(ν*D)), sq_nonneg B]
+  have q := mul_nonneg (sq_nonneg (3*B - 4*(ν*D))) p
+  linarith only [q, h]
+
+/-- Remove any tested direction p orthogonal to the solenoidal Lamb
+force. In particular use a linear combination of velocity and curl.
+The gain is positive for a nonzero orthogonal projection of k. -/
+theorem lamb_orthogonal_floor {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (F k p : E) {ν A : ℝ} (hn : 0 < ν) (ho : ⟪F,p⟫_ℝ = 0)
+    (hp : A + ν * ‖k‖^2 < ⟪F,k⟫_ℝ) :
+    4*ν*(A + ν*(2*⟪k,p⟫_ℝ - ‖p‖^2)) + ‖F - (2*ν) • (k-p)‖^2 < ‖F‖^2 := by
+  apply lamb_witness_floor F (k-p) hn
+  rw [inner_sub_right, ho, norm_sub_sq_real]
+  linarith only [hp]
+
+/-- Scalar step of the projected-force route. Y and X model squared
+half and three-halves Sobolev norms, A the accumulated forcing budget
+plus the initial Y. The fractional heat and interpolation estimates are
+hypotheses. Retaining terminal Y saves its whole square. -/
+theorem fractional_budget_log_bound {Y X A Z a' y' z' : ℝ → ℝ} {s t ν C : ℝ}
+    (hn : 0 < ν) (hc : 0 ≤ C) (hst : s ≤ t)
+    (hA : ContinuousOn A (Icc s t)) (hY : ContinuousOn Y (Icc s t))
+    (hZ : ContinuousOn Z (Icc s t)) (hz : ∀ x ∈ Icc s t, 0 ≤ Z x)
+    (ha : ∀ x ∈ Ioo s t, HasDerivAt A (a' x) x)
+    (hy : ∀ x ∈ Ioo s t, HasDerivAt Y (y' x) x)
+    (hd : ∀ x ∈ Ioo s t, HasDerivAt Z (z' x) x)
+    (hbudget : ∀ x ∈ Ioo s t, 0 ≤ Y x ∧ Y x ≤ A x ∧ 0 ≤ a' x)
+    (hheat : ∀ x ∈ Ioo s t, y' x + ν * X x ≤ a' x)
+    (hinterp : ∀ x ∈ Ioo s t, 4 * Z x ^ 2 ≤ Y x * X x)
+    (hrate : ∀ x ∈ Ioo s t, z' x ≤ C * Z x ^ 3) :
+    8 * ν * (Real.log (1 + Z t) - Real.log (1 + Z s)) ≤
+      C * ((A t ^ 2 - Y t ^ 2) - (A s ^ 2 - Y s ^ 2)) := by
+  let f := fun x => 8 * ν * Real.log (1 + Z x) - C * (A x ^ 2 - Y x ^ 2)
+  let g := fun x => 8 * ν * (z' x / (1 + Z x)) -
+    C * (2 * A x * a' x - 2 * Y x * y' x)
+  have pos (x) (hx : x ∈ Icc s t) : 0 < 1 + Z x := by linarith [hz x hx]
+  have hf : ContinuousOn f (Icc s t) :=
+    (continuousOn_const.mul ((continuousOn_const.add hZ).log
+      (fun x hx => (pos x hx).ne'))).sub
+      (continuousOn_const.mul ((hA.pow 2).sub (hY.pow 2)))
+  have df (x) (hx : x ∈ Ioo s t) : HasDerivAt f (g x) x := by
+    have d := (((hd x hx).const_add 1).log (pos x (Ioo_subset_Icc_self hx)).ne').const_mul (8 * ν)
+    simpa [f, g] using! d.sub ((((ha x hx).pow 2).sub ((hy x hx).pow 2)).const_mul C)
+  rcases hst.eq_or_lt with h | h
+  · simp [h]
+  obtain ⟨x, hx, e⟩ := exists_hasDerivAt_eq_slope f g h hf df
+  obtain ⟨p,q,r⟩ := hbudget x hx
+  have bound : 8*ν * Z x ^ 2 ≤ 2 * A x * a' x - 2 * Y x * y' x := by
+    linarith only [mul_le_mul_of_nonneg_left (hheat x hx) p,
+      mul_le_mul_of_nonneg_left (hinterp x hx) hn.le, mul_le_mul_of_nonneg_right q r]
+  have hl : z' x / (1 + Z x) ≤ C * Z x ^ 2 := by
+    apply (div_le_iff₀ (pos x (Ioo_subset_Icc_self hx))).mpr
+    linarith only [hrate x hx, mul_nonneg hc (sq_nonneg (Z x))]
+  have neg : g x ≤ 0 := by
+    unfold g
+    linarith only [mul_le_mul_of_nonneg_left hl (show 0 ≤ 8 * ν by positivity),
+      mul_le_mul_of_nonneg_left bound hc]
+  rw [e] at neg
+  have he : f t - f s ≤ 0 := by
+    simpa using (div_le_iff₀ (sub_pos.mpr h)).mp neg
+  unfold f at he
+  linarith only [he]
 
 end Betchov
 
