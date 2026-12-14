@@ -1,6 +1,9 @@
 """Certify a lower lifespan for a scalar Abel restart by integer arithmetic.
 
 Write M = r(a)>0, t = (physical time - a) M²/μ and y(t) = r/M.
+For raw heat coefficient ν, take μ = 2 exp(1) ν by sharp_output_bound
+in CriticalMildReachableTimes. The full time-kernel comparison below
+is an analytical argument separate from the Lean geometric bound.
 CriticalMildRestart.criticalMildRestartImage_eq_shifted_trajectory and
 CriticalMildPathIntegrand.norm_criticalMildPathIntegrand_le give
 
@@ -26,6 +29,7 @@ Divide by b-a, take liminf as b goes to infinity, then let L grow.
 The lower mean of x² is at least √k/(nπ), and μ x² ds = r² d(time).
 """
 
+from decimal import Decimal, Inexact, localcontext
 from math import isqrt, pi, sqrt
 
 SCALE = 10**14
@@ -42,28 +46,69 @@ def weights(n, count):
         last = root
 
 
+def _cross(kernel, squares, past, lo, mid, hi):
+    """Add the completed left half's contribution to the right half."""
+    if hi - lo <= 64:
+        for k in range(mid, hi):
+            past[k] += sum(squares[i] * kernel[k - i] for i in range(lo, mid))
+        return
+    left = squares[lo:mid]
+    lag = kernel[: hi - lo]
+    # No digit of this polynomial product can exceed max(left) * sum(lag).
+    width = len(str(max(left) * sum(lag)))
+    digits = (len(left) + len(lag) - 1) * width
+
+    def encode(values):
+        return Decimal("".join(str(x).zfill(width) for x in reversed(values)))
+
+    # Exact radix-10 product, checked separately by the binary verifier.
+    with localcontext() as ctx:
+        ctx.prec = ctx.Emax = digits
+        ctx.traps[Inexact] = True
+        raw = format(encode(left) * encode(lag), "f").zfill(digits)
+    for k in range(mid, hi):
+        end = digits - (k - lo) * width
+        past[k] += int(raw[end - width : end])
+
+
 def envelope(n):
-    """Solve the quadratic for each next height in units of 1/SCALE."""
+    """Solve each quadratic after accumulating its strictly earlier cells.
+
+    Every earlier/current pair crosses the two halves of exactly one node.
+    At the frontier double the solved prefix, stopping at the first failure.
+    """
     if type(n) is not int or n <= 0:
         raise ValueError("positive integer resolution required")
     f = SCALE
-    kernel = []
-    squares = []
-    heights = []
-    for w in weights(n, n**2):
-        kernel.append(w)
-        past = sum(x * y for x, y in zip(squares, reversed(kernel)))
-        # One unit of strict slack in the integer residual at scale f³.
-        rhs = f**3 + past + 1
-        first = kernel[0]
+    stream = weights(n, n * n)
+    kernel = [next(stream)]
+    first = kernel[0]
+    squares, heights, past = [], [], [0]
+
+    def solve(lo, hi):
+        if hi - lo > 1:
+            mid = (lo + hi) // 2
+            if not solve(lo, mid):
+                return False
+            _cross(kernel, squares, past, lo, mid, hi)
+            return solve(mid, hi)
+        rhs = f**3 + past[lo] + 1
         disc = f**4 - 4 * first * rhs
         if disc < 0:
-            break
+            return False
         h = (f**2 - isqrt(disc) + 2 * first - 1) // (2 * first)
         if h * f**2 < rhs + first * h**2:
-            break
+            return False
         heights.append(h)
         squares.append(h**2)
+        return True
+
+    lo, hi = 0, 1
+    while solve(lo, hi) and hi < n * n:
+        lo, hi = hi, min(2 * hi, n * n)
+        kernel.extend(next(stream) for _ in range(hi - lo))
+        past.extend([0] * (hi - lo))
+        _cross(kernel, squares, past, 0, lo, hi)
     return heights
 
 
@@ -109,6 +154,8 @@ def controls():
     heights = envelope(32)
     if verify(32, heights) != (51, 1024):
         raise ArithmeticError("unexpected prefix")
+    if len(envelope(128)) != 909 or envelope(1):
+        raise ArithmeticError("unexpected packed or empty prefix")
     for invalid in ([], [SCALE], [2 * SCALE, SCALE], heights[:-1] + [heights[-2]]):
         try:
             verify(32, invalid)
@@ -119,7 +166,7 @@ def controls():
 
 if __name__ == "__main__":
     controls()
-    for resolution in (32, 128, 512):
+    for resolution in (32, 128, 512, 1024):
         witness = envelope(resolution)
         cells, denominator = verify(resolution, witness)
         print(
