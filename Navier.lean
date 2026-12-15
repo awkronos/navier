@@ -207,6 +207,7 @@ import Navier.Analysis.PeriodicRealizationSchwartzObstruction
 import Navier.Analysis.PeriodicSurfaceGuards
 import Navier.Analysis.PhysicalLocalEvolution
 import Navier.Analysis.PhysicalPeriodicCoerciveShellControl
+import Navier.Analysis.ModalForcingCertificate
 import Navier.Analysis.PhysicalPeriodicCriticalGoodTime
 import Navier.Analysis.PhysicalPeriodicDissipationBudget
 import Navier.Analysis.PhysicalPeriodicDissipationHeatRestart
