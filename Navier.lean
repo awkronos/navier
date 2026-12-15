@@ -252,6 +252,7 @@ import Navier.Analysis.ViscosityEndpoints
 import Navier.Analysis.ViscosityForceDecay
 import Navier.Analysis.ViscosityTransport
 import Navier.Analysis.Vorticity
+import Navier.Analysis.AffineMaterialVortexFlux
 import Navier.Analysis.VorticityStretchingDeWitt
 import Navier.Analysis.VorticityTransport
 import Navier.Analysis.WeightIntegrability
