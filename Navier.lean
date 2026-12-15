@@ -472,3 +472,5 @@ umbrella -- and with it both axiom auditors -- did not reach their
 declarations.
 The mathematical conclusions of this module are the imported theorem types.
 -/
+
+import Navier.Analysis.NoisySensorEnergy
