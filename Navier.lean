@@ -226,6 +226,7 @@ import Navier.Analysis.QuantumVortexWinding
 import Navier.Analysis.RieszKolmogorov
 import Navier.Analysis.RestartBKMConsumer
 import Navier.Analysis.RestartEnergyControl
+import Navier.Analysis.RestartPerturbationBudget
 import Navier.Analysis.RestartPaste
 import Navier.Analysis.ScaledConstructedBreakdown
 import Navier.Analysis.ScaledCutoff
