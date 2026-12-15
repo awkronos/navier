@@ -52,6 +52,32 @@ theorem noncollinear_unequal_shell_survives :
     pairCurl (1,0) (1,2) = 8 := by
   norm_num [pairCurl_factor, area, shell]
 
+/-- Exact cancellation extends to the entire countable convolution when
+every pair vanishes (for instance on one common line of modes). The arbitrary
+multi-index weight includes the output-mode selector and mode amplitudes. -/
+theorem countable_pairs_vanish (m : ℕ → Mode2) (w : ℕ × ℕ → ℝ)
+    (h : ∀ i j, area (m i) (m j) = 0 ∨ shell (m j) = shell (m i)) :
+    (∑' ij : ℕ × ℕ, w ij * pairCurl (m ij.1) (m ij.2)) = 0 := by
+  have hz (ij : ℕ × ℕ) : pairCurl (m ij.1) (m ij.2) = 0 :=
+    (pairCurl_zero_iff _ _).2 (h ij.1 ij.2)
+  simp [hz]
+
+/-- Geometric sampling tails use an independently certified majorant.
+The result bounds the discarded head-to-infinity error, not just the
+change between two finite windows. -/
+theorem geometric_tail_budget {r C : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1)
+    (f : ℕ → ℝ) (N : ℕ) (h : ∀ j, |f (N+j)| ≤ C*r^(N+j)) :
+    (Summable (fun j => |f (N+j)|)) ∧
+    (∑' j : ℕ, |f (N+j)|) ≤ C*r^N/(1-r) := by
+  have hm : Summable (fun j : ℕ => (C*r^N)*r^j) :=
+    (summable_geometric_of_lt_one hr0 hr1).mul_left _
+  have hle (j : ℕ) : |f (N+j)| ≤ (C*r^N)*r^j := by
+    simpa [pow_add,mul_assoc] using h j
+  have hf : Summable (fun j : ℕ => |f (N+j)|) :=
+    Summable.of_nonneg_of_le (fun _ => abs_nonneg _) hle hm
+  refine ⟨hf, (hf.tsum_le_tsum hle hm).trans_eq ?_⟩
+  rw [tsum_mul_left, tsum_geometric_of_lt_one hr0 hr1, div_eq_mul_inv]
+
 end Navier.Analysis.ForcingPatternPin
 
 #print axioms Navier.Analysis.ForcingPatternPin.pairCurl_factor
@@ -59,3 +85,6 @@ end Navier.Analysis.ForcingPatternPin
 #print axioms Navier.Analysis.ForcingPatternPin.pairCurl_near_shell
 #print axioms Navier.Analysis.ForcingPatternPin.triangular_shear_pair
 #print axioms Navier.Analysis.ForcingPatternPin.noncollinear_unequal_shell_survives
+
+#print axioms Navier.Analysis.ForcingPatternPin.countable_pairs_vanish
+#print axioms Navier.Analysis.ForcingPatternPin.geometric_tail_budget
