@@ -223,6 +223,7 @@ import Navier.Analysis.MadelungDecoderCurlObstruction
 import Navier.Analysis.PressureStressTensor
 import Navier.Analysis.QuantumVortexRegularity
 import Navier.Analysis.QuantumVortexWinding
+import Navier.Analysis.VortexSeamFlux
 import Navier.Analysis.RieszKolmogorov
 import Navier.Analysis.RestartBKMConsumer
 import Navier.Analysis.RestartEnergyControl
