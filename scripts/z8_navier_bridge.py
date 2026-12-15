@@ -416,6 +416,27 @@ def spectral_vorticity_and_strain(
     return np.ascontiguousarray(phys[:3]), np.ascontiguousarray(phys[3:]), "numpy"
 
 
+def spectral_vortex_mask(
+    vhat: np.ndarray, sp: Any, *,
+    radius_bound: np.ndarray | float,
+    lipschitz_bound: np.ndarray | float,
+    measurement_bound: np.ndarray | float,
+    threshold: float,
+    atlas_ref: str,
+    backend: str = "auto",
+) -> tuple[Any, str]:
+    """Guard the canonical curl readback; bounds must enclose solver and norm errors."""
+    from voronoi_vortex_guard import guard_vorticity
+
+    omega, _, actual = spectral_vorticity_and_strain(vhat, sp, backend=backend)
+    severity = np.hypot(np.hypot(omega[0], omega[1]), omega[2])
+    mask = guard_vorticity(severity, radius_bound, lipschitz_bound,
+                           measurement_bound, threshold, atlas_ref=atlas_ref)
+    if mask.above.shape != severity.shape:
+        raise ValueError("bound data do not match the canonical spectral grid")
+    return mask, actual
+
+
 # ---------------------------------------------------------------------------
 # Kernel 1: DeWitt traceless-strain + Betchov cubic diagnostics
 # ---------------------------------------------------------------------------
