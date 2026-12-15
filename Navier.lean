@@ -227,6 +227,8 @@ import Navier.Analysis.RieszKolmogorov
 import Navier.Analysis.RestartBKMConsumer
 import Navier.Analysis.RestartEnergyControl
 import Navier.Analysis.RestartPaste
+import Navier.Analysis.RestartChartAdmissibility
+import Navier.Analysis.PeriodicForcedAlternatives
 import Navier.Analysis.ScaledConstructedBreakdown
 import Navier.Analysis.ScaledCutoff
 import Navier.Analysis.SchwartzComponentBound
