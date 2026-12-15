@@ -333,6 +333,7 @@ import Navier.ConventionBridges
 import Navier.EnergyObstruction
 import Navier.MixedNormScaling
 import Navier.OfficialProblem
+import Navier.Analysis.ClassicalSeamTrace
 import Navier.OfficialSurfaceSignatures
 import Navier.Problem
 import Navier.Routes.R7.ExactSymbol
