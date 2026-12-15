@@ -32,3 +32,11 @@ while the zero set of ω is unchanged and the circulation of a positive
 quadrant is still 3.2. This is a counterexample to interpreting a
 threshold pop as vortex reconnection. No production timestep controller
 or unconditional continuum solution is asserted.
+
+The opposite control is planar Couette shear: a unit material square has an
+incircle determinant 2s at shear s, so its diagonal flips through s=0 even
+though area and circulation are unchanged. A preserving remap with *new*
+enclosures [a,b] and [c,d] and known total Q takes the exact feasible interval
+[a,b] intersect [Q−d,Q−c] for the first cell. The midpoint and its complement
+minimize worst-case absolute error given only these intervals; empty means
+refuse. An old total alone does not identify either new cell.

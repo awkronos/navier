@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 import numpy as np
 
@@ -67,3 +68,23 @@ def compare_masks(before: VortexMask, after: VortexMask) -> dict[str, np.ndarray
         "certified_entry": before.below_or_equal & after.above,
         "possible_entry": ~before.above & ~after.below_or_equal,
     }
+
+
+def remap_pair(
+    total: Fraction,
+    a: tuple[Fraction, Fraction],
+    b: tuple[Fraction, Fraction],
+) -> tuple[Fraction, Fraction, Fraction]:
+    """Conservative minimax two-cell remap; the new measured limits are required.
+
+    Returns the two midpoint estimates and the common worst-case error radius.
+    It does not reconstruct a new diagonal from old total circulation.
+    """
+    if a[0] > a[1] or b[0] > b[1]:
+        raise ValueError("invalid local enclosure")
+    lo = max(a[0], total-b[1])
+    hi = min(a[1], total-b[0])
+    if lo > hi:
+        raise ValueError("new-cell enclosures disagree with the known total")
+    x = (lo+hi)/2
+    return x, total-x, (hi-lo)/2
