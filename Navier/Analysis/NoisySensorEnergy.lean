@@ -79,6 +79,37 @@ theorem conditional_noisy_energy {T decay μ ν ε : ℝ} {E g D S r : ℝ → �
     E t ≤ E 0 * Real.exp (-decay*t) + ((μ*ε^2/2)/decay)*(1-Real.exp (-decay*t)) :=
   forced_floor hT hdecay hc hd (fun s hs => noisy_rate hμ (hbal s hs) (hcoe s hs)) ht
 
+/-- If the visible sector is unstable without nudging and the blind sector
+has positive decay, the normalized noise floor μ/min(a+cμ,b) is uniquely
+minimized where the two decay rates balance. Here a<0 is the unnudged visible
+rate, b>0 the blind rate, and c>0 the squared sensor gain. -/
+theorem balanced_gain_unique {a b c μ : ℝ} (ha : a < 0) (hb : 0 < b)
+    (hc : 0 < c) (hμ : 0 < a+c*μ) :
+    let k := (b-a)/c
+    k/b ≤ μ/min (a+c*μ) b ∧ (k/b = μ/min (a+c*μ) b ↔ μ = k) := by
+  let k := (b-a)/c
+  have hk : a+c*k = b := by dsimp [k]; field_simp; ring
+  change k/b ≤ μ/min (a+c*μ) b ∧ (k/b = μ/min (a+c*μ) b ↔ μ = k)
+  have heq (h : μ = k) : k/b = μ/min (a+c*μ) b := by rw [h, hk, min_self]
+  have hlt (hne : μ ≠ k) : k/b < μ/min (a+c*μ) b := by
+    rcases lt_or_gt_of_ne hne with hm | hm
+    · have hcm := mul_lt_mul_of_pos_left hm hc
+      have ha' : a+c*μ ≤ b := by linarith
+      rw [min_eq_left ha', div_lt_div_iff₀ hb hμ]
+      have hpos := mul_pos (neg_pos.mpr ha) (sub_pos.mpr hm)
+      have hdiff : μ*b-k*(a+c*μ) = -a*(k-μ) := by
+        rw [← hk]
+        ring
+      linarith
+    · have hcm := mul_lt_mul_of_pos_left hm hc
+      have hb' : b ≤ a+c*μ := by linarith
+      rw [min_eq_right hb']
+      exact div_lt_div_of_pos_right hm hb
+  exact ⟨by by_cases h : μ = k
+            · exact (heq h).le
+            · exact (hlt h).le,
+    ⟨fun h => by by_contra hn; exact (ne_of_lt (hlt hn)) h, heq⟩⟩
+
 end Navier.Analysis.NoisySensorEnergy
 
 #print axioms Navier.Analysis.NoisySensorEnergy.noisy_rate
@@ -86,3 +117,5 @@ end Navier.Analysis.NoisySensorEnergy
 #print axioms Navier.Analysis.NoisySensorEnergy.conditional_noisy_energy
 
 #print axioms Navier.Analysis.NoisySensorEnergy.visible_blind_coercivity
+
+#print axioms Navier.Analysis.NoisySensorEnergy.balanced_gain_unique
