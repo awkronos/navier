@@ -253,6 +253,7 @@ import Navier.Analysis.ViscosityForceDecay
 import Navier.Analysis.ViscosityTransport
 import Navier.Analysis.Vorticity
 import Navier.Analysis.VorticityStretchingDeWitt
+import Navier.Analysis.AxialVortexMaterialFlux
 import Navier.Analysis.VorticityTransport
 import Navier.Analysis.WeightIntegrability
 import Navier.Analysis.WeightedCommutator
