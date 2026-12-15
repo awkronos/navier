@@ -200,6 +200,7 @@ import Navier.Analysis.PeriodicInitialPhysicalEvolution
 import Navier.Analysis.PeriodicMildOfficialEquation
 import Navier.Analysis.PeriodicMildTimeDerivativeReconstruction
 import Navier.Analysis.PeriodicNativeEnergyBalance
+import Navier.Analysis.ChartEnergyPullback
 import Navier.Analysis.PeriodicNonlinearFourierReconstruction
 import Navier.Analysis.PeriodicPressureEllipticGain
 import Navier.Analysis.PeriodicQuotientBridge
