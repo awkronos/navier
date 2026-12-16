@@ -65,3 +65,28 @@ boundary error. A Fourier heat estimate is not this missing residual
 certificate; no new critical continuation bound or crown closure is
 claimed. A stochastic forcing model also needs its own covariance and
 solution-space assumptions.
+
+## Marked moving-frame transport
+
+`Navier.Analysis.MarkedEvolutionTransport` checks the abstract Banach
+chain rule for a differentiable time-dependent bounded linear frame T.
+If the source evolves as u'=A(u)+f+r and the target law is B with force f',
+the residual at Tu is exactly
+
+    (Ṫu + T A(u) − B(Tu)) + (Tf − f') + Tr.
+
+Here A and B may be nonlinear vector fields. This is the carrier-level
+marked relation; vanishing drift and matched force reduce it to Tr.
+Under composition the first drift is transported through the second
+frame before adding its drift, and the norm bound uses the actual
+operator gain rather than simply counting frame changes. The resulting
+norm is the natural input for the signed-error envelope if the solution's
+norm and coercive/strain hypotheses match.
+
+`Navier.Analysis.PeriodicGalileanReduction` is a separate native example:
+it carries the marked velocity, pressure, time derivative, convection,
+divergence and viscosity, and proves the inverse existence equivalence
+for the periodic zero-force class. A general geometry-dependent change
+of divergence-free test space or boundary condition is not this example.
+No smooth solution, rechart validity or jump absorption is supplied by
+the abstract chain-rule identity alone.

@@ -157,6 +157,7 @@ import Navier.Analysis.GlobalRegularityCrownCore
 import Navier.Analysis.GlobalRegularityEndpoint
 import Navier.Analysis.GramSchmidt
 import Navier.Analysis.GronwallAffine
+import Navier.Analysis.MarkedEvolutionTransport
 import Navier.Analysis.HalfSpaceConsumerBridge
 import Navier.Analysis.HalfSpaceSmoothnessBridge
 import Navier.Analysis.HeatSemigroupSmoothing
