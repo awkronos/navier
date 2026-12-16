@@ -162,6 +162,7 @@ import Navier.Analysis.HalfSpaceSmoothnessBridge
 import Navier.Analysis.HeatSemigroupSmoothing
 import Navier.Analysis.PeriodicHeatKernelPoissonDuality
 import Navier.Analysis.PeriodicHeatKernelDecayBounds
+import Navier.Analysis.MoonshineHeatModularPin
 import Navier.Analysis.KatoPonceLeibniz
 import Navier.Analysis.Ladyzhenskaya
 import Navier.Analysis.LatticeCriticalDissipationKernel
