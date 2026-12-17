@@ -2,7 +2,7 @@
 
 Source of statements: Breakdown.CellLayerSystem.CellSystemCondition,
 lean/CellLayerChallenge.lean:7027-7046 at pinned external revision
-ad53419de079eb8f95f20313473374624a348546 (UNLICENSED - this is an extracted
+ad53419de079eb8f95f60313473374624a348546 (UNLICENSED - this is an extracted
 SPECIFICATION: field names, inequalities and formulas read from the published
 statements; no proof code and no Lean source vendored).
 

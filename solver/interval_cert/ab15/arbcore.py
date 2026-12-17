@@ -7,7 +7,7 @@ arb balls is PASS iff a.upper() <= b.lower(); FAIL iff a.lower() > b.upper();
 otherwise UNDECIDED with the reported width max(diam a, diam b).
 
 Provenance: statements transcribed from the pinned external package
-tristanbuckmaster/navier-stokes @ ad53419de079eb8f95f20313473374624a348546
+tristanbuckmaster/navier-stokes @ ad53419de079eb8f95f60313473374624a348546
 (UNLICENSED - statements only, no proof code vendored; see ab15/README.md).
 """
 from __future__ import annotations
