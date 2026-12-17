@@ -3,21 +3,30 @@ import Navier.Analysis.PeriodicHeatKernelDecayBounds
 import Mathlib.Tactic
 
 /-!
-# 24D Periodic Heat-Kernel Weight-12 Modular S-Duality & Two-Sided Moonshine Envelope
+# Rectangular 24D periodic heat: weight-12 Poisson inversion and two-sided bounds
 
 Integrates `Navier.Analysis.PeriodicHeatKernelPoissonDuality` and
-`Navier.Analysis.PeriodicHeatKernelDecayBounds` with the 24-dimensional Leech / bosonic-string
-periodic heat trace `Θ₂₄(ν, t, L) = (heatTrace1D ν t L)²⁴`:
+`Navier.Analysis.PeriodicHeatKernelDecayBounds` for the rectangular torus
+`(ℝ / Lℤ)²⁴`. Its dual frequency labels are `ℤ²⁴`, and the periodic heat trace is
+`Θ₂₄(ν, t, L) = (heatTrace1D ν t L)²⁴`.
+
+The historical module name is retained for compatibility. These definitions do
+not encode the Leech lattice, `E₈³`, a vertex operator algebra, or a Monster
+action. In conventional lattice-theta units `q^(‖v‖²/2)`, the 48 vectors
+`±eⱼ` in the first rectangular shell occur at `q^(1/2)`. In contrast,
+`E₈³` has 720 roots at `q`, and the Leech lattice has no roots at `q`.
+Matching a dimension or Poisson weight does not match the marked lattice.
 
 1. **Exact Weight-12 Modular S-Duality & Frame Factorizations (§1):**
-   - `heatTrace24D_eq_heatTrace3D_pow_eight`: `Θ₂₄ = Θ₃⁸` (8 copies of the 3D Navier–Stokes torus).
-   - `heatTrace24D_eq_heatTrace8D_pow_three`: `Θ₂₄ = Θ₈³` (3 copies of the 8D `E₈` frame).
+   - `heatTrace24D_eq_heatTrace3D_pow_eight`: `Θ₂₄ = Θ₃⁸` (eight rectangular 3D factors).
+   - `heatTrace24D_eq_heatTrace8D_pow_three`: `Θ₂₄ = Θ₈³` (three rectangular 8D factors).
    - `heatTrace24D_poisson_duality`: `L⁻²⁴ · Θ₂₄(ν, t, L) = (periodicHeatSpatial1D ν t L)²⁴`.
    - `heatTrace24D_weight12_modular_S_duality`:
      `L⁻²⁴ · Θ₂₄(ν, t, L) = ((4πνt)¹²)⁻¹ · (∑_{m ∈ ℤ} exp(-(L m)² / (4νt)))²⁴`
-     (exact weight-12 inversion matching Ramanujan's `Δ(τ)` and `E₄(τ)³`).
+     (weight-12 Poisson prefactor from dimension 24; no identification with
+     Ramanujan's `Δ(τ)` or `E₄(τ)³`).
 
-2. **Exact Self-Dual Fixed Point `t_* = L² / (4πν)` (`τ = i` Moonshine Point, §2):**
+2. **Exact Self-Dual Fixed Point `t_* = L² / (4πν)` (`τ = i` for the rectangular scale, §2):**
    - At `t_* = L² / (4πν)` (where `4πνt_* / L² = 1`), the Fourier and spatial 24D lattice sums
      coincide identically: `Θ₂₄(ν, t_*, L) = (∑_{m ∈ ℤ} exp(-π m²))²⁴ = L²⁴ · spatial₂₄(ν, t_*, L)`.
 
@@ -43,12 +52,12 @@ open Real Navier.Analysis.PeriodicHeatKernelPoissonDuality
 
 /-! ### §1. 8D and 24D Periodic Heat Traces, Factorizations, and Weight-12 Modular S-Duality -/
 
-/-- 8D Fourier-mode heat trace on `𝕋_L^8`: `Θ₈(ν, t, L) = (heatTrace1D ν t L)⁸` (`E₈` frame dimension). -/
+/-- 8D Fourier-mode heat trace on `𝕋_L^8`: `Θ₈(ν, t, L) = (heatTrace1D ν t L)⁸` for rectangular frequency labels `ℤ⁸`. -/
 noncomputable def heatTrace8D (ν t L : ℝ) : ℝ :=
   (heatTrace1D ν t L) ^ 8
 
 /-- 24D Fourier-mode heat trace on `𝕋_L^24`: `Θ₂₄(ν, t, L) = (heatTrace1D ν t L)²⁴`
-(Leech / bosonic-string dimension). -/
+for rectangular frequency labels `ℤ²⁴`. -/
 noncomputable def heatTrace24D (ν t L : ℝ) : ℝ :=
   (heatTrace1D ν t L) ^ 24
 
@@ -62,7 +71,7 @@ theorem heatTrace24D_eq_heatTrace3D_pow_eight (ν t L : ℝ) :
   unfold heatTrace24D heatTrace3D
   rw [← pow_mul]
 
-/-- Exact 8D-to-24D factorization: `Θ₂₄ = Θ₈³` (three 8D `E₈` frames). -/
+/-- Exact 8D-to-24D factorization: `Θ₂₄ = Θ₈³` (three rectangular 8D factors). -/
 theorem heatTrace24D_eq_heatTrace8D_pow_three (ν t L : ℝ) :
     heatTrace24D ν t L = (heatTrace8D ν t L) ^ 3 := by
   unfold heatTrace24D heatTrace8D
@@ -90,7 +99,7 @@ theorem heatTrace24D_weight12_modular_S_duality {ν t L : ℝ}
   have hexp : (-(1 / 2 : ℝ)) * ((24 : ℕ) : ℝ) = -((12 : ℕ) : ℝ) := by norm_num
   rw [hexp, Real.rpow_neg h4.le, Real.rpow_natCast]
 
-/-! ### §2. Self-Dual Diffusion Time `t_* = L² / (4πν)` (`τ = i` Moonshine Fixed Point) -/
+/-! ### §2. Self-Dual Diffusion Time `t_* = L² / (4πν)` (`τ = i` for the rectangular scale) -/
 
 /-- **Exact Self-Dual 24D Diffusion Time (`τ = i` Fixed Point):**
     At `t_* = L² / (4πν)`, `4πνt_* / L² = 1`, so `Θ₂₄(ν, t_*, L) = L²⁴ · spatial₂₄(ν, t_*, L)`
@@ -230,7 +239,7 @@ theorem max_one_weyl_lt_heatTrace24D {ν t L : ℝ} (hν : 0 < ν) (ht : 0 < t) 
     have := mul_lt_mul_of_pos_left hmul hL24
     rwa [hcancel] at this
 
-/-- **Two-Sided Certified 24D Moonshine Heat-Trace Envelope:**
+/-- **Two-sided certified rectangular 24D heat-trace envelope:**
     Combines the strict Weyl/spectral lower bound and the unconditional geometric upper envelope
     for all `ν, t, L > 0`. -/
 theorem heatTrace24D_two_sided_envelope {ν t L : ℝ} (hν : 0 < ν) (ht : 0 < t) (hL : 0 < L) :
@@ -253,9 +262,9 @@ theorem heatTrace24D_excess_lower {ν t L : ℝ} (hν : 0 < ν) (ht : 0 < t) (hL
   rw [← h1x]
   linarith
 
-/-- **Unified Navier–Moonshine 24D Modular Heat-Kernel Bridge:**
+/-- **Rectangular 24D modular heat-kernel summary:**
     Packages frame factorizations (`Θ₂₄ = Θ₃⁸ = Θ₈³`), weight-12 modular S-duality,
-    the `τ = i` self-dual diffusion fixed point, and the two-sided sharp envelope into one
+    the `τ = i` self-dual diffusion fixed point, and the two-sided rectangular envelope into one
     consumer-ready theorem. -/
 theorem navier_moonshine_24d_heat_bridge {ν t L : ℝ} (hν : 0 < ν) (ht : 0 < t) (hL : 0 < L) :
     heatTrace24D ν t L = (heatTrace3D ν t L) ^ 8 ∧
