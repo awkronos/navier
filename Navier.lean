@@ -256,6 +256,7 @@ import Navier.Analysis.Vorticity
 import Navier.Analysis.VorticityStretchingDeWitt
 import Navier.Analysis.VorticityTransport
 import Navier.Analysis.TwistedStarStrain
+import Navier.Analysis.SixRayShear
 import Navier.Analysis.WeightIntegrability
 import Navier.Analysis.WeightedCommutator
 import Navier.Analysis.WholeSpaceCarrierReconstruction
@@ -406,6 +407,8 @@ import Navier.Transfer.MildSelfMapTransport
 -- pointwise right-continuous-at-start evolution whose slices do NOT converge to the initial slice
 -- in `L²`.  `tools/module-closure-check.py` refuses a module with no leg into this root.
 import Navier.Analysis.TorusHelicityTransport
+import Navier.Hopf.Bounds
+import Navier.Hopf.Reconnection
 import Navier.Analysis.CarrierTimeContinuityObstruction
 -- Import leg for the Burgers characteristic-fold carrier
 -- (`Navier/Routes/RH/CharacteristicFold.lean`, lane RHM-1214-NAVIER, 2026-12-14).

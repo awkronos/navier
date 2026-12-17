@@ -1,0 +1,30 @@
+{
+  "schema": "awkronos.strain.six-ray.tracefree.v1",
+  "coefficient_field": "a+b*phi with phi^2=phi+1 and phi>0",
+  "coefficient_encoding": ["a as a rational string", "b as a rational string"],
+  "ray_order": ["yz+", "yz-", "xy+", "xy-", "xz+", "xz-"],
+  "normalization": "unit rays; co-located readings n^T S n; trace-free S",
+  "tensors": [
+    {
+      "id": "positive_xy_shear_common_bias",
+      "shear_rate": "1",
+      "common_bias": "3",
+      "rays": [["3","0"],["3","0"],["14/5","2/5"],["16/5","-2/5"],["3","0"],["3","0"]],
+      "signed_leakage": "1/2"
+    },
+    {
+      "id": "negative_xy_shear_common_bias",
+      "shear_rate": "-2",
+      "common_bias": "1/3",
+      "rays": [["1/3","0"],["1/3","0"],["11/15","-4/5"],["-1/15","4/5"],["1/3","0"],["1/3","0"]],
+      "signed_leakage": "-1"
+    },
+    {
+      "id": "zero_xy_shear_bias_only",
+      "shear_rate": "0",
+      "common_bias": "-7/2",
+      "rays": [["-7/2","0"],["-7/2","0"],["-7/2","0"],["-7/2","0"],["-7/2","0"],["-7/2","0"]],
+      "signed_leakage": "0"
+    }
+  ]
+}
