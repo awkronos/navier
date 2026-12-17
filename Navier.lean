@@ -18,6 +18,7 @@ import Navier.Analysis.CKNMeasureTransport
 import Navier.Analysis.CZNearField
 import Navier.Analysis.ComplexFrequencyHeatLeray
 import Navier.Analysis.MarkedFrequencyReflection
+import Navier.Analysis.MarkedTransportObstructions
 
 import Navier.Analysis.ComplexLerayNorm
 import Navier.Analysis.ComplexLerayProjection

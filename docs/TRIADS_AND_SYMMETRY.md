@@ -81,3 +81,72 @@ original endpoint.
 For the fluid interpretation of mode-to-mode transfers, see
 [Ding, Chung and Illingworth, *Journal of Fluid Mechanics*](https://doi.org/10.1017/jfm.2024.1193).
 Native theorem types and raw axiom audits determine the formal claims above.
+
+## Phase rigidity and a wall control
+
+[MarkedTransportObstructions.lean](../Navier/Analysis/MarkedTransportObstructions.lean)
+checks that multiplication by a scalar commutes with the native heat–Leray
+symbol, but does not automatically commute with a projected quadratic
+interaction. In the ordinary complex velocity convention, take
+\(p=(1,0)\), \(q=(1,1)\), \(a=Jp\), \(b=Jq\), with \(J\) the positive
+quarter-turn. The coefficient at \(p+q\), omitting the common factor \(i\)
+and any Fourier normalization, is \((-1,2)/5\). The real-even signs
+\((-1)^{\lfloor |k|^2/2\rfloor}\) give signs \(+,-,+\) on those labels
+and reverse this nonzero coefficient relative to the output sign.
+
+### Full periodic carrier: paper result, not a certified PDE solver theorem
+
+On the zero-mean, real, solenoidal trigonometric polynomials of a flat torus
+of dimension at least two, a scalar unit phase \(\sigma(k)\) with
+\(\sigma(-k)=\overline{\sigma(k)}\) preserves all quadratic advection if
+and only if it is a translation character \(e^{ik\cdot a}\).
+For fixed forcing, also require invariance of the forcing under the
+translation (or transport it).
+
+For nonparallel \(p,q\) of unequal length, choose \(Jp,Jq\) in their
+two-plane. Their projected symmetric interaction is a nonzero multiple
+of \(J(p+q)\): its factor is
+\(\det(p,q)(|q|^2-|p|^2)/|p+q|^2\). The conjugate modes do not
+contaminate this output. Thus \(\sigma(p+q)=\sigma(p)\sigma(q)\)
+on every such active pair. This mechanism can be compared with
+[the two-dimensional Fourier vorticity equation](https://annals.math.princeton.edu/wp-content/uploads/annals-v164-n3-p07.pdf#page=4).
+
+To force the product on a missing nonzero pair with \(p+q\ne0\), take
+\(m=(t,t^2,0,\ldots)\) and make \((q,m),(p,q+m),(p+q,m)\) active.
+For each pair at most two candidates fail a chosen nonzero collinearity
+minor and at most four fail the quartic squared-length difference.
+The minor is nonzero because the two nonconstant coefficients of the
+moving vector are linearly independent. Among \(t=1,\ldots,19\)
+at least one works. Three product rules and cancellation of
+\(\sigma(m)\) force the missing product; this algebraic splice is
+checked in Lean. Opposite pairs follow from conjugacy once \(\sigma(0)=1\).
+The coordinate unit vectors now determine the character. Conversely
+a translation character passes every convolution product. The three
+steps also give a \(3\varepsilon\) chord-defect bound from active
+unit-phase product errors bounded by \(\varepsilon\); to infer these errors
+from advection measurements first divide by the isolated nonzero gain.
+
+For a finite conjugation-closed retained mode set, the exact condition is
+the character group of the integer presentation with generators \([k]\)
+and relations \([-k]+[k]=0\) and \([p]+[q]-[p+q]=0\) for actually
+active retained interactions. Do not import the 19-candidate proof into a
+cutoff without checking whether the helpers are retained. In this
+presentation, Smith torsion must not be saturated away: it would remove
+actual finite phase choices.
+
+### No-slip wall: projected Stokes is not the raw vector Laplacian
+
+On the unit disk take \(\psi=x(1-x^2-y^2)^2\) and \(u=J\nabla\psi\).
+This is divergence-free, and it vanishes on the wall. Yet
+\(\Delta u=(-48xy,72x^2+24y^2-16)\) has normal component \(8y\) there.
+The harmonic pressure \(p=8y\) removes exactly the gradient \((0,8)\)
+under the ordinary Helmholtz–Leray projection; the removed squared
+\(L^2\) norm is \(64\pi\). The wall and corrected normal component
+are the checked polynomial pieces, not a formalized Stokes-domain proof.
+See [the Stokes pressure commutator](https://www.math.cmu.edu/~bobpego/preprints/ll4jcp.pdf#page=4).
+
+For a positive continuum transport result, verify unitary equality of the
+closed energy forms and map the form domains onto each other. The weak
+characterization of their associated operators then supplies strong domain
+and resolvent transport, rather than presuming them. This says nothing
+by itself about nonlinear advection or global regularity.
