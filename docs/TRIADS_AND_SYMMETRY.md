@@ -150,3 +150,53 @@ closed energy forms and map the form domains onto each other. The weak
 characterization of their associated operators then supplies strong domain
 and resolvent transport, rather than presuming them. This says nothing
 by itself about nonlinear advection or global regularity.
+
+### A finite mask with an extra binary phase
+
+Use exact 2D convolution without wrapping, with zero mean, the 14 listed
+representatives and all of their negatives:
+
+| A | B | C | D | E | F | G |
+|---|---|---|---|---|---|---|
+| (0,1) | (0,2) | (0,3) | (0,4) | (1,0) | (1,2) | (1,4) |
+
+| I | J | K | L | M | N | O |
+|---|---|---|---|---|---|---|
+| (2,−4) | (2,0) | (2,1) | (2,2) | (4,−4) | (4,−1) | (4,2) |
+
+The sign that negates just \(C,N\) and their negatives preserves every
+retained active quadratic pair, as checked in
+[MarkedTransportObstructions.lean](../Navier/Analysis/MarkedTransportObstructions.lean).
+It fixes both coordinate generators, so is not a nontrivial translation.
+This sparse mask is a counterexample to transporting full-lattice phase
+rigidity to an arbitrary Galerkin cutoff, not a claim about a disk cutoff,
+aliased FFT, particular forcing, or the physical topology of the fluid.
+
+For the full character group of this fixture, identify the symbols in the
+table with additive phase generators. Exact enumeration up to signs and
+reordering gives these relations:
+\[
+\begin{gathered}
+A+J=K,\ A+K=L,\ B+E=F,\ B+F=G,\ B+J=L,\ C+M=N,\\
+C+N=O,\ D+E=G,\ D+I=J,\ E+F=L,\ I+J=M,\ J+L=O .
+\end{gathered}
+\]
+For example \(B+J=L\) is detected by \(L-B=J\) because \(B,J\) themselves
+have equal lengths. Eliminating variables gives \(B=2A,D=4A,J=2E\),
+\(F=E+2A,G=E+4A,I=2E-4A,M=4E-4A,N=C+4E-4A\),
+\(K=A+2E,L=2A+2E,O=2A+4E\) with sole remaining relation
+\(2(C-3A)=0\). The presentation is \(\mathbb Z^2\oplus\mathbb Z/2\),
+whose characters form \(U(1)^2\times\{+1,-1\}\). The complete integer presentation reduction is a paper certificate.
+Lean checks its binary obstruction and removal from the displayed equations,
+and checks the concrete sign and non-extension exhaustively. An independent
+integer replay counted 70 active pairs before the change and 88 afterward,
+with 0 defects before it and 6 or 12 after it for the two new sign assignments.
+
+Retaining one more conjugate pair \(P=\pm(1,3)\) exposes two active routes
+to the positive \(P\), \(E+C\) and \(A+F\). Their equality forces
+\(C=3A\), so the binary freedom disappears. Lean verifies that both
+possible binary assignments to the new mode fail if the old sign is
+kept. The same two routes demand opposite exact complex phases, so
+allowing a different unit phase at the new mode cannot restore it.
+The observable \(\sigma(C)\sigma(A)^{-3}\) distinguishes the two original
+phase components without measuring an absolute translation.
