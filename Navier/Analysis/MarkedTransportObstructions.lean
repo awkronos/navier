@@ -229,4 +229,99 @@ theorem finite_phase_bridge_kills_obstruction {G : Type*} [AddCommGroup G]
 #print axioms diskDelta_wallNormal
 #print axioms diskDelta_pressureCorrection_tangent
 
+
+/-! #### Frozen-source exponential Euler consumes the marked phase -/
+
+/-- Exact Duhamel weight for a constant source under scalar damping. The
+zero-rate value is the analytic limit, not a discarded division by zero. -/
+def frozenWeight (rate h : ℝ) : ℝ :=
+  if rate = 0 then h else (1 - Real.exp (-rate * h)) / rate
+
+theorem frozenWeight_pos {rate h : ℝ} (hr : 0 ≤ rate) (hh : 0 < h) :
+    0 < frozenWeight rate h := by
+  unfold frozenWeight
+  split_ifs with hz
+  · exact hh
+  · have hp : 0 < rate := lt_of_le_of_ne hr (Ne.symm hz)
+    have he : Real.exp (-rate * h) < 1 := by
+      rw [← Real.exp_zero, Real.exp_lt_exp]
+      exact mul_neg_of_neg_of_pos (neg_neg_of_pos hp) hh
+    exact div_pos (sub_pos.mpr he) hp
+
+/-- The integrated source weight cannot amplify a frozen-input defect
+relative to one explicit Euler step, under nonnegative damping. -/
+theorem frozenWeight_le_step {rate h : ℝ} (hr : 0 ≤ rate) :
+    frozenWeight rate h ≤ h := by
+  unfold frozenWeight
+  split_ifs with hz
+  · rfl
+  · have hp : 0 < rate := lt_of_le_of_ne hr (Ne.symm hz)
+    apply (div_le_iff₀ hp).2
+    have hexp := Real.add_one_le_exp (-rate * h)
+    linarith only [hexp]
+
+/-- Frequencywise exponential Euler, on the projected source carrier. The
+caller must supply a transverse source (e.g. `projectedPair`) to interpret
+this as a step for the projected equation. -/
+def frozenSourceStep (ν h : ℝ) (q : Space) (z src : ComplexSpace) : ComplexSpace :=
+  complexFrequencyHeatLeray ν h q z + (frozenWeight (ν * (q ⬝ᵥ q)) h : ℂ) • src
+
+/-- Exact retained-state recurrence for a stack of frozen-source steps:
+the carried defect propagates by the native heat–Leray operator; the new
+defect is the integrated source mismatch. -/
+theorem frozenSourceStep_carried_defect (ν h : ℝ) (q : Space)
+    (z z' src src' : ComplexSpace) (a : ℂ) :
+    frozenSourceStep ν h q z' src' - a • frozenSourceStep ν h q z src =
+      complexFrequencyHeatLeray ν h q (z' - a • z) +
+        (frozenWeight (ν * (q ⬝ᵥ q)) h : ℂ) • (src' - a • src) := by
+  unfold frozenSourceStep
+  rw [map_sub, heatLeray_smul]
+  ext i
+  simp only [Pi.sub_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+  ring
+
+/-- The exact discrete phase defect comes only from the source when the
+incoming state is transported exactly. A heat commute does not repair an
+incorrect triad sign. -/
+theorem frozenSourceStep_phase_defect (ν h : ℝ) (q : Space)
+    (z src src' : ComplexSpace) (a : ℂ) :
+    frozenSourceStep ν h q (a • z) src' - a • frozenSourceStep ν h q z src =
+      (frozenWeight (ν * (q ⬝ᵥ q)) h : ℂ) • (src' - a • src) := by
+  rw [frozenSourceStep_carried_defect, sub_self, map_zero, zero_add]
+
+/-- Exact transfer of a nonzero forcing defect through the positive
+frozen-source step. This is not a consistency or CFL estimate for varying
+sources across a whole nonlinear trajectory. -/
+theorem frozenSourceStep_phase_iff {ν h : ℝ} {q : Space}
+    (hr : 0 ≤ ν * (q ⬝ᵥ q)) (hh : 0 < h)
+    (z src src' : ComplexSpace) (a : ℂ) :
+    frozenSourceStep ν h q (a • z) src' = a • frozenSourceStep ν h q z src ↔
+      src' = a • src := by
+  rw [← sub_eq_zero, frozenSourceStep_phase_defect]
+  have hW : (frozenWeight (ν * (q ⬝ᵥ q)) h : ℂ) ≠ 0 := by
+    exact_mod_cast (frozenWeight_pos hr hh).ne'
+  rw [smul_eq_zero, or_iff_right hW, sub_eq_zero]
+
+/-- Actual regression: the bad input sign from the projected-pair witness
+survives even after a full positive exponential-Euler step. -/
+theorem frozenSourceStep_projectedPair_regression (ν h : ℝ)
+    (hν : 0 ≤ ν) (hh : 0 < h) :
+    frozenSourceStep ν h ![2,1,0] 0
+      (projectedPair ![1,0,0] ![1,1,0] ![0,1,0] ![1,-1,0]) ≠
+    frozenSourceStep ν h ![2,1,0] 0
+      (projectedPair ![1,0,0] ![1,1,0] ![0,1,0] ![-1,1,0]) := by
+  have hr : 0 ≤ ν * ((![2,1,0] : Space) ⬝ᵥ ![2,1,0]) := by
+    apply mul_nonneg hν
+    norm_num [dotProduct, Fin.sum_univ_three]
+  intro he
+  have hx := (frozenSourceStep_phase_iff hr hh 0 _ _ (1 : ℂ)).mp (by simpa using he)
+  exact projectedPair_heatPhase_not_equivariant (by simpa using hx)
+
+#print axioms frozenWeight_pos
+#print axioms frozenWeight_le_step
+#print axioms frozenSourceStep_carried_defect
+#print axioms frozenSourceStep_phase_defect
+#print axioms frozenSourceStep_phase_iff
+#print axioms frozenSourceStep_projectedPair_regression
+
 end Navier.Analysis.MarkedTransportObstructions
