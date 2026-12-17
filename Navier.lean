@@ -255,6 +255,7 @@ import Navier.Analysis.ViscosityTransport
 import Navier.Analysis.Vorticity
 import Navier.Analysis.VorticityStretchingDeWitt
 import Navier.Analysis.VorticityTransport
+import Navier.Analysis.TwistedStarStrain
 import Navier.Analysis.WeightIntegrability
 import Navier.Analysis.WeightedCommutator
 import Navier.Analysis.WholeSpaceCarrierReconstruction
