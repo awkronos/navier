@@ -15,3 +15,6 @@ artifacts/runs/*
 .git-reconcile-attic-*/
 .proof-report-soundness-*.lean
 *sync-conflict*
+
+# Rust build output (regenerable)
+/target/
