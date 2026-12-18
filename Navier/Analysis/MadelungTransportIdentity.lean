@@ -289,7 +289,7 @@ theorem norm_fderiv_cpsi_le {t : ℝ} (h0 : 0 ≤ t) (ht : t < 1) (R : ℝ) (x :
           have hprod : 0 ≤ t * (1 - t) := mul_nonneg h0 hpos
           nlinarith
       _ ≤ 2 * R := by nlinarith
-  exact (norm_fderiv_psi (collapseAmplitude t) ht x).trans hle
+  exact (norm_fderiv_psi (collapseAmplitude t) ht x).le.trans hle
 
 theorem hasDerivAt_normSq_cpsi (x : E) (t : ℝ) :
     HasDerivAt (fun s : ℝ => ‖cpsi s x‖ ^ 2) (-6 * (1 - t) ^ 5) t := by
@@ -512,6 +512,24 @@ theorem psiFamily_transport_excludes_amplitude_floor (b : ℝ → ℝ)
     have hpos : (0 : ℝ) < b 0 ^ 2 + c ^ 2 := by positivity
     rwa [← lt_div_iff₀ hpos]
   nlinarith
+
+/-- **Exact norm** of the collapse decoder's derivative: `‖Dcψ(t, x)‖ = 2(1-t)² ‖x‖`. -/
+theorem norm_fderiv_cpsi {t : ℝ} (ht : t < 1) (x : E) :
+    ‖fderiv ℝ (cpsi t) x‖ = 2 * (1 - t) ^ 2 * ‖x‖ := by
+  have h1 : 0 < 1 - t := sub_pos.mpr ht
+  show ‖fderiv ℝ (psi (collapseAmplitude t) t) x‖ = _
+  rw [norm_fderiv_psi _ ht, collapseAmplitude, abs_of_pos (pow_pos h1 3)]
+  field_simp [h1.ne']
+
+/-- **The constant `2` in `norm_fderiv_cpsi_le` is attained**, so the ball bound `2R` is
+sharp: at `t = 0` there is a point of the closed ball of radius `R` where the derivative
+norm equals `2R`.  With `norm_fderiv_cpsi_le` this pins `sup = 2R` exactly. -/
+theorem norm_fderiv_cpsi_sup_attained (R : ℝ) (hR : 0 ≤ R) :
+    ∃ x ∈ Metric.closedBall (0 : Space) R, ‖fderiv ℝ (cpsi 0) x‖ = 2 * R := by
+  obtain ⟨x, hx⟩ := exists_norm_eq Space hR
+  refine ⟨x, by simpa [Metric.mem_closedBall, dist_eq_norm] using hx.le, ?_⟩
+  rw [norm_fderiv_cpsi (by norm_num), hx]
+  ring
 
 /-- The first transport structure does NOT exclude either dichotomy disjunct:
 this decoder has exact pairing, exact continuity, uniformly bounded ball

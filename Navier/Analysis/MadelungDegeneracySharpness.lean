@@ -188,8 +188,7 @@ theorem vel_pairing (b : ℝ) (hb : b ≠ 0) {t : ℝ} (ht : t ≠ 1) (x d : E) 
   rw [psi_pairing b hb ht, vel, inner_smul_left]
   rw [show (starRingEnd ℝ) (2 / (1 - t)) = (2 / (1 - t)) from rfl]
 
-/-- Operator-norm bound for the spatial derivative of the family. -/
-theorem norm_fderiv_psi (b : ℝ) {t : ℝ} (ht : t < 1) (x : E) :
+private theorem norm_fderiv_psi_le (b : ℝ) {t : ℝ} (ht : t < 1) (x : E) :
     ‖fderiv ℝ (psi b t) x‖ ≤ |b| * (2 / (1 - t)) * ‖x‖ := by
   have h1 : 0 < 1 - t := sub_pos.mpr ht
   have hc : ‖Complex.I * ((b : ℂ) *
@@ -213,6 +212,37 @@ theorem norm_fderiv_psi (b : ℝ) {t : ℝ} (ht : t < 1) (x : E) :
         rw [norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos two_pos h1)]
         rw [innerSL_apply_norm ℝ x, one_mul]
     _ = |b| * (2 / (1 - t)) * ‖x‖ := by ring
+
+/-- **Exact operator norm** of the spatial derivative of the family, `t < 1`:
+`‖Dψ_b(t, x)‖ = |b| · 2/(1-t) · ‖x‖`.  Two-sided: the upper bound is the chain-rule
+estimate, the lower bound evaluates the derivative at `d = x`. -/
+theorem norm_fderiv_psi (b : ℝ) {t : ℝ} (ht : t < 1) (x : E) :
+    ‖fderiv ℝ (psi b t) x‖ = |b| * (2 / (1 - t)) * ‖x‖ := by
+  refine le_antisymm (norm_fderiv_psi_le b ht x) ?_
+  rcases eq_or_ne x 0 with rfl | hx
+  · simp
+  · have hn : 0 < ‖x‖ := norm_pos_iff.mpr hx
+    have h1 : 0 < 1 - t := sub_pos.mpr ht
+    have hop := (fderiv ℝ (psi b t) x).le_opNorm x
+    rw [fderiv_psi b ht.ne x x] at hop
+    have hval : ‖Complex.I * (b : ℂ) *
+        (Complex.exp ((‖x‖ ^ 2 / (1 - t) : ℝ) * Complex.I) : ℂ) *
+        (↑(2 / (1 - t) * inner ℝ x x) : ℂ)‖ = |b| * (2 / (1 - t) * ‖x‖ ^ 2) := by
+      rw [norm_mul, norm_mul, norm_mul, Complex.norm_I, one_mul,
+        Complex.norm_exp_ofReal_mul_I, mul_one, real_inner_self_eq_norm_sq,
+        Complex.norm_of_nonneg (by positivity : (0 : ℝ) ≤ 2 / (1 - t) * ‖x‖ ^ 2)]
+      simp
+    rw [hval] at hop
+    have : |b| * (2 / (1 - t) * ‖x‖) * ‖x‖ ≤ ‖fderiv ℝ (psi b t) x‖ * ‖x‖ := by
+      calc |b| * (2 / (1 - t) * ‖x‖) * ‖x‖ = |b| * (2 / (1 - t) * ‖x‖ ^ 2) := by ring
+        _ ≤ _ := hop
+    have h2 := le_of_mul_le_mul_right this hn
+    calc |b| * (2 / (1 - t)) * ‖x‖ = |b| * (2 / (1 - t) * ‖x‖) := by ring
+      _ ≤ _ := h2
+
+/-- Exact norm of the shared velocity: `‖vel t x‖ = 2/(1-t) · ‖x‖`, `t < 1`. -/
+theorem norm_vel {t : ℝ} (ht : t < 1) (x : E) : ‖vel t x‖ = 2 / (1 - t) * ‖x‖ := by
+  rw [vel, norm_smul, Real.norm_eq_abs, abs_of_pos (div_pos two_pos (sub_pos.mpr ht))]
 
 /-- Terminal-window unboundedness of the shared velocity. -/
 theorem vel_unbounded_near_one (x₀ : E) (hx₀ : x₀ ≠ 0)
@@ -318,7 +348,7 @@ theorem unbounded_velocity_admits_bounded_derivative_decoder
     have hxb : ‖x‖ ≤ R := by
       rw [Metric.mem_closedBall] at hx
       rwa [dist_eq_norm, sub_zero] at hx
-    have hbnd := norm_fderiv_psi (1 - t) ht.2 (x := x)
+    have hbnd := (norm_fderiv_psi (1 - t) ht.2 (x := x)).le
     have h1 : 0 < 1 - t := sub_pos.mpr ht.2
     have hcancel : |1 - t| * (2 / (1 - t)) * ‖x‖ = 2 * ‖x‖ := by
       rw [abs_of_pos h1]
