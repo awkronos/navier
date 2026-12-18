@@ -690,7 +690,7 @@ the `SpinorMadelungYangMillsBridge.helicityEvolutionLaw` conclusion
 
 Assembly: `helicity_time_derivative_compactSupport` (the `deriv` of the
 integrated helicity density is `-2ν∫ω·curl ω`, i.e. the
-`helicity_time_derivative_of_law` conclusion for this carrier) and
+`helicityEvolutionLaw` conclusion for this carrier) and
 `euler_helicity_time_derivative_zero_of_compactSupport` (Euler, `ν = 0`).
 The original unrestricted `helicityEvolutionLaw` in
 `SpinorMadelungYangMillsBridge.lean` is not modified; this is a restricted
@@ -1141,7 +1141,7 @@ theorem helicityEvolutionLaw_of_compactSupport
 
 /-- The derivative of the integrated helicity density is `-2ν∫ω·curl ω`
 for a compact-support classical solution: the
-`helicity_time_derivative_of_law` consequence, discharged on the carrier. -/
+`helicityEvolutionLaw` consequence, discharged on the carrier. -/
 theorem helicity_time_derivative_compactSupport
     {ν : ℝ} {u₀ : SchwartzVelocity} {u : VelocityEvolution} {p : PressureEvolution}
     (hsol : CompactSupportClassicalSolution ν u₀ u p)

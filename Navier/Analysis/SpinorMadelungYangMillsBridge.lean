@@ -584,22 +584,15 @@ def helicityEvolutionLaw (u : VelocityEvolution) (nu : ℝ) (t : ℝ) : Prop :=
   deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
     = ∫ x : Space, viscousHelicityDissipationDensity nu (u t) x
 
-/-- Conditional helicity time evolution, traced to
-`helicityEvolutionLaw`: under that producer hypothesis, `dH/dt` is
-the integrated dissipation. -/
-theorem helicity_time_derivative_of_law (u : VelocityEvolution) (nu : ℝ) (t : ℝ)
-    (h : helicityEvolutionLaw u nu t) :
-    deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
-      = ∫ x : Space, viscousHelicityDissipationDensity nu (u t) x :=
-  h
-
 /-- **Euler helicity conservation (conditional)**: under the producer
 hypothesis at `ν = 0`, `dH/dt = 0`, since the dissipation integrand
 vanishes identically. -/
 theorem euler_helicity_time_derivative_zero_of_law (u : VelocityEvolution) (t : ℝ)
     (h : helicityEvolutionLaw u 0 t) :
     deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t = 0 := by
-  rw [helicity_time_derivative_of_law u 0 t h]
+  have h' : deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
+      = ∫ x : Space, viscousHelicityDissipationDensity 0 (u t) x := h
+  rw [h']
   have hzero : (fun x : Space => viscousHelicityDissipationDensity 0 (u t) x)
       = fun _ => (0 : ℝ) :=
     funext fun x => viscousHelicityDissipationDensity_euler_zero (u t) x
@@ -612,7 +605,9 @@ theorem viscous_helicity_time_derivative_of_law (u : VelocityEvolution) (nu : �
     (h : helicityEvolutionLaw u nu t) :
     deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
       = -2 * nu * ∫ x : Space, curlCurlDensity (u t) x := by
-  rw [helicity_time_derivative_of_law u nu t h]
+  have h' : deriv (fun s => ∫ x : Space, helicityDensityOf (u s) x) t
+      = ∫ x : Space, viscousHelicityDissipationDensity nu (u t) x := h
+  rw [h']
   unfold viscousHelicityDissipationDensity
   rw [MeasureTheory.integral_const_mul]
 
@@ -634,7 +629,6 @@ end Navier.Analysis.SpinorMadelungYangMillsBridge
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicityDensityOf_eq_chernSimons
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity_eq
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscousHelicityDissipationDensity_euler_zero
-#print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicity_time_derivative_of_law
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.euler_helicity_time_derivative_zero_of_law
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.viscous_helicity_time_derivative_of_law
 #print axioms Navier.Analysis.SpinorMadelungYangMillsBridge.helicity_euler_vs_viscous_contrast
