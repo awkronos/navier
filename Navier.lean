@@ -1,3 +1,4 @@
+import Navier.Hopf.SignedReconnectionCompass
 import Navier.APIPin
 import Navier.Analysis.AprioriCriticalControlQuantifiers
 import Navier.Analysis.BKMEnvAxis
