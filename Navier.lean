@@ -439,6 +439,14 @@ import Navier.Analysis.RestartDepthCalculus
 -- F-026's residue is exactly the Serrin-form envelope whose continuity leg
 -- CarrierTimeContinuityObstruction proves non-structural.
 import Navier.Analysis.FullClassWeakStrong
+-- HOPFNAV-1214 (ff79917c): PL link-helicity carrier, Aref reduced ODE, the
+-- conditional reconnection statement and the pinned two-sided helicity bounds.
+-- Landed without an import leg, so `make closure` was red on main and neither
+-- axiom auditor reached these declarations (STALL-1218).
+import Navier.Hopf.Diagram
+import Navier.Hopf.Aref
+import Navier.Hopf.Bounds
+import Navier.Hopf.Reconnection
 
 /-!
 # Navier
