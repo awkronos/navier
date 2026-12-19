@@ -1,4 +1,3 @@
-import Navier.Analysis.VectorCalculus
 import Navier.Analysis.EnergyConvectionCancellation
 
 /-!

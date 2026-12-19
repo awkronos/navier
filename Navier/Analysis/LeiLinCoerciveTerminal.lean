@@ -1,4 +1,3 @@
-import Navier.Analysis.LeiLinBilinear
 import Navier.Analysis.LeiLinTimeMixed
 import Navier.Analysis.CriticalMildBoundedContinuation
 import Navier.Analysis.CriticalMildWeightedBanach

@@ -1,4 +1,3 @@
-import Navier.Problem
 import Navier.OfficialProblem
 import Navier.Analysis.PeriodicQuotientBridge
 import Navier.Analysis.Vorticity

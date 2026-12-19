@@ -1,7 +1,5 @@
 import Navier.Analysis.EnvelopePropagation
 import Navier.Analysis.WienerDatumSmooth
-import Navier.Analysis.WienerRestartLeaf
-import Navier.Analysis.EnvelopeFourierUniqueness
 import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.WienerSobolevL1
 import Mathlib.MeasureTheory.Integral.DominatedConvergence

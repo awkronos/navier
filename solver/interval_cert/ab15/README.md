@@ -10,10 +10,15 @@ own reconstructed data — verifies here in one command, estate-side.
 Statements transcribed from `Breakdown.CellLayerSystem.CellSystemCondition`,
 `lean/CellLayerChallenge.lean:7027-7046` of
 `github.com/tristanbuckmaster/navier-stokes` at pinned revision
-`ad53419de079eb8f95f20313473374624a348546` (verified live via
-`git ls-remote` and a fresh clone this session; note: the 2026-12-12
-recheck receipt transcribed the sha as `…f6031347…` — the true
-prefix-digit group is `f2031347`). That repository is UNLICENSED
+`ad53419de079eb8f95f60313473374624a348546`.
+The upstream Git tree at that revision records
+`lean/CellLayerChallenge.lean` as blob
+`5d8b4e1cfebd780b2b196d33b11180c737a50f97`
+(SHA-256 of raw file:
+`1f62bd1c177a662a96f1a9c642d839c743f0082d58ab51ab0e13439b64244943`).
+The `…f2031347…` spelling in the earlier AB15 notes does not resolve
+upstream. The bytes at the corrected pin contain all 15 fields at the
+cited lines. That repository is UNLICENSED
 (default copyright reserves all rights): this package contains an extracted
 SPECIFICATION only — field names, inequalities, formulas and file:line
 anchors read from the published statements. No proof code, no Lean source,
@@ -80,7 +85,7 @@ python -m solver.interval_cert.ab15.run --bundle THEIR.json # future release
   IsRadialPhase.scaled_bounded with rc-independent enclosures (B₁=B₂=2c_f,
   B₃=4c_f class); (B.7)/(B.8) divergence-free verified as an EXACT rational
   polynomial identity; (7.8)-decay envelopes C₀,C₁,C₂ computed interval-wise.
-* **Candidate attack (out of 168 leaves)**: 83 PASS, 34 STRUCT, 51 UNDECIDED
+* **Candidate attack (out of 168 leaves)**: 89 PASS, 34 STRUCT, 45 UNDECIDED
   — every undecided leaf names the certificate slot it needs (cells, tree,
   assembly, multiplier weights, far-field value sets). No falsification of
   the published route was found; the witness gap is the bundle data itself,

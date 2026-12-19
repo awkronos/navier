@@ -1,5 +1,4 @@
 import Navier.OfficialProblem
-import Navier.Analysis.EnergyNormBridge
 import Navier.Analysis.EnergyOfficialClause
 
 /-!

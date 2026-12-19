@@ -1,14 +1,8 @@
-import Navier.Analysis.Covariance
-import Navier.Analysis.ViscosityForceDecay
-import Navier.Analysis.ViscosityTransport
-import Navier.Analysis.ViscosityAdmissibility
 import Navier.Analysis.EuclideanPDETransport
 import Navier.Analysis.SelectedCandidateEnergy
-import Navier.Analysis.ConstructedFiniteTimeObstruction
 import Navier.Analysis.ScaledConstructedBreakdown
 import Navier.Analysis.ZeroDataGlobal
 import Navier.Construction.R3FiniteEnergyComparison
-import Navier.OfficialProblem
 
 /-!
 # Deadline-parameterized whole-space breakdown on the native carrier

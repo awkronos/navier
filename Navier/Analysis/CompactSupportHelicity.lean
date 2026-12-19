@@ -1,10 +1,6 @@
-import Navier.Problem
 import Navier.Analysis.Vorticity
 import Navier.Analysis.VectorCalculus
-import Navier.Analysis.CurlIdentities
 import Navier.Analysis.CutoffIntegrationByParts
-import Navier.Analysis.CutoffEnstrophy
-import Navier.Analysis.VorticityTransport
 import Navier.Analysis.EnergyTimeDerivative
 import Navier.Analysis.SpinorMadelungYangMillsBridge
 import Mathlib

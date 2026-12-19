@@ -34,7 +34,6 @@ No `sorry` is introduced here; the bridge consumes only certified providers.
 
 import Navier.Analysis.GalerkinBasis
 import Navier.Analysis.GalerkinWeakConsistency
-import Navier.Analysis.GalerkinModeData
 import Navier.Analysis.GalerkinEnergyBudget
 import Navier.Analysis.EnergyOfficialClause
 

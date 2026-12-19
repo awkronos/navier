@@ -1,6 +1,4 @@
-import Navier.Problem
 import Mathlib.Analysis.Calculus.Deriv.Inv
-import Navier.Analysis.Vorticity
 import Navier.Analysis.MadelungDecoderCurlObstruction
 
 /-!

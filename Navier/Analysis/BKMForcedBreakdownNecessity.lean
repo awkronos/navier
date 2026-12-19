@@ -1,6 +1,5 @@
 import Navier.Analysis.BealeKatoMajda
 import Navier.Analysis.ConstructedFiniteTimeObstruction
-import Navier.Analysis.OfficialABEncoding
 
 /-!
 # Necessity: the constructed forced breakdown admits no Beale–Kato–Majda control

@@ -1,5 +1,4 @@
 import Navier.Analysis.Vorticity
-import Navier.Analysis.OfficialABEncoding
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 
 /-!

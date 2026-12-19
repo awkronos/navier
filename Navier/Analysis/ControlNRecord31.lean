@@ -1,5 +1,4 @@
 import Navier.Analysis.AprioriCriticalControlQuantifiers
-import Navier.Analysis.BealeKatoMajda
 
 /-!
 # The frozen control-N budget record (W31-N01)

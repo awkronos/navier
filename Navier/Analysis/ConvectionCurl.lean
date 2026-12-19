@@ -1,5 +1,4 @@
 import Navier.Analysis.VorticityTransport
-import Navier.Analysis.CurlIdentities
 
 /-!
 # The convection–curl identity: `curl((u·∇)u) = (u·∇)ω − (ω·∇)u`

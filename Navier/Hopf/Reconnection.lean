@@ -20,13 +20,13 @@ statement of the brief:
   (`Aref.speed_unbounded`): reconnection requires the blow-up
   (`reconnection_requires_blowup`).
 
-**Modeling bridge, stated as a definition, not an axiom.** `StationaryPair`
-is the formal image of "the filaments never collide": in the PL projection,
-a between-crossing can change sign or be created/destroyed only at times
-where the two strands coincide. Proving that bridge from moving point sets to
-moving crossing lists is full PL topology and out of a lane's scope; every
-theorem here is derivable in the carrier, and the bridge is named where it
-enters (so a later lane can attack it without re-reading this file).
+**Scope of the stationarity assumption.** `StationaryPair` requires the
+literal projected crossing list to stay fixed. Spatial disjointness does not
+imply this: a projected Reidemeister-II pair may appear while the space
+curves remain disjoint. `Navier.Hopf.DetectorMath` gives an explicit local
+counterexample; `Navier.Hopf.DetectorDiagram` only needs the signed sum, which
+is unchanged under insertion of an opposite-sign pair. Propagating that
+sum from a geometric isotopy or a PDE solution is a separate theorem.
 
 **Kirchhoff `n ≤ 4` decided rows.** The Kirchhoff polygonal relative
 equilibria are rigid rotations `z_k(t) = e^{iωt} z_k(0)`; pairwise distances
@@ -58,13 +58,13 @@ variable {c d₀ : ℝ}
 
 /-- **Crossing-stationary diagram path** (the modeling bridge, as a
 definition): the between-component crossing data of the projected pair is
-the same at every time of `I` as at time `0`. Physically: no reconnection,
-no strand collision, no crossing event inside `I`. -/
+the same at every time of `I` as at time `0`. This is an assumption
+on the recorded diagram, not a consequence of absence of collision. -/
 def StationaryPair (D : ℝ → Diagram) (I : Set ℝ) : Prop :=
   ∀ t ∈ I, between (D t) 0 1 = between (D 0) 0 1
 
-/-- **Smooth-in-time solutions conserve helicity**: along a
-crossing-stationary path the PL helicity is constant on the window. -/
+/-- Along a crossing-stationary diagram path, the PL mutual term is constant.
+This statement does not establish conservation of continuum helicity. -/
 theorem helicity_of_stationary (D : ℝ → Diagram) (I : Set ℝ) (Φ₁ Φ₂ : Int)
     (h : StationaryPair D I) {t : ℝ} (ht : t ∈ I) :
     helicity (D t) Φ₁ Φ₂ = helicity (D 0) Φ₁ Φ₂ :=
@@ -221,3 +221,20 @@ theorem kirchhoff_n4_decided (hc : (0 : ℝ) < c) (hd₀ : 0 < d₀) :
   ⟨row_n3, row_n4, (aref_event_row hc hd₀).1⟩
 
 end Navier.Hopf.Reconnection
+
+#print axioms Navier.Hopf.Reconnection.StationaryPair
+#print axioms Navier.Hopf.Reconnection.helicity_of_stationary
+#print axioms Navier.Hopf.Reconnection.helicity_change_forces_between_change
+#print axioms Navier.Hopf.Reconnection.reconnection_requires_blowup
+#print axioms Navier.Hopf.Reconnection.aref_event_row
+#print axioms Navier.Hopf.Reconnection.rotFlow
+#print axioms Navier.Hopf.Reconnection.exp_I_norm_one
+#print axioms Navier.Hopf.Reconnection.rotFlow_dist_eq
+#print axioms Navier.Hopf.Reconnection.rot_collisionFree
+#print axioms Navier.Hopf.Reconnection.k2
+#print axioms Navier.Hopf.Reconnection.k3
+#print axioms Navier.Hopf.Reconnection.k4
+#print axioms Navier.Hopf.Reconnection.row_n2_corotating
+#print axioms Navier.Hopf.Reconnection.row_n3
+#print axioms Navier.Hopf.Reconnection.row_n4
+#print axioms Navier.Hopf.Reconnection.kirchhoff_n4_decided

@@ -1,3 +1,4 @@
+import Navier.Hopf.SignedReconnectionCompass
 import Navier.APIPin
 import Navier.Analysis.AprioriCriticalControlQuantifiers
 import Navier.Analysis.BKMEnvAxis
@@ -17,6 +18,9 @@ import Navier.Analysis.CKNIntegralScaling
 import Navier.Analysis.CKNMeasureTransport
 import Navier.Analysis.CZNearField
 import Navier.Analysis.ComplexFrequencyHeatLeray
+import Navier.Analysis.MarkedFrequencyReflection
+import Navier.Analysis.MarkedTransportObstructions
+
 import Navier.Analysis.ComplexLerayNorm
 import Navier.Analysis.ComplexLerayProjection
 import Navier.Analysis.ConditionalRegularity
@@ -113,6 +117,7 @@ import Navier.Analysis.DivFreeGradientEnstrophy
 import Navier.Analysis.ESSInputs
 import Navier.Analysis.EnergyConvectionCancellation
 import Navier.Analysis.EnergyConvectionIntegral
+import Navier.Analysis.CarnotEnergyBridge
 import Navier.Analysis.RegularityConductor
 import Navier.Analysis.EnergyDerivativeUnderIntegral
 import Navier.Analysis.EnergyDissipation
@@ -158,6 +163,7 @@ import Navier.Analysis.GlobalRegularityCrownCore
 import Navier.Analysis.GlobalRegularityEndpoint
 import Navier.Analysis.GramSchmidt
 import Navier.Analysis.GronwallAffine
+import Navier.Analysis.MarkedEvolutionTransport
 import Navier.Analysis.HalfSpaceConsumerBridge
 import Navier.Analysis.HalfSpaceSmoothnessBridge
 import Navier.Analysis.HeatSemigroupSmoothing
@@ -202,13 +208,16 @@ import Navier.Analysis.PeriodicInitialPhysicalEvolution
 import Navier.Analysis.PeriodicMildOfficialEquation
 import Navier.Analysis.PeriodicMildTimeDerivativeReconstruction
 import Navier.Analysis.PeriodicNativeEnergyBalance
+import Navier.Analysis.ChartEnergyPullback
 import Navier.Analysis.PeriodicNonlinearFourierReconstruction
 import Navier.Analysis.PeriodicPressureEllipticGain
+import Navier.Analysis.PeriodicChartContinuity
 import Navier.Analysis.PeriodicQuotientBridge
 import Navier.Analysis.PeriodicRealizationSchwartzObstruction
 import Navier.Analysis.PeriodicSurfaceGuards
 import Navier.Analysis.PhysicalLocalEvolution
 import Navier.Analysis.PhysicalPeriodicCoerciveShellControl
+import Navier.Analysis.ModalForcingCertificate
 import Navier.Analysis.PhysicalPeriodicCriticalGoodTime
 import Navier.Analysis.PhysicalPeriodicDissipationBudget
 import Navier.Analysis.PhysicalPeriodicDissipationHeatRestart
@@ -225,10 +234,17 @@ import Navier.Analysis.MadelungDecoderCurlObstruction
 import Navier.Analysis.PressureStressTensor
 import Navier.Analysis.QuantumVortexRegularity
 import Navier.Analysis.QuantumVortexWinding
+import Navier.Analysis.VortexSeamFlux
+import Navier.Analysis.VorticityClosedChain
 import Navier.Analysis.RieszKolmogorov
+import Navier.Analysis.RegularityConductor
 import Navier.Analysis.RestartBKMConsumer
 import Navier.Analysis.RestartEnergyControl
+import Navier.Analysis.RestartPerturbationBudget
+import Navier.Analysis.TemporalSeamImpulse
 import Navier.Analysis.RestartPaste
+import Navier.Analysis.RestartChartAdmissibility
+import Navier.Analysis.PeriodicForcedAlternatives
 import Navier.Analysis.ScaledConstructedBreakdown
 import Navier.Analysis.ScaledCutoff
 import Navier.Analysis.SchwartzComponentBound
@@ -254,8 +270,12 @@ import Navier.Analysis.ViscosityEndpoints
 import Navier.Analysis.ViscosityForceDecay
 import Navier.Analysis.ViscosityTransport
 import Navier.Analysis.Vorticity
+import Navier.Analysis.AffineMaterialVortexFlux
 import Navier.Analysis.VorticityStretchingDeWitt
+import Navier.Analysis.AxialVortexMaterialFlux
 import Navier.Analysis.VorticityTransport
+import Navier.Analysis.TwistedStarStrain
+import Navier.Analysis.SixRayShear
 import Navier.Analysis.WeightIntegrability
 import Navier.Analysis.WeightedCommutator
 import Navier.Analysis.WholeSpaceCarrierReconstruction
@@ -335,6 +355,7 @@ import Navier.ConventionBridges
 import Navier.EnergyObstruction
 import Navier.MixedNormScaling
 import Navier.OfficialProblem
+import Navier.Analysis.ClassicalSeamTrace
 import Navier.OfficialSurfaceSignatures
 import Navier.Problem
 import Navier.Routes.R7.ExactSymbol
@@ -358,6 +379,7 @@ import Navier.Routes.R7.WeightedShellTransfer
 import Navier.Scaling
 import Navier.Transfer.LatticeExtensionTransport
 import Navier.Transfer.ScaledPeriodicObstruction
+import Navier.Transfer.LinearCarrierObstruction
 import Navier.Construction.CS_PotentialSumEnvelope
 import Navier.Construction.CS_PotentialSumEnvelopeGrowth
 import Navier.Analysis.MildHorizonFreeRestartBarrier
@@ -366,6 +388,7 @@ import Navier.Analysis.LinkedBoxX2HvIndependence
 import Navier.Analysis.LinkedBoxX2ContRepCarrier
 import Navier.Analysis.ContRepPinProdAe
 import Navier.Analysis.GalerkinProjectedWeak
+import Navier.Analysis.ContinuumResidualBudget
 import Navier.Analysis.ContinuationEstimateReference
 import Navier.Analysis.ContinuationEstimateProof
 import Navier.Analysis.OsgoodUniformBound
@@ -397,6 +420,9 @@ import Navier.Analysis.WienerH3DampedProducer
 import Navier.Analysis.WienerH3PieceBalance
 import Navier.Transfer.MildSelfMapDefectBudget
 import Navier.Transfer.MildSelfMapTransport
+-- MATHEXT-1212 (lane BARRIERS-1212): the averaged→true transfer primitive
+-- (StructurePersistence), the proved averaged-blowup non-implication, and
+-- the forced→unforced twin — formal content of docs/BARRIERS.md §4–§5.
 -- Import leg for the carrier-time-continuity obstruction
 -- (`Navier/Analysis/CarrierTimeContinuityObstruction.lean`, lane
 -- ORC4-EMBER-NAVIER-OPENMATH-1123, 2026-11-23).  It mechanizes the witness cited only in prose
@@ -406,7 +432,10 @@ import Navier.Transfer.MildSelfMapTransport
 -- pointwise right-continuous-at-start evolution whose slices do NOT converge to the initial slice
 -- in `L²`.  `tools/module-closure-check.py` refuses a module with no leg into this root.
 import Navier.Analysis.TorusHelicityTransport
+import Navier.Hopf.Bounds
+import Navier.Hopf.Reconnection
 import Navier.Analysis.CarrierTimeContinuityObstruction
+import Navier.Hopf.DetectorDiagram
 -- Import leg for the Burgers characteristic-fold carrier
 -- (`Navier/Routes/RH/CharacteristicFold.lean`, lane RHM-1214-NAVIER, 2026-12-14).
 -- It is the scalar-case ramification surface: the characteristic projection
@@ -445,6 +474,35 @@ import Navier.ZetaForcing.TriadCancellation
 import Navier.ZetaForcing.GalerkinEnergy
 import Navier.ZetaForcing.Enstrophy
 
+-- Vortex-collapse layer (lane NVX-1214-COLLIDE, 2026-12-14): the point-vortex
+-- carriers and Kirchhoff conserved-quantity core, the complete n = 2 integration
+-- with the no-collision-for-n≤2 corollary, the Aref reduced-model collapse ODE,
+-- the monopole-dictionary Gauss-law seed, and the negative-temperature (Onsager)
+-- log-Hamiltonian unboundedness seed. These are classical vortex-mechanics
+-- results (Kirchhoff 1876, Aref 1979, Onsager 1949); none is a Navier–Stokes
+-- regularity claim, and the critical-path A--D surfaces do not read them.
+import Navier.Vortex.Carriers
+import Navier.Vortex.PairIntegration
+import Navier.Vortex.ArefCollapse
+import Navier.Vortex.GaussLaw
+import Navier.Vortex.NegativeTemperature
+
+-- Reconnection bookkeeping seed (lane NVX-1214-RECONN, 2026-12-14): a decidable
+-- piecewise-linear linking number with the Hopf pair and unlink pair computed as
+-- theorems, the model reconnection exchange (linking −1, circulation preserved),
+-- and the analytic Gauss-linking / direction-map seed.  Combinatorial and
+-- geometric bookkeeping only; no Navier--Stokes claim.
+import Navier.Vortex.ReconnectionSeed
+import Navier.Vortex.LinkingGauss
+
+-- Reconnection bookkeeping seed (lane NVX-1214-RECONN, 2026-12-14): a decidable
+-- piecewise-linear linking number with the Hopf pair and unlink pair computed as
+-- theorems, the model reconnection exchange (linking −1, circulation preserved),
+-- and the analytic Gauss-linking / direction-map seed.  Combinatorial and
+-- geometric bookkeeping only; no Navier--Stokes claim.
+import Navier.Vortex.ReconnectionSeed
+import Navier.Vortex.LinkingGauss
+
 /-!
 # Navier
 
@@ -479,3 +537,6 @@ umbrella -- and with it both axiom auditors -- did not reach their
 declarations.
 The mathematical conclusions of this module are the imported theorem types.
 -/
+
+import Navier.Analysis.NoisySensorEnergy
+import Navier.Analysis.VoronoiVorticityGuard

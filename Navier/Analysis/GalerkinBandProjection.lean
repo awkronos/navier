@@ -101,4 +101,42 @@ theorem velocityProjection_dyadicBand_curl_energy
     (by positivity : 0 ≤ 16 * Real.pi ^ 2)
   nlinarith
 
+
+/-- The resolved Galerkin layer preserves each of its own modal observations.
+This compares exact L² coefficients, not pointwise velocity readouts. -/
+theorem velocityProjection_preserves_observation {ι : Type*} [Fintype ι]
+    (w : ι → SchwartzVelocity) (hw : Orthonormal ℝ (fun i => toL2 (w i)))
+    (u : SchwartzVelocity) (i : ι) :
+    inner ℝ (toL2 (w i)) (toL2 (velocityProjection w u)) =
+      inner ℝ (toL2 (w i)) (toL2 u) := by
+  classical
+  let e : ι → ℝ := fun j => if j = i then 1 else 0
+  have he : (∑ j, e j • toL2 (w j)) = toL2 (w i) := by simp [e]
+  have h := hw.inner_sum e (fun j => inner ℝ (toL2 (w j)) (toL2 u)) Finset.univ
+  rw [he] at h
+  simp [e] at h
+  simpa only [velocityProjection, toL2_finset_sum, toL2_smul] using h
+
+/-- A nested crop of a Galerkin readout agrees exactly with reading only the
+selected modes directly from the original input. -/
+theorem velocityProjection_subset_absorbs {ι κ : Type*} [Fintype ι] [Fintype κ]
+    (w : ι → SchwartzVelocity) (hw : Orthonormal ℝ (fun i => toL2 (w i)))
+    (select : κ ↪ ι) (u : SchwartzVelocity) :
+    velocityProjection (w ∘ select) (velocityProjection w u) =
+      velocityProjection (w ∘ select) u := by
+  simp only [velocityProjection, Function.comp_apply]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [← velocityProjection, velocityProjection_preserves_observation w hw]
+
+
+#print axioms toL2_finset_sum
+#print axioms velocityProjection_divFree
+#print axioms velocityProjection_norm_sq
+#print axioms velocityProjection_fourier_support
+#print axioms modelMass_eq_toL2_norm_sq
+#print axioms velocityProjection_dyadicBand_curl_energy
+#print axioms velocityProjection_preserves_observation
+#print axioms velocityProjection_subset_absorbs
+
 end Navier.Analysis.GalerkinBandProjection

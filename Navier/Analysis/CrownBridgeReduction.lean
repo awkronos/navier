@@ -1,4 +1,3 @@
-import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.ClassDecomposition
 import Navier.Analysis.AprioriCriticalControlQuantifiers
 import Navier.Analysis.OsgoodDivergenceBridge

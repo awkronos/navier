@@ -1,4 +1,3 @@
-import Navier.Analysis.Enstrophy
 import Navier.Analysis.EnstrophyPointwise
 
 /-!

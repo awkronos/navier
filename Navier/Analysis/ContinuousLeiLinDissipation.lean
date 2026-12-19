@@ -1,4 +1,3 @@
-import Navier.Analysis.ContinuousLeiLinSpace
 import Navier.Analysis.ContinuousLeiLinTimeDuhamel
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Integral.DominatedConvergence

@@ -1,6 +1,4 @@
 import Navier.Analysis.HorizonFreeBudgetRestart
-import Navier.Analysis.WienerReality
-import Navier.Analysis.WienerDatumSmooth
 import Navier.Analysis.ContinuousLeiLinPressurePhysical
 import Navier.Analysis.LittlewoodPaleyBlock
 import Mathlib.Analysis.Fourier.Inversion

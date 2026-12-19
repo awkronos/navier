@@ -1,6 +1,3 @@
-import Navier.Analysis.ContinuousLeiLinActualSlots
-import Navier.Analysis.ContinuousLeiLinCommonRepresentative
-import Navier.Analysis.ContinuousLeiLinEverywhereRepresentative
 import Navier.Analysis.ContinuousLeiLinTrajectoryLift
 import Navier.Analysis.ContinuousLeiLinRepresentativeIntegrability
 import Navier.Analysis.ContinuousLeiLinRecentTailInputs

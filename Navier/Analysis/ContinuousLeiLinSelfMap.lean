@@ -1,6 +1,3 @@
-import Navier.Analysis.ContinuousLeiLinSpace
-import Navier.Analysis.ContinuousLeiLinTimeDuhamel
-import Navier.Analysis.ContinuousLeiLinDissipation
 import Mathlib.MeasureTheory.Integral.Prod
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import Mathlib.Analysis.SpecialFunctions.Integrals.Basic

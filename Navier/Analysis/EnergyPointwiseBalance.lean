@@ -1,5 +1,4 @@
 import Navier.Analysis.EnergyTimeDerivative
-import Navier.Analysis.EnergyConvectionCancellation
 import Navier.Analysis.EnergyViscousDissipation
 import Navier.Analysis.EnergyPressureCancellation
 

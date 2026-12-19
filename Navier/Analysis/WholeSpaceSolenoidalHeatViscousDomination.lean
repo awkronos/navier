@@ -1,7 +1,6 @@
 import Navier.Analysis.WholeSpaceHeatThirdDerivative
 import Navier.Analysis.WholeSpaceSolenoidalHeatConvectionIntegrability
 import Navier.Analysis.WholeSpaceSolenoidalHeatViscousCutoffLimit
-import Navier.Analysis.WholeSpaceSolenoidalHeatViscousIntegrability
 
 /-!
 # Spatial dominated convergence for the viscous cutoff transport

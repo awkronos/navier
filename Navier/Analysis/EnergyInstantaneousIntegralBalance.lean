@@ -1,5 +1,4 @@
 import Navier.Analysis.EnergyTimeDerivative
-import Navier.Analysis.EnergyPressureIntegral
 import Navier.Analysis.EnergyConvectionIntegral
 import Navier.Analysis.EnergyViscousIntegral
 

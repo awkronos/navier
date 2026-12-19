@@ -1,5 +1,4 @@
 import Navier.Analysis.CriticalMildPathFixedPoint
-import Navier.Analysis.CriticalMildHeatCarrierAlgebra
 import Navier.Analysis.CriticalMildHeatFlowLinear
 
 /-!

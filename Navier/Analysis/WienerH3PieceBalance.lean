@@ -1,11 +1,7 @@
 import Navier.Analysis.WienerHigherEnergy
 import Navier.Analysis.WienerH3DampedProducer
 import Navier.Analysis.WienerRestartLeaf
-import Navier.Analysis.WienerGradLog
-import Navier.Analysis.EnvelopePropagation
-import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.EnvelopeFourierUniqueness
-import Navier.Analysis.AprioriCriticalControlQuantifiers
 import Navier.Analysis.SobolevInterpolation
 
 /-!

@@ -1,4 +1,3 @@
-import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.EnvelopeFourierUniqueness
 import Mathlib.Analysis.Distribution.SchwartzSpace.Basic
 

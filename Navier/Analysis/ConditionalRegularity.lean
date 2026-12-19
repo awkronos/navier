@@ -5,7 +5,6 @@ import Navier.Analysis.ESSInputs
 import Navier.Analysis.EnergyNormBridge
 import Navier.Analysis.HeatSemigroupSmoothing
 import Navier.Analysis.WholeSpaceCutoffLimit
-import Navier.EnergyObstruction
 
 /-!
 # Conditional regularity estimates and counterexamples

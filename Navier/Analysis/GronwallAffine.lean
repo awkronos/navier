@@ -1,5 +1,7 @@
 import Mathlib.Analysis.ODE.Gronwall
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
+import Mathlib.Analysis.SpecialFunctions.Sqrt
+import Mathlib.Topology.Order.Lattice
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 /-!
@@ -29,6 +31,8 @@ Everything in this file is kernel-clean (`#print axioms` shows only `propext`,
 
 ## Contents
 
+* `gronwall_affine_signed` — the exact integrating-factor convolution; the
+  growth and forcing rates may have either sign. This retains viscous damping.
 * `gronwall_affine_apriori` — `Y' ≤ a·Y + b` on `(0,T)` with `a, b ≥ 0`
   continuous gives `Y t ≤ (Y 0 + ∫₀ᵗ b)·exp(∫₀ᵗ a)` on `[0,T]`.
 * `exists_bound_of_affine_gronwall` — the local-boundedness shape the
@@ -38,31 +42,20 @@ Everything in this file is kernel-clean (`#print axioms` shows only `propext`,
 
 namespace Navier.Analysis.GronwallAffine
 
-open MeasureTheory intervalIntegral Set
+open MeasureTheory intervalIntegral Set Filter
+open scoped Topology
 
-/-- **Affine time-dependent Grönwall a-priori bound.**
-
-If `Y` is continuous on `[0,T]`, differentiable on `(0,T)` with derivative
-`Y'`, and satisfies `Y' t ≤ a t · Y t + b t` there, with `a` and `b`
-continuous and nonnegative on `[0,T]`, then
-
-  `Y t ≤ (Y 0 + ∫₀ᵗ b) · exp (∫₀ᵗ a)`   for every `t ∈ [0,T]`.
-
-Proof: the integrating factor `W t = Y t·e^{−P t} − ∫₀ᵗ b·e^{−P}` with
-`P t = ∫₀ᵗ a` has derivative `(Y' − a·Y − b)·e^{−P} ≤ 0`, hence is antitone;
-`W t ≤ W 0 = Y 0` unwinds to the stated bound after `e^{−P} ≤ 1`.
-
-Unlike `gronwall_log_apriori` this needs **no positivity of `Y`**: no
-logarithm is taken. -/
-theorem gronwall_affine_apriori
+/-- Signed, time-dependent Grönwall with the full forcing convolution.
+No positivity of the trajectory or its two coefficients is required. -/
+theorem gronwall_affine_signed
     {Y Y' a b : ℝ → ℝ} {T : ℝ} (hT : 0 ≤ T)
     (hac : ContinuousOn a (Set.Icc 0 T)) (hbc : ContinuousOn b (Set.Icc 0 T))
-    (hanonneg : ∀ t ∈ Set.Icc 0 T, 0 ≤ a t)
-    (hbnonneg : ∀ t ∈ Set.Icc 0 T, 0 ≤ b t)
     (hYc : ContinuousOn Y (Set.Icc 0 T))
     (hYderiv : ∀ t ∈ Set.Ioo 0 T, HasDerivAt Y (Y' t) t)
     (hbound : ∀ t ∈ Set.Ioo 0 T, Y' t ≤ a t * Y t + b t) :
-    ∀ t ∈ Set.Icc 0 T, Y t ≤ (Y 0 + ∫ s in (0:ℝ)..t, b s) * Real.exp (∫ s in (0:ℝ)..t, a s) := by
+    ∀ t ∈ Set.Icc 0 T,
+      Y t ≤ (Y 0 + ∫ s in (0:ℝ)..t, b s * Real.exp (-(∫ v in (0:ℝ)..s, a v))) *
+        Real.exp (∫ s in (0:ℝ)..t, a s) := by
   have huIcc : Set.uIcc (0:ℝ) T = Set.Icc 0 T := Set.uIcc_of_le hT
   have haint : IntegrableOn a (Set.Icc 0 T) volume := hac.integrableOn_compact isCompact_Icc
   set P : ℝ → ℝ := fun u => ∫ s in (0:ℝ)..u, a s with hP
@@ -70,15 +63,6 @@ theorem gronwall_affine_apriori
     have := continuousOn_primitive_interval (a := 0) (b := T) (f := a) (μ := volume)
       (by rw [huIcc]; exact haint)
     rwa [huIcc] at this
-  -- `P` is nonnegative on the window (the rate is nonnegative).
-  have hPnonneg : ∀ t ∈ Set.Icc 0 T, 0 ≤ P t := by
-    intro t ht
-    have hint : IntervalIntegrable a volume 0 t := by
-      apply ContinuousOn.intervalIntegrable
-      rw [Set.uIcc_of_le ht.1]
-      exact hac.mono (Set.Icc_subset_Icc le_rfl ht.2)
-    exact intervalIntegral.integral_nonneg ht.1
-      (fun s hs => hanonneg s ⟨hs.1, le_trans hs.2 ht.2⟩)
   -- The damped forcing `b·e^{−P}`.
   set F : ℝ → ℝ := fun s => b s * Real.exp (-(P s)) with hF
   have hFcont : ContinuousOn F (Set.Icc 0 T) :=
@@ -146,33 +130,204 @@ theorem gronwall_affine_apriori
   have hQ0 : Q 0 = 0 := by simp [hQ]
   have hW0 : W 0 = Y 0 := by simp [hW, hP0, hQ0]
   rw [hW0] at hWle
-  -- Compare the damped forcing integral with the undamped one.
+  have hkey : Y t * Real.exp (-(P t)) ≤ Y 0 + Q t := by
+    change Y t * Real.exp (-(P t)) - Q t ≤ Y 0 at hWle
+    linarith
+  have hmul : Y t = (Y t * Real.exp (-(P t))) * Real.exp (P t) := by
+    rw [mul_assoc, ← Real.exp_add]; simp
+  calc
+    Y t = (Y t * Real.exp (-(P t))) * Real.exp (P t) := hmul
+    _ ≤ (Y 0 + Q t) * Real.exp (P t) :=
+      mul_le_mul_of_nonneg_right hkey (Real.exp_pos _).le
+    _ = _ := by rfl
+
+/-- The kernel is exact for the equality ODE. In particular signed damping
+retains the time of each forcing contribution rather than applying one
+worst-case multiplier to the full forcing history. -/
+theorem gronwall_affine_signed_eq
+    {Y Y' a b : ℝ → ℝ} {T : ℝ} (hT : 0 ≤ T)
+    (hac : ContinuousOn a (Set.Icc 0 T)) (hbc : ContinuousOn b (Set.Icc 0 T))
+    (hYc : ContinuousOn Y (Set.Icc 0 T))
+    (hYderiv : ∀ t ∈ Set.Ioo 0 T, HasDerivAt Y (Y' t) t)
+    (heq : ∀ t ∈ Set.Ioo 0 T, Y' t = a t * Y t + b t) :
+    ∀ t ∈ Set.Icc 0 T,
+      Y t = (Y 0 + ∫ s in (0:ℝ)..t, b s * Real.exp (-(∫ v in (0:ℝ)..s, a v))) *
+        Real.exp (∫ s in (0:ℝ)..t, a s) := by
+  intro t ht
+  apply le_antisymm (gronwall_affine_signed hT hac hbc hYc hYderiv
+    (fun x hx => (heq x hx).le) t ht)
+  have hneg : ∀ x ∈ Set.Ioo 0 T, -(Y' x) ≤ a x * (-(Y x)) + (-(b x)) := by
+    intro x hx
+    rw [heq x hx]
+    ring_nf
+    exact le_rfl
+  have h := gronwall_affine_signed hT hac hbc.neg hYc.neg
+    (fun x hx => (hYderiv x hx).neg) hneg t ht
+  simp only [Pi.neg_apply, neg_mul, intervalIntegral.integral_neg] at h
+  rw [← neg_add, neg_mul] at h
+  exact neg_le_neg_iff.mp h
+
+/-- Promote a squared-energy rate to a regularized norm rate without dividing
+by a possibly zero error. The extra term is proportional to ε and only to
+the *negative* part of the rate. -/
+theorem regularized_norm_rate {Y : ℝ → ℝ} {Y' a b ε t : ℝ}
+    (hY : 0 ≤ Y t) (hb : 0 ≤ b) (hε : 0 < ε)
+    (hd : HasDerivAt Y Y' t)
+    (he : Y' ≤ 2 * a * Y t + 2 * b * √(Y t)) :
+    HasDerivAt (fun x => √(Y x + ε^2)) (Y' / (2 * √(Y t + ε^2))) t ∧
+      Y' / (2 * √(Y t + ε^2)) ≤ a * √(Y t + ε^2) + b + max (-a) 0 * ε := by
+  have hj : 0 < Y t + ε^2 := by positivity
+  let q := √(Y t + ε^2)
+  have hq : 0 < q := Real.sqrt_pos.2 hj
+  have hqs : q^2 = Y t + ε^2 := Real.sq_sqrt hj.le
+  have hsmall : √(Y t) ≤ q := Real.sqrt_le_sqrt (le_add_of_nonneg_right (sq_nonneg ε))
+  have heps : ε ≤ q := by
+    rw [← Real.sqrt_sq hε.le]
+    exact Real.sqrt_le_sqrt (by linarith)
+  have hr : HasDerivAt (fun x => √(Y x + ε^2)) (Y' / (2*q)) t := by
+    exact (hd.add_const (ε^2)).sqrt hj.ne'
+  refine ⟨hr, ?_⟩
+  change Y' / (2*q) ≤ a*q + b + max (-a) 0 * ε
+  apply (div_le_iff₀ (by positivity)).2
+  have hf := mul_le_mul_of_nonneg_left hsmall hb
+  have hm : -a * ε^2 ≤ max (-a) 0 * (ε*q) := calc
+    _ ≤ max (-a) 0 * ε^2 := mul_le_mul_of_nonneg_right (le_max_left _ _) (sq_nonneg _)
+    _ ≤ _ := mul_le_mul_of_nonneg_left
+      (by simpa only [pow_two] using mul_le_mul_of_nonneg_left heps hε.le)
+      (le_max_right _ _)
+  have heq : a * Y t = a * q^2 - a * ε^2 := by rw [hqs]; ring
+  rw [show 2 * a * Y t = 2 * (a * Y t) by ring, heq] at he
+  nlinarith only [he, hf, hm]
+
+/-- A differentiable squared error feeds the signed envelope on each
+smooth restart segment, including times with zero unregularized error. -/
+theorem regularized_error_envelope
+    {Y Y' a b : ℝ → ℝ} {T ε : ℝ} (hT : 0 ≤ T) (hε : 0 < ε)
+    (hac : ContinuousOn a (Set.Icc 0 T)) (hbc : ContinuousOn b (Set.Icc 0 T))
+    (hYc : ContinuousOn Y (Set.Icc 0 T))
+    (hYnonneg : ∀ t ∈ Set.Ioo 0 T, 0 ≤ Y t)
+    (hbnonneg : ∀ t ∈ Set.Ioo 0 T, 0 ≤ b t)
+    (hYderiv : ∀ t ∈ Set.Ioo 0 T, HasDerivAt Y (Y' t) t)
+    (he : ∀ t ∈ Set.Ioo 0 T, Y' t ≤ 2*a t*Y t + 2*b t*√(Y t)) :
+    ∀ t ∈ Set.Icc 0 T,
+      √(Y t + ε^2) ≤ (√(Y 0 + ε^2) +
+        ∫ s in (0:ℝ)..t, (b s + max (-(a s)) 0 * ε) *
+          Real.exp (-(∫ v in (0:ℝ)..s, a v))) * Real.exp (∫ s in (0:ℝ)..t, a s) := by
+  have hbc' : ContinuousOn (fun s => b s + max (-(a s)) 0 * ε) (Set.Icc 0 T) :=
+    hbc.add ((hac.neg.sup continuousOn_const).mul continuousOn_const)
+  exact gronwall_affine_signed hT hac hbc' ((hYc.add continuousOn_const).sqrt)
+    (fun x hx => (regularized_norm_rate (hYnonneg x hx) (hbnonneg x hx) hε
+      (hYderiv x hx) (he x hx)).1)
+    (fun x hx => by simpa only [add_assoc] using
+      (regularized_norm_rate (hYnonneg x hx) (hbnonneg x hx) hε
+        (hYderiv x hx) (he x hx)).2)
+
+/-- The genuine norm-error envelope obtained by taking the zero-regularizer
+limit. No differentiability of the unregularized norm at a zero is assumed. -/
+theorem sqrt_error_envelope
+    {Y Y' a b : ℝ → ℝ} {T : ℝ} (hT : 0 ≤ T)
+    (hac : ContinuousOn a (Set.Icc 0 T)) (hbc : ContinuousOn b (Set.Icc 0 T))
+    (hYc : ContinuousOn Y (Set.Icc 0 T))
+    (hYnonneg : ∀ t ∈ Set.Ioo 0 T, 0 ≤ Y t)
+    (hbnonneg : ∀ t ∈ Set.Ioo 0 T, 0 ≤ b t)
+    (hYderiv : ∀ t ∈ Set.Ioo 0 T, HasDerivAt Y (Y' t) t)
+    (he : ∀ t ∈ Set.Ioo 0 T, Y' t ≤ 2*a t*Y t + 2*b t*√(Y t)) :
+    ∀ t ∈ Set.Icc 0 T,
+      √(Y t) ≤ (√(Y 0) + ∫ s in (0:ℝ)..t, b s * Real.exp (-(∫ v in (0:ℝ)..s, a v))) *
+        Real.exp (∫ s in (0:ℝ)..t, a s) := by
+  intro t ht
+  let P : ℝ → ℝ := fun u => ∫ s in (0:ℝ)..u, a s
+  have haint : IntegrableOn a (Set.Icc 0 T) volume := hac.integrableOn_compact isCompact_Icc
+  have hPcont : ContinuousOn P (Set.Icc 0 T) := by
+    have := continuousOn_primitive_interval (a := 0) (b := T) (f := a) (μ := volume)
+      (by rw [Set.uIcc_of_le hT]; exact haint)
+    rwa [Set.uIcc_of_le hT] at this
+  let B : ℝ → ℝ := fun s => b s * Real.exp (-(P s))
+  let C : ℝ → ℝ := fun s => max (-(a s)) 0 * Real.exp (-(P s))
+  have hB : IntervalIntegrable B volume 0 t := by
+    apply ContinuousOn.intervalIntegrable
+    rw [Set.uIcc_of_le ht.1]
+    exact (hbc.mul hPcont.neg.rexp).mono (Set.Icc_subset_Icc le_rfl ht.2)
+  have hC : IntervalIntegrable C volume 0 t := by
+    apply ContinuousOn.intervalIntegrable
+    rw [Set.uIcc_of_le ht.1]
+    exact ((hac.neg.sup continuousOn_const).mul hPcont.neg.rexp).mono
+      (Set.Icc_subset_Icc le_rfl ht.2)
+  let R : ℝ → ℝ := fun ε => (√(Y 0 + ε^2) + ((∫ s in (0:ℝ)..t, B s) +
+      (∫ s in (0:ℝ)..t, C s)*ε)) * Real.exp (P t)
+  let L : ℝ → ℝ := fun ε => √(Y t + ε^2)
+  have hLc : Continuous L := (continuous_const.add (continuous_id.pow 2)).sqrt
+  have hRc : Continuous R := (((continuous_const.add (continuous_id.pow 2)).sqrt).add
+    (continuous_const.add (continuous_const.mul continuous_id))).mul continuous_const
+  have hlim : L 0 ≤ R 0 := by
+    apply le_of_tendsto_of_tendsto
+      (hLc.continuousAt.continuousWithinAt (s := Set.Ioi (0:ℝ)).tendsto)
+      (hRc.continuousAt.continuousWithinAt (s := Set.Ioi (0:ℝ)).tendsto)
+    filter_upwards [self_mem_nhdsWithin] with ε hε
+    have h := regularized_error_envelope hT (show 0 < ε from hε) hac hbc hYc
+      hYnonneg hbnonneg hYderiv he t ht
+    have hlin : (∫ s in (0:ℝ)..t, (b s + max (-(a s)) 0 * ε) *
+          Real.exp (-(P s))) = (∫ s in (0:ℝ)..t, B s) + (∫ s in (0:ℝ)..t, C s) * ε := by
+      calc
+        _ = ∫ s in (0:ℝ)..t, B s + C s * ε := by
+          apply intervalIntegral.integral_congr
+          intro x _
+          dsimp [B, C]
+          ring
+        _ = _ := by
+          rw [intervalIntegral.integral_add hB (hC.mul_const ε), intervalIntegral.integral_mul_const]
+    change L ε ≤ R ε
+    dsimp only [R]
+    rw [← hlin]
+    exact h
+  simpa [L, R, B, P] using hlim
+
+/-- The old positive-rate interface, as a corollary of the signed estimate.
+This preserves the existing BKM consumer and avoids a second proof of the
+underlying integrating-factor comparison. -/
+theorem gronwall_affine_apriori
+    {Y Y' a b : ℝ → ℝ} {T : ℝ} (hT : 0 ≤ T)
+    (hac : ContinuousOn a (Set.Icc 0 T)) (hbc : ContinuousOn b (Set.Icc 0 T))
+    (hanonneg : ∀ t ∈ Set.Icc 0 T, 0 ≤ a t)
+    (hbnonneg : ∀ t ∈ Set.Icc 0 T, 0 ≤ b t)
+    (hYc : ContinuousOn Y (Set.Icc 0 T))
+    (hYderiv : ∀ t ∈ Set.Ioo 0 T, HasDerivAt Y (Y' t) t)
+    (hbound : ∀ t ∈ Set.Ioo 0 T, Y' t ≤ a t * Y t + b t) :
+    ∀ t ∈ Set.Icc 0 T, Y t ≤ (Y 0 + ∫ s in (0:ℝ)..t, b s) * Real.exp (∫ s in (0:ℝ)..t, a s) := by
+  let P : ℝ → ℝ := fun u => ∫ s in (0:ℝ)..u, a s
+  -- `P` is nonnegative on the window (the rate is nonnegative).
+  have hPnonneg : ∀ t ∈ Set.Icc 0 T, 0 ≤ P t := by
+    intro t ht
+    have hint : IntervalIntegrable a volume 0 t := by
+      apply ContinuousOn.intervalIntegrable
+      rw [Set.uIcc_of_le ht.1]
+      exact hac.mono (Set.Icc_subset_Icc le_rfl ht.2)
+    exact intervalIntegral.integral_nonneg ht.1
+      (fun s hs => hanonneg s ⟨hs.1, le_trans hs.2 ht.2⟩)
+  intro t ht
   have hbint : IntervalIntegrable b volume 0 t := by
     apply ContinuousOn.intervalIntegrable
     rw [Set.uIcc_of_le ht.1]
     exact hbc.mono (Set.Icc_subset_Icc le_rfl ht.2)
-  have hFint0t : IntervalIntegrable F volume 0 t := by
+  have haint : IntegrableOn a (Set.Icc 0 T) volume := hac.integrableOn_compact isCompact_Icc
+  have hPcont : ContinuousOn P (Set.Icc 0 T) := by
+    have := continuousOn_primitive_interval (a := 0) (b := T) (f := a) (μ := volume)
+      (by rw [Set.uIcc_of_le hT]; exact haint)
+    rwa [Set.uIcc_of_le hT] at this
+  have hFint : IntervalIntegrable (fun s => b s * Real.exp (-(P s))) volume 0 t := by
     apply ContinuousOn.intervalIntegrable
     rw [Set.uIcc_of_le ht.1]
-    exact hFcont.mono (Set.Icc_subset_Icc le_rfl ht.2)
-  have hQle : Q t ≤ ∫ s in (0:ℝ)..t, b s := by
-    refine intervalIntegral.integral_mono_on ht.1 hFint0t hbint ?_
+    exact (hbc.mul hPcont.neg.rexp).mono (Set.Icc_subset_Icc le_rfl ht.2)
+  have hQle : (∫ s in (0:ℝ)..t, b s * Real.exp (-(P s))) ≤ ∫ s in (0:ℝ)..t, b s := by
+    refine intervalIntegral.integral_mono_on ht.1 hFint hbint ?_
     intro s hs
-    have hsIcc : s ∈ Set.Icc 0 T := ⟨hs.1, le_trans hs.2 ht.2⟩
-    have hexp : Real.exp (-(P s)) ≤ 1 := Real.exp_le_one_iff.mpr (by simpa using hPnonneg s hsIcc)
-    have := hbnonneg s hsIcc
-    calc b s * Real.exp (-(P s)) ≤ b s * 1 := by
-          exact mul_le_mul_of_nonneg_left hexp this
-      _ = b s := mul_one _
-  -- Unwind.
-  have hkey : Y t * Real.exp (-(P t)) ≤ Y 0 + ∫ s in (0:ℝ)..t, b s := by
-    have : Y t * Real.exp (-(P t)) - Q t ≤ Y 0 := hWle
-    linarith
-  have hexp_pos : 0 < Real.exp (P t) := Real.exp_pos _
-  have hmul : Y t = (Y t * Real.exp (-(P t))) * Real.exp (P t) := by
-    rw [mul_assoc, ← Real.exp_add]; simp
-  rw [hmul]
-  exact mul_le_mul_of_nonneg_right hkey hexp_pos.le
+    have hsIcc : s ∈ Set.Icc 0 T := ⟨hs.1, hs.2.trans ht.2⟩
+    calc
+      _ ≤ b s * 1 := mul_le_mul_of_nonneg_left
+        (Real.exp_le_one_iff.mpr (by simpa using hPnonneg s hsIcc)) (hbnonneg s hsIcc)
+      _ = _ := mul_one _
+  exact (gronwall_affine_signed hT hac hbc hYc hYderiv hbound t ht).trans
+    (mul_le_mul_of_nonneg_right (add_le_add_right hQle _) (Real.exp_pos _).le)
 
 /-- **The local-boundedness shape.**  The consumer in
 `sliceSeminorm_locallyBounded` does not need the sharp Grönwall constant, only
@@ -206,5 +361,13 @@ theorem exists_bound_of_affine_gronwall
   refine ⟨M, fun t ht => ?_⟩
   exact le_trans (gronwall_affine_apriori hT hac hbc hanonneg hbnonneg hYc hYderiv hbound t ht)
     (hM ⟨t, ht, rfl⟩)
+
+#print axioms gronwall_affine_signed
+#print axioms gronwall_affine_signed_eq
+#print axioms regularized_norm_rate
+#print axioms regularized_error_envelope
+#print axioms sqrt_error_envelope
+#print axioms gronwall_affine_apriori
+#print axioms exists_bound_of_affine_gronwall
 
 end Navier.Analysis.GronwallAffine

@@ -6,8 +6,6 @@ Adaptations: Lean 4.31, native carriers, compact-path and official consumers.
 See references/licenses/OpenAI-Apache-2.0.txt for the upstream license.
 The remaining original additions are covered by the repository LICENSE.
 -/
-import Navier.Breakdown.MaximalNonextension
-import Navier.Analysis.ViscosityEndpoints
 import Navier.Breakdown.CompactSmoothForce
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 

@@ -74,3 +74,28 @@ Class map and verdicts: `docs/NS_REMAINING_CLASSES_1213.md`. Formal side:
 corollaries, lattice steady-NS triviality, cascade dominance skeleton). DEC
 cross-check: sciplane reactor `topo/hodge`, full-closed torus 2-skeleton,
 job `7ca6871729e04045` (β₁=3, curl-share exact on the kernel class).
+
+## REGCOND-1213: regularity conductor probe (2026-12-13)
+
+| file | role |
+| --- | --- |
+| `conductor_probe.py` | the conductor functional `C = S/(Z^{3/4} D^{3/4})` of `Navier/Analysis/RegularityConductor.lean`, computed per FAMILY per LEVEL on the unit-cell spectral lattice (m = 6n+1 cubic-dealiasing grid, exact integer symbols, Leray per mode, RK4 Galerkin step with an explicit `stable_dt` real-axis guard): datum ratio + trajectory-window sup + a float64-outward interval envelope (`float64_cert` algebra) around each sampled ratio, and a sampled (never-upper) lower bound for the level-k sphere sup via random restarts + ascent. Subcriticality flag on the exact gap `C^4 * Z0^2 < nu^4 * poi` (poi = 4*pi^2, zero-mode Poincare). |
+| `test_conductor_probe.py` | 12 tests: structural zeros (shear / 2-D embedded / Beltrami-equal ABC), the POSITIVE CONTROL that a non-planar closed triad registers nonzero stretching (a blind contraction would silently make everything conductor-0), mode-counting zeros (heterogeneous ABC, standard Taylor-Green data), coefficient-vs-grid Parseval, envelope containment, typed degenerate state, flag arithmetic, viscosity-dominated enstrophy decay. |
+
+Measured at nu=1, levels 1–3 (all rows margin = 1.00000, uniformly subcritical ON THIS WINDOW):
+* conductor-0 classes (|C| <= 1e-19, structural): shear, 2-D embedded, equal-ABC (Beltrami);
+* mode-counting zeros at the data (|C| <= 1e-19): heterogeneous ABC, standard Taylor-Green
+  — the same families HODGENS-1213 excluded as witnesses are REGULAR-ON-WINDOW here;
+* genuine stretching exists and is seen: non-planar closed triad |C| ~ 2e-3, and TG/twist
+  families develop |C| ~ 1e-4 along the truncated trajectory (cascade grows the triad set);
+* sphere-sup samples 3e-5..1.2e-3 — lower bounds only; NO family approached criticality
+  at these resolutions (coarse levels are dissipation-dominated); the criticality-hunting
+  rungs (higher levels, lower nu, better sup search) are the named next attack.
+
+Dichotomy (with `lamb_class.py`, same Hodge quantity, both directions):
+HODGENS = large ||P_df(u x w)|| NECESSARY to be a witness; this file + the Lean criterion =
+small conductor SUFFICIENT for regularity. F != 0 does not imply C != 0 (the HODGENS
+row "2-D embedded GENERAL: F = 1.513" is exactly the separation: nonzero Lamb signal,
+yet enstrophy production ∫w.(w.grad)u = 0 pointwise on 2.5-D fields — conductor 0,
+regular by certificate), and C = 0 certifies regularity WITHOUT any datum smallness
+(`regularFamily_of_conductorZero`).

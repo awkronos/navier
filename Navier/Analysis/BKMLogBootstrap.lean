@@ -1,7 +1,5 @@
-import Navier.Analysis.BealeKatoMajda
 import Navier.Analysis.BKMLogLeaves
 import Navier.Analysis.UniformDecayDominated
-import Navier.Analysis.BiotSavartKernel
 import Navier.Analysis.BiotSavartCore
 import Navier.Analysis.BiotSavartIntegrationByParts
 import Navier.Analysis.BiotSavartNearBounds

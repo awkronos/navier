@@ -1,5 +1,4 @@
 import Navier.Analysis.ContinuousLeiLinSpace
-import Navier.Analysis.ContinuousLeiLinTimeDuhamel
 import Navier.Analysis.ContinuousLeiLinDissipation
 import Navier.Analysis.ContinuousLeiLinSelfMap
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus

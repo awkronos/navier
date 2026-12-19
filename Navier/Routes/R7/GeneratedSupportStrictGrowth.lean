@@ -1,4 +1,3 @@
-import Navier.Routes.R7.GeneratedSupport
 import Navier.Routes.R7.FiniteSupportClosureObstruction
 
 /-!

@@ -1,4 +1,3 @@
-import Navier.Analysis.ContinuousLeiLinSpace
 import Navier.Analysis.ContinuousLeiLinTimeDuhamel
 import Navier.Analysis.FourierMajorant
 import Mathlib.Analysis.Fourier.FourierTransform

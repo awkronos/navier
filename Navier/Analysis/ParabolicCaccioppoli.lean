@@ -1,5 +1,4 @@
 import Navier.Analysis.LocalEnstrophyBalance
-import Navier.Breakdown.MaximalNonextension
 import Mathlib.Analysis.SpecificLimits.Basic
 
 /-!

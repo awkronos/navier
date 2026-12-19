@@ -42,7 +42,6 @@ References: [LERAY1934]; Temam, *Navier–Stokes Equations*, Ch. III §3;
 Robinson–Rodrigo–Sadowski, Ch. 4.
 -/
 
-import Navier.Analysis.GalerkinBasis
 import Navier.Analysis.GalerkinModeData
 import Navier.Analysis.GalerkinSpaceEquicontinuity
 import Navier.Analysis.EnergyDissipation

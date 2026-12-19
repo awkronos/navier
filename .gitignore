@@ -18,3 +18,4 @@ artifacts/runs/*
 
 # Rust build output (regenerable)
 /target/
+/.nedo-fold*

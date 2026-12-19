@@ -1,10 +1,8 @@
 import Navier.Analysis.CompactSupportHelicity
 import Navier.Analysis.EnergyConvectionCancellation
 import Navier.Analysis.EnergyPressureCancellation
-import Navier.Analysis.EnergyViscousDissipation
 import Navier.Analysis.EnergyViscousIntegral
 import Navier.Analysis.VorticityTransport
-import Navier.Analysis.CutoffIntegrationByParts
 import Mathlib
 
 /-!
