@@ -22,7 +22,8 @@ import unittest
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "solver", "interval_cert"))
 from conductor_probe import (Lattice, POI, abc_grid, conductor_search,  # noqa: E402
                              shear_grid, stable_dt, tg_grid, two_d_grid_hat,
                              triad_field_hat)
