@@ -149,28 +149,91 @@ fn p2m(sources_z: &[Complex64], charges: &[f64], center: Complex64, order: usize
     m
 }
 
-fn m2l(moments: &[Complex64], disp: Complex64, binom: &[Vec<f64>]) -> Vec<Complex64> {
+// Order is already validated 1..=40 at the public entry point.
+const MAX_ORDER: usize = 40;
+const TRANSLATION_CACHE_BYTES: usize = 16 * 1024 * 1024;
+
+struct Translation {
+    log_disp: Complex64,
+    inv_pow: [Complex64; MAX_ORDER],
+}
+
+impl Translation {
+    fn new(disp: Complex64, order: usize) -> Self {
+        let inv_d = 1.0 / disp;
+        let mut inv_pow = [Complex64::new(0.0, 0.0); MAX_ORDER];
+        let mut p = inv_d;
+        for power in &mut inv_pow[..order] {
+            *power = p;
+            p *= inv_d;
+        }
+        Self { log_disp: disp.ln(), inv_pow }
+    }
+}
+
+// Uniform leaves have exactly dyadic centers; integer displacement differences
+// therefore identify identical floating-point translations. Cache only when
+// the dense table fits the memory budget; uncached work is always supported.
+struct TranslationCache {
+    side: usize,
+    grid: usize,
+    entries: Vec<Option<Translation>>,
+}
+
+impl TranslationCache {
+    fn new(grid: usize, occupied_pairs: usize) -> Self {
+        let side = 2 * grid - 1;
+        let count = side * side;
+        let entries = if count <= occupied_pairs
+            && count * std::mem::size_of::<Option<Translation>>() <= TRANSLATION_CACHE_BYTES
+        {
+            (0..count).map(|_| None).collect()
+        } else {
+            Vec::new()
+        };
+        Self { side, grid, entries }
+    }
+
+    fn get(
+        &mut self,
+        target: &(usize, usize),
+        source: &(usize, usize),
+        disp: Complex64,
+        order: usize,
+    ) -> Option<&Translation> {
+        if self.entries.is_empty() {
+            return None;
+        }
+        let dx = target.0 + self.grid - 1 - source.0;
+        let dy = target.1 + self.grid - 1 - source.1;
+        Some(self.entries[dx * self.side + dy].get_or_insert_with(|| Translation::new(disp, order)))
+    }
+}
+
+fn accumulate_m2l(
+    local: &mut [Complex64],
+    moments: &[Complex64],
+    trans: &Translation,
+    binom: &[Vec<f64>],
+    scaled: &mut [Complex64],
+) {
     let order = moments.len() - 1;
     let q = moments[0];
-    let inv_d = 1.0 / disp;
-    let mut inv_pow = Vec::with_capacity(order);
-    let mut p = inv_d;
-    for _ in 0..order {
-        inv_pow.push(p);
-        p *= inv_d;
+    debug_assert_eq!(scaled.len(), order);
+    for k in 0..order {
+        scaled[k] = moments[k + 1] * trans.inv_pow[k];
     }
-    let scaled: Vec<Complex64> = (0..order).map(|k| moments[k + 1] * inv_pow[k]).collect();
-    let mut local = vec![Complex64::new(0.0, 0.0); order + 1];
-    local[0] = q * disp.ln() + scaled.iter().sum::<Complex64>();
+    // Same operations and summation order as the original per-pair conversion,
+    // without allocating powers, scaled moments or a temporary local vector.
+    local[0] += q * trans.log_disp + scaled[..order].iter().sum::<Complex64>();
     for n in 1..=order {
         let sign = if n % 2 == 1 { -1.0f64 } else { 1.0f64 };
         let mut s = q * (-sign / n as f64);
         for k in 1..=order {
             s += sign * binom[k + n - 1][n] * scaled[k - 1];
         }
-        local[n] = inv_pow[n - 1] * s;
+        local[n] += trans.inv_pow[n - 1] * s;
     }
-    local
 }
 
 /// Occupied uniform-quadtree Laplace FMM. `order` in 1..=40, `depth` in 1..=8
@@ -185,7 +248,7 @@ pub fn laplace_fmm(
     self_indices: Option<&[i64]>,
 ) -> Result<FmmResult, String> {
     validate_inputs(sources, charges, targets, self_indices)?;
-    if !(1..=40).contains(&order) {
+    if !(1..=MAX_ORDER).contains(&order) {
         return Err("order must be in 1..=40".into());
     }
     if !(1..=8).contains(&depth) {
@@ -234,12 +297,13 @@ pub fn laplace_fmm(
     let center = |c: &(usize, usize)| {
         Complex64::new((c.0 as f64 + 0.5) / grid as f64, (c.1 as f64 + 0.5) / grid as f64)
     };
-    let moments: HashMap<(usize, usize), Vec<Complex64>> = src_leaves
+    let moments: HashMap<(usize, usize), (Vec<Complex64>, Complex64, usize)> = src_leaves
         .iter()
         .map(|(c, idxs)| {
             let zs: Vec<Complex64> = idxs.iter().map(|&j| src_z[j]).collect();
             let qs: Vec<f64> = idxs.iter().map(|&j| charges[j]).collect();
-            (*c, p2m(&zs, &qs, center(c), order))
+            let sc = center(c);
+            (*c, (p2m(&zs, &qs, sc, order), sc, idxs.len()))
         })
         .collect();
 
@@ -248,24 +312,29 @@ pub fn laplace_fmm(
     let mut gradients = vec![[0.0; 2]; targets.len()];
     let mut nearfield_pairs = 0usize;
     let mut farfield_pairs = 0usize;
+    let mut translations = TranslationCache::new(grid, moments.len().saturating_mul(tgt_leaves.len()));
+    let mut scaled = vec![Complex64::new(0.0, 0.0); order];
 
     for (tc, tidxs) in &tgt_leaves {
+        let target_center = center(tc);
         // Far field: M2L from every non-neighboring source leaf.
         let mut local = vec![Complex64::new(0.0, 0.0); order + 1];
-        for (sc, mom) in &moments {
+        for (sc, (mom, source_center, n_sources)) in &moments {
             let cheb = tc.0.abs_diff(sc.0).max(tc.1.abs_diff(sc.1));
             if cheb <= 2 {
                 continue;
             }
-            let converted = m2l(mom, center(tc) - center(sc), &binom);
-            for n in 0..=order {
-                local[n] += converted[n];
+            let disp = target_center - source_center;
+            if let Some(trans) = translations.get(tc, sc, disp, order) {
+                accumulate_m2l(&mut local, mom, trans, &binom, &mut scaled);
+            } else {
+                accumulate_m2l(&mut local, mom, &Translation::new(disp, order), &binom, &mut scaled);
             }
-            farfield_pairs += tidxs.len() * src_leaves[sc].len();
+            farfield_pairs += tidxs.len() * n_sources;
         }
         // L2P far contribution.
         for &i in tidxs {
-            let w = tgt_z[i] - center(tc);
+            let w = tgt_z[i] - target_center;
             let mut val = local[order];
             let mut der = Complex64::new(0.0, 0.0);
             for n in (0..order).rev() {
@@ -429,4 +498,69 @@ pub fn mesh_forcing_spectral(
         hat[component * len..(component + 1) * len].copy_from_slice(&field);
     }
     Ok(hat)
+}
+
+#[cfg(test)]
+mod translation_tests {
+    use super::*;
+
+    // Original un-cached M2L arithmetic, including its accumulation order.
+    fn reference_m2l(moments: &[Complex64], disp: Complex64, binom: &[Vec<f64>]) -> Vec<Complex64> {
+        let order = moments.len() - 1;
+        let q = moments[0];
+        let inv_d = 1.0 / disp;
+        let mut inv_pow = Vec::with_capacity(order);
+        let mut p = inv_d;
+        for _ in 0..order {
+            inv_pow.push(p);
+            p *= inv_d;
+        }
+        let scaled: Vec<Complex64> = (0..order).map(|k| moments[k + 1] * inv_pow[k]).collect();
+        let mut local = vec![Complex64::new(0.0, 0.0); order + 1];
+        local[0] = q * disp.ln() + scaled.iter().sum::<Complex64>();
+        for n in 1..=order {
+            let sign = if n % 2 == 1 { -1.0f64 } else { 1.0f64 };
+            let mut s = q * (-sign / n as f64);
+            for k in 1..=order {
+                s += sign * binom[k + n - 1][n] * scaled[k - 1];
+            }
+            local[n] = inv_pow[n - 1] * s;
+        }
+        local
+    }
+
+    #[test]
+    fn cached_and_uncached_m2l_match_original_arithmetic() {
+        for order in [1, 8, 32, MAX_ORDER] {
+            let binom = binom_table(2 * order);
+            let moments: Vec<_> = (0..=order).map(|k| {
+                Complex64::new((k as f64 - 2.0) * 0.01, (k as f64 + 1.0) * -0.002)
+            }).collect();
+            let mut cache = TranslationCache::new(16, 1024);
+            let mut scaled = vec![Complex64::new(0.0, 0.0); order];
+            for (source, target) in [((1, 2), (4, 6)), ((2, 3), (5, 7)),
+                                    ((8, 9), (2, 6)), ((6, 6), (6, 1)),
+                                    ((7, 6), (2, 6))] {
+                let disp = Complex64::new(
+                    (target.0 as f64 - source.0 as f64) / 16.0,
+                    (target.1 as f64 - source.1 as f64) / 16.0,
+                );
+                let initial = vec![Complex64::new(0.25, -0.5); order + 1];
+                let expected: Vec<_> = initial.iter().zip(reference_m2l(&moments, disp, &binom))
+                    .map(|(a, b)| *a + b).collect();
+                let mut cached = initial.clone();
+                accumulate_m2l(&mut cached, &moments, cache.get(&target, &source, disp, order).unwrap(), &binom, &mut scaled);
+                let mut uncached = initial;
+                accumulate_m2l(&mut uncached, &moments, &Translation::new(disp, order), &binom, &mut scaled);
+                for ((expected, cached), uncached) in expected.iter().zip(cached).zip(uncached) {
+                    assert_eq!((expected.re.to_bits(), expected.im.to_bits()), (cached.re.to_bits(), cached.im.to_bits()));
+                    assert_eq!((expected.re.to_bits(), expected.im.to_bits()), (uncached.re.to_bits(), uncached.im.to_bits()));
+                }
+            }
+        }
+        let mut uncached = TranslationCache::new(256, usize::MAX);
+        assert!(uncached.get(&(3, 0), &(0, 0), Complex64::new(3.0 / 256.0, 0.0), 8).is_none());
+        let mut sparse = TranslationCache::new(16, 1);
+        assert!(sparse.get(&(3, 0), &(0, 0), Complex64::new(3.0 / 16.0, 0.0), 8).is_none());
+    }
 }
