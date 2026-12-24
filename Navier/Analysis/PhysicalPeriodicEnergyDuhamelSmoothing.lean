@@ -228,39 +228,98 @@ theorem norm_constrainedHeatRegularizedFiber_le_energy
       mul_le_mul_of_nonneg_left (tsum_energyFiberPairMass_le k u v) hk0
 
 
-/-- Explicit output heat-kernel constant obtained from eight equal substeps. -/
-def octupleHeatWeightConstant (ν τ : ℝ) : ℝ :=
-  (1 + (Real.sqrt (ν * (τ / 8)))⁻¹) ^ 8
+/-- The stationary radius for the weighted Gaussian, solving `a r (1 + r) = 4`. -/
+private def octupleHeatRadius (a : ℝ) : ℝ :=
+  (Real.sqrt (1 + 16 / a) - 1) / 2
 
-/-- Eight one-weight heat gains leave six inverse lattice weights after paying
+private theorem octupleHeatRadius_spec (a : ℝ) (ha : 0 < a) :
+    0 ≤ octupleHeatRadius a ∧ a * octupleHeatRadius a * (1 + octupleHeatRadius a) = 4 := by
+  have hs : 1 ≤ Real.sqrt (1 + 16 / a) := by
+    calc
+      1 = Real.sqrt 1 := Real.sqrt_one.symm
+      _ ≤ Real.sqrt (1 + 16 / a) :=
+        Real.sqrt_le_sqrt (le_add_of_nonneg_right (by positivity))
+  have hsq : Real.sqrt (1 + 16 / a) ^ 2 = 1 + 16 / a :=
+    Real.sq_sqrt (by positivity)
+  have hscaled : a * (Real.sqrt (1 + 16 / a) ^ 2 - 1) = 16 := by
+    rw [hsq, add_sub_cancel_left]
+    field_simp
+  constructor
+  · unfold octupleHeatRadius
+    linarith
+  · unfold octupleHeatRadius
+    nlinarith only [hscaled]
+
+/-- The exponential tangent at the stationary radius leaves the Gaussian
+factor `exp (-a * (x - r)^2)`. -/
+private theorem octupleHeat_upper (a x : ℝ) (ha : 0 < a) (hx : 0 ≤ x) :
+    (1 + x) ^ 8 * Real.exp (-a * x ^ 2) ≤
+      (1 + octupleHeatRadius a) ^ 8 * Real.exp (-a * octupleHeatRadius a ^ 2) := by
+  let r := octupleHeatRadius a
+  let y := (x - r) / (1 + r)
+  obtain ⟨hr, hroot⟩ : 0 ≤ r ∧ a * r * (1 + r) = 4 :=
+    octupleHeatRadius_spec a ha
+  have hrp : 0 < 1 + r := by positivity
+  have hlinear : 1 + x ≤ (1 + r) * Real.exp y := by
+    calc
+      1 + x = (1 + r) * (y + 1) := by
+        dsimp [y]
+        field_simp [hrp.ne']
+        ring
+      _ ≤ (1 + r) * Real.exp y :=
+        mul_le_mul_of_nonneg_left (Real.add_one_le_exp y) hrp.le
+  have hcoeff : 8 / (1 + r) = 2 * a * r :=
+    (div_eq_iff hrp.ne').2 (by nlinarith only [hroot])
+  have hexponent : 8 * y + -a * x ^ 2 = -a * r ^ 2 - a * (x - r) ^ 2 := by
+    calc
+      8 * y + -a * x ^ 2 = (8 / (1 + r)) * (x - r) + -a * x ^ 2 := by
+        dsimp [y]
+        ring
+      _ = -a * r ^ 2 - a * (x - r) ^ 2 := by rw [hcoeff]; ring
+  change _ ≤ (1 + r) ^ 8 * Real.exp (-a * r ^ 2)
+  calc
+    (1 + x) ^ 8 * Real.exp (-a * x ^ 2) ≤
+        ((1 + r) * Real.exp y) ^ 8 * Real.exp (-a * x ^ 2) :=
+      mul_le_mul_of_nonneg_right
+        (pow_le_pow_left₀ (by positivity) hlinear 8) (Real.exp_nonneg _)
+    _ = (1 + r) ^ 8 * Real.exp (8 * y + -a * x ^ 2) := by
+      rw [mul_pow, ← Real.exp_nat_mul, mul_assoc, ← Real.exp_add]
+      norm_num
+    _ ≤ (1 + r) ^ 8 * Real.exp (-a * r ^ 2) := by
+      rw [hexponent]
+      exact mul_le_mul_of_nonneg_left
+        (Real.exp_le_exp.mpr (sub_le_self _ (mul_nonneg ha.le (sq_nonneg _)))) (by positivity)
+
+/-- The exact maximum of the inhomogeneous, eight-weight heat factor over
+nonnegative real frequency radii, for positive viscosity and lag. -/
+def octupleHeatWeightConstant (ν τ : ℝ) : ℝ :=
+  (1 + octupleHeatRadius (ν * τ)) ^ 8 *
+    Real.exp (-(ν * τ) * octupleHeatRadius (ν * τ) ^ 2)
+
+/-- The stationary radius attains the constant, so every smaller uniform
+continuous-radius bound fails. -/
+theorem octupleHeatWeightConstant_le_iff
+    (ν τ C : ℝ) (hν : 0 < ν) (hτ : 0 < τ) :
+    octupleHeatWeightConstant ν τ ≤ C ↔
+      ∀ r : ℝ, 0 ≤ r → (1 + r) ^ 8 * Real.exp (-(ν * τ) * r ^ 2) ≤ C := by
+  constructor
+  · intro h r hr
+    exact (octupleHeat_upper (ν * τ) r (mul_pos hν hτ) hr).trans h
+  · intro h
+    exact h _ (octupleHeatRadius_spec (ν * τ) (mul_pos hν hτ)).1
+
+/-- Eight weights leave six inverse lattice weights after paying
 for the output carrier weight and transferred derivative. -/
 theorem latticeModeWeight_pow_eight_mul_heatDecay_le
     (ν τ : ℝ) (hν : 0 < ν) (hτ : 0 < τ) (k : LatticeMode) :
     latticeModeWeight k ^ 8 *
         complexHeatDecay ν τ (latticeFrequency k) ≤
       octupleHeatWeightConstant ν τ := by
-  have hstepTime : 0 < τ / 8 := by positivity
-  have hstep := latticeModeWeight_heatDecay_le
-    ν (τ / 8) hν hstepTime k
-  have hdecay : complexHeatDecay ν τ (latticeFrequency k) =
-      complexHeatDecay ν (τ / 8) (latticeFrequency k) ^ 8 := by
-    unfold complexHeatDecay FrequencyHeatLeray.heatDecay
-    let x : ℝ := -ν * (τ / 8) *
-      ‖Navier.Analysis.OfficialABEncoding.officialEuclideanPoint
-        (latticeFrequency k)‖ ^ 2
-    rw [show -ν * τ *
-        ‖Navier.Analysis.OfficialABEncoding.officialEuclideanPoint
-          (latticeFrequency k)‖ ^ 2 = (8 : ℝ) * x by
-      dsimp [x]
-      ring]
-    convert Real.exp_nat_mul x 8 using 1 <;> dsimp [x]
-  rw [hdecay]
-  have hnonneg : 0 ≤ latticeModeWeight k *
-      complexHeatDecay ν (τ / 8) (latticeFrequency k) :=
-    mul_nonneg (zero_le_one.trans (one_le_latticeModeWeight k))
-      (complexHeatDecay_nonneg _ _ _)
-  have hpow := pow_le_pow_left₀ hnonneg hstep 8
-  simpa [octupleHeatWeightConstant, mul_pow] using hpow
+  unfold latticeModeWeight complexHeatDecay FrequencyHeatLeray.heatDecay
+  rw [← Navier.Analysis.CriticalMildHeatSmoothing.complexFrequency_norm_eq_official]
+  simpa only [neg_mul, octupleHeatWeightConstant] using
+    octupleHeat_upper (ν * τ) ‖complexFrequency (latticeFrequency k)‖
+      (mul_pos hν hτ) (norm_nonneg _)
 
 /-- The output kernel is dominated by the fixed inverse-sixth lattice kernel. -/
 theorem energyOutputHeatKernel_le_inverseSix
