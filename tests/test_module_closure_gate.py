@@ -26,11 +26,17 @@ in-graph from ``Navier.lean``, 0 orphans, 0 dangling.  Snapshot:
 from __future__ import annotations
 
 import collections
+import contextlib
+import os
 import pathlib
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 import unittest
+
+# weave-cone: tools/module-closure-check.py
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 GATE = REPO / "tools" / "module-closure-check.py"
@@ -66,8 +72,38 @@ INTENTIONAL_LEAVES = frozenset(
 )
 
 
-def module_path(name: str) -> pathlib.Path:
-    return REPO / (name.replace(".", "/") + ".lean")
+@contextlib.contextmanager
+def closure_source():
+    """A fold's file cone omits modules, but its Git store carries the entire tree."""
+    if os.environ.get("KAGAMI_WEAVE_TRACKED_TESTS") != "1":
+        yield REPO
+        return
+
+    inputs = ("Navier", "Navier.lean", "Main.lean")
+    index = subprocess.check_output(
+        ["git", "ls-tree", "-r", "--name-only", "-z", "HEAD", "--", *inputs], cwd=REPO
+    )
+    expected = {os.fsdecode(path) for path in index.split(b"\0") if path.endswith(b".lean")}
+
+    with tempfile.TemporaryDirectory(prefix="navier-closure-") as scratch:
+        root = pathlib.Path(scratch) / "source"
+        root.mkdir()
+        archive = root.parent / "source.tar"
+        subprocess.run(
+            ["git", "archive", "--format=tar", "--output", str(archive), "HEAD", *inputs],
+            cwd=REPO,
+            check=True,
+        )
+        with tarfile.open(archive) as sources:
+            sources.extractall(root, filter="data")
+        actual = {path.relative_to(root).as_posix() for path in root.rglob("*.lean")}
+        if actual != expected or "Navier.lean" not in expected:
+            raise RuntimeError("The archived Lean source differs from the fold's Git tree.")
+        yield root
+
+
+def module_path(root: pathlib.Path, name: str) -> pathlib.Path:
+    return root / (name.replace(".", "/") + ".lean")
 
 
 def _imports(text: str) -> list[str]:
@@ -81,13 +117,13 @@ def _imports(text: str) -> list[str]:
     return found
 
 
-def import_graph() -> dict[str, list[str]]:
+def import_graph(root: pathlib.Path) -> dict[str, list[str]]:
     """Module name -> the modules it imports, read from its ``import`` lines."""
     graph: dict[str, list[str]] = {}
-    for path in sorted((REPO / "Navier").rglob("*.lean")):
-        name = str(path.relative_to(REPO).with_suffix("")).replace("/", ".")
+    for path in sorted((root / "Navier").rglob("*.lean")):
+        name = str(path.relative_to(root).with_suffix("")).replace("/", ".")
         graph[name] = _imports(path.read_text(encoding="utf-8"))
-    for name, path in (("Navier", REPO / "Navier.lean"), ("Main", REPO / "Main.lean")):
+    for name, path in (("Navier", root / "Navier.lean"), ("Main", root / "Main.lean")):
         if path.exists():
             graph[name] = _imports(path.read_text(encoding="utf-8"))
     return graph
@@ -106,10 +142,16 @@ def reachable_from(root: str, graph: dict[str, list[str]]) -> set[str]:
 
 
 class ModuleClosureGate(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        stack = contextlib.ExitStack()
+        cls.addClassCleanup(stack.close)
+        cls.source = stack.enter_context(closure_source())
+
     def test_repo_gate_exits_zero(self) -> None:
         """``make closure`` -- the repository's own ratchet -- is green."""
         proc = subprocess.run(
-            [sys.executable, str(GATE), "--repo", str(REPO)],
+            [sys.executable, str(GATE), "--repo", str(self.source)],
             capture_output=True,
             text=True,
         )
@@ -124,12 +166,12 @@ class ModuleClosureGate(unittest.TestCase):
 
     def test_trunk_orphans_are_reachable_from_the_aggregator(self) -> None:
         """Every module measured unwired at trunk has a live import leg."""
-        graph = import_graph()
+        graph = import_graph(self.source)
         reachable = reachable_from("Navier", graph)
         unwired = [
             name
             for name in TRUNK_ORPHANS
-            if module_path(name).exists() and name not in reachable
+            if module_path(self.source, name).exists() and name not in reachable
         ]
         self.assertEqual(
             unwired,

@@ -470,6 +470,11 @@ import Navier.Analysis.RestartDepthCalculus
 -- F-026's residue is exactly the Serrin-form envelope whose continuity leg
 -- CarrierTimeContinuityObstruction proves non-structural.
 import Navier.Analysis.FullClassWeakStrong
+import Navier.Analysis.ClusterCutGap
+import Navier.Analysis.ForcingPatternPin
+import Navier.Analysis.PeriodicGridPin
+import Navier.Analysis.PeriodicWindowPin
+import Navier.Analysis.StokesHarmonicForcing
 import Navier.ZetaForcing.EpsteinZeta
 import Navier.ZetaForcing.FourierLeray
 import Navier.ZetaForcing.TriadCancellation

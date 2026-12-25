@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import unittest
 
+# weave-cone: .github/actions/changed-inputs/action.yml .github/workflows/ci.yml
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ACTION = os.path.join(REPO, ".github", "actions", "changed-inputs", "action.yml")
 WORKFLOW = os.path.join(REPO, ".github", "workflows", "ci.yml")

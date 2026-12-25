@@ -16,13 +16,15 @@ Checks, in order of epistemic strength:
 from __future__ import annotations
 
 import math
-import os
 import sys
 import unittest
+from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# weave-cone: solver/interval_cert/conductor_probe.py solver/interval_cert/float64_cert.py
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "solver" / "interval_cert"))
 from conductor_probe import (Lattice, POI, abc_grid, conductor_search,  # noqa: E402
                              shear_grid, stable_dt, tg_grid, two_d_grid_hat,
                              triad_field_hat)
