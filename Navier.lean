@@ -230,6 +230,8 @@ import Navier.Analysis.PressureL2Riesz
 import Navier.Analysis.PressureNormalization
 import Navier.Analysis.PressurePoisson
 import Navier.Analysis.MadelungTransportIdentity
+import Navier.Analysis.TransportObservation
+import Navier.Analysis.ActiveTransportObservation
 import Navier.Analysis.MadelungDecoderCurlObstruction
 import Navier.Analysis.PressureStressTensor
 import Navier.Analysis.QuantumVortexRegularity
@@ -503,6 +505,9 @@ import Navier.Vortex.LinkingGauss
 import Navier.Vortex.ReconnectionSeed
 import Navier.Vortex.LinkingGauss
 
+import Navier.Analysis.NoisySensorEnergy
+import Navier.Analysis.VoronoiVorticityGuard
+
 /-!
 # Navier
 
@@ -537,6 +542,3 @@ umbrella -- and with it both axiom auditors -- did not reach their
 declarations.
 The mathematical conclusions of this module are the imported theorem types.
 -/
-
-import Navier.Analysis.NoisySensorEnergy
-import Navier.Analysis.VoronoiVorticityGuard
