@@ -5,9 +5,12 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"scripts"))
+# weave-cone: scripts/navier_spectral_core.py scripts/voronoi_vortex_guard.py
+# weave-cone: scripts/z8_navier_bridge.py scripts/navier_kernels.c
+
+SCRIPTS = str(Path(__file__).resolve().parents[1] / "scripts")
+sys.path.insert(0, SCRIPTS)
 try:
-    import navier_spectral_core as core
     from voronoi_vortex_guard import compare_masks, guard_vorticity
     from z8_navier_bridge import spectral_vortex_mask
 finally:
@@ -33,6 +36,20 @@ class VoronoiVortexGuardTest(unittest.TestCase):
         self._check_threshold_event("c_kernel")
 
     def _check_threshold_event(self, backend):
+        sys.path.insert(0, SCRIPTS)
+        try:
+            import navier_spectral_core as core
+        except ModuleNotFoundError as exc:
+            private_core = Path.home() / "reality" / "solvers" / "navier" / "navier_spectral_core.py"
+            if (
+                (exc.name, exc.path) == ("navier_spectral_core", str(private_core))
+                and not private_core.is_file()
+            ):
+                self.skipTest("Private Reality spectral-core checkout is unavailable")
+            raise
+        finally:
+            sys.path.pop(0)
+
         # Exact periodic 2D Taylor-Green, embedded in three dimensions:
         # omega_z=2*A*sin(x)*sin(y); A=e^(-2 nu t). No motion of its zero set.
         n = 24

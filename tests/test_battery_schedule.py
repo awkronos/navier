@@ -51,6 +51,11 @@ import unittest
 from importlib import util as _importlib_util
 from typing import cast
 
+# weave-cone: Makefile .github/workflows/ci.yml scripts/navier_worldsense_receipt.py
+# weave-cone: scripts/test_readme_scope_truth.py tests/test_navier_solver_equivalence.py
+# weave-cone: tests/test_navier_worldsense_receipt_1126.py tests/test_z8_navier_kernels.py
+# weave-cone: solver/interval_cert/test_float64_cert.py solver/interval_cert/test_ns_interval_cert.py
+
 REPO = pathlib.Path(__file__).resolve().parents[1]
 MAKEFILE = REPO / "Makefile"
 CI = REPO / ".github" / "workflows" / "ci.yml"
