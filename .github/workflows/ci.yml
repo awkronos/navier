@@ -84,7 +84,7 @@ jobs:
       cargo: ${{ steps.cargo.outputs.run }}
     steps:
       - name: Checkout (tip only; the base commit is fetched by the action)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - name: Decide whether the Lean build inputs changed
@@ -107,12 +107,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # Provenance tests git-cat-file pinned baseline/receipt commits;
           # the default shallow checkout (fetch-depth 1) lacks them.
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install the scientific stack the solver tests need
@@ -250,7 +250,7 @@ jobs:
       run:
         working-directory: solver
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install Rust with the browser target
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -266,7 +266,7 @@ jobs:
     runs-on: [self-hosted, lean]
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4  # v7 injects credentials via includeIf.gitdir, which git matches against the REAL path; this runner checks out through a symlink onto the NAS (see kagami docs/ops/RUNNERS_ON_NAS.md), so v7 fetches with no credentials
+      - uses: actions/checkout@v5  # v7 injects credentials via includeIf.gitdir, which git matches against the REAL path; this runner checks out through a symlink onto the NAS (see kagami docs/ops/RUNNERS_ON_NAS.md), so v7 fetches with no credentials
       - name: Native-trust census ratchet (undisclosed native_decide sites may not rise)
         # Counts LIVE tactic sites of the tokens that mint a `_native.*` witness
         # axiom (native_decide, decide +native, bv_decide, Lean.ofReduceBool), with
