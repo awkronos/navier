@@ -56,6 +56,10 @@ existing BKM and `CriticalMild` infrastructure:
      `LogBKMControl` on `[0, 1)`, matching the `BKMControl` necessity theorem.
 
 4. **Sharp Quantitative Blow-Up Lower Bound on the `CriticalMild` Frontier.**
+   * `criticalMild_restart_budget_iff` pins the threshold for the scalar self-map
+     and strict-contraction estimates. The reachable-time argument then gives
+     `sqrt (ν / (64 (T* - t))) ≤ ‖u(t)‖` at every point of a coherent chain
+     with finite maximal time.
    * `criticalMildBoundedHorizon_eq`: `criticalMildBoundedHorizon ν M = ν / (64 (M + 1)^4)`.
    * `exists_criticalMild_quantitative_extension`: every finite original-data
      mild chart `u` on `[0, t]` with terminal value `b = u(t)` extends via
@@ -1089,6 +1093,91 @@ theorem criticalMildBoundedHorizon_eq (ν : ℝ) (hν : 0 ≤ ν) (M : ℝ) :
   rw [div_pow, Real.sq_sqrt hν]
   ring
 
+/-- A nonnegative radius satisfies both scalar restart estimates exactly when
+`64 * S * M² < ν`. The radius `2 * M` witnesses sufficiency. -/
+theorem criticalMild_restart_budget_iff {ν M S : ℝ}
+    (hν : 0 < ν) (hM : 0 ≤ M) (hS : 0 ≤ S) :
+    (∃ R : ℝ, 0 ≤ R ∧ M + (2 * Real.sqrt S / Real.sqrt ν) * R ^ 2 ≤ R ∧
+      (4 * Real.sqrt S / Real.sqrt ν) * R < 1) ↔
+    64 * S * M ^ 2 < ν := by
+  have hνsqrt := Real.sqrt_pos.mpr hν
+  have hsquare : (8 * Real.sqrt S * M) ^ 2 = 64 * S * M ^ 2 := by
+    rw [mul_pow, mul_pow, Real.sq_sqrt hS]
+    norm_num
+  have hthreshold : 8 * Real.sqrt S * M < Real.sqrt ν ↔ 64 * S * M ^ 2 < ν := by
+    rw [← sq_lt_sq₀ (by positivity : 0 ≤ 8 * Real.sqrt S * M) hνsqrt.le,
+      hsquare, Real.sq_sqrt hν.le]
+  set c := 2 * Real.sqrt S / Real.sqrt ν with hc
+  have hcoef : 4 * Real.sqrt S / Real.sqrt ν = 2 * c := by rw [hc]; ring
+  have hc0 : 0 ≤ c := by rw [hc]; positivity
+  have hcriterion : 4 * c * M < 1 ↔ 64 * S * M ^ 2 < ν := by
+    rw [← hthreshold, hc]
+    rw [show 4 * (2 * Real.sqrt S / Real.sqrt ν) * M =
+      (8 * Real.sqrt S * M) / Real.sqrt ν by ring, div_lt_iff₀ hνsqrt, one_mul]
+  constructor
+  · rintro ⟨R, _, hb, hd⟩
+    rw [hcoef] at hd
+    apply hcriterion.mp
+    have hmul := mul_le_mul_of_nonneg_left hb hc0
+    have hstrict : 0 < (1 - 2 * c * R) ^ 2 :=
+      sq_pos_of_pos (sub_pos.mpr hd)
+    linarith only [hstrict, hmul]
+  · intro h
+    have hcrit := hcriterion.mpr h
+    refine ⟨2 * M, by positivity, ?_, ?_⟩
+    · linarith only [mul_le_mul_of_nonneg_right hcrit.le hM]
+    · rw [hcoef]
+      linarith only [hcrit]
+
+/-- Glue an adjacent mild chart of prescribed length onto a finite
+original-data chart. The exact agreement permits repeated restarts. -/
+private theorem append_criticalMild_trajectory
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {t R S Q : ℝ} (ht : 0 ≤ t) (hS : 0 < S)
+    (u : CriticalMildPathBall t R)
+    (hu : ∀ τ : Icc (0 : ℝ) t,
+      u.1 τ = criticalMildImage ν hν a
+        (criticalMildPathExtension t ht u.1)
+        (criticalMildPathBallExtension_divergenceFree ht u) τ.1 τ.2.1)
+    (v : CriticalMildPathBall S Q)
+    (hv : ∀ τ : Icc (0 : ℝ) S,
+      v.1 τ = criticalMildImage ν hν (u.1 ⟨t, ⟨ht, le_rfl⟩⟩)
+        (criticalMildPathExtension S hS.le v.1)
+        (criticalMildPathBallExtension_divergenceFree hS.le v) τ.1 τ.2.1) :
+    ∃ w : CriticalMildPathBall (t + S) (max R Q),
+      criticalMildPathRestrict (by linarith : t ≤ t + S) w.1 = u.1 ∧
+      ∀ τ : Icc (0 : ℝ) (t + S),
+        w.1 τ = criticalMildImage ν hν a
+          (criticalMildPathExtension (t + S) (add_nonneg ht hS.le) w.1)
+          (criticalMildPathBallExtension_divergenceFree (add_nonneg ht hS.le) w)
+          τ.1 τ.2.1 := by
+  let b := u.1 ⟨t, ⟨ht, le_rfl⟩⟩
+  have hbdf : LatticeDivergenceFree b :=
+    criticalMildPathBall_divergenceFree u ⟨t, ⟨ht, le_rfl⟩⟩
+  have hjoin : v.1 ⟨0, ⟨le_rfl, hS.le⟩⟩ = b := by
+    have hz := hv ⟨0, ⟨le_rfl, hS.le⟩⟩
+    rw [criticalMildImage_zero_nonlinear] at hz
+    rw [Navier.Analysis.CriticalMildHeatFlowLinear.weightedHeatFlow_zero_of_divergenceFree
+      ν hν.le b hbdf] at hz
+    exact hz
+  let w : CriticalMildPathBall (t + S) (max R Q) :=
+    ⟨criticalMildTwoIntervalPath ht hS.le u v hjoin, by
+      intro τ
+      exact ⟨criticalMildTwoIntervalExtension_divergenceFree ht hS.le u v τ.1,
+        norm_criticalMildTwoIntervalExtension_le_max ht hS.le u v τ.1⟩⟩
+  refine ⟨w, ?_, ?_⟩
+  · apply ContinuousMap.ext
+    intro τ
+    change criticalMildTwoIntervalPath ht hS.le u v hjoin
+        (criticalMildTimeInclusion (by linarith : t ≤ t + S) τ) = u.1 τ
+    simpa [criticalMildTimeInclusion] using
+      (criticalMildTwoIntervalPath_apply_of_le ht hS.le u v hjoin
+        (criticalMildTimeInclusion (by linarith : t ≤ t + S) τ) τ.2.2)
+  · intro τ
+    simpa only [w] using criticalMildTwoIntervalPath_satisfies_original_mild
+      ν hν a ht hS.le u v hjoin hu hv
+      (criticalMildPathBallExtension_divergenceFree (add_nonneg ht hS.le) w) τ
+
 /-- **Quantitative two-interval Banach restart extension.**  Every finite
 original-data mild chart `u` on `[0, t]` with terminal value `b = u(t)` extends
 compatibly to an original-data mild chart on
@@ -1113,32 +1202,73 @@ theorem exists_criticalMild_quantitative_extension
   intro b S
   obtain ⟨hS, v, hv⟩ :=
     exists_criticalMild_trajectory_at_bounded_selector ν hν ‖b‖ (norm_nonneg b) b le_rfl
-  have hbdf : LatticeDivergenceFree b :=
-    criticalMildPathBall_divergenceFree u ⟨t, ⟨ht, le_rfl⟩⟩
-  have hjoin : v.1 ⟨0, ⟨le_rfl, hS.le⟩⟩ = b := by
-    have hz := hv ⟨0, ⟨le_rfl, hS.le⟩⟩
-    rw [criticalMildImage_zero_nonlinear] at hz
-    rw [Navier.Analysis.CriticalMildHeatFlowLinear.weightedHeatFlow_zero_of_divergenceFree
-      ν hν.le b hbdf] at hz
-    exact hz
-  let w : CriticalMildPathBall (t + S) (max R (criticalMildBoundedRadius ‖b‖)) :=
-    ⟨criticalMildTwoIntervalPath ht hS.le u v hjoin, by
-      intro τ
-      exact ⟨criticalMildTwoIntervalExtension_divergenceFree ht hS.le u v τ.1,
-        norm_criticalMildTwoIntervalExtension_le_max ht hS.le u v τ.1⟩⟩
-  have hw_nonneg : 0 ≤ t + S := add_nonneg ht hS.le
-  refine ⟨hS, w, ?_, ?_⟩
-  · apply ContinuousMap.ext
-    intro τ
-    change criticalMildTwoIntervalPath ht hS.le u v hjoin
-        (criticalMildTimeInclusion (by linarith : t ≤ t + S) τ) = u.1 τ
-    simpa [criticalMildTimeInclusion] using
-      (criticalMildTwoIntervalPath_apply_of_le ht hS.le u v hjoin
-        (criticalMildTimeInclusion (by linarith : t ≤ t + S) τ) τ.2.2)
-  · intro τ
-    simpa only [w] using criticalMildTwoIntervalPath_satisfies_original_mild
-      ν hν a ht hS.le u v hjoin hu hv
-      (criticalMildPathBallExtension_divergenceFree hw_nonneg w) τ
+  exact ⟨hS, append_criticalMild_trajectory ν hν a ht hS u hu v hv⟩
+
+/-- The restart estimates give a compatible extension of every positive
+duration `S` such that `64 * S * ‖u(t)‖² < ν`. This includes every duration
+when the terminal value is zero. -/
+theorem exists_criticalMild_extension_of_small_square
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    {t R S : ℝ} (ht : 0 ≤ t) (hS : 0 < S) (u : CriticalMildPathBall t R)
+    (hu : ∀ τ : Icc (0 : ℝ) t,
+      u.1 τ = criticalMildImage ν hν a
+        (criticalMildPathExtension t ht u.1)
+        (criticalMildPathBallExtension_divergenceFree ht u) τ.1 τ.2.1)
+    (hsmall : 64 * S * ‖u.1 ⟨t, ⟨ht, le_rfl⟩⟩‖ ^ 2 < ν) :
+    ∃ Q : ℝ, ∃ w : CriticalMildPathBall (t + S) (max R Q),
+      criticalMildPathRestrict (by linarith : t ≤ t + S) w.1 = u.1 ∧
+      ∀ τ : Icc (0 : ℝ) (t + S),
+        w.1 τ = criticalMildImage ν hν a
+          (criticalMildPathExtension (t + S) (add_nonneg ht hS.le) w.1)
+          (criticalMildPathBallExtension_divergenceFree (add_nonneg ht hS.le) w)
+          τ.1 τ.2.1 := by
+  let b := u.1 ⟨t, ⟨ht, le_rfl⟩⟩
+  obtain ⟨Q, hQ, hb, hc⟩ := (criticalMild_restart_budget_iff hν (norm_nonneg b) hS.le).mpr hsmall
+  obtain ⟨v, hv⟩ := exists_criticalMild_trajectory ν hν b hS.le hQ hb hc
+  exact ⟨Q, append_criticalMild_trajectory ν hν a ht hS u hu v hv⟩
+
+/-- At finite maximal time the terminal lattice norm grows at least as
+`(T* - t)^(-1/2)`, with coefficient `√ν / 8`. The strict-contraction
+threshold is an open interval in the restart duration, so the lower bound
+is non-strict. -/
+theorem criticalMild_coherentChain_blowup_square_lower_bound
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (hbounded : BddAbove (reachableHorizons ν hν a))
+    (C : CriticalMildCoherentChain ν hν a)
+    {t : ℝ} (ht_dom : t ∈ C.domain) :
+    let Tstar := criticalMildMaximalTime ν hν a
+    t < Tstar ∧
+      ν / (64 * (Tstar - t)) ≤ ‖C.totalExtension t‖ ^ 2 ∧
+      Real.sqrt (ν / (64 * (Tstar - t))) ≤ ‖C.totalExtension t‖ := by
+  intro Tstar
+  obtain ⟨n, htn⟩ := ht_dom
+  let u : CriticalMildPathBall t (C.radius n) :=
+    criticalMildPathBallRestrict htn.2 (C.path n)
+  have hu : ∀ τ : Icc (0 : ℝ) t,
+      u.1 τ = criticalMildImage ν hν a
+        (criticalMildPathExtension t htn.1 u.1)
+        (criticalMildPathBallExtension_divergenceFree htn.1 u) τ.1 τ.2.1 :=
+    criticalMildPathBallRestrict_satisfies_original_mild
+      ν hν a htn.1 (C.horizon_nonneg n) htn.2 (C.path n) (C.mild n)
+  have hval : u.1 ⟨t, ⟨htn.1, le_rfl⟩⟩ = C.totalExtension t := by
+    rw [C.totalExtension_eq_stage n htn]
+    rfl
+  have htT : t < Tstar := reachableHorizon_lt_criticalMildMaximalTime ν hν a
+    hbounded ⟨htn.1, C.radius n, u, hu⟩
+  have hS := sub_pos.mpr htT
+  have hden : 0 < 64 * (Tstar - t) := by positivity
+  have hnorm : ν / (64 * (Tstar - t)) ≤ ‖C.totalExtension t‖ ^ 2 := by
+    by_contra! hlt
+    have hsmall := (lt_div_iff₀ hden).mp hlt
+    obtain ⟨Q, w, _, hw⟩ := exists_criticalMild_extension_of_small_square
+      ν hν a htn.1 hS u hu (by rw [hval, mul_comm]; exact hsmall)
+    have hext : t + (Tstar - t) ∈ reachableHorizons ν hν a :=
+      ⟨add_nonneg htn.1 hS.le, max (C.radius n) Q, w, hw⟩
+    have hlt := reachableHorizon_lt_criticalMildMaximalTime ν hν a hbounded hext
+    change t + (Tstar - t) < Tstar at hlt
+    linarith
+  exact ⟨htT, hnorm, (Real.sqrt_le_iff).mpr
+    ⟨norm_nonneg _, hnorm⟩⟩
 
 /-- **Quantitative reachability step.**  Any original-data mild chart on
 `[0, t]` with terminal value `b = u(t)` makes
@@ -1460,7 +1590,10 @@ end Navier.Analysis.OsgoodBlowupRates
 #print axioms Navier.Analysis.OsgoodBlowupRates.selected_candidate_admits_no_LogBKM_control
 #print axioms Navier.Analysis.OsgoodBlowupRates.logBkmControl_class_nonvacuous
 #print axioms Navier.Analysis.OsgoodBlowupRates.criticalMildBoundedHorizon_eq
+#print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_restart_budget_iff
 #print axioms Navier.Analysis.OsgoodBlowupRates.exists_criticalMild_quantitative_extension
+#print axioms Navier.Analysis.OsgoodBlowupRates.exists_criticalMild_extension_of_small_square
+#print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_coherentChain_blowup_square_lower_bound
 #print axioms Navier.Analysis.OsgoodBlowupRates.add_criticalMildBoundedHorizon_mem_reachableHorizons
 #print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_chart_blowup_lower_bound
 #print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_blowup_rate_lower_bound
