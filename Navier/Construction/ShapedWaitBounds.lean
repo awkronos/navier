@@ -1007,8 +1007,11 @@ theorem axialLag_hold_hasDerivAt_eta (v : TailData) (η : ℝ) {t : ℝ} (ht : 0
       (historyAverage (fun u => deriv (pressureAxialSource v (v.core.holdStart + u)) η)
         (initialAxialDerivative v η) t) η := by
   let b : ℝ × ℝ → ℝ := fun p => pressureAxialSource v (v.core.holdStart + p.1) p.2
-  have hb : ContDiff ℝ ∞ b := (pressureAxialSource_contDiff v).comp
-    ((contDiff_const.add contDiff_fst).prodMk contDiff_snd)
+  have hshift : ContDiff ℝ ∞ (fun p : ℝ × ℝ => v.core.holdStart + p.1) :=
+    contDiff_const.add contDiff_fst
+  have hmap := hshift.prodMk (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : ℝ × ℝ → ℝ))
+  have hcomp := (pressureAxialSource_contDiff v).comp hmap
+  have hb : ContDiff ℝ ∞ b := hcomp
   have hd := linearLag_hasDerivAt_parameter (r := fun _ => (1 : ℝ)) contDiff_const hb
     (initialAxial_hasDerivAt v η) t
   have hg : (fun u => OutgoingHistories.dEta b (u, η)) =

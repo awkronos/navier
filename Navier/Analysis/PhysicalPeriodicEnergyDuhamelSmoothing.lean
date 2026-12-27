@@ -132,7 +132,7 @@ theorem summable_energyFiberPairMass
   change Summable ((fun ij : LatticeMode × LatticeMode =>
     weightedAmplitude u ij.1 * weightedAmplitude v ij.2) ∘
       (Subtype.val : (latticeOutputMode ⁻¹' ({k} : Set LatticeMode)) → _))
-  exact hp.subtype (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
+  exact hp.subtype (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
 
 /-- Output-frequency scalar left after the fixed-fiber energy estimate. -/
 def energyOutputHeatKernel (ν τ : ℝ) (k : LatticeMode) : ℝ :=

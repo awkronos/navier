@@ -123,10 +123,11 @@ theorem norm_duhIntegrand_le (hν : 0 < ν) (hT : 0 ≤ T) (u v : C(Icc (0 : ℝ
 theorem aestronglyMeasurable_duhIntegrand (hν : 0 < ν) (hT : 0 ≤ T)
     (u v : C(Icc (0 : ℝ) T, V1)) (t : ℝ) :
     AEStronglyMeasurable (duhIntegrand ν hT u v t) (volume.restrict (Ioc 0 T)) := by
+  have hsub : Ioc (0 : ℝ) T ⊆ Ioi 0 := fun _ hσ => hσ.1
   have hG : ContinuousOn
       (fun σ => kernelOp ν σ (tensorConv (extend hT u (t - σ)) (extend hT v (t - σ))))
       (Ioc 0 T) :=
-    ((continuousOn_kernelOp hν).mono fun σ hσ => hσ.1).clm_apply
+    ((continuousOn_kernelOp hν).mono hsub).clm_apply
       (continuous_nonlin hT u v t).continuousOn
   exact (hG.aestronglyMeasurable measurableSet_Ioc).indicator measurableSet_Iic
 
@@ -206,17 +207,23 @@ theorem norm_duhamelPath_le (hν : 0 < ν) (hT : 0 ≤ T) (u v : C(Icc (0 : ℝ)
     _ = (18 * (Real.sqrt ν)⁻¹ * Real.sqrt T) * (‖u‖ * ‖v‖) := by
         rw [integral_singWeight ν hT]; ring
 
-theorem duhamelPath_diff (hν : 0 < ν) (hT : 0 ≤ T) (a b : C(Icc (0 : ℝ) T, V1)) :
-    duhamelPath hν hT a a - duhamelPath hν hT b b =
-      duhamelPath hν hT (a - b) a + duhamelPath hν hT b (a - b) := by
-  ext1 t
-  simp only [ContinuousMap.sub_apply, ContinuousMap.add_apply, duhamelPath_apply, duhamel]
+private theorem duhamel_diff (hν : 0 < ν) (hT : 0 ≤ T)
+    (a b : C(Icc (0 : ℝ) T, V1)) (t : ℝ) :
+    duhamel ν hT a a t - duhamel ν hT b b t =
+      duhamel ν hT (a - b) a t + duhamel ν hT b (a - b) t := by
+  unfold duhamel
   rw [← integral_sub (integrable_duhIntegrand hν hT a a t) (integrable_duhIntegrand hν hT b b t),
     ← integral_add (integrable_duhIntegrand hν hT (a - b) a t)
       (integrable_duhIntegrand hν hT b (a - b) t)]
-  congr 1
-  funext σ
-  exact duhIntegrand_diff hT a b t σ
+  exact integral_congr_ae (Eventually.of_forall (duhIntegrand_diff (ν := ν) hT a b t))
+
+theorem duhamelPath_diff (hν : 0 < ν) (hT : 0 ≤ T) (a b : C(Icc (0 : ℝ) T, V1)) :
+    duhamelPath hν hT a a - duhamelPath hν hT b b =
+      duhamelPath hν hT (a - b) a + duhamelPath hν hT b (a - b) := by
+  apply ContinuousMap.ext
+  intro t
+  simp only [ContinuousMap.sub_apply, ContinuousMap.add_apply, duhamelPath_apply]
+  exact duhamel_diff hν hT a b t
 
 /-! ## The free evolution -/
 

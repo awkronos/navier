@@ -47,11 +47,9 @@ theorem fourierInv_comp_inv_smul (r : ℝ) (hr : 0 < r) (m : ES → ℂ) (x : ES
     MeasureTheory.Measure.integral_comp_inv_smul_of_nonneg volume h hr.le]
   have hdim : Module.finrank ℝ ES = 3 := finrank_euclideanSpace
   rw [hdim]
-  congr 1
-  congr 1 with ξ
-  simp only [h]
-  congr 2
-  simp [real_inner_smul_left, real_inner_smul_right]
+  refine congrArg (fun z : ℂ => (r ^ 3) • z) ?_
+  refine integral_congr_ae (Eventually.of_forall fun ξ : ES => ?_)
+  simp only [h, real_inner_smul_left, real_inner_smul_right]
 
 /-- Normalization control: the scaling theorem is literally the identity at
 unit scale (the `j = 0` dyadic case). -/

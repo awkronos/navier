@@ -438,17 +438,28 @@ theorem fromNatural_stock_prefix {T δ κ w₁ w₂ : ℝ} (hT : 0 < T) (hδ : 0
     SlowRecursion.profile (A.coefficients 0 1) (X, eta) = Q.U (X, eta) ∧
     SlowRecursion.profile (A.coefficients 0 2) (X, eta) = Q.Ubar (X, eta) - Q.U (X, eta) ∧
     SlowRecursion.profile (A.coefficients 0 3) (X, eta) = Q.pressure (X, eta) := by
+  let A := fromNatural hp hP0 F hΛ hsmall hσ hT hδ hδT κ
   let P := StressActivation.FromReference.histories (ReferenceJetBounds.referenceInput F hΛ)
     hT hδ hδT κ P0 (actualPressure_smooth hp hP0)
   let Q := TransitionRamp.physicalProfiles F.family hΛ hsmall hδ hδT
     (actualPressure_smooth hp hP0) (κ := κ) hT hb hw₁ hw₂
   have he (Y : ℝ) (hY : Y ≤ X) : Q.f (Y, eta) = P.f (Y, eta) ∧ Q.U (Y, eta) = P.U (Y, eta) :=
     TransitionRamp.physical_fields_eq_activation F.family hΛ hsmall hδ hδT
-      (actualPressure_smooth hp hP0) hT hb hw₁ hw₂ heta (le_trans hY hcollar)
-  have hhist := histories_congr_below Q P hX rfl
+      (actualPressure_smooth hp hP0) (κ := κ) hT hb hw₁ hw₂ (p := (Y, eta))
+      heta (hY.trans hcollar)
+  have hpressure : Q.pressure0 eta = P.pressure0 eta := rfl
+  have hhist := histories_congr_below Q P (X := X) (eta := eta) hX hpressure
     (fun Y hY => (he Y hY.2).1) (fun Y hY => (he Y hY.2).2)
-  have hv := fromNatural_base_values hp hP0 F hΛ hsmall hσ hT hδ hδT κ hX heta
-  dsimp only at hv ⊢
+  have hv :
+      SlowRecursion.profile (A.coefficients 0 0) (X, eta) = C * P.f (X, eta) ∧
+      SlowRecursion.profile (A.coefficients 0 1) (X, eta) = P.U (X, eta) ∧
+      SlowRecursion.profile (A.coefficients 0 2) (X, eta) = P.Ubar (X, eta) - P.U (X, eta) ∧
+      SlowRecursion.profile (A.coefficients 0 3) (X, eta) = P.pressure (X, eta) :=
+    fromNatural_base_values hp hP0 F hΛ hsmall hσ hT hδ hδT κ hX heta
+  change SlowRecursion.profile (A.coefficients 0 0) (X, eta) = C * Q.f (X, eta) ∧
+    SlowRecursion.profile (A.coefficients 0 1) (X, eta) = Q.U (X, eta) ∧
+    SlowRecursion.profile (A.coefficients 0 2) (X, eta) = Q.Ubar (X, eta) - Q.U (X, eta) ∧
+    SlowRecursion.profile (A.coefficients 0 3) (X, eta) = Q.pressure (X, eta)
   exact ⟨hv.1.trans (congrArg (C * ·) (he X le_rfl).1.symm),
     hv.2.1.trans (he X le_rfl).2.symm,
     hv.2.2.1.trans (congrArg₂ (· - ·) hhist.1.symm (he X le_rfl).2.symm),

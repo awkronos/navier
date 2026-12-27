@@ -55,6 +55,15 @@ theorem streamPotential (hf : GaugeMomentBalances.MovingField U a b f)
     fun n => VariableGaugeMean.streamPotential_periodicOn d a b (M n)
       (VariableGaugeMean.qLength coord) v (hf.periodic n)⟩
 
+private theorem streamPotential_of_length_eq (hf : GaugeMomentBalances.MovingField U a b f)
+    (ha : 0 < a) (hab : a < b) {d : ℝ} (hd : 0 < d) (M : ℕ → ℝ) (v : Plane)
+    {ell : ℕ → Plane → ℝ} (hell : ∀ n, ell n = VariableGaugeMean.qLength coord) :
+    GaugeMomentBalances.MovingField U a b
+      (fun n => VariableGaugeMean.streamPotential d a b (M n) (ell n) v (f n)) := by
+  have hlength : ell = fun _ => VariableGaugeMean.qLength coord := funext hell
+  rw [hlength]
+  exact streamPotential hf ha hab hd M v
+
 theorem divideRadius (hf : GaugeMomentBalances.MovingField U a b f)
     (ha : 0 < a) (hab : a < b) :
     GaugeMomentBalances.MovingField U a b (fun n => PressureStream.divideRadius (f n)) := by
@@ -126,10 +135,8 @@ theorem temporalIncrement_moving (H : PrimitiveData U g.radial.inner g.radial.ou
   have hz := MovingField.temporalAtIndex (H.axial_reconstructed ha hd hell hfixed) h index
   have hp : GaugeMomentBalances.MovingField U g.radial.inner g.radial.outer
       (VariableGaugeMean.temporalPotential g h index c u) := by
-    convert! MovingField.streamPotential hz ha g.radial.inner_lt_outer hd
-      g.radial.frequency g.radial.radialDirection using 1
-    funext n x
-    simp only [VariableGaugeMean.temporalPotential, hell]
+    exact MovingField.streamPotential_of_length_eq hz ha g.radial.inner_lt_outer hd
+      g.radial.frequency g.radial.radialDirection (ell := g.length) hell
   exact ⟨MovingField.streamBeta hp c.operators.epsilon axial, hθ,
     MovingField.streamGamma hp ha g.radial.inner_lt_outer
       g.radial.exponent g.radial.frequency g.radial.radialDirection⟩
@@ -252,10 +259,8 @@ theorem rankIncrement_moving (hg : LocalRankDefect.RankGeometry g r U.carrier c 
   have hD := rankDesired_moving hg hell
   have hp : GaugeMomentBalances.MovingField U g.radial.inner g.radial.outer
       (VariableGaugeMean.rankPotential g r c u) := by
-    convert! MovingField.streamPotential hD hg.primitive_inner_pos g.radial.inner_lt_outer
-      hg.exponent_pos g.radial.frequency g.radial.radialDirection using 1
-    funext n x
-    simp only [VariableGaugeMean.rankPotential, hell]
+    exact MovingField.streamPotential_of_length_eq hD hg.primitive_inner_pos g.radial.inner_lt_outer
+      hg.exponent_pos g.radial.frequency g.radial.radialDirection (ell := g.length) hell
   exact ⟨MovingField.streamBeta hp c.operators.epsilon axial, rankAngular_moving hg hell axial,
     MovingField.streamGamma hp hg.primitive_inner_pos g.radial.inner_lt_outer
       g.radial.exponent g.radial.frequency g.radial.radialDirection⟩

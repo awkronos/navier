@@ -165,6 +165,9 @@ theorem axialErrorFactor_continuousOn
     hmap.continuousOn (fun z hz => ⟨haK z.1.2 hz.1.2, mem_univ _⟩)
   have hEp : Continuous (fun z : (ℝ × RadialParameter) × ℝ => E z.1.2) :=
     hE.continuous.comp (continuous_snd.comp continuous_fst)
+  have hEnz (z : (ℝ × RadialParameter) × ℝ)
+      (hz : z ∈ (Icc (0 : ℝ) 1 ×ˢ K) ×ˢ (univ : Set ℝ)) : E z.1.2 ≠ 0 :=
+    hE0 z.1.2 hz.1.2
   have ht : Continuous (fun z : (ℝ × RadialParameter) × ℝ =>
       -z.1.1 * r.angularPrimitive (z.1.2, z.2)) :=
     (continuous_fst.comp continuous_fst).neg.mul hA
@@ -172,7 +175,7 @@ theorem axialErrorFactor_continuousOn
     (StressActivation.meanExp_smooth.continuous.comp ht).continuousOn).sub
       (((continuousOn_const.mul (continuous_fst.comp
         (continuous_snd.comp continuous_fst)).continuousOn).mul hAX.continuousOn).div
-        hEp.continuousOn (fun z hz => hE0 z.1.2 hz.1.2) |>.mul
+        hEp.continuousOn hEnz |>.mul
           (Real.continuous_exp.comp ht).continuousOn)
 
 /-- Both actual shears differ from their prescribed loop values by `C/n`.
@@ -271,11 +274,13 @@ theorem compact_periodic_stockShear_stable {X : Type*} [TopologicalSpace X]
       |A' - A (x, θ)| ≤ ρ → |C' - C (x, θ)| ≤ ρ →
       TrueConeLoop.InTrueCone q₁ q₂ A' C' := by
   let F : X × ℝ → StockShearDatum := fun z => ((p₁ z.1, p₂ z.1), (A z, C z))
+  have hfst : MapsTo (Prod.fst : X × ℝ → X) (K ×ˢ Icc (0 : ℝ) 1) K :=
+    fun _ hz => hz.1
+  have hperiod : K ×ˢ Icc (0 : ℝ) 1 ⊆ K ×ˢ (univ : Set ℝ) :=
+    Set.prod_mono Set.Subset.rfl (subset_univ _)
   have hF : ContinuousOn F (K ×ˢ Icc (0 : ℝ) 1) :=
-    ((hp₁.comp continuousOn_fst (fun _ hz => hz.1)).prodMk
-      (hp₂.comp continuousOn_fst (fun _ hz => hz.1))).prodMk
-        ((hA.mono (fun _ hz => ⟨hz.1, mem_univ _⟩)).prodMk
-          (hC.mono (fun _ hz => ⟨hz.1, mem_univ _⟩)))
+    ((hp₁.comp continuousOn_fst hfst).prodMk (hp₂.comp continuousOn_fst hfst)).prodMk
+      ((hA.mono hperiod).prodMk (hC.mono hperiod))
   have hcompact := (hK.prod isCompact_Icc).image_of_continuousOn hF
   have hsub : F '' (K ×ˢ Icc (0 : ℝ) 1) ⊆ stockShearCone := by
     rintro z ⟨w, hw, rfl⟩

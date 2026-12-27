@@ -945,8 +945,8 @@ noncomputable def annularPast : Set SpaceTime :=
   {z | z.1 < 1 ∧ 0 < AxisymmetricFields.radialEnergy z.2}
 
 theorem annularPast_isOpen : IsOpen annularPast :=
-  (isOpen_lt continuous_fst continuous_const).inter
-    (isOpen_lt continuous_const
+  (isOpen_lt continuous_fst (continuous_const : Continuous (fun _ : SpaceTime => (1 : ℝ)))).inter
+    (isOpen_lt (continuous_const : Continuous (fun _ : SpaceTime => (0 : ℝ)))
       ((AxisymmetricFields.contDiff_radialEnergy (n := ∞)).continuous.comp continuous_snd))
 
 theorem annularPast_subset : annularPast ⊆ past := fun _ hz => ⟨hz.1, mem_univ _⟩
@@ -1158,10 +1158,14 @@ theorem stressForce_rate {l : Filter SpaceTime} {h lo hi : ℝ}
     (((radialPower_smooth (1 / 2)).mul hads).add ((radialPower_smooth (-(1 / 2))).mul has)).neg
   have hs0' : FiniteJetRate l (fun z => (cartesianChart h z).1) (stressAngularScalar theta)
       M (r - 1 - M) := by
-        convert! hs0 using 1
-        funext z
-        change -2 * (_ + 2 * radialPower (-1) z * liftProfile theta z) = -2 * (_ + 2 * (_ * _))
-        ring
+    have heq : stressAngularScalar theta = (fun z : SpaceTime =>
+        -2 * (cartesianDerivative (0, 1, 0) theta z +
+          2 * (radialPower (-1) z * liftProfile theta z))) := by
+      funext z
+      exact congrArg (fun w : ℝ => -2 * (cartesianDerivative (0, 1, 0) theta z + w))
+        (mul_assoc (2 : ℝ) (radialPower (-1) z) (liftProfile theta z))
+    rw [heq]
+    exact hs0
   have hs1' : FiniteJetRate l (fun z => (cartesianChart h z).1) (stressAxialScalar axial)
       M (r - 1 - M) := by
     simp only [neg_one_mul] at hs1 ⊢

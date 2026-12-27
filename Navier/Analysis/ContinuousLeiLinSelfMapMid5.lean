@@ -250,6 +250,13 @@ theorem integral_mul_le_sqrt_mul_sqrt (μ : Measure ℝ) (f g : ℝ → ℝ)
     (hg2 : Integrable (fun x => g x ^ 2) μ) :
     ∫ x, f x * g x ∂μ ≤
       Real.sqrt (∫ x, f x ^ 2 ∂μ) * Real.sqrt (∫ x, g x ^ 2 ∂μ) := by
+  have hscaled (c d : ℝ) :
+      (∫ x : ℝ, c • f x ^ 2 + d • g x ^ 2 ∂μ) =
+        c • (∫ x, f x ^ 2 ∂μ) + d • (∫ x, g x ^ 2 ∂μ) :=
+    (integral_add (Integrable.smul c hf2) (Integrable.smul d hg2)).trans
+      (congrArg₂ (fun x y : ℝ => x + y)
+        (integral_smul (μ := μ) (c := c) (f := fun x : ℝ => f x ^ 2))
+        (integral_smul (μ := μ) (c := d) (f := fun x : ℝ => g x ^ 2)))
   set A := ∫ x, f x ^ 2 ∂μ with hAd
   set B := ∫ x, g x ^ 2 ∂μ with hBd
   have hA : 0 ≤ A := integral_nonneg (fun x => sq_nonneg _)
@@ -313,11 +320,7 @@ theorem integral_mul_le_sqrt_mul_sqrt (μ : Measure ℝ) (f g : ℝ → ℝ)
         exact mul_nonneg (hf0 x) (hg0 x)
       · filter_upwards with x
         exact hpoint x
-      · refine le_of_eq ((integral_add (Integrable.smul (s ^ 2 / 2) hf2)
-              (Integrable.smul (1 / (2 * s ^ 2)) hg2)).trans ?_)
-        exact congrArg₂ HAdd.hAdd
-          (integral_smul (μ := μ) (c := s ^ 2 / 2) (f := fun x : ℝ => f x ^ 2))
-          (integral_smul (μ := μ) (c := 1 / (2 * s ^ 2)) (f := fun x : ℝ => g x ^ 2))
+      · exact (hscaled (s ^ 2 / 2) (1 / (2 * s ^ 2))).le
     have hs2e : s ^ 2 = Real.sqrt (B / A) := by
       rw [hs, Real.sq_sqrt (le_of_lt (Real.sqrt_pos.mpr (div_pos hBpos hApos)))]
     have halg : (s ^ 2 / 2) • A + (1 / (2 * s ^ 2)) • B =

@@ -428,16 +428,21 @@ theorem local_axial_moment {a b : ℝ} (ha : 0 < a) {U : Set S} (hU : IsOpen U)
 theorem LocalField.radialMoment_smooth {a b : ℝ} {U : Set S} (hU : IsOpen U)
     {f : ScalarField (PressureStream.Lift S)} (hf : LocalField a b U f) (e n : ℕ) :
     ContDiffOn ℝ ∞ (CorrectionState.radialMoment e f n) U := by
-  have hsm : ContDiffOn ℝ ∞ (fun x : PressureStream.Lift S => x.1 ^ e * f n x)
-      (PhysicalMeanDomain.slowDomain U) := (contDiffOn_fst.pow e).mul (hf.smooth n)
-  have hsp : PhysicalMeanDomain.SupportedOn a b U
-      (fun x : PressureStream.Lift S => x.1 ^ e * f n x) := by
+  let weighted : PressureStream.Lift S → ℝ := fun x => x.1 ^ e * f n x
+  have hsm : ContDiffOn ℝ ∞ weighted (PhysicalMeanDomain.slowDomain U) :=
+    (contDiffOn_fst.pow e).mul (hf.smooth n)
+  have hsp : PhysicalMeanDomain.SupportedOn a b U weighted := by
     intro x hx hn
     exact hf.supported n x hx (right_ne_zero_of_mul hn)
-  have hm := PhysicalMeanDomain.liftedPressureMass_contDiffOn hU hsm hsp
-  have hi : ContDiffOn ℝ ∞ (fun s : S => ((0 : ℝ), (s, (0 : Plane)))) U :=
+  let embed : S → PressureStream.Lift S := fun s => ((0 : ℝ), (s, (0 : Plane)))
+  have hi : ContDiffOn ℝ ∞ embed U :=
     contDiffOn_const.prodMk (contDiffOn_id.prodMk contDiffOn_const)
-  exact hm.comp hi (fun s hs => hs)
+  have hmap : MapsTo embed U (PhysicalMeanDomain.slowDomain U) := fun _ hs => hs
+  have hm : ContDiffOn ℝ ∞ (MeanMomentBounds.liftedPressureMass weighted)
+      (PhysicalMeanDomain.slowDomain U) :=
+    PhysicalMeanDomain.liftedPressureMass_contDiffOn hU hsm hsp
+  change ContDiffOn ℝ ∞ (MeanMomentBounds.liftedPressureMass weighted ∘ embed) U
+  exact hm.comp hi hmap
 
 theorem LocalField.radialMoment_add {a b : ℝ} {U : Set S} (hU : IsOpen U)
     {f g : ScalarField (PressureStream.Lift S)} (hf : LocalField a b U f)

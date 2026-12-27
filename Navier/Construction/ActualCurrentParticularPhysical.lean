@@ -392,8 +392,10 @@ theorem nativePotential_contDiffOn (x : CycleState (Label B N0)) (l : Label B N0
   apply ActualWaveRegularityData.particular_smooth_of_positive_or_zero
   · apply contDiffOn_pi.mpr
     intro i
+    have hsubset : ActualWaveRegularityData.particularPositive ⊆ nativeDomain :=
+      fun _ hx => hx.1
     exact HarmonicCalculus.contDiffOn_mode _ hphi
-      (contDiffOn_pi.mp ((hnormal.mono (fun _ hx => hx.1)).const_smul
+      (contDiffOn_pi.mp ((hnormal.mono hsubset).const_smul
         (CurlClassBounds.inverseCarrier ((copyData x l j).background.frequency n))) i)
   · intro z hm hr
     have ho : ActualWaveRegularityData.radius (ActualWaveRegularity.particularChart.symm z) ∉
@@ -423,8 +425,10 @@ theorem nativePressure_re_contDiffOn (x : CycleState (Label B N0)) (l : Label B 
     (ActualParticularStageControls.assembly x l).gaussianInput
     (ActualParticularStageControls.assembly x l).aliasInput j hphase hp
     (fun m z hm hr => (hz m z hm hr).2) n
-  have he := hs.comp ActualWaveRegularity.particularChart.symm.contDiff.contDiffOn
-    (fun _ hx => hx)
+  have hmap : MapsTo ActualWaveRegularity.particularChart.symm nativeDomain
+      (ActualWaveRegularity.fullDomain CorrectionInitialization.ActualPrimary.standardRegion) :=
+    fun _ hx => hx
+  have he := hs.comp ActualWaveRegularity.particularChart.symm.contDiff.contDiffOn hmap
   simp only [Function.comp_def, LinearIsometryEquiv.apply_symm_apply] at he
   exact he
 

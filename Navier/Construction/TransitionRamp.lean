@@ -60,8 +60,9 @@ noncomputable def integrate (initial : ℝ → ℝ) (slope : Field) : Field :=
 theorem integrate_smooth {J : Set ℝ} (hJ : IsOpen J) {initial : ℝ → ℝ} {slope : Field}
     (hi : ContDiffOn ℝ ∞ initial J)
     (hs : ContDiffOn ℝ ∞ slope (logDomain J hJ).carrier) :
-    ContDiffOn ℝ ∞ (integrate initial slope) (logDomain J hJ).carrier :=
-  (hi.comp contDiffOn_snd (fun _ hp => hp.2)).add (primitive_smooth (logDomain J hJ) hs)
+    ContDiffOn ℝ ∞ (integrate initial slope) (logDomain J hJ).carrier := by
+  have hproj : MapsTo Prod.snd (logDomain J hJ).carrier J := fun _ hp => hp.2
+  exact (hi.comp contDiffOn_snd hproj).add (primitive_smooth (logDomain J hJ) hs)
 
 theorem integrate_hasDerivAt {J : Set ℝ} (hJ : IsOpen J) (initial : ℝ → ℝ) {slope : Field}
     (hs : ContDiffOn ℝ ∞ slope (logDomain J hJ).carrier) (y : ℝ) {η : ℝ} (hη : η ∈ J) :
@@ -1674,8 +1675,10 @@ theorem exists_uniform_logPhi_jets (hσ : 0 < σ)
         |iteratedDeriv n (fun ξ => Real.log (AxisEvaluation.profile window d.coefficients.epsilon
           E.coefficients.1 (Y, ξ))) η| ≤ B := by
   obtain ⟨D, hD, hd⟩ := finite_majorant (fun n => ReferenceJetBounds.jetConstant d.coefficients 0 n) N
-  obtain ⟨B, hB, hb⟩ := compact_scalar_jets isOpen_Ioi (isCompact_Icc : IsCompact (Icc (1 / 8 : ℝ) D))
-    (by intro x hx; exact lt_of_lt_of_le (by norm_num) hx.1) log_smooth_positive N
+  obtain ⟨B, hB, hb⟩ := compact_scalar_jets (isOpen_Ioi : IsOpen (Ioi (0 : ℝ)))
+    (isCompact_Icc : IsCompact (Icc (1 / 8 : ℝ) D))
+    (fun _ hx => lt_of_lt_of_le (by norm_num : (0 : ℝ) < 1 / 8) hx.1)
+    log_smooth_positive N
   obtain ⟨M, hM, hm⟩ := finite_majorant (fun n => n.factorial * B * D ^ n) N
   refine ⟨M, zero_le_one.trans hM, ?_⟩
   intro C E Y hY n hn η hη
@@ -1701,7 +1704,7 @@ theorem exists_uniform_logPhi_jets (hσ : 0 < σ)
   have hφmem : φ η ∈ Icc (1 / 8 : ℝ) D :=
     ⟨(hφlower η hη).le, (le_abs_self _).trans (hφjet 0 (Nat.zero_le N))⟩
   have hcomp := local_composition_jet_bound parameterInterval_open isOpen_Ioi hφ log_smooth_positive
-    (fun ξ hξ => lt_trans (by norm_num) (hφlower ξ hξ)) hη n
+    (fun ξ hξ => lt_trans (by norm_num : (0 : ℝ) < 1 / 8) (hφlower ξ hξ)) hη n
     (fun i hi => hb i (hi.trans hn) (φ η) hφmem)
     (fun i hi hin => (hφjet i (hin.trans hn)).trans (le_self_pow₀ hD (by omega)))
   exact hcomp.trans (hm n hn)

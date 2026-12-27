@@ -574,21 +574,30 @@ theorem dynamicCoefficients_eq (l : Label B N0)
   change ActualPeriodizedSignedRealization.coefficientsWith (primary l) (layout l) (nativeViews l)
     R l.2 (ActualPeriodizedSignedRealization.sharedMask (primary l) (nativeViews l))
     (ActualPeriodizedSignedRealization.nativeUnit (primary l) (layout l) (nativeViews l) l.2 k) = _
-  unfold ActualPeriodizedSignedRealization.coefficientsWith nativeCoefficients
-  rw [nativeView_base, nativeView_target]
-  congr 1
-  · funext n x
-    simp only [nativeViews_map]
+  have hstrip : (nativeViews l).strip = (primary l).strip := rfl
+  have hdirections : (nativeViews l).directions = (primary l).directions := rfl
+  have hmatrix : (fun n x => (ActualPeriodizedSignedRealization.periodizedPrimary
+      (primary l) (layout l)).matrix (reference l) ((nativeViews l).map n x)) = (primary l).matrix := by
+    funext n x
+    rw [ActualPeriodizedSignedRealization.periodizedPrimary_matrix, nativeViews_map]
     rfl
-  · funext n x
+  have hmask : ActualPeriodizedSignedRealization.sharedMask (primary l) (nativeViews l) =
+      (primary l).mask := by
+    funext n x
     simp only [ActualPeriodizedSignedRealization.sharedMask, nativeViews_map]
     rfl
-  · funext n x
+  have hmotion : (fun n x => ((nativeViews l).normal n * (nativeViews l).clock n) •
+      (primary l).normalMotion (reference l) ((nativeViews l).map n x)) = (primary l).normalMotion := by
+    funext n x
     simp only [nativeViews_normal, nativeViews_clock, nativeViews_map, one_mul, one_smul]
     rfl
-  · funext n x
+  have haction : (fun n x => (nativeViews l).clock n •
+      (primary l).action (reference l) ((nativeViews l).map n x)) = (primary l).action := by
+    funext n x
     simp only [nativeViews_clock, nativeViews_map, one_smul]
     rfl
+  unfold ActualPeriodizedSignedRealization.coefficientsWith nativeCoefficients
+  rw [nativeView_base, nativeView_target, hstrip, hdirections, hmatrix, hmask, hmotion, haction]
 
 section LocalizedComparison
 

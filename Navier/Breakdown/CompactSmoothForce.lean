@@ -32,7 +32,7 @@ theorem forcedDataRapidDecay_of_smooth_compactSupport
     (1 + ‖z.2‖ + z.1) ^ K *
       ‖iteratedFDeriv ℝ n (fun w : ℝ × Space => f w.1 w.2) z‖
   have hgc : Continuous g := by
-    apply Continuous.mul (by fun_prop)
+    apply Continuous.mul (f := fun z : ℝ × Space => (1 + ‖z.2‖ + z.1) ^ K) (by fun_prop)
     exact (hs.of_le (mod_cast le_top)).continuous_iteratedFDeriv'.norm
   have hgs : HasCompactSupport g := (hc.iteratedFDeriv n).norm.mul_left
   obtain ⟨z, hz⟩ := hgc.exists_forall_ge_of_hasCompactSupport hgs

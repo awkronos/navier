@@ -325,7 +325,11 @@ theorem coefficients_stress_germ {S : Set ℝ} {h C rho inner : ℝ} {U : Set �
       (fun q => (SlowResidualMatching.thetaStress h C (asSlowProfiles s) n q,
         SlowResidualMatching.zStress h (asSlowProfiles s) n q)) := by
   have he : |p.2| < (commonWindow s hI).inner := heta.trans_lt (commonWindow s hI).one_lt_inner
-  filter_upwards [(isOpen_Ioi.prod isOpen_Ioo).mem_nhds ⟨hX, abs_lt.mp he⟩] with q hq
+  have hp : p ∈ Ioi (0 : ℝ) ×ˢ Ioo (-(commonWindow s hI).inner) (commonWindow s hI).inner :=
+    ⟨hX, abs_lt.mp he⟩
+  have hn : Ioi (0 : ℝ) ×ˢ Ioo (-(commonWindow s hI).inner) (commonWindow s hI).inner ∈ 𝓝 p :=
+    (isOpen_Ioi.prod isOpen_Ioo).mem_nhds hp
+  filter_upwards [hn] with q hq
   have hh := coefficients_stress_eq_window L B0 Z0 hI n hq.1.le (abs_lt.mpr hq.2).le
   exact Prod.ext hh.1 hh.2
 

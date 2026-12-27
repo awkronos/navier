@@ -329,9 +329,7 @@ theorem fourier_divModel (u : SchwartzVelocity) (ξ : EuclSpace) :
   have htemp : (inner ℝ · (e3 i) : EuclSpace → ℝ).HasTemperateGrowth := by fun_prop
   simp only [SchwartzMap.smulLeftCLM_apply_apply htemp, smul_apply]
   rw [inner_e3]
-  show EuclideanSpace.proj i
-      ((2 * (Real.pi : ℂ) * Complex.I) • ((ξ i : ℂ) • ((𝓕 (euclModel u)) ξ))) = _
-  rw [← mul_smul, map_smul]
+  rw [← Complex.coe_smul, ← mul_smul, map_smul]
   show (2 * (Real.pi : ℂ) * Complex.I * (ξ i : ℂ)) • (((𝓕 (euclModel u)) ξ) i) = _
   rw [smul_eq_mul]
   ring
@@ -366,11 +364,7 @@ private theorem fourier_curlComp (u : SchwartzVelocity) (i j : Fin 3) (ξ : Eucl
     intro m; fun_prop
   simp only [SchwartzMap.smulLeftCLM_apply_apply (htemp _), smul_apply]
   rw [inner_e3, inner_e3]
-  show EuclideanSpace.proj j
-      ((2 * (Real.pi : ℂ) * Complex.I) • ((ξ i : ℂ) • ((𝓕 (euclModel u)) ξ))) -
-    EuclideanSpace.proj i
-      ((2 * (Real.pi : ℂ) * Complex.I) • ((ξ j : ℂ) • ((𝓕 (euclModel u)) ξ))) = _
-  rw [← mul_smul, ← mul_smul, map_smul, map_smul]
+  rw [← Complex.coe_smul, ← Complex.coe_smul, ← mul_smul, ← mul_smul, map_smul, map_smul]
   show (2 * (Real.pi : ℂ) * Complex.I * (ξ i : ℂ)) • (((𝓕 (euclModel u)) ξ) j) -
     (2 * (Real.pi : ℂ) * Complex.I * (ξ j : ℂ)) • (((𝓕 (euclModel u)) ξ) i) = _
   rw [smul_eq_mul, smul_eq_mul]

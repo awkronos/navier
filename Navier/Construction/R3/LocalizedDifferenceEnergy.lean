@@ -82,10 +82,18 @@ theorem weightedEnergy_hasDerivAt {a b t : ℝ} {χ : Space → ℝ} {w : Veloci
     (hχ : ContDiff ℝ ∞ χ) (hcχ : HasCompactSupport χ)
     (hw : ContDiffOn ℝ ∞ w (Comparison.slab a b)) (ht : t ∈ Ioo a b) :
     HasDerivAt (weightedEnergy χ w) (weightedEnergyRate χ w t) t := by
+  have hχz : ContDiffOn ℝ ∞ (fun z : SpaceTime => χ z.2) (Icc a b ×ˢ univ) :=
+    (hχ.comp (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : SpaceTime → Space))).contDiffOn
   have hF : ContDiffOn ℝ 1 (fun z : SpaceTime => χ z.2 * ‖w z‖ ^ 2)
       (Icc a b ×ˢ univ) :=
-    (((hχ.comp contDiff_snd).contDiffOn).mul (hw.norm_sq ℝ)).of_le (nat_le_infty 1)
-  refine CompactTimeIntegral.hasDerivAt_integral_of_contDiffOn_of_hasDerivAt hcχ hF ?_ ht ?_
+    (ContDiffOn.mul (f := fun z : SpaceTime => χ z.2) (g := fun z : SpaceTime => ‖w z‖ ^ 2)
+      hχz (hw.norm_sq ℝ)).of_le (nat_le_infty 1)
+  show HasDerivAt (fun r => ∫ x : Space, χ x * ‖w (r, x)‖ ^ 2)
+    (∫ x : Space, χ x * (2 * ⟪w (t, x), temporalDerivative w t x⟫_ℝ)) t
+  refine CompactTimeIntegral.hasDerivAt_integral_of_contDiffOn_of_hasDerivAt
+    (F := fun z : SpaceTime => χ z.2 * ‖w z‖ ^ 2)
+    (G := fun x : Space => χ x * (2 * ⟪w (t, x), temporalDerivative w t x⟫_ℝ))
+    hcχ hF ?_ ht ?_
   · intro r hr x hx
     rw [image_eq_zero_of_notMem_tsupport hx, zero_mul]
   · intro x

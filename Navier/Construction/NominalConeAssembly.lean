@@ -375,7 +375,7 @@ theorem outgoing_M_chart (F : Profile) {XR : ℝ} (hXR : 0 < XR) (y eta : ℝ) :
       XR * OutgoingHistories.M F.data F.amp (y, eta) := by
   unfold OutgoingDilation.M
   rw [integral_log_chart _ hXR, OutgoingHistories.M_eq_integral F.data F.amp_contDiff]
-  congr 1
+  refine congrArg (fun x : ℝ => XR * x) ?_
   apply setIntegral_congr_fun measurableSet_Iic
   intro t _
   change Real.exp t * OutgoingDilation.U F XR (chart XR (t, eta)) = _
@@ -431,7 +431,7 @@ theorem heated_S_chart (F : Profile) {XR : ℝ} (hXR : 0 < XR)
   change (∫ x in Ioc 0 (XR * Real.exp y), HeatedOutgoing.U F XR (x, eta) ^ 2 -
     HeatedOutgoing.E F XR coef (x, eta) ^ 2 / 2) = _
   rw [integral_log_chart _ hXR, (HeatSwitchCone.logS_eq_past_integral F hXR coef heta y).2]
-  congr 1
+  refine congrArg (fun x : ℝ => XR * x) ?_
   apply setIntegral_congr_fun measurableSet_Iic
   intro t _
   change Real.exp t * (OutgoingDilation.U F XR (chart XR (t, eta)) ^ 2 -
@@ -723,37 +723,22 @@ theorem log_shears {p : Point} (hp : W.controls.heatJoin < (chart W.controls.rad
   have hx := chart_positive W.controls.radius_pos p
   have hmem := W.domain_contains hx.le heta
   have hf := f_positive W hx heta
-  have hr : Real.sqrt (2 * W.controls.radius) ≠ 0 :=
-    (Real.sqrt_pos.2 (mul_pos (by norm_num) W.controls.radius_pos)).ne'
   have hnear : ∀ᶠ y in 𝓝 p.1, W.controls.heatJoin < W.controls.radius * Real.exp y :=
     (continuous_const.mul Real.continuous_exp).continuousAt.eventually (Ioi_mem_nhds hp)
-  have hchart := (Real.hasDerivAt_exp p.1).const_mul W.controls.radius
-  have hfp := (radialPartial_hasDerivAt W.domain W.profiles.f_smooth hmem).comp p.1 hchart
-  have hup := (radialPartial_hasDerivAt W.domain W.profiles.U_smooth hmem).comp p.1 hchart
-  have hroot := (((hasDerivAt_id p.1).div_const 2).exp).const_mul (Real.sqrt (2 * W.controls.radius))
-  have heq : (fun y => HeatSwitchCone.logE F W.controls.radius W.heat.coefficients (y, p.2)) =ᶠ[𝓝 p.1]
-      (fun y => (Real.sqrt (2 * W.controls.radius) * Real.exp (y / 2)) *
-        W.profiles.f (W.controls.radius * Real.exp y, p.2)) := by
+  have heq : (fun y => W.profiles.E (W.controls.radius * Real.exp y, p.2)) =ᶠ[𝓝 p.1]
+      (fun y => HeatSwitchCone.logE F W.controls.radius W.heat.coefficients (y, p.2)) := by
     filter_upwards [hnear] with y hy
-    rw [← (log_fields W (p := (y, p.2)) hy heta).2.1]
-    change Real.sqrt (2 * (W.controls.radius * Real.exp y)) *
-      W.profiles.f (W.controls.radius * Real.exp y, p.2) = _
-    rw [sqrt_chart W.controls.radius_pos]
-  have hEder := (hroot.mul hfp).congr_of_eventuallyEq heq
-  have hueq : (fun y => F.logU (y, p.2)) =ᶠ[𝓝 p.1]
-      (fun y => W.profiles.U (W.controls.radius * Real.exp y, p.2)) := by
+    exact (log_fields W (p := (y, p.2)) hy heta).2.1
+  have hueq : (fun y => W.profiles.U (W.controls.radius * Real.exp y, p.2)) =ᶠ[𝓝 p.1]
+      (fun y => F.logU (y, p.2)) := by
     filter_upwards [hnear] with y hy
-    exact (log_fields W (p := (y, p.2)) hy heta).1.symm
-  have hUder := hup.congr_of_eventuallyEq hueq
+    exact (log_fields W (p := (y, p.2)) hy heta).1
+  have hs := physical_log_shears W.profiles W.controls.radius_pos p hmem hf.ne'
+  have he := (log_fields W hp heta).2.1
   constructor
-  · rw [HeatSwitchCone.radialA, hEder.deriv, heq.eq_of_nhds]
-    unfold ActivationContinuation.shearA
-    simp only [chart, id_eq, Function.comp_apply]
-    exact Navier.Construction.RepairConeBounds.shear_dilation_cancel hr (Real.exp_ne_zero _) hf.ne' _ _
-  · rw [HeatSwitchCone.radialB, OutgoingHistories.dY_eq_deriv F.logU_contDiff, hUder.deriv]
-    unfold ActivationContinuation.shearB
-    rw [(log_fields W hp heta).2.1]
-    simp only [chart]
+  · rw [hs.1, heq.deriv_eq, he, HeatSwitchCone.radialA]
+  · rw [hs.2, hueq.deriv_eq, he, HeatSwitchCone.radialB,
+      OutgoingHistories.dY_eq_deriv F.logU_contDiff]
     ring
 
 end Witness
@@ -1206,6 +1191,48 @@ theorem transverse_eq_initial (h X0 T κ : ℝ) (I : HistoryRow → ℝ → ℝ)
         ActivationCone.activatedCross h X0 I L U T κ p := rfl
 
 
+private theorem initial_stocks_of_prefix (N : ReferencePath.Input)
+    (P : Profiles N.radialDomain) {T δ κ h : ℝ} {P0 : ℝ → ℝ}
+    (hT : 0 < T) (hδ : 0 < δ) (hδT : 2 * δ < ReferencePath.rampLimit)
+    (hP0 : ContDiff ℝ ∞ P0) (hpressure : P.pressure0 = P0)
+    (hfPrefix : ∀ p : Point, p.2 ∈ ReferencePath.parameterInterval →
+      p.1 ≤ N.endpoint * Real.exp δ → P.f p = StressActivation.FromReference.f N T κ δ p)
+    (huPrefix : ∀ p : Point, p.2 ∈ ReferencePath.parameterInterval →
+      p.1 ≤ N.endpoint * Real.exp δ → P.U p = StressActivation.FromReference.U N T κ δ p)
+    {y η : ℝ} (hy : y ≤ δ) (hη : η ∈ ReferencePath.parameterInterval) :
+    let L := StressActivation.FromReference.refLog N δ
+    let U := StressActivation.FromReference.refAxial N δ
+    let I := ActivationStocks.FromReference.initial N hδ hδT P0 hP0
+    let z : Point := (radius N.endpoint y, η)
+    ReferenceBounds.p1 P h z = ActivationCone.activatedStockOne h N.endpoint I L U T κ (y, η) ∧
+    ReferenceBounds.p2 P h z = ActivationCone.activatedStockTwo h N.endpoint I L U T κ (y, η) := by
+  let L := StressActivation.FromReference.refLog N δ
+  let U := StressActivation.FromReference.refAxial N δ
+  let I := ActivationStocks.FromReference.initial N hδ hδT P0 hP0
+  let X := radius N.endpoint y
+  let z : Point := (X, η)
+  let Q := StressActivation.FromReference.histories N hT hδ hδT κ P0 hP0
+  change ReferenceBounds.p1 P h z = ActivationCone.activatedStockOne h N.endpoint I L U T κ (y, η) ∧
+    ReferenceBounds.p2 P h z = ActivationCone.activatedStockTwo h N.endpoint I L U T κ (y, η)
+  have hz : z ∈ N.radialDomain.carrier := StressActivation.FromReference.log_radius_mem N y hη
+  have hX : 0 < X := mul_pos N.endpoint_pos (Real.exp_pos y)
+  have hR : X ≤ N.endpoint * Real.exp δ :=
+    mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr hy) N.endpoint_pos.le
+  have hf : Q.f z ≠ 0 := (StressActivation.FromReference.f_pos N T κ δ hz hX.le).ne'
+  have hHistory (row : HistoryRow) (ξ : ℝ) (hξ : ξ ∈ ReferencePath.parameterInterval) :
+      profileHistory P row (X, ξ) = profileHistory Q row (X, ξ) :=
+    NominalConeAssembly.history_of_prefix P Q hpressure hfPrefix huPrefix row hX.le hR hξ
+  have hs := ActivationStocks.profiles_stocks_congr P Q h ReferencePath.parameterInterval_open
+    hη hz hz hX (hfPrefix z hη hR) hf (huPrefix z hη hR) hHistory
+  have h1 : ActivationStocks.profileStockOne Q h z =
+      ActivationCone.activatedStockOne h N.endpoint I L U T κ (y, η) :=
+    ActivationStocks.FromReference.actual_stockOne_logView N hT hδ hδT κ h P0 hP0 y hη
+  have h2 : ActivationStocks.profileStockTwo Q h z =
+      ActivationCone.activatedStockTwo h N.endpoint I L U T κ (y, η) :=
+    ActivationStocks.FromReference.actual_stockTwo_logView N hT hδ hδT κ h P0 hP0 y hη
+  exact ⟨(NominalConeAssembly.p1_eq_stock P h z).trans (hs.1.trans h1),
+    (NominalConeAssembly.p2_eq_stock P h z).trans (hs.2.trans h2)⟩
+
 /-- The actual ACT histories of the same continuation witness give the
 logarithmic stock coordinates in its initial activation certificate. -/
 theorem physical_initial_stocks {h j σ Λ C : ℝ} {P0 : ℝ → ℝ}
@@ -1223,28 +1250,10 @@ theorem physical_initial_stocks {h j σ Λ C : ℝ} {P0 : ℝ → ℝ}
       ActivationCone.activatedStockOne h N.endpoint I L U r.actTime r.kappa (y, η) ∧
     ReferenceBounds.p2 r.profiles h z =
       ActivationCone.activatedStockTwo h N.endpoint I L U r.actTime r.kappa (y, η) := by
-  let N := ReferencePath.Input.ofNatural hΛ E.profile.family
-  let z : Point := (radius N.endpoint y, η)
-  let Q := StressActivation.FromReference.histories N r.actTime_pos r.refTime_pos
-    r.refTime_bound r.kappa P0 hP0
-  have hz : z ∈ N.radialDomain.carrier := StressActivation.FromReference.log_radius_mem N y hη
-  have hX : 0 < z.1 := mul_pos N.endpoint_pos (Real.exp_pos y)
-  have hR : z.1 ≤ N.endpoint * Real.exp r.refTime :=
-    mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr hy) N.endpoint_pos.le
-  have hf : Q.f z ≠ 0 :=
-    (StressActivation.FromReference.f_pos N r.actTime r.kappa r.refTime hz hX.le).ne'
-  have hc := NominalConeAssembly.coordinates_of_prefix r.profiles Q h
-    ReferencePath.parameterInterval_open (R := N.endpoint * Real.exp r.refTime) rfl
-    (fun p hp hpR => (r.initial_fields hp hpR).1)
-    (fun p hp hpR => (r.initial_fields hp hpR).2)
-    (p := z) hz hz hX hR hη hf
-  have h1 := ActivationStocks.FromReference.actual_stockOne_logView N r.actTime_pos
-    r.refTime_pos r.refTime_bound r.kappa h P0 hP0 y hη
-  have h2 := ActivationStocks.FromReference.actual_stockTwo_logView N r.actTime_pos
-    r.refTime_pos r.refTime_bound r.kappa h P0 hP0 y hη
-  refine ⟨hc.2.2.1.trans ?_, hc.2.2.2.trans ?_⟩
-  · exact (NominalConeAssembly.p1_eq_stock Q h z).trans h1
-  · exact (NominalConeAssembly.p2_eq_stock Q h z).trans h2
+  exact initial_stocks_of_prefix (ReferencePath.Input.ofNatural hΛ E.profile.family) r.profiles
+    (h := h) (κ := r.kappa) r.actTime_pos r.refTime_pos r.refTime_bound hP0 rfl
+    (fun _ hp hpR => (r.initial_fields hp hpR).1)
+    (fun _ hp hpR => (r.initial_fields hp hpR).2) hy hη
 
 
 theorem activation_cone {h j σ Λ C : ℝ} {P0 : ℝ → ℝ}

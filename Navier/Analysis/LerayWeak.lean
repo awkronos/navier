@@ -2484,7 +2484,9 @@ theorem fwd_disp2_outer (uSeq : ℕ → VelocityEvolution) (C : ℝ)
   have hG : Measurable (fun z : ℝ × Space =>
       ‖fwd uSeq m (z.1 + a₁) (z.2 + w₁) - fwd uSeq m (z.1 + a₂) (z.2 + w₂)‖ ^ 2) :=
     fwd_disp2_meas uSeq hmeas m a₁ a₂ w₁ w₂
-  exact inner_sq_measurable hG (fun z => by positivity)
+  exact inner_sq_measurable (G := fun z : ℝ × Space =>
+      ‖fwd uSeq m (z.1 + a₁) (z.2 + w₁) - fwd uSeq m (z.1 + a₂) (z.2 + w₂)‖ ^ 2)
+    hG (fun z => by positivity)
     (fun t => fwd_disp2_int uSeq hint hmeas m (t + a₁) (t + a₂) w₁ w₂)
 
 /-- plain inner integral is measurable and bounded by `C` -/
@@ -2494,7 +2496,8 @@ theorem fwd_inner_measurable (uSeq : ℕ → VelocityEvolution)
     Measurable (fun t : ℝ => ∫ x : Space, ‖fwd uSeq m t x‖ ^ 2) := by
   have hG : Measurable (fun z : ℝ × Space => ‖fwd uSeq m z.1 z.2‖ ^ 2) :=
     (fwd_meas uSeq hmeas m).norm.pow_const 2
-  exact inner_sq_measurable hG (fun z => by positivity) (fun t => fwd_int uSeq hint m t)
+  exact inner_sq_measurable (G := fun z : ℝ × Space => ‖fwd uSeq m z.1 z.2‖ ^ 2)
+    hG (fun z => by positivity) (fun t => fwd_int uSeq hint m t)
 
 theorem fwd_inner_integrableOn (uSeq : ℕ → VelocityEvolution) (C : ℝ)
     (hkin : UniformKineticBound uSeq C)
@@ -4500,8 +4503,12 @@ theorem integrable_convection_pairing (f : SchwartzVelocity) {u : Space → Spac
   have hcont2 : Continuous fun q : Space × Space => fderiv ℝ (⇑f) q.1 q.2 :=
     happly.comp (hfc.prodMap continuous_id)
   have hwmeas : Measurable fun x : Space => fderiv ℝ (⇑f) x (u x) :=
-    hcont2.measurable.comp (measurable_id.prodMk hu)
-  refine (hu2.const_mul (3 * (SchwartzMap.seminorm ℝ 0 1) f)).mono'
+    Measurable.comp (g := fun q : Space × Space => fderiv ℝ (⇑f) q.1 q.2)
+      (f := fun x : Space => (x, u x)) hcont2.measurable (measurable_id.prodMk hu)
+  refine Integrable.mono'
+    (f := fun x : Space => officialInner (u x) (fderiv ℝ (⇑f) x (u x)))
+    (Integrable.const_mul (f := fun x : Space => ‖u x‖ ^ 2) hu2
+      (3 * (SchwartzMap.seminorm ℝ 0 1) f))
     (measurable_officialInner_comp hu hwmeas).aestronglyMeasurable
     (Filter.Eventually.of_forall fun x => ?_)
   rw [Real.norm_eq_abs]
@@ -5605,11 +5612,14 @@ theorem tendsto_integral_convection_of_l2loc (f : SchwartzVelocity)
       (((f.smooth ⊤).continuous_fderiv (by simp)).prodMap continuous_id)
   have hAmeas : ∀ u : Space → Space, Measurable u →
       Measurable fun x : Space => fderiv ℝ (⇑f) x (u x) :=
-    fun u hu => hcont2.measurable.comp (measurable_id.prodMk hu)
+    fun u hu => Measurable.comp (g := fun q : Space × Space => fderiv ℝ (⇑f) q.1 q.2)
+      (f := fun x : Space => (x, u x)) hcont2.measurable (measurable_id.prodMk hu)
   have hAsq : ∀ u : Space → Space, Measurable u → (Integrable fun x : Space => ‖u x‖ ^ 2) →
       Integrable fun x : Space => ‖fderiv ℝ (⇑f) x (u x)‖ ^ 2 := by
     intro u hu hu2
-    refine (hu2.const_mul (M ^ 2)).mono'
+    refine Integrable.mono'
+      (f := fun x : Space => ‖fderiv ℝ (⇑f) x (u x)‖ ^ 2)
+      (Integrable.const_mul (f := fun x : Space => ‖u x‖ ^ 2) hu2 (M ^ 2))
       ((hAmeas u hu).norm.pow_const 2).aestronglyMeasurable
       (Filter.Eventually.of_forall fun x => ?_)
     have hAnorm : ‖fderiv ℝ (⇑f) x (u x)‖ ≤ M * ‖u x‖ :=
@@ -5637,7 +5647,8 @@ theorem tendsto_integral_convection_of_l2loc (f : SchwartzVelocity)
     rw [← integral_sub (integrable_convection_pairing f (hvm k) (hv2 k))
         (integrable_convection_pairing f hwm hw2),
       ← integral_add (hF1int k) (hF2int k)]
-    congr 1; funext x
+    refine congrArg (fun F : Space → ℝ => ∫ x : Space, F x) ?_
+    funext x
     have hlin : fderiv ℝ (⇑f) x (d k x) = fderiv ℝ (⇑f) x (v k x) - fderiv ℝ (⇑f) x (w x) :=
       map_sub _ _ _
     rw [hlin, officialInner_sub_right, show d k x = v k x - w x from rfl, officialInner_sub_left]

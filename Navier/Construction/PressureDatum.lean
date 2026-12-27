@@ -130,18 +130,32 @@ theorem hasDerivAt_complexKernel (a : ℝ) {z : ℂ} (hz : z ∈ strip) :
     HasDerivAt (complexKernel a) (complexKernelDeriv a z) z := by
   have hb : HasDerivAt (fun w : ℂ => 1 + w ^ 2) (2 * z) z := by
     simpa using ((hasDerivAt_id z).pow 2).const_add (1 : ℂ)
-  exact (((Complex.hasDerivAt_log (base_mem_slitPlane hz)).comp z hb).const_mul
-    (-2 * (a : ℂ))).cexp
+  have hl : HasDerivAt (fun w : ℂ => Complex.log (1 + w ^ 2)) ((1 + z ^ 2)⁻¹ * (2 * z)) z :=
+    HasDerivAt.comp (h₂ := Complex.log) (h := fun w : ℂ => 1 + w ^ 2) z
+      (Complex.hasDerivAt_log (base_mem_slitPlane hz)) hb
+  have hm : HasDerivAt (fun w : ℂ => (-2 * (a : ℂ)) * Complex.log (1 + w ^ 2))
+      ((-2 * (a : ℂ)) * ((1 + z ^ 2)⁻¹ * (2 * z))) z :=
+    hl.const_mul (-2 * (a : ℂ))
+  unfold complexKernel complexKernelDeriv
+  exact hm.cexp
 
 theorem continuous_complexKernel_parameter (z : ℂ) :
     Continuous (fun b : ℝ => complexKernel b z) := by
+  have hl : Continuous (fun b : ℝ => (-2 * (b : ℂ)) * Complex.log (1 + z ^ 2)) :=
+    Continuous.mul (f := fun b : ℝ => -2 * (b : ℂ)) (g := fun _ : ℝ => Complex.log (1 + z ^ 2))
+      (continuous_const.mul Complex.continuous_ofReal) continuous_const
   unfold complexKernel
-  fun_prop
+  exact hl.cexp
 
 theorem continuous_complexKernelDeriv_parameter (z : ℂ) :
     Continuous (fun b : ℝ => complexKernelDeriv b z) := by
-  unfold complexKernelDeriv complexKernel
-  fun_prop
+  have hr : Continuous (fun b : ℝ => (-2 * (b : ℂ)) * ((1 + z ^ 2)⁻¹ * (2 * z))) :=
+    Continuous.mul (f := fun b : ℝ => -2 * (b : ℂ)) (g := fun _ : ℝ => (1 + z ^ 2)⁻¹ * (2 * z))
+      (continuous_const.mul Complex.continuous_ofReal) continuous_const
+  show Continuous (fun b : ℝ => complexKernel b z * ((-2 * (b : ℂ)) * ((1 + z ^ 2)⁻¹ * (2 * z))))
+  exact Continuous.mul (f := fun b : ℝ => complexKernel b z)
+    (g := fun b : ℝ => (-2 * (b : ℂ)) * ((1 + z ^ 2)⁻¹ * (2 * z)))
+    (continuous_complexKernel_parameter z) hr
 
 theorem continuousOn_complexKernel {s : Set (ℝ × ℂ)}
     (hs : ∀ p ∈ s, p.2 ∈ strip) :
@@ -186,7 +200,8 @@ def complexPressure (g a : ℝ → ℝ) (z : ℂ) : ℂ :=
 theorem integrable_complexKernel {g a : ℝ → ℝ} {A : ℝ}
     (h : Admissible g a A) (z : ℂ) :
     Integrable (fun y => (g y : ℂ) * complexKernel (a y) z) :=
-  integrable_weighted_parameter h (continuous_complexKernel_parameter z)
+  integrable_weighted_parameter (k := fun b => complexKernel b z) h
+    (continuous_complexKernel_parameter z)
 
 theorem hasDerivAt_complexPressure {g a : ℝ → ℝ} {A : ℝ}
     (h : Admissible g a A) {z : ℂ} (hz : z ∈ strip) :
@@ -202,10 +217,11 @@ theorem hasDerivAt_complexPressure {g a : ℝ → ℝ} {A : ℝ}
     (μ := volume) (F := fun w y => (g y : ℂ) * complexKernel (a y) w)
     (F' := fun w y => (g y : ℂ) * complexKernelDeriv (a y) w)
     (bound := fun y => g y * M) (Metric.ball_mem_nhds _ hε)
-    (Filter.Eventually.of_forall fun w => measurable_weighted_parameter h
-      (continuous_complexKernel_parameter w))
+    (Filter.Eventually.of_forall fun w => measurable_weighted_parameter
+      (k := fun b => complexKernel b w) h (continuous_complexKernel_parameter w))
     (integrable_complexKernel h z)
-    (measurable_weighted_parameter h (continuous_complexKernelDeriv_parameter z))
+    (measurable_weighted_parameter (k := fun b => complexKernelDeriv b z) h
+      (continuous_complexKernelDeriv_parameter z))
     (Filter.Eventually.of_forall fun y w hw => by
       rw [norm_mul, Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (h.nonneg y)]
       exact mul_le_mul_of_nonneg_left
@@ -214,6 +230,7 @@ theorem hasDerivAt_complexPressure {g a : ℝ → ℝ} {A : ℝ}
     (h.integrable.mul_const M)
     (Filter.Eventually.of_forall fun y w hw =>
       (hasDerivAt_complexKernel (a y) (hεs (ball_subset_closedBall hw))).const_mul (g y : ℂ))
+  unfold complexPressure
   exact hd.2.const_mul (-(1 / 2 : ℂ))
 
 /-- Holomorphic extension is proved by dominated differentiation on the strip. -/

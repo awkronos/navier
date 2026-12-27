@@ -142,12 +142,22 @@ theorem continuousOn_EWk (k : ℕ) : ContinuousOn (EWk k w) (Icc (0 : ℝ) T) :=
     intro r hr
     filter_upwards [hb] with ξ h
     rw [Real.norm_eq_abs]; exact h r hr
-  refine continuousOn_of_dominated (bound := Bd)
-    (fun r _ => (measurable_eWk hG k r).aestronglyMeasurable) hb1 hBd ?_
-  filter_upwards [hG.2.choose_spec.2.2.2] with ξ h
-  unfold eWk eW
-  refine continuousOn_const.mul (continuousOn_finsetSum _ fun i _ => ?_)
-  exact ((continuous_apply i).comp_continuousOn h).norm.pow 2
+  have htime : ∀ᵐ ξ ∂(volume : Measure ES),
+      ContinuousOn (fun t => w t ξ) (Icc (0 : ℝ) T) := hG.2.choose_spec.2.2.2
+  have hF : ∀ᵐ ξ ∂(volume : Measure ES),
+      ContinuousOn (fun t => eWk k w t ξ) (Icc (0 : ℝ) T) := by
+    filter_upwards [htime] with ξ h
+    have hcoord (i : Fin 3) : ContinuousOn (fun t => w t ξ i) (Icc (0 : ℝ) T) :=
+      (continuous_apply i).comp_continuousOn h
+    have he : ContinuousOn (fun t => eW w t ξ) (Icc (0 : ℝ) T) := by
+      unfold eW
+      exact continuousOn_finsetSum Finset.univ fun i _ => (hcoord i).norm.pow 2
+    have hweight : ContinuousOn (fun _ : ℝ => ‖ξ‖ ^ (2 * k)) (Icc (0 : ℝ) T) :=
+      continuousOn_const
+    exact hweight.mul he
+  exact continuousOn_of_dominated (μ := (volume : Measure ES)) (F := eWk k w)
+    (s := Icc (0 : ℝ) T) (bound := Bd)
+    (fun r _ => (measurable_eWk hG k r).aestronglyMeasurable) hb1 hBd hF
 
 include hν hG hRb in
 /-- **The split of the weighted derivative into dissipation and trilinear term.** -/

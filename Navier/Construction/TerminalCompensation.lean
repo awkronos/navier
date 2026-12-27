@@ -484,7 +484,8 @@ theorem correction_family_contDiffOn (P : Patch) {U : Set ℝ} {c : ℝ → Coef
     ContDiffOn ℝ ∞ (fun z : ℝ × ℝ => correction P (c z.1) z.2) (U ×ˢ univ) := by
   apply ContDiffOn.sum
   intro j _
-  exact ((contDiffOn_pi.mp hc j).comp contDiffOn_fst (fun z hz => hz.1)).mul
+  have hproj : MapsTo Prod.fst (U ×ˢ (univ : Set ℝ)) U := fun _ hz => hz.1
+  exact ((contDiffOn_pi.mp hc j).comp contDiffOn_fst hproj).mul
     ((bump_contDiff P j).comp_contDiffOn contDiffOn_snd)
 
 /-- Composition with the debt gives the true parameter derivative, with no
@@ -1015,15 +1016,17 @@ theorem physicalProfile_family_contDiffOn (P : Patch) (lam R : ℝ) (hR : 0 < R)
     ContDiffOn ℝ ∞
       (fun z : ℝ × ℝ => physicalProfile P lam R (a z.1) (c z.1) z.2) (U ×ˢ Ioi 0) := by
   have ha' : ContDiffOn ℝ ∞ (fun z : ℝ × ℝ => a z.1) (U ×ˢ Ioi 0) :=
-    ha.comp contDiffOn_fst (fun z hz => hz.1)
+    ha.comp contDiffOn_fst (show MapsTo Prod.fst (U ×ˢ Ioi (0 : ℝ)) U from fun _ hz => hz.1)
   have hb : ContDiffOn ℝ ∞ (fun z : ℝ × ℝ => baseProfile lam (z.2 / R)) (U ×ˢ Ioi 0) := by
     intro z hz
     exact ((Real.contDiffAt_rpow_const_of_ne (div_pos hz.2 hR).ne').comp z
       (contDiffAt_snd.div_const R)).contDiffWithinAt
-  have hr : ContDiffOn ℝ ∞
-      (fun z : ℝ × ℝ => correction P (c z.1) (z.2 / R)) (U ×ˢ Ioi 0) :=
-    (correction_family_contDiffOn P hc).comp
-      (contDiffOn_fst.prodMk (contDiffOn_snd.div_const R)) (fun z hz => ⟨hz.1, mem_univ _⟩)
-  exact ha'.mul (hb.add hr)
+  have hscaled : ContDiffOn ℝ ∞ (fun z : ℝ × ℝ => (z.1, z.2 / R)) (U ×ˢ Ioi 0) :=
+    contDiffOn_fst.prodMk (contDiffOn_snd.div_const R)
+  have hmap : MapsTo (fun z : ℝ × ℝ => (z.1, z.2 / R)) (U ×ˢ Ioi 0) (U ×ˢ univ) :=
+    fun _ hz => ⟨hz.1, mem_univ _⟩
+  have hr := (correction_family_contDiffOn P hc).comp hscaled hmap
+  have hsum := ha'.mul (hb.add hr)
+  simpa only [physicalProfile, Function.comp_apply] using hsum
 
 end Navier.Construction.TerminalCompensation

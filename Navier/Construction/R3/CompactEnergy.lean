@@ -312,7 +312,11 @@ theorem energy_hasDerivAt {a b t : ℝ} {u : VelocityField} {K : Set Space}
     (ht : t ∈ Ioo a b) : HasDerivAt (l2Sq u) (energyRate u t) t := by
   have hF : ContDiffOn ℝ 1 (fun z : SpaceTime => ‖u z‖ ^ 2) (Icc a b ×ˢ univ) :=
     (hu.norm_sq ℝ).of_le (nat_le_infty 1)
-  refine CompactTimeIntegral.hasDerivAt_integral_of_contDiffOn_of_hasDerivAt hK hF ?_ ht ?_
+  show HasDerivAt (fun r => ∫ x : Space, ‖u (r, x)‖ ^ 2)
+    (∫ x : Space, 2 * ⟪u (t, x), temporalDerivative u t x⟫_ℝ) t
+  refine CompactTimeIntegral.hasDerivAt_integral_of_contDiffOn_of_hasDerivAt
+    (F := fun z : SpaceTime => ‖u z‖ ^ 2)
+    (G := fun x : Space => 2 * ⟪u (t, x), temporalDerivative u t x⟫_ℝ) hK hF ?_ ht ?_
   · intro r hr x hx
     rw [zero_outside (hsupp r hr) hx]
     simp

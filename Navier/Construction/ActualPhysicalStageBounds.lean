@@ -636,10 +636,11 @@ theorem initialPotential_smooth (upper : ℝ) (B : ℕ)
     (MT MR : MeanInput F.data.h (CoordinateAlgebra.A F.data.h - 1 / 2))
     {qbig : ℝ} (hqT : qbig ≤ ChartScales.Q MT.firstBand) (hqR : qbig ≤ ChartScales.Q MR.firstBand) :
     ContDiffOn ℝ ∞ (initialPotential H v upper B WA MT MR)
-      (CutStageEstimates.physicalSublevel F.data.h qbig) :=
-  ((TailGaugePotential.finalPotential_smooth H v upper B).mono
-    (fun _ hw => ⟨hw.1, mem_univ _⟩)).add
-      (initialIncrement_smooth WA MT MR F.data.h_pos F.data.h_lt_half hqT hqR)
+      (CutStageEstimates.physicalSublevel F.data.h qbig) := by
+  have hsubset : CutStageEstimates.physicalSublevel F.data.h qbig ⊆ BaseResidual.past :=
+    fun _ hw => ⟨hw.1, mem_univ _⟩
+  exact ((TailGaugePotential.finalPotential_smooth H v upper B).mono hsubset).add
+    (initialIncrement_smooth WA MT MR F.data.h_pos F.data.h_lt_half hqT hqR)
 
 theorem initialVelocity_decomposition (upper : ℝ) (B : ℕ)
     (WA : PhysicalStageBounds.WaveData F.data.h D I K (Fin 3))

@@ -418,9 +418,11 @@ theorem jetT_analytic (h b X : ℂ) {J : ℂ → Jet2 ℂ} {e : ℂ}
 
 theorem jetZNumerator_analytic (b X : ℂ) {J : ℂ → Jet2 ℂ} {e : ℂ}
     (hJ : AnalyticJetAt J e) : AnalyticAt ℂ (fun z => jetZNumerator b X z (J z)) e := by
-  exact ((((analyticAt_const.mul analyticAt_id).mul analyticAt_const).mul hJ.value).add
-    ((analyticAt_const.sub (analyticAt_id.pow 2)).mul hJ.de)).sub
-    (((analyticAt_const.mul analyticAt_id).mul analyticAt_const).mul hJ.dx)
+  have hv := hJ.value
+  have hd := hJ.de
+  have hx := hJ.dx
+  show AnalyticAt ℂ (fun z => 2 * z * b * (J z).value + (1 - z ^ 2) * (J z).de - 2 * z * X * (J z).dx) e
+  fun_prop
 
 theorem jetZNumeratorX_analytic (b X : ℂ) {J : ℂ → Jet2 ℂ} {e : ℂ}
     (hJ : AnalyticJetAt J e) : AnalyticAt ℂ (fun z => jetZNumeratorX b X z (J z)) e := by
@@ -430,12 +432,14 @@ theorem jetZNumeratorX_analytic (b X : ℂ) {J : ℂ → Jet2 ℂ} {e : ℂ}
 
 theorem jetZNumeratorE_analytic (b X : ℂ) {J : ℂ → Jet2 ℂ} {e : ℂ}
     (hJ : AnalyticJetAt J e) : AnalyticAt ℂ (fun z => jetZNumeratorE b X z (J z)) e := by
-  exact (((((analyticAt_const.mul hJ.value).add
-    (((analyticAt_const.mul analyticAt_id).mul analyticAt_const).mul hJ.de)).sub
-    ((analyticAt_const.mul analyticAt_id).mul hJ.de)).add
-    ((analyticAt_const.sub (analyticAt_id.pow 2)).mul hJ.dee)).sub
-    (analyticAt_const.mul hJ.dx)).sub
-    (((analyticAt_const.mul analyticAt_id).mul analyticAt_const).mul hJ.dxe)
+  show AnalyticAt ℂ (fun z => 2 * b * (J z).value + 2 * z * b * (J z).de - 2 * z * (J z).de +
+      (1 - z ^ 2) * (J z).dee - 2 * X * (J z).dx - 2 * z * X * (J z).dxe) e
+  have hv := hJ.value
+  have hd := hJ.de
+  have hdd := hJ.dee
+  have hx := hJ.dx
+  have hxe := hJ.dxe
+  fun_prop
 
 theorem jetZ_analytic (h b X : ℂ) {J : ℂ → Jet2 ℂ} {e : ℂ}
     (hJ : AnalyticJetAt J e) (hL : jetL h e ≠ 0) :

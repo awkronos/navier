@@ -170,7 +170,8 @@ theorem bandPhase_germ (j : ℤ) (hj : j ≠ 0) (hf : ∀ m, D.carrierBlock.freq
     (fun y => (raw D h gap j).phase n (PhysicalParticularWave.waveEquiv y)) =ᶠ[𝓝 x]
       PhysicalParticularWave.bandPhase D h (ChartScales.Q n) (ChartScales.Q D.reference.band)
         (gap n) ((j : ℝ) * D.carrierBlock.frequency n) j := by
-  filter_upwards [(isOpen_lt continuous_const continuous_fst.fst).mem_nhds hx] with y hy
+  have hzero : Continuous (fun _ : Cylinder => (0 : ℝ)) := continuous_const
+  filter_upwards [(isOpen_lt hzero continuous_fst.fst).mem_nhds hx] with y hy
   exact (bandPhase_eq D h gap n i H j hj hf hy).symm
 
 include H hn hr in

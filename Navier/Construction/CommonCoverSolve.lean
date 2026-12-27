@@ -418,11 +418,16 @@ theorem coefficientAlong_continuousOn (k : Frequency)
 theorem forcingAlong_continuousOn (k : Frequency)
     (hB : ContinuousOn d.forcingMap (U ×ˢ univ))
     (hf : ContinuousOn d.source (U ×ˢ univ)) :
-    ContinuousOn (d.forcingAlong g k) ((U ×ˢ univ) ×ˢ univ) :=
-  (hB.comp (g.nativeArgument_contDiff k).continuous.continuousOn
-    (fun _ hw => ⟨hw.1.1, mem_univ _⟩)).clm_apply
-    (hf.comp (g.pathArgument_contDiff k).continuous.continuousOn
-      (fun _ hw => ⟨hw.1.1, mem_univ _⟩))
+    ContinuousOn (d.forcingAlong g k) ((U ×ˢ univ) ×ˢ univ) := by
+  have h1 : ContinuousOn (fun w : (P × Plane) × ℝ =>
+      d.forcingMap (w.1.1, ((g.coordinates k w.1.2).1, w.2))) ((U ×ˢ univ) ×ˢ univ) :=
+    hB.comp (g.nativeArgument_contDiff k).continuous.continuousOn
+      (fun _ hw => ⟨hw.1.1, mem_univ _⟩)
+  have h2 : ContinuousOn (fun w : (P × Plane) × ℝ =>
+      d.source (w.1.1, g.path k w.1.2 w.2)) ((U ×ˢ univ) ×ˢ univ) :=
+    hf.comp (g.pathArgument_contDiff k).continuous.continuousOn
+      (fun _ hw => ⟨hw.1.1, mem_univ _⟩)
+  exact h1.clm_apply h2
 
 theorem coefficientAlong_contDiffOn (k : Frequency)
     (hA : ContDiffOn ℝ ∞ d.coefficient (U ×ˢ univ)) :
@@ -433,11 +438,16 @@ theorem coefficientAlong_contDiffOn (k : Frequency)
 theorem forcingAlong_contDiffOn (k : Frequency)
     (hB : ContDiffOn ℝ ∞ d.forcingMap (U ×ˢ univ))
     (hf : ContDiffOn ℝ ∞ d.source (U ×ˢ univ)) :
-    ContDiffOn ℝ ∞ (d.forcingAlong g k) ((U ×ˢ univ) ×ˢ univ) :=
-  (hB.comp (g.nativeArgument_contDiff k).contDiffOn
-    (fun _ hw => ⟨hw.1.1, mem_univ _⟩)).clm_apply
-    (hf.comp (g.pathArgument_contDiff k).contDiffOn
-      (fun _ hw => ⟨hw.1.1, mem_univ _⟩))
+    ContDiffOn ℝ ∞ (d.forcingAlong g k) ((U ×ˢ univ) ×ˢ univ) := by
+  have h1 : ContDiffOn ℝ ∞ (fun w : (P × Plane) × ℝ =>
+      d.forcingMap (w.1.1, ((g.coordinates k w.1.2).1, w.2))) ((U ×ˢ univ) ×ˢ univ) :=
+    hB.comp (g.nativeArgument_contDiff k).contDiffOn
+      (fun _ hw => ⟨hw.1.1, mem_univ _⟩)
+  have h2 : ContDiffOn ℝ ∞ (fun w : (P × Plane) × ℝ =>
+      d.source (w.1.1, g.path k w.1.2 w.2)) ((U ×ˢ univ) ×ˢ univ) :=
+    hf.comp (g.pathArgument_contDiff k).contDiffOn
+      (fun _ hw => ⟨hw.1.1, mem_univ _⟩)
+  exact h1.clm_apply h2
 
 variable [CompleteSpace E] {a b : ℝ} (hab : a ≤ b)
 

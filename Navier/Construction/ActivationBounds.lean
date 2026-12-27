@@ -42,11 +42,18 @@ theorem parameterFactor_eq (B : E × Point → ℝ) (q : E) (p : Point) :
 theorem parameterFactor_smooth {S : Set E} (hS : IsOpen S) {J : Set ℝ} (hJ : IsOpen J)
     {B : E × Point → ℝ} (hB : ContDiffOn ℝ ∞ B (S ×ˢ (univ ×ˢ J))) :
     ContDiffOn ℝ ∞ (parameterFactor B) (S ×ˢ (univ ×ˢ J)) := by
+  have hnum : ContDiffOn ℝ ∞ (fun q : (E × ℝ) × ℝ => B (q.1.1, (q.2, q.1.2)))
+      ((S ×ˢ J) ×ˢ (univ : Set ℝ)) :=
+    hB.comp (contDiff_fst.fst.prodMk (contDiff_snd.prodMk contDiff_fst.snd)).contDiffOn
+      (fun _ (hp : _ ∈ (S ×ˢ J) ×ˢ (univ : Set ℝ)) => ⟨hp.1.1, mem_univ _, hp.1.2⟩)
+  have hden : ContDiffOn ℝ ∞ (fun q : (E × ℝ) × ℝ => stepDenominator 1 q.2)
+      ((S ×ˢ J) ×ˢ (univ : Set ℝ)) :=
+    ((stepDenominator_smooth 1).comp
+      (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : (E × ℝ) × ℝ → ℝ))).contDiffOn
   have hb : ContDiffOn ℝ ∞ (parameterCoefficient B) ((S ×ˢ J) ×ˢ (univ : Set ℝ)) :=
-    (hB.comp (contDiff_fst.fst.prodMk (contDiff_snd.prodMk contDiff_fst.snd)).contDiffOn
-      (fun _ hp => ⟨hp.1.1, mem_univ _, hp.1.2⟩)).div
-        ((stepDenominator_smooth 1).comp contDiff_snd).contDiffOn
-        (fun q _ => (stepDenominator_pos 1 q.2).ne')
+    ContDiffOn.div (f := fun q : (E × ℝ) × ℝ => B (q.1.1, (q.2, q.1.2)))
+      (g := fun q : (E × ℝ) × ℝ => stepDenominator 1 q.2) hnum hden
+      (fun q _ => (stepDenominator_pos 1 q.2).ne')
   have hf := flatFactor_local (by norm_num : (0 : ℝ) < 1) 0 (hS.prod hJ) hb
   exact ((contDiff_snd.fst.pow 2).mul
     ((stepDenominator_smooth 1).comp contDiff_snd.fst)).contDiffOn.mul

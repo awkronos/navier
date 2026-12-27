@@ -138,32 +138,38 @@ theorem slot_material (l : SlotColoring.Label) (p pz x0 : ℝ) (b F G : Slow →
       (PhaseCalculus.slowZ F (x.1.1,x.1.2.1)) (PhaseCalculus.slowZ G (x.1.1,x.1.2.1)) := by
   let g := ActualSignedGeometry.slotGeometry sys ActualSignedGeometry.vectors_det l 0
   let chi := ActualSignedGeometry.slotCoordinates g k
-  have hchi := ActualSignedGeometry.slotCoordinates_hasFDerivAt g k x
-  have hPhi := PrimaryMaterialDefect.differentiableAt_phase (ChartScales.epsilon h l.1)
-    p pz x0 F G (chi x) hF hG
-  have hd := fderiv_comp x hPhi hchi.differentiableAt
-  rw [hchi.fderiv] at hd
+  let ε := ChartScales.epsilon h l.1
+  let graph := PhysicalResidualBridge.commonGraph (ChartScales.Q l.1) h (ChartScales.nativeIndex h l.1)
+  let Φ : PhaseCalculus.Slot → ℝ := PhaseCalculus.phase ε p pz x0 F G
+  have hchi : HasFDerivAt chi (ActualSignedGeometry.slotLinear g) x :=
+    ActualSignedGeometry.slotCoordinates_hasFDerivAt g k x
+  have hPhi : DifferentiableAt ℝ Φ (chi x) :=
+    PrimaryMaterialDefect.differentiableAt_phase ε p pz x0 F G (chi x) hF hG
+  have hd : fderiv ℝ (Φ ∘ chi) x =
+      (fderiv ℝ Φ (chi x)).comp (ActualSignedGeometry.slotLinear g) :=
+    (hPhi.hasFDerivAt.comp x hchi).fderiv
+  have hRadial : ActualSignedGeometry.slotLinear g (graph.radial x) = PhaseCalculus.eR :=
+    ActualSignedGeometry.slot_coordinates_radial sys l 0 (ChartScales.nativeIndex h l.1) (ChartScales.Q l.1) x
+  have hAngular : ActualSignedGeometry.slotLinear g (PhysicalResidualBridge.ScaledGraph.angular x) =
+      PhaseCalculus.eTheta := ActualSignedGeometry.slot_coordinates_angular g x
+  have hAxial : ActualSignedGeometry.slotLinear g (graph.axial x) = ε • PhaseCalculus.eZ :=
+    ActualSignedGeometry.slot_coordinates_axial g (ChartScales.Q l.1) h (ChartScales.nativeIndex h l.1) x
+  have hTemporal : ActualSignedGeometry.slotLinear g (graph.temporal x) =
+      PhaseCalculus.eV - ε • PhaseCalculus.eT := slot_coordinates_temporal sys l x
   have he : LinearWaveResidual.materialPhaseDefect PhysicalResidualBridge.ScaledGraph.radius
       (fun y => b (y.1.1,y.1.2.1)) (fun y => F (y.1.1,y.1.2.1)) (fun y => G (y.1.1,y.1.2.1))
-      (PhysicalResidualBridge.commonGraph (ChartScales.Q l.1) h (ChartScales.nativeIndex h l.1)).radial
-      PhysicalResidualBridge.ScaledGraph.angular
-      (PhysicalResidualBridge.commonGraph (ChartScales.Q l.1) h (ChartScales.nativeIndex h l.1)).axial
-      (PhysicalResidualBridge.commonGraph (ChartScales.Q l.1) h (ChartScales.nativeIndex h l.1)).temporal
-      (PhaseCalculus.phase (ChartScales.epsilon h l.1) p pz x0 F G ∘ chi) x =
+      graph.radial PhysicalResidualBridge.ScaledGraph.angular graph.axial graph.temporal (Φ ∘ chi) x =
       LinearWaveResidual.materialPhaseDefect (fun y : PhaseCalculus.Slot => y.1.1)
         (fun y => b y.1) (fun y => F y.1) (fun y => G y.1)
         (fun _ => PhaseCalculus.eR) (fun _ => PhaseCalculus.eTheta)
-        (fun _ => ChartScales.epsilon h l.1 • PhaseCalculus.eZ)
-        (LinearWaveResidual.timeDirection (ChartScales.epsilon h l.1)
-          (fun _ => PhaseCalculus.eV) (fun _ => PhaseCalculus.eT))
-        (PhaseCalculus.phase (ChartScales.epsilon h l.1) p pz x0 F G) (chi x) := by
-    simp only [LinearWaveResidual.materialPhaseDefect, along, hd, ContinuousLinearMap.comp_apply]
-    rw [ActualSignedGeometry.slot_coordinates_radial, ActualSignedGeometry.slot_coordinates_angular,
-      ActualSignedGeometry.slot_coordinates_axial, slot_coordinates_temporal]
+        (fun _ => ε • PhaseCalculus.eZ)
+        (LinearWaveResidual.timeDirection ε (fun _ => PhaseCalculus.eV) (fun _ => PhaseCalculus.eT))
+        Φ (chi x) := by
+    simp only [LinearWaveResidual.materialPhaseDefect, along, hd, ContinuousLinearMap.comp_apply,
+      hRadial, hAngular, hAxial, hTemporal, LinearWaveResidual.timeDirection]
     rfl
-  rw [he, LinearWaveResidual.materialPhaseDefect_slot_formula _ _ _ _ _ _ _ _
-    (ChartScales.epsilon_pos h l.1).ne' hx hF hG]
-  rfl
+  exact he.trans (LinearWaveResidual.materialPhaseDefect_slot_formula ε p pz x0 b F G (chi x)
+    (ChartScales.epsilon_pos h l.1).ne' hx hF hG)
 
 end Slot
 
@@ -691,8 +697,10 @@ noncomputable def paddedRegion : LocalSignedRequest.SlowRegion (2*h) where
     have hq := (SimilarityCoordinates.coordinateQ_smooth
       (by linarith [outgoing.data.h_pos] : 0 < 2*h)
       (by linarith [outgoing.data.h_lt_half] : 2*h < 1) hz.1).continuousAt
-    exact inter_mem (isOpen_lt continuous_const continuous_fst |>.mem_nhds hz.1)
-      (hq.preimage_mem_nhds (isOpen_Ioo.mem_nhds hz.2))
+    have ht : ∀ᶠ y in 𝓝 z, 0 < y.1 :=
+      (continuous_fst : Continuous (fun y : LocalSignedRequest.Plane => y.1)).continuousAt.eventually
+        (Ioi_mem_nhds hz.1)
+    exact inter_mem ht (hq.preimage_mem_nhds (isOpen_Ioo.mem_nhds hz.2))
   coord_pos := by linarith [outgoing.data.h_pos]
   coord_lt_one := by linarith [outgoing.data.h_lt_half]
   qlo := 1/4

@@ -1244,7 +1244,8 @@ theorem integrableOn_bsKernelScalar_sq_farField :
   have hcontK : ContinuousOn bsKernelScalar s := by
     have hbr : ContinuousOn
         (fun z : Space => 1 / (4 * Real.pi * officialEuclideanNorm z ^ 3)) s := by
-      refine ContinuousOn.div continuousOn_const ?_ ?_
+      refine ContinuousOn.div (f := fun _ : Space => (1 : ℝ))
+        (g := fun z : Space => 4 * Real.pi * officialEuclideanNorm z ^ 3) continuousOn_const ?_ ?_
       · exact continuousOn_const.mul
           (continuous_officialEuclideanNorm.continuousOn.pow 3)
       · intro z hz

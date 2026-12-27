@@ -560,8 +560,9 @@ theorem angularNativeStages_chart (B N0 : ℕ) (a : ℝ) (i : PolarCharts.Index)
            CyclePhysicalPrefixes.angularComponents
             ((parameters B N0).rankIncrement (cycle B N0 j).coefficients
               (commonContext B) (cycle B N0 j).state) n))
-      congr 2
-      rw [angularNativeStages_succ]
+      refine congrArg (fun f : CyclePhysicalPrefixes.Components =>
+        CyclePhysicalPrefixes.polarVelocityMap a i (CyclePhysicalPrefixes.velocityMap (graph n) f)) ?_
+      rw [angularNativeStages_succ B N0 j]
       funext x q
       fin_cases q <;> simp [CyclePhysicalPrefixes.angularComponents]
 

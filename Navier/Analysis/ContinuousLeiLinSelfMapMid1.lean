@@ -202,7 +202,8 @@ theorem heatVecX1Integrable (a : ES -> ComplexSpace)
     refine Measurable.neg ?_
     refine Measurable.mul (Measurable.mul ?_ ?_) ?_
     · exact measurable_const
-    · exact continuous_norm.measurable.pow_const 2
+    · have hnorm : Measurable (fun ξ : ES => ‖ξ‖) := continuous_norm.measurable
+      exact hnorm.pow_const 2
     · exact measurable_const
   have hexp_aesm :
       AEStronglyMeasurable (fun ξ : ES => Real.exp (-(ν * ‖ξ‖ ^ 2 * t))) :=

@@ -2321,13 +2321,22 @@ theorem continuous_slice {f : PressureStream.Lift S → ℝ}
   hf.comp_continuous (continuous_const.prodMk (continuous_const.prodMk continuous_id))
     (fun _ => hx)
 
+omit [NormedAddCommGroup S] [NormedSpace ℝ S] in
+private theorem meanBar_eq_torus_slice (f : ScalarField (PressureStream.Lift S))
+    (n : ℕ) (x : PressureStream.Lift S) :
+    meanBar f n x = FourierAlias.torusMean (fun Y => f n (x.1, (x.2.1, Y))) := rfl
+
 omit [NormedSpace ℝ S] in
 theorem meanBar_add_on (f g : ScalarField (PressureStream.Lift S))
     (hf : ∀ n, ContinuousOn (f n) (slowDomain V))
     (hg : ∀ n, ContinuousOn (g n) (slowDomain V)) :
     Agree (slowDomain V) (meanBar (f + g)) (meanBar f + meanBar g) := by
   intro n x hx
-  exact FourierAlias.torusMean_add (continuous_slice (hf n) hx) (continuous_slice (hg n) hx)
+  have hfSlice : Continuous (fun Y : PressureStream.Plane => f n (x.1, (x.2.1, Y))) :=
+    continuous_slice (hf n) hx
+  have hgSlice : Continuous (fun Y : PressureStream.Plane => g n (x.1, (x.2.1, Y))) :=
+    continuous_slice (hg n) hx
+  simpa only [meanBar_eq_torus_slice, Pi.add_apply] using FourierAlias.torusMean_add hfSlice hgSlice
 
 omit [NormedSpace ℝ S] in
 theorem meanBar_sub_on (f g : ScalarField (PressureStream.Lift S))
@@ -2335,7 +2344,11 @@ theorem meanBar_sub_on (f g : ScalarField (PressureStream.Lift S))
     (hg : ∀ n, ContinuousOn (g n) (slowDomain V)) :
     Agree (slowDomain V) (meanBar (f - g)) (meanBar f - meanBar g) := by
   intro n x hx
-  exact FourierAlias.torusMean_sub (continuous_slice (hf n) hx) (continuous_slice (hg n) hx)
+  have hfSlice : Continuous (fun Y : PressureStream.Plane => f n (x.1, (x.2.1, Y))) :=
+    continuous_slice (hf n) hx
+  have hgSlice : Continuous (fun Y : PressureStream.Plane => g n (x.1, (x.2.1, Y))) :=
+    continuous_slice (hg n) hx
+  simpa only [meanBar_eq_torus_slice, Pi.sub_apply] using FourierAlias.torusMean_sub hfSlice hgSlice
 
 variable [FiniteDimensional ℝ S]
 
@@ -4999,17 +5012,30 @@ theorem periodicGaussian_outerRaw (j : Fin 2) (L : Label B N0) (p : PhaseCalculu
   · rw [periodicGaussian_eq_on_core j L p Y k
       (outerRawVelocity_core (B := B) (N0 := N0) j L (p, (geometry j L).coordinates k Y) hz)]
 
+private theorem smul_tsum_eq_of_pointwise {ι E : Type*}
+    [NormedAddCommGroup E] [NormedSpace ℝ E] (c : ℝ) (f g : ι → E)
+    (hfg : ∀ k, c • f k = g k) : c • (∑' k, f k) = ∑' k, g k := by
+  rw [← tsum_const_smul'']
+  exact tsum_congr hfg
+
 theorem periodic_cutoff_amplitude (j : Fin 2) (L : Label B N0) (p : PhaseCalculus.Slow)
     (hp : PrimaryTargetBounds.profileRadius h p ∈
       Ioo (PrimaryTargetBounds.leftRadius nominal) (PrimaryTargetBounds.rightRadius nominal))
     (Y : TorusInverse.Plane) :
     periodicGaussian j L Y • uncutAmplitude j L p Y = commonAmplitude j L p Y := by
-  unfold uncutAmplitude commonAmplitude
-  rw [← tsum_const_smul'']
-  apply tsum_congr
+  refine smul_tsum_eq_of_pointwise (periodicGaussian j L Y)
+    (fun k : TorusInverse.Frequency =>
+      CurlClassBounds.complexify (attachedRawVelocity j L (p, (geometry j L).coordinates k Y)))
+    (fun k => CurlClassBounds.complexify (cutVelocity j L (p, (geometry j L).coordinates k Y))) ?_
   intro k
-  rw [attachedRawVelocity, WaveEdgeExtension.nativeExtension_inside _ _ hp, ← map_smul,
-    periodicGaussian_outerRaw]
+  let x : ActualSignedGeometry.Native := (p, (geometry j L).coordinates k Y)
+  have hattach : attachedRawVelocity j L x = outerRawVelocity j L x :=
+    WaveEdgeExtension.nativeExtension_inside nominal (outerRawVelocity j L) hp
+  change periodicGaussian j L Y • CurlClassBounds.complexify (attachedRawVelocity j L x) =
+    CurlClassBounds.complexify (cutVelocity j L x)
+  rw [hattach, ← map_smul]
+  exact congrArg (fun v : ProblemStatement.Space => CurlClassBounds.complexify v)
+    (periodicGaussian_outerRaw j L p Y k)
 
 noncomputable def outerRawPressure (j : Fin 2) (L : Label B N0)
     (x : ActualSignedGeometry.Native) : ℂ :=
@@ -5061,12 +5087,16 @@ theorem periodic_cutoff_pressure (j : Fin 2) (L : Label B N0) (p : PhaseCalculus
       Ioo (PrimaryTargetBounds.leftRadius nominal) (PrimaryTargetBounds.rightRadius nominal))
     (Y : TorusInverse.Plane) :
     periodicGaussian j L Y • uncutPressure j L p Y = commonPressure j L p Y := by
-  unfold uncutPressure commonPressure
-  rw [← tsum_const_smul'']
-  apply tsum_congr
+  refine smul_tsum_eq_of_pointwise (periodicGaussian j L Y)
+    (fun k : TorusInverse.Frequency => attachedRawPressure j L (p, (geometry j L).coordinates k Y))
+    (fun k => cutPressure j L (p, (geometry j L).coordinates k Y)) ?_
   intro k
-  rw [attachedRawPressure, WaveEdgeExtension.nativeExtension_inside _ _ hp,
-    periodicGaussian_outerPressure]
+  let x : ActualSignedGeometry.Native := (p, (geometry j L).coordinates k Y)
+  have hattach : attachedRawPressure j L x = outerRawPressure j L x :=
+    WaveEdgeExtension.nativeExtension_inside nominal (outerRawPressure j L) hp
+  change periodicGaussian j L Y • attachedRawPressure j L x = cutPressure j L x
+  rw [hattach]
+  exact periodicGaussian_outerPressure j L p Y k
 
 
 noncomputable def closedMargins (B N0 : ℕ) :

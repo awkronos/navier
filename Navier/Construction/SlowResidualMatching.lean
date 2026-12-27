@@ -1403,7 +1403,8 @@ theorem inner_smoothAt_of_radial {S : Set ℝ} (hS : IsOpen S) {F E : InnerProfi
     ((isOpen_univ.prod hS).mem_nhds (show (Real.sqrt (2 * w.1), w.2) ∈ SlowStressSupport.region S from
       ⟨mem_univ _, heta⟩))))
   apply hs.congr_of_eventuallyEq
-  filter_upwards [(isOpen_Ioi.prod hS).mem_nhds ⟨hX, heta⟩] with y hy
+  have hproduct : IsOpen (Ioi (0 : ℝ) ×ˢ S) := isOpen_Ioi.prod hS
+  filter_upwards [hproduct.mem_nhds ⟨hX, heta⟩] with y hy
   have hyX : 0 < y.1 := hy.1
   have hyR : 0 < Real.sqrt (2 * y.1) := Real.sqrt_pos.2 (by positivity)
   have hr2 := Real.sq_sqrt (show 0 ≤ 2 * y.1 by positivity)
@@ -1428,7 +1429,8 @@ theorem axialOp2_radial_eq_Z2 {S : Set ℝ} (hS : IsOpen S) (h b : ℝ)
     {w : InnerPoint} (hR : 0 < w.1) (heta : w.2 ∈ S) (hL : CoordinateAlgebra.L h w.2 ≠ 0) :
     SlowStressSupport.axialOp2 h b F w = Z2 h b E (radiusPoint w) := by
   have he : F =ᶠ[𝓝 w] toRadius E := by
-    filter_upwards [(isOpen_Ioi.prod hS).mem_nhds ⟨hR, heta⟩] with y hy
+    have hproduct : IsOpen (Ioi (0 : ℝ) ×ˢ S) := isOpen_Ioi.prod hS
+    filter_upwards [hproduct.mem_nhds ⟨hR, heta⟩] with y hy
     exact hFE y.1 hy.1 y.2 hy.2
   rw [axialOp2_congr_germ h b he]
   exact axialOp2_toRadius h b

@@ -421,12 +421,20 @@ noncomputable def positiveRadialAbsolute : Set Absolute := {x | 0 < x.1.1.1 ∧ 
 
 theorem positiveChart_open : IsOpen positiveChart :=
   isOpen_lt continuous_const continuous_fst.snd.fst.fst
-theorem positiveRadialChart_open : IsOpen positiveRadialChart :=
-  (isOpen_lt continuous_const continuous_fst.fst).inter positiveChart_open
+theorem positiveRadialChart_open : IsOpen positiveRadialChart := by
+  have hR : IsOpen {x : ChartPoint | 0 < x.1.1} :=
+    isOpen_lt continuous_const continuous_fst.fst
+  exact hR.inter positiveChart_open
 theorem positiveAbsolute_open : IsOpen positiveAbsolute :=
   isOpen_lt continuous_const continuous_fst.fst.snd.snd
-theorem positiveRadialAbsolute_open : IsOpen positiveRadialAbsolute :=
-  (isOpen_lt continuous_const continuous_fst.fst.fst).inter positiveAbsolute_open
+theorem positiveRadialAbsolute_open : IsOpen positiveRadialAbsolute := by
+  have hR : IsOpen {x : Absolute | 0 < x.1.1.1} :=
+    isOpen_lt continuous_const continuous_fst.fst.fst
+  exact hR.inter positiveAbsolute_open
+
+private theorem positiveSlowTime_mem_nhds {p : PhaseCalculus.Slow} (hT : 0 < p.2.2) :
+    {y : PhaseCalculus.Slow | 0 < y.2.2} ∈ 𝓝 p :=
+  (isOpen_lt continuous_const continuous_snd.snd).mem_nhds hT
 
 theorem frequencySlow_smoothAt (B n : ℕ) {p : PhaseCalculus.Slow}
     (hR : 0 < p.1) (hT : 0 < p.2.2) :
@@ -437,8 +445,10 @@ theorem frequencySlow_smoothAt (B n : ℕ) {p : PhaseCalculus.Slow}
       (fun y => (ChartScales.Q n ^ CoordinateAlgebra.A h *
         FinalSlowBase.velocity certificate modulation upper B
           (BaseContextAssembly.physicalPoint h n (BaseContextAssembly.insertSlow y)) 1) / y.1) := by
-    filter_upwards [(isOpen_lt continuous_const continuous_fst).mem_nhds hR,
-      (isOpen_lt continuous_const continuous_snd.snd).mem_nhds hT] with y hyR hyT
+    have hnearR : {y : PhaseCalculus.Slow | 0 < y.1} ∈ 𝓝 p :=
+      (isOpen_lt continuous_const continuous_fst).mem_nhds hR
+    filter_upwards [hnearR,
+      positiveSlowTime_mem_nhds hT] with y hyR hyT
     have hh := BaseContextAssembly.angularBase_physical certificate modulation upper B n
       (x := BaseContextAssembly.insertSlow y) hyT hyR
     apply (eq_div_iff hyR.ne').mpr
@@ -456,7 +466,7 @@ theorem axialSlow_smoothAt (B n : ℕ) {p : PhaseCalculus.Slow} (hT : 0 < p.2.2)
       (fun y => ChartScales.Q n ^ CoordinateAlgebra.A h *
         FinalSlowBase.velocity certificate modulation upper B
           (BaseContextAssembly.physicalPoint h n (BaseContextAssembly.insertSlow y)) 2) := by
-    filter_upwards [(isOpen_lt continuous_const continuous_snd.snd).mem_nhds hT] with y hyT
+    filter_upwards [positiveSlowTime_mem_nhds hT] with y hyT
     exact BaseContextAssembly.axialBase_physical certificate modulation upper B n
       (x := BaseContextAssembly.insertSlow y) hyT
   exact hs.congr_of_eventuallyEq he
@@ -1805,9 +1815,10 @@ theorem globalPotential_forward_germ {a : ℝ} (ha : 0 < a)
     (hzero : ∀ z : ProblemStatement.SpaceTime, z.2 0 ≤ a → B z = 0)
     {z : ProblemStatement.SpaceTime} (hr : 0 < z.2 0) :
     (fun y => PhysicalCurlCovariance.globalCartesianPotential a B (y.1,CylindricalResidual.chart y.2)) =ᶠ[𝓝 z]
-      (fun y => CylindricalResidual.frame (y.2 1) (PhysicalCurlCovariance.realVector (B y))) :=
-  eventually_of_mem ((isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hr)
-    (fun _ hy => globalPotential_forward ha B hper hzero hy)
+      (fun y => CylindricalResidual.frame (y.2 1) (PhysicalCurlCovariance.realVector (B y))) := by
+  have hn : {y : ProblemStatement.SpaceTime | 0 < y.2 0} ∈ 𝓝 z :=
+    (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hr
+  exact eventually_of_mem hn (fun _ hy => globalPotential_forward ha B hper hzero hy)
 
 
 /-! ## One actual Cartesian potential for every primary label -/
@@ -1892,6 +1903,26 @@ theorem cartesianVelocity_axis_zero (j : Fin 2) (L : Label B N0) (t : ℝ) (x : 
   simpa only [PhysicalGraphBounds.radialProjection_apply,PolarCharts.radius,hx,hy,
     zero_pow (by decide : 2 ≠ 0),zero_add,Real.sqrt_zero] using physicalAxisRadius_pos L
 
+private theorem piece_velocity_eq_liftedMode (U : LocalSignedRequest.SlowRegion (2*h))
+    (j : Fin 2) (L : Label B N0) (n : ℕ) (x : ChartPoint) (i : Fin 3) :
+    (piece U j L).velocity n (PhysicalResidualTZ.swapCylinder x) i =
+      (vectorMode ((chartCoefficients j L).frequency n) (liftedPhase j L n)
+        (CurlClassBounds.realizedCoefficient ((chartCoefficients j L).frequency n)
+          PhysicalResidualBridge.ScaledGraph.radius
+          (PhysicalResidualBridge.commonGraph (ChartScales.Q n) h (CommonWindow.index h n)).radial
+          PhysicalResidualBridge.ScaledGraph.angular
+          (PhysicalResidualBridge.commonGraph (ChartScales.Q n) h (CommonWindow.index h n)).axial
+          (liftedPhase j L n) (liftedAmplitude j L n)) x i).re := by
+  change ((piece U j L).exactCoefficients.amplitude n (PhysicalResidualTZ.swapCylinder x) i *
+    carrier ((chartCoefficients j L).frequency n) ((chartCoefficients j L).phase n)
+      (PhysicalResidualTZ.swapCylinder x)).re = _
+  have hcarrier : carrier ((chartCoefficients j L).frequency n) ((chartCoefficients j L).phase n)
+      (PhysicalResidualTZ.swapCylinder x) =
+    carrier ((chartCoefficients j L).frequency n) (liftedPhase j L n) x := by
+    simp only [carrier, liftedPhase]
+  rw [lifted_realized U j L n, hcarrier]
+  simp only [vectorMode, mode]
+
 /-- Every actual band velocity is the rotating-frame representation of
 the curl of the same constructed Cartesian potential.  This includes all
 positive radii and all angles, without a native-cover restriction. -/
@@ -1902,9 +1933,11 @@ theorem piece_cartesian_velocity (U : LocalSignedRequest.SlowRegion (2*h))
       ((PhysicalResidualBridge.commonGraph (ChartScales.Q n) h (CommonWindow.index h n)).map z)) i =
       ChartScales.Q n ^ CoordinateAlgebra.A h * CylindricalResidual.frame (-(z.2 1))
         (cartesianVelocity j L (z.1,CylindricalResidual.chart z.2)) i := by
-  have hA : DifferentiableAt ℝ (cartesianPotential j L) (z.1,CylindricalResidual.chart z.2) :=
-    ((cartesianPotential_smooth j L).contDiffAt (x := (z.1,CylindricalResidual.chart z.2))
-      ((isOpen_lt continuous_fst continuous_const).mem_nhds ht)).differentiableAt (by simp)
+  have htime : {y : ProblemStatement.SpaceTime | y.1 < 1} ∈
+      𝓝 (z.1, CylindricalResidual.chart z.2) :=
+    (isOpen_lt continuous_fst continuous_const).mem_nhds ht
+  have hA : DifferentiableAt ℝ (cartesianPotential j L) (z.1, CylindricalResidual.chart z.2) :=
+    ((cartesianPotential_smooth j L).contDiffAt htime).differentiableAt (by simp)
   have he := globalPotential_forward_germ (physicalAxisRadius_pos L) (physicalPotential j L)
     (physicalPotential_periodic j L) (physicalPotential_zero_axis j L) hr
   have hc := PhysicalCurlCovariance.reference_correctedWave (ChartScales.Q_pos n) h (CommonWindow.index h n)
@@ -1914,10 +1947,7 @@ theorem piece_cartesian_velocity (U : LocalSignedRequest.SlowRegion (2*h))
     (physicalPhase j L) (physicalAmplitude j L)
     (fun z hz => by simpa only [one_mul] using physicalPhase_eq j L n hz.1)
     (fun z hz => physicalAmplitude_eq j L n hz.1) (physical_source n ht hr) hA he i
-  change ((piece U j L).exactCoefficients.amplitude n _ i *
-    carrier ((chartCoefficients j L).frequency n) ((chartCoefficients j L).phase n) _).re = _
-  rw [lifted_realized U j L n]
-  exact hc
+  exact (piece_velocity_eq_liftedMode U j L n _ i).trans hc
 
 noncomputable def physicalPressure (j : Fin 2) (L : Label B N0) : ProblemStatement.SpaceTime → ℝ :=
   fun z => absolutePressureMode j L (physicalLift z)
@@ -1942,8 +1972,10 @@ theorem cartesianVelocity_smooth (j : Fin 2) (L : Label B N0) :
 theorem cartesianVelocity_divergence (j : Fin 2) (L : Label B N0) {t : ℝ}
     (ht : t < 1) (x : ProblemStatement.Space) :
     ProblemStatement.spatialDivergence (cartesianVelocity j L) t x = 0 := by
-  have ha : ContDiffOn ℝ 2 (cartesianPotential j L) ((Iio 1) ×ˢ (univ : Set ProblemStatement.Space)) :=
-    ((cartesianPotential_smooth j L).mono (fun _ hx => hx.1)).of_le (WithTop.coe_le_coe.mpr le_top)
+  have hsubset : (Iio 1 ×ˢ (univ : Set ProblemStatement.Space)) ⊆
+      {y : ProblemStatement.SpaceTime | y.1 < 1} := fun _ hy => hy.1
+  have ha : ContDiffOn ℝ 2 (cartesianPotential j L) (Iio 1 ×ˢ (univ : Set ProblemStatement.Space)) :=
+    ((cartesianPotential_smooth j L).mono hsubset).of_le (WithTop.coe_le_coe.mpr le_top)
   exact SpatialCurl.spatialDivergence_spatialCurl_on ha ht x
 
 end Navier.Construction.ActualPrimaryCoherence

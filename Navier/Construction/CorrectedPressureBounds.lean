@@ -418,11 +418,13 @@ theorem pressureChange_deriv_zero_after {d : TailData} {K : ℝ}
 
 theorem cleanPi_eta_independent_after_flatten (d : TailData) {y : ℝ}
     (hy : d.flattenEnd ≤ y) (eta eta' : ℝ) : Pi d y eta = Pi d y eta' := by
-  unfold Pi
-  congr 1
-  apply integral_congr_ae
-  filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
-  rw [finalAngular_eta_independent d eta eta' (hy.trans ht.le)]
+  have hmem : ∀ᵐ t ∂volume.restrict (Ioi y), t ∈ Ioi y :=
+    ae_restrict_mem measurableSet_Ioi
+  have hangular : (fun t : ℝ => finalAngular d (t, eta) ^ 2) =ᵐ[volume.restrict (Ioi y)]
+      (fun t : ℝ => finalAngular d (t, eta') ^ 2) :=
+    hmem.mono fun t ht => congrArg (fun z : ℝ => z ^ 2)
+      (finalAngular_eta_independent d eta eta' (hy.trans ht.le))
+  exact congrArg (fun p : ℝ => -(1 / 2 : ℝ) * p) (integral_congr_ae hangular)
 
 theorem correctedPi_eta_independent_after {d : TailData} {K : ℝ}
     (w : ResetWitness d K) {y : ℝ} (hy : d.releaseStart ≤ y) (eta eta' : ℝ) :

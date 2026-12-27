@@ -1065,11 +1065,17 @@ theorem meanClass_pressureMass {a b cL cR : ℝ}
     UnweightedClass (localSlowStripData U hU ε L hε hεone hL) α
       (fun n => PressureStream.pressureMass (f n)) := by
   have hm := fun n => liftedPressureMass_contDiffOn hU (hf n) (hs n)
+  have hinsert : ContDiffOn ℝ ∞ (MeanMomentBounds.insertSlow (P := S)) U :=
+    (MeanMomentBounds.insertSlow (P := S)).contDiff.contDiffOn
+  have hmap : MapsTo (MeanMomentBounds.insertSlow (P := S)) U (slowDomain U) :=
+    fun _ hp => hp
   have hb := (meanClass_localBandJets ha hcL hcR ε L hε hεone hL U hU hf hs hclass).liftedPressureMass
     hab.le hU hf hs
   refine ⟨fun _ _ _ => zero_le_one, ?_, ?_⟩
   · intro n
-    exact (hm n).comp (MeanMomentBounds.insertSlow (P := S)).contDiff.contDiffOn (fun _ hp => hp)
+    have hcomp := (hm n).comp hinsert hmap
+    change ContDiffOn ℝ ∞ (PressureStream.pressureMass (f n)) U
+    exact hcomp
   · intro m
     obtain ⟨C, hC, k, hbound⟩ := hb m
     refine ⟨C, hC, k, ?_⟩

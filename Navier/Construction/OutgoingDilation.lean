@@ -159,9 +159,11 @@ theorem E_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ �
 theorem U_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ ∞ (U F XR) domain :=
   F.U_contDiffOn.comp (dilation_contDiffOn XR) (dilation_mapsTo XR hXR)
 
-theorem H_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ ∞ (H F XR) domain :=
-  ((contDiffOn_const.mul contDiffOn_fst).sqrt
-    (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul (E_contDiffOn F XR hXR)
+theorem H_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ ∞ (H F XR) domain := by
+  have harg : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => 2 * p.1) domain :=
+    contDiffOn_const.mul contDiffOn_fst
+  exact (harg.sqrt (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul
+    (E_contDiffOn F XR hXR)
 
 theorem Pi_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ ∞ (Pi F XR) domain :=
   F.Pi_contDiffOn.comp (dilation_contDiffOn XR) (dilation_mapsTo XR hXR)
@@ -169,9 +171,11 @@ theorem Pi_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ �
 def familyDomain : Set (ℝ × (ℝ × ℝ)) := Ioi 0 ×ˢ domain
 
 theorem dilation_family_contDiffOn :
-    ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => (z.2.1 / z.1, z.2.2)) familyDomain :=
-  (contDiff_snd.fst.contDiffOn.div contDiff_fst.contDiffOn
-    (fun _ hz => ne_of_gt hz.1)).prodMk contDiff_snd.snd.contDiffOn
+    ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => (z.2.1 / z.1, z.2.2)) familyDomain := by
+  have hdenom : ContDiffOn ℝ ∞ (Prod.fst : ℝ × (ℝ × ℝ) → ℝ) familyDomain := contDiffOn_fst
+  have hnum : ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => z.2.1) familyDomain :=
+    contDiff_snd.fst.contDiffOn
+  exact (hnum.div hdenom (fun _ hz => ne_of_gt hz.1)).prodMk contDiff_snd.snd.contDiffOn
 
 theorem dilation_family_mapsTo :
     MapsTo (fun z : ℝ × (ℝ × ℝ) => (z.2.1 / z.1, z.2.2)) familyDomain domain := by
@@ -188,9 +192,11 @@ theorem U_family_contDiffOn (F : Profile) :
   F.U_contDiffOn.comp dilation_family_contDiffOn dilation_family_mapsTo
 
 theorem H_family_contDiffOn (F : Profile) :
-    ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => H F z.1 z.2) familyDomain :=
-  ((contDiffOn_const.mul contDiff_snd.fst.contDiffOn).sqrt
-    (fun _ hz => ne_of_gt (mul_pos (by norm_num) hz.2.1))).mul (E_family_contDiffOn F)
+    ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => H F z.1 z.2) familyDomain := by
+  have harg : ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => 2 * z.2.1) familyDomain :=
+    contDiffOn_const.mul contDiff_snd.fst.contDiffOn
+  exact (harg.sqrt (fun _ hz => ne_of_gt (mul_pos (by norm_num) hz.2.1))).mul
+    (E_family_contDiffOn F)
 
 theorem Pi_family_contDiffOn (F : Profile) :
     ContDiffOn ℝ ∞ (fun z : ℝ × (ℝ × ℝ) => Pi F z.1 z.2) familyDomain :=

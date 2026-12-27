@@ -656,8 +656,10 @@ theorem interval_dilate_weighted (e : ℕ) (f : ℝ → ℝ) {s : ℝ} (hs : 0 <
 omit [NormedAddCommGroup E] [NormedSpace ℝ E] in
 theorem nativeSource_mass (e : ℕ) {q : E → ℝ} (hq : ∀ p, 0 < q p)
     (F : ℝ × E → ℝ) (p : E) :
-    mass e (nativeSource q F) p = mass e F p / lengthScale q p ^ (e + 1) :=
-  integral_dilate_weighted e (fun r => F (r, p)) (lengthScale_pos hq p)
+    mass e (nativeSource q F) p = mass e F p / lengthScale q p ^ (e + 1) := by
+  simp only [mass, IntegratedMeanBalances.radialMoment, IntegratedMeanBalances.moment,
+    nativeSource]
+  exact integral_dilate_weighted e (fun r => F (r, p)) (lengthScale_pos hq p)
 
 omit [NormedAddCommGroup E] [NormedSpace ℝ E] in
 theorem physicalDensity_moment (P : Patch) (e : ℕ) {q : E → ℝ} (hq : ∀ p, 0 < q p) (p : E) :

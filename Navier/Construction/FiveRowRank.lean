@@ -514,8 +514,13 @@ theorem repair_joint_contDiffOn {n : ℕ} (a l u : Fin n → ℝ) {S : Set E}
   rw [hfun]
   apply ContDiffOn.sum
   intro j _
-  exact ((contDiffOn_pi.mp hd j).comp contDiffOn_fst (fun _ hz => hz.1)).mul
-    ((LocalizedMomentRepair.repair_contDiff a l u (Pi.single j 1)).comp contDiff_snd).contDiffOn
+  have hrep : ContDiff ℝ ∞ (fun z : E × ℝ =>
+      LocalizedMomentRepair.repair a l u (Pi.single j 1) z.2) :=
+    (LocalizedMomentRepair.repair_contDiff a l u (Pi.single j 1)).comp
+      (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : E × ℝ → ℝ))
+  exact ContDiffOn.mul (f := fun z : E × ℝ => d z.1 j)
+    (g := fun z : E × ℝ => LocalizedMomentRepair.repair a l u (Pi.single j 1) z.2)
+    ((contDiffOn_pi.mp hd j).comp contDiffOn_fst (fun _ hz => hz.1)) hrep.contDiffOn
 
 theorem angularDebt_contDiffOn {S : Set E} {C : E → ℝ} {d : E → Debt}
     (hC : ContDiffOn ℝ ∞ C S) (hd : ContDiffOn ℝ ∞ d S)

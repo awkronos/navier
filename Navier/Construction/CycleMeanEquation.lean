@@ -60,6 +60,13 @@ theorem block_pressure_periodic (V : Set D) (b : HarmonicBlock D) (n : ℕ) :
     (b.phase n) (b.angularFrequency n) x θ)
 
 omit [NormedAddCommGroup D] [NormedSpace ℝ D] in
+private theorem periodic_finsetSum {ι : Type} {V : Set D} (J : Finset ι)
+    (f : ι → D × ℝ → ℝ) (hf : ∀ l ∈ J, LiftedMeanResidual.PeriodicOn V (f l)) :
+    LiftedMeanResidual.PeriodicOn V (fun x => ∑ l ∈ J, f l x) := by
+  intro x hx θ
+  exact Finset.sum_congr rfl (fun l hl => hf l hl x hx θ)
+
+omit [NormedAddCommGroup D] [NormedSpace ℝ D] in
 theorem block_pressure_continuous (b : HarmonicBlock D) (n : ℕ) (x : D) :
     Continuous (fun θ => b.oscillatoryPressure n (x, θ)) :=
   Complex.continuous_re.comp (field_angular_continuous (b.pressure n) (b.frequency n)
@@ -335,33 +342,29 @@ theorem next_oscillation_periodic
     (hu : ∀ n i, LiftedMeanResidual.PeriodicOn p.strip.domain (fun x => u.oscillation n x i))
     (n : ℕ) (i : Fin 3) :
     LiftedMeanResidual.PeriodicOn p.strip.domain (fun x => (p.next v c u).oscillation n x i) := by
+  have hp : LiftedMeanResidual.PeriodicOn p.strip.domain
+      (fun x => p.particularVelocity v c u n x i) :=
+    periodic_finsetSum (v.labels n) (fun l x => (p.particularBlock v c u l).oscillation n x i)
+      (fun l _ => block_oscillation_periodic p.strip.domain (p.particularBlock v c u l) n i)
+  have hs : LiftedMeanResidual.PeriodicOn p.strip.domain
+      (fun x => p.signedVelocity v c u n x i) :=
+    periodic_finsetSum (v.labels n) (fun l x => (p.signedBlock v c u l).oscillation n x i)
+      (fun l _ => block_oscillation_periodic p.strip.domain (p.signedBlock v c u l) n i)
   rw [p.next_oscillation]
-  intro x hx θ
-  change u.oscillation n (x, θ + _) i + (∑ l ∈ v.labels n,
-    (p.particularBlock v c u l).oscillation n (x, θ + _) i) + (∑ l ∈ v.labels n,
-    (p.signedBlock v c u l).oscillation n (x, θ + _) i) = _
-  have hux := hu n i x hx θ
-  change u.oscillation n (x, θ + LiftedMeanResidual.period) i = u.oscillation n (x, θ) i at hux
-  rw [hux]
-  congr 1
-  · congr 1
-    exact Finset.sum_congr rfl (fun l _ => block_oscillation_periodic _ _ n i x hx θ)
-  · exact Finset.sum_congr rfl (fun l _ => block_oscillation_periodic _ _ n i x hx θ)
+  exact ((hu n i).add hp).add hs
 
 omit H in
 theorem next_pressure_periodic
     (hu : ∀ n, LiftedMeanResidual.PeriodicOn p.strip.domain (u.oscillatoryPressure n)) (n : ℕ) :
     LiftedMeanResidual.PeriodicOn p.strip.domain ((p.next v c u).oscillatoryPressure n) := by
+  have hp : LiftedMeanResidual.PeriodicOn p.strip.domain (p.particularPressure v c u n) :=
+    periodic_finsetSum (v.labels n) (fun l => (p.particularBlock v c u l).oscillatoryPressure n)
+      (fun l _ => block_pressure_periodic p.strip.domain (p.particularBlock v c u l) n)
+  have hs : LiftedMeanResidual.PeriodicOn p.strip.domain (p.signedPressure v c u n) :=
+    periodic_finsetSum (v.labels n) (fun l => (p.signedBlock v c u l).oscillatoryPressure n)
+      (fun l _ => block_pressure_periodic p.strip.domain (p.signedBlock v c u l) n)
   rw [p.next_oscillatoryPressure]
-  intro x hx θ
-  change u.oscillatoryPressure n (x, θ + _) + (∑ l ∈ v.labels n,
-    (p.particularBlock v c u l).oscillatoryPressure n (x, θ + _)) + (∑ l ∈ v.labels n,
-    (p.signedBlock v c u l).oscillatoryPressure n (x, θ + _)) = _
-  rw [hu n x hx θ]
-  congr 1
-  · congr 1
-    exact Finset.sum_congr rfl (fun l _ => block_pressure_periodic _ _ n x hx θ)
-  · exact Finset.sum_congr rfl (fun l _ => block_pressure_periodic _ _ n x hx θ)
+  exact ((hu n).add hp).add hs
 
 theorem next_oscillation_mean_zero
     (hu : ∀ n i, ContDiffOn ℝ ∞ (fun x => u.oscillation n x i)

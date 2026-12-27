@@ -824,7 +824,10 @@ theorem unitCellEnstrophy_increment_le
   have hc : ContinuousOn (unitCellEnstrophy u) (Icc a b) := by
     unfold unitCellEnstrophy energy
     simp only [sub_zero]
-    exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hws.norm.pow 2))
+    have h1 : ContinuousOn (fun t => cubeIntegral (fun x => ‖euclideanVorticity u (t, x)‖ ^ 2))
+        (Icc a b) :=
+      cubeIntegral_continuousOn_Icc (F := fun z => ‖euclideanVorticity u z‖ ^ 2) (hws.norm.pow 2)
+    exact ContinuousOn.mul (f := fun _ => (1 / 2 : ℝ)) continuousOn_const h1
   have hci : ContinuousOn (fun t => (4 / Real.sqrt 54) * strainCubic u t) (Icc a b) :=
     continuousOn_const.mul (strainCubic_continuousOn hs.velocity_smooth ha)
   have hu (t : ℝ) (ht : t ∈ Ioo a b) := eFutureSpatialSlice_contDiff
@@ -2162,9 +2165,7 @@ private theorem unitCellFourierPhase_character (k : Fin 3 → ℤ) (x : ESpace) 
     sum_apply, smul_apply, smul_eq_mul,
     ContinuousLinearMap.comp_apply, Complex.ofRealCLM_apply,
     Complex.exp_sum]
-  congr 1
-  ext i
-  congr 1
+  refine Finset.prod_congr rfl fun i _ => congrArg Complex.exp ?_
   change _ = -2 * Real.pi * Complex.I * (k i : ℂ) * (x i : ℂ)
   ring
 
@@ -2893,8 +2894,18 @@ theorem periodic_velocity_mode_ode
   have eq : cellSpectrum (PSL (euclideanVelocity u) t) k =
       (-(cellFrequency k ^ 2) : ℝ) • U t :=
     cellSpectrum_laplacian hvt (euclideanVelocity_unitPeriods hs.velocity_periodic ht.le) k
-  erw [cellSpectrum_momentum ν cl (cellLamb_continuous hvt.continuous hw.continuous) cp,
-    eq, cellSpectrum_pressureGradient hp (cellBernoulliPressure_unitPeriods hs ht.le),
+  have hm : cellSpectrum (fun x => ν • PSL (euclideanVelocity u) t x +
+        cellLamb (euclideanVelocity u (t, x)) (euclideanVorticity u (t, x)) -
+        PPG (cellBernoulliPressure u p) t x) k =
+      ν • cellSpectrum (PSL (euclideanVelocity u) t) k +
+        cellSpectrum (fun x =>
+          cellLamb (euclideanVelocity u (t, x)) (euclideanVorticity u (t, x))) k -
+        cellSpectrum (PPG (cellBernoulliPressure u p) t) k :=
+    cellSpectrum_momentum (v := PSL (euclideanVelocity u) t)
+      (g := fun x => cellLamb (euclideanVelocity u (t, x)) (euclideanVorticity u (t, x)))
+      (q := PPG (cellBernoulliPressure u p) t) ν cl
+      (cellLamb_continuous hvt.continuous hw.continuous) cp k
+  rw [hm, eq, cellSpectrum_pressureGradient hp (cellBernoulliPressure_unitPeriods hs ht.le),
     smul_smul, mul_neg, neg_smul, neg_add_eq_sub] at d
   exact hasDerivAt_leray_mode hU d
 end Momentum
@@ -3084,7 +3095,7 @@ theorem periodic_transverse_cap
     apply ContinuousOn.pow
     exact ((euclideanVelocity_smoothOnNonnegativeTime hu).continuousOn.comp
       (continuous_fst.prodMk (toSpace.continuous.comp continuous_snd)).continuousOn
-      (fun x hx => ⟨hs.trans hx.1.1, Set.mem_univ _⟩)).norm
+      (fun x (hx : x ∈ Icc s t ×ˢ cube) => ⟨hs.trans hx.1.1, Set.mem_univ _⟩)).norm
   obtain ⟨R,hR⟩ := (isCompact_Icc.prod (show IsCompact cube from isCompact_Icc)).exists_bound_of_continuousOn h
   refine ⟨R,fun r hr z hz => ⟨0, ?_⟩⟩
   simpa only [zero_smul, sub_zero, Real.norm_eq_abs, abs_of_nonneg (sq_nonneg ‖euclideanVelocity u (r,toSpace z)‖)]
@@ -3214,14 +3225,19 @@ private theorem cellLamb_continuousOn
       (slab a b) := by
   have hv : ContinuousOn (euclideanVelocity u) (slab a b) :=
     (euclideanVelocity_smoothOnNonnegativeTime hs.velocity_smooth).continuousOn.mono
-      (fun _ hz => ⟨ha.trans hz.1.1, hz.2⟩)
+      (fun _ (hz : _ ∈ slab a b) => ⟨ha.trans hz.1.1, hz.2⟩)
   have hw : ContinuousOn (euclideanVorticity u) (slab a b) :=
     (euclideanVelocity_smoothOnNonnegativeTime
       (vorticity_smoothOnNonnegativeTime hs)).continuousOn.mono
-        (fun _ hz => ⟨ha.trans hz.1.1, hz.2⟩)
-  exact toEuclidean.continuous.comp_continuousOn
-    ((IsModuleTopology.continuous_bilinear_of_pi_fintype (Fin 3) crossProduct).comp_continuousOn
-      ((toNative.continuous.comp_continuousOn hv).prodMk (toNative.continuous.comp_continuousOn hw)))
+        (fun _ (hz : _ ∈ slab a b) => ⟨ha.trans hz.1.1, hz.2⟩)
+  have h1 : ContinuousOn
+      (fun z => (toNative (euclideanVelocity u z), toNative (euclideanVorticity u z)))
+      (slab a b) :=
+    (toNative.continuous.comp_continuousOn hv).prodMk (toNative.continuous.comp_continuousOn hw)
+  have hb := IsModuleTopology.continuous_bilinear_of_pi_fintype (Fin 3)
+    (crossProduct : (Fin 3 → ℝ) →ₗ[ℝ] (Fin 3 → ℝ) →ₗ[ℝ] Fin 3 → ℝ)
+  have h2 := hb.comp_continuousOn h1
+  exact toEuclidean.continuous.comp_continuousOn h2
 
 /-- Continuous nonnegative terms have a continuous sum on a compact set
 when dominated by continuous terms with a continuous sum. -/
@@ -3294,7 +3310,9 @@ theorem cellForceCost_continuousOn
     have h := (cellSolenoidal k).starProjection.continuous.comp_continuousOn (hS k)
     exact continuousOn_const.mul (h.norm.pow 2)
   · exact fun k => continuousOn_const.mul ((hS k).norm.pow 2)
-  · exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hW.norm.pow 2))
+  · have h1 : ContinuousOn (fun r => cubeIntegral (fun x => ‖w (r, x)‖ ^ 2)) (Icc a b) :=
+      cubeIntegral_continuousOn_Icc (F := fun z => ‖w z‖ ^ 2) (hW.norm.pow 2)
+    exact ContinuousOn.mul (f := fun _ => C) continuousOn_const h1
   · intro r _ k
     have hl := cellFrequency_inverse_bound k
     have hp := (cellSolenoidal k).starProjection.le_of_opNorm_le
@@ -4329,9 +4347,12 @@ theorem transient_log_budget {Z P q : ℝ → ℝ} {T a C R : ℝ}
     by_contra! hn
     obtain ⟨s,hs,he⟩ := intermediate_value_Icc' ht cg
       (show (0:ℝ) ∈ Icc (g T) (g 0) from ⟨hn, g0.symm ▸ hb.le⟩)
+    have cgn : ContinuousOn (fun t => -(g t)^2) (Icc 0 s) :=
+      (ContinuousOn.neg (f := fun t => g t ^ 2) (ContinuousOn.pow (f := g) cg 2)).mono
+        (Icc_subset_Icc_right hs.2)
     have boundSq := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
       (g := fun t => -(g t)^2) (g' := fun r => -(2 * g r * -(C * Z r)))
-      (φ := fun _ => 2 * C) hs.1 ((cg.pow 2).neg.mono (Icc_subset_Icc_right hs.2))
+      (φ := fun _ => 2 * C) hs.1 cgn
       (fun r hr => by
         have dg : HasDerivAt g (-(C * Z r)) r :=
           ((prim.2 r ⟨hr.1,hr.2.trans_le hs.2⟩).const_mul C).const_sub b
@@ -4380,7 +4401,10 @@ private theorem cellEnstrophy_continuousOn
     hew.continuousOn.mono (by intro z hz; exact ⟨hz.1.1, Set.mem_univ _⟩)
   unfold unitCellEnstrophy energy
   simp only [sub_zero]
-  exact continuousOn_const.mul (cubeIntegral_continuousOn_Icc (hws.norm.pow 2))
+  have h1 : ContinuousOn (fun t => cubeIntegral (fun x => ‖euclideanVorticity u (t, x)‖ ^ 2))
+      (Icc 0 T) :=
+    cubeIntegral_continuousOn_Icc (F := fun z => ‖euclideanVorticity u z‖ ^ 2) (hws.norm.pow 2)
+  exact ContinuousOn.mul (f := fun _ => (1 / 2 : ℝ)) continuousOn_const h1
 
 /-- A transient estimate for actual periodic dynamics. The cubic comparison
 is charged to measured energy loss. Both the signed strain defect q and
@@ -4474,7 +4498,11 @@ theorem transient_discounted_clocks {Z P H h : ℝ → ℝ} {C T : ℝ}
     let F := fun r => Z r * W r * Real.exp (H r)
     have dF (r) (hr : r ∈ Ioo 0 T) := ((hd r hr).mul (dW r hr)).mul (dh r hr).exp
     have anti : AntitoneOn F (Icc 0 T) := by
-      apply antitoneOn_of_deriv_nonpos (convex_Icc 0 T) ((hc.mul cW).mul (Real.continuous_exp.comp_continuousOn hH))
+      have cF : ContinuousOn F (Icc 0 T) :=
+        ContinuousOn.mul (f := fun r => Z r * W r) (g := fun r => Real.exp (H r))
+          (ContinuousOn.mul (f := Z) (g := W) hc cW)
+          (Real.continuous_exp.comp_continuousOn hH)
+      apply antitoneOn_of_deriv_nonpos (convex_Icc 0 T) cF
       · rw [interior_Icc]
         exact fun r hr => (dF r hr).differentiableAt.differentiableWithinAt
       · rw [interior_Icc]
@@ -4494,25 +4522,33 @@ theorem transient_discounted_clocks {Z P H h : ℝ → ℝ} {C T : ℝ}
     exact a
   have m := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
     (g := fun r => -W r) (g' := fun r => -(W r * (-C * Z r ^ 2)))
-    (φ := fun r => C * Z 0 * (Z r * w r)) ht cW.neg
+    (φ := fun r => C * Z 0 * (Z r * w r)) ht (ContinuousOn.neg (f := W) cW)
     (fun r hr => (dW r hr).neg.hasDerivWithinAt)
     (((hc.mul cw).const_mul (C * Z 0)).integrableOn_Icc)
     (fun r hr => by
       linarith only [mul_le_mul_of_nonneg_left (control r (Ioo_subset_Icc_self hr))
         (mul_nonneg hC.le (hz r))])
+  have cWn : ContinuousOn (fun r => -(W r)^2) (Icc 0 T) :=
+    ContinuousOn.neg (f := fun r => W r ^ 2) (ContinuousOn.pow (f := W) cW 2)
+  have cw2 : ContinuousOn (fun r => (w r)^2) (Icc 0 T) := ContinuousOn.pow (f := w) cw 2
+  have cw3 : ContinuousOn (fun r => 2 * C * (Z 0)^2 * (w r)^2) (Icc 0 T) :=
+    cw2.const_mul (2 * C * (Z 0)^2)
+  have iw : IntegrableOn (fun r => 2 * C * (Z 0)^2 * (w r)^2) (Icc 0 T) :=
+    cw3.integrableOn_Icc
+  have dWsq (r) (hr : r ∈ Ioo 0 T) : HasDerivWithinAt (fun r => -(W r)^2)
+      (-(2 * W r * (W r * (-C * Z r ^ 2)))) (Ioi r) r := by
+    have d := ((dW r hr).pow 2).neg.hasDerivWithinAt (s := Ioi r)
+    simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one] at d
+    exact d
+  have bnd (r) (hr : r ∈ Ioo 0 T) :
+      -(2 * W r * (W r * (-C * Z r ^ 2))) ≤ 2 * C * (Z 0)^2 * (w r)^2 := by
+    have hW : 0 ≤ W r := (Real.exp_pos _).le
+    have sq := pow_le_pow_left₀ (mul_nonneg (hz r) hW) (control r (Ioo_subset_Icc_self hr)) 2
+    linarith only [mul_le_mul_of_nonneg_left sq hC.le]
   have time := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
     (g := fun r => -(W r)^2)
     (g' := fun r => -(2 * W r * (W r * (-C * Z r ^ 2))))
-    (φ := fun r => 2 * C * (Z 0)^2 * (w r)^2) ht (cW.pow 2).neg
-    (fun r hr => by
-      have d := ((dW r hr).pow 2).neg.hasDerivWithinAt (s := Ioi r)
-      simp only [Nat.cast_ofNat, Nat.reduceSub, pow_one] at d
-      exact d)
-    (((cw.pow 2).const_mul (2 * C * (Z 0)^2)).integrableOn_Icc)
-    (fun r hr => by
-      have sq := pow_le_pow_left₀ (mul_nonneg (hz r) (show 0 ≤ W r from (Real.exp_pos _).le))
-        (control r (Ioo_subset_Icc_self hr)) 2
-      linarith only [mul_le_mul_of_nonneg_left sq hC.le])
+    (φ := fun r => 2 * C * (Z 0)^2 * (w r)^2) ht cWn dWsq iw bnd
   rw [W0, intervalIntegral.integral_const_mul] at m time
   have lower : G ≤ W T := by
     change max (1 - C * Z 0 * ∫ r in (0:ℝ)..T, Z r * w r)
@@ -4558,9 +4594,11 @@ theorem transient_loss_cap {Z P H h : ℝ → ℝ} {C T : ℝ}
   have sq (s) (hs : s ∈ Icc 0 T) :
       1 - 2 * C * (Z 0)^2 * (∫ r in (0:ℝ)..T, (w r)^2) ≤ (g s)^2 := by
     have sub : Icc (0:ℝ) s ⊆ Icc 0 T := Icc_subset_Icc_right hs.2
+    have cgn : ContinuousOn (fun r => -(g r)^2) (Icc 0 s) :=
+      (ContinuousOn.neg (f := fun r => g r ^ 2) (ContinuousOn.pow (f := g) cg 2)).mono sub
     have B := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
       (g := fun r => -(g r)^2) (g' := fun r => -(2 * g r * -(C * Z 0 * (Z r * w r))))
-      (φ := fun r => 2 * C * (Z 0)^2 * (w r)^2) hs.1 ((cg.pow 2).neg.mono sub)
+      (φ := fun r => 2 * C * (Z 0)^2 * (w r)^2) hs.1 cgn
       (fun r hr => by
         have dg : HasDerivAt g (-(C * Z 0 * (Z r * w r))) r :=
           ((prim.2 r ⟨hr.1,hr.2.trans_le hs.2⟩).const_mul (C * Z 0)).const_sub 1
@@ -5242,10 +5280,13 @@ theorem signed_cubic_inverse {Z P c : ℝ → ℝ} {s t : ℝ} (hst : s ≤ t)
         rw [neg_div,neg_neg,div_le_iff₀ (by positivity : 0 < (Z r)^2)]
         linarith only [hp r h])
     linarith only [H]
-  · have H := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
+  · have hzn : ContinuousOn (fun r => -((Z r)^2)⁻¹) (Icc s t) :=
+      ContinuousOn.neg (f := fun r => ((Z r)^2)⁻¹)
+        (ContinuousOn.inv₀ (f := fun r => Z r ^ 2) (ContinuousOn.pow (f := Z) hz 2)
+          (fun r h => pow_ne_zero _ (pos r h).ne'))
+    have H := intervalIntegral.sub_le_integral_of_hasDeriv_right_of_le
       (g := fun r => -((Z r)^2)⁻¹) (g' := fun r => -(-(2 * Z r * P r) / ((Z r)^2)^2))
-      (φ := fun r => 2 * c r) hst
-      ((hz.pow 2).inv₀ (fun r h => pow_ne_zero _ (pos r h).ne')).neg
+      (φ := fun r => 2 * c r) hst hzn
       (fun r h => by
         have d := (((hd r h).pow 2).inv
           (pow_ne_zero _ (pos r (Ioo_subset_Icc_self h)).ne')).neg.hasDerivWithinAt (s := Ioi r)
@@ -6238,9 +6279,11 @@ theorem separator_residual_floor {W R : ESpace → ESpace} {E : ℝ}
     E^2 ≤ cubeIntegral (fun x => ‖W x‖^2) * cubeIntegral (fun x => ‖R x‖^2) := by
   have le : cubeIntegral (fun x => -⟪W x,R x⟫_ℝ) ≤
       cubeIntegral (fun x => ‖W x‖ * ‖R x‖) := by
-    apply cubeIntegral_mono (cw.inner cr).neg (cw.norm.mul cr.norm)
+    have c1 : Continuous (fun x => -⟪W x,R x⟫_ℝ) := (cw.inner cr).neg
+    have c2 : Continuous (fun x => ‖W x‖ * ‖R x‖) := cw.norm.mul cr.norm
+    apply cubeIntegral_mono c1 c2
     intro x
-    exact (neg_le_abs _).trans (abs_real_inner_le_norm _ _)
+    exact (neg_le_abs ⟪W x,R x⟫_ℝ).trans (abs_real_inner_le_norm (W x) (R x))
   rw [cubeIntegral_neg,hit,neg_neg] at le
   have h := pow_le_pow_left₀ he (le.trans (cubeIntegral_norm_mul_le cw cr)) 2
   rw [mul_pow,Real.sq_sqrt (cubeIntegral_nonneg (fun x => sq_nonneg ‖W x‖)),
@@ -6415,8 +6458,20 @@ theorem radial_pressure_growth {Z M P D R A Q G : ℝ → ℝ} {ν S s t : ℝ}
     Z t * Real.exp (k*M t) ≤ Z s * Real.exp (k*M s) *
       Real.exp (∫ x in s..t, k*G x) := by
   intro k
-  have der (x) (h : x ∈ Ioo s t) := (dz x h).mul (((dm x h).const_mul k).exp)
-  refine signed_linear_growth (P := fun x => (P x - ν*D x) * Real.exp (k*M x) + Z x * (Real.exp (k*M x) * (k*(Q x - 2*ν*R x - ν*A x)))) hst (hz.mul (Real.continuous_exp.comp_continuousOn (hm.const_mul k))) (hg.const_mul k)
+  have der (x) (h : x ∈ Ioo s t) : HasDerivAt (fun x => Z x * Real.exp (k*M x))
+      ((P x - ν*D x) * Real.exp (k*M x) +
+        Z x * (Real.exp (k*M x) * (k*(Q x - 2*ν*R x - ν*A x)))) x :=
+    HasDerivAt.mul (c := Z) (d := fun x => Real.exp (k*M x)) (dz x h)
+      (HasDerivAt.exp (f := fun x => k * M x) ((dm x h).const_mul k))
+  have cE : ContinuousOn (fun x => Real.exp (k*M x)) (Icc s t) :=
+    Real.continuous_exp.comp_continuousOn (ContinuousOn.mul (f := fun _ => k) (g := M)
+      continuousOn_const hm)
+  have cZ : ContinuousOn (fun x => Z x * Real.exp (k*M x)) (Icc s t) :=
+    ContinuousOn.mul (f := Z) (g := fun x => Real.exp (k*M x)) hz cE
+  have cG : ContinuousOn (fun x => k * G x) (Icc s t) :=
+    ContinuousOn.mul (f := fun _ => k) (g := G) continuousOn_const hg
+  refine signed_linear_growth (Z := fun x => Z x * Real.exp (k*M x)) (c := fun x => k * G x)
+    (P := fun x => (P x - ν*D x) * Real.exp (k*M x) + Z x * (Real.exp (k*M x) * (k*(Q x - 2*ν*R x - ν*A x)))) hst cZ cG
     (fun x h => der x h) ?_
   intro x hx
   obtain ⟨z,r,d⟩ := pos x hx
@@ -6424,7 +6479,6 @@ theorem radial_pressure_growth {Z M P D R A Q G : ℝ → ℝ} {ν S s t : ℝ}
     radial_production hn hs z r d (prod x hx)
   have b := mul_le_mul_of_nonneg_right (work x hx) (show 0 ≤ k * Z x by unfold k; positivity)
   have e := (Real.exp_pos (k*M x)).le
-  simp only [Pi.mul_apply, Function.comp_apply]
   linarith only [mul_le_mul_of_nonneg_right a e,mul_le_mul_of_nonneg_right b e]
 
 

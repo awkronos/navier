@@ -217,9 +217,13 @@ theorem continuous_coneBound : Continuous (fun z : ConeDatum => coneBound z.1 z.
         ((continuous_fst.comp continuous_snd).pow 2 |>.div_const 16)).sqrt)
 
 theorem isOpen_trueCone : IsOpen trueCone := by
-  exact (isOpen_lt continuous_const (continuous_snd.comp continuous_snd)).inter
-    ((isOpen_lt continuous_const continuous_fst).inter
-      (isOpen_lt (continuous_snd.comp continuous_snd) continuous_coneBound))
+  have h1 : IsOpen {z : ConeDatum | 2 < z.2.2} :=
+    isOpen_lt continuous_const (continuous_snd.comp continuous_snd)
+  have h2 : IsOpen {z : ConeDatum | 2 < z.1} := isOpen_lt continuous_const continuous_fst
+  have h3 : IsOpen {z : ConeDatum | z.2.2 < coneBound z.1 z.2.1} :=
+    isOpen_lt (continuous_snd.comp continuous_snd) continuous_coneBound
+  have h := h1.inter (h2.inter h3)
+  simpa only [trueCone, Set.ofPred_and] using h
 
 /-- A continuous compact family inside the true cone stays a uniformly
 positive distance from each of its three defining scalar boundaries. -/
@@ -230,7 +234,9 @@ theorem compact_trueCone_margins {K : Set X} (hK : IsCompact K)
     ∃ ε : ℝ, 0 < ε ∧ ∀ x ∈ K,
       ε ≤ v x - 2 ∧ ε ≤ P x - 2 ∧ ε ≤ coneBound (P x) (J x) - v x := by
   have hbound : ContinuousOn (fun x => coneBound (P x) (J x)) K :=
-    continuous_coneBound.comp_continuousOn (hP.prodMk (hJ.prodMk hv))
+    continuous_coneBound.comp_continuousOn
+      (g := fun z : ConeDatum => coneBound z.1 z.2.1) (f := fun x => (P x, J x, v x))
+      (hP.prodMk (hJ.prodMk hv))
   obtain ⟨εv, hεv, hboundv⟩ := positive_uniform_margin hK (hv.sub continuousOn_const)
     (fun x hx => sub_pos.mpr (hcone x hx).1)
   obtain ⟨εP, hεP, hboundP⟩ := positive_uniform_margin hK (hP.sub continuousOn_const)

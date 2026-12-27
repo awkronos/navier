@@ -967,17 +967,27 @@ product-kernel integral splits into the `X¹` mass of the first profile and the
 `X⁰` mass of the second, both supplied by this module's Schwartz lemmas. -/
 example (f g : SchwartzMap ES ℂ) :
     (∫ p : ES × ES, (‖p.2‖ * ‖(𝓕 f) p.2‖) * ‖(𝓕 g) (p.1 - p.2)‖ ∂(volume.prod volume)) =
-      (∫ η : ES, ‖η‖ * ‖(𝓕 f) η‖) * normX0 (fun η => ‖(𝓕 g) η‖) :=
-  integral_left_frequency_kernel (fun η => ‖(𝓕 f) η‖) (fun η => ‖(𝓕 g) η‖)
-    (fourier_schwartz_integrable_X1 f) ((𝓕 g).integrable.norm)
+      (∫ η : ES, ‖η‖ * ‖(𝓕 f) η‖) * normX0 (fun η => ‖(𝓕 g) η‖) := by
+  let F : ES → ℝ := fun η => ‖(𝓕 f) η‖
+  let G : ES → ℝ := fun η => ‖(𝓕 g) η‖
+  have hF : Integrable (fun η => ‖η‖ * F η) := fourier_schwartz_integrable_X1 f
+  have hG : Integrable G := (𝓕 g).integrable.norm
+  change (∫ p : ES × ES, (‖p.2‖ * F p.2) * G (p.1 - p.2) ∂(volume.prod volume)) =
+    (∫ η : ES, ‖η‖ * F η) * normX0 G
+  exact integral_left_frequency_kernel F G hF hG
 
 /-- The symmetric Tonelli factorization at the same data: here the `X⁰` mass
 sits on the left factor. -/
 example (f g : SchwartzMap ES ℂ) :
     (∫ p : ES × ES, ‖(𝓕 f) p.2‖ * (‖p.1 - p.2‖ * ‖(𝓕 g) (p.1 - p.2)‖) ∂(volume.prod volume)) =
-      normX0 (fun η => ‖(𝓕 f) η‖) * (∫ η : ES, ‖η‖ * ‖(𝓕 g) η‖) :=
-  integral_right_frequency_kernel (fun η => ‖(𝓕 f) η‖) (fun η => ‖(𝓕 g) η‖)
-    ((𝓕 f).integrable.norm) (fourier_schwartz_integrable_X1 g)
+      normX0 (fun η => ‖(𝓕 f) η‖) * (∫ η : ES, ‖η‖ * ‖(𝓕 g) η‖) := by
+  let F : ES → ℝ := fun η => ‖(𝓕 f) η‖
+  let G : ES → ℝ := fun η => ‖(𝓕 g) η‖
+  have hF : Integrable F := (𝓕 f).integrable.norm
+  have hG : Integrable (fun η => ‖η‖ * G η) := fourier_schwartz_integrable_X1 g
+  change (∫ p : ES × ES, F p.2 * (‖p.1 - p.2‖ * G (p.1 - p.2)) ∂(volume.prod volume)) =
+    normX0 F * (∫ η : ES, ‖η‖ * G η)
+  exact integral_right_frequency_kernel F G hF hG
 
 /-- The derivative-allocation split is sharp at zero input frequency: the first
 summand carries nothing, so the bound reads as a rearrangement of one product. -/

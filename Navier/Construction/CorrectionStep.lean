@@ -4172,6 +4172,115 @@ theorem SignedParameters.Dynamics.context_linear_identity
   have he := congrArg Complex.re (congrFun (h.linear_identity hc hR n x hx) i)
   simpa only [add_mul, Complex.add_re, Pi.add_apply] using he
 
+private theorem linearGoodBlock_no_source_mem {s : StripData D} {P : ℕ → D → ℝ} {γ : ℝ}
+    (c : Context D) (a b good : HarmonicBlock D) (g : HarmonicResidual.BlockCoefficients D)
+    (hr : ∀ n, ContDiffOn ℝ ∞ (HarmonicResidual.contextFrame c n).radial s.domain)
+    (hB : SmoothTriple s.domain c.base)
+    (hb : ∀ n i, HarmonicResidual.SmoothCoefficients s.domain (b.velocity n i))
+    (hp : ∀ n, HarmonicResidual.SmoothCoefficients s.domain (b.pressure n))
+    (hΦ : ∀ n, ContDiffOn ℝ ∞ (a.phase n) s.domain) (hkp : ∀ n, a.angularFrequency n ≠ 0)
+    (hg : ∀ n i, HarmonicFields.ConjugateSymmetric (good.velocity n i))
+    (hgood : good.WaveBounds s P γ)
+    (hcancel : ∀ n x, x ∈ s.domain → ∀ θ i, linearBlockField c a b n (x, θ) i =
+      (HarmonicWaveInteraction.withCarrier a good).oscillation n (x, θ) i +
+      (HarmonicFields.field (g n i) (a.frequency n) (a.phase n) (a.angularFrequency n) (x, θ)).re) :
+    (HarmonicWaveInteraction.linearGoodBlock c a b g).WaveBounds s P γ := by
+  let zero : HarmonicBlock D := ErrorHarmonics.zeroBlock a.frequency a.phase a.angularFrequency 0
+  have hcarrier : SameCarrier a zero := ⟨rfl, rfl, rfl⟩
+  have hc := linearGoodBlock_cancel_mem c a b zero good g hr
+    (fun _ => contDiffOn_const) hB hb hp hΦ hkp
+    (fun n i => ErrorHarmonics.zeroBlock_symmetric _ _ _ _ n i) hg hgood (by
+      intro n x hx θ i
+      have hz : (HarmonicWaveInteraction.withCarrier a zero).oscillation n (x, θ) i = 0 := by
+        rw [withCarrier_of_same hcarrier]
+        exact ErrorHarmonics.zeroBlock_evaluation a.frequency a.phase a.angularFrequency 0 n (x, θ) i
+      rw [hz, add_zero]
+      exact hcancel n x hx θ i)
+  intro i j hj
+  have hz (n : ℕ) (x : D) : zero.velocity n i j x = 0 := by
+    change (Finsupp.single (0 : ℤ) (0 : D → ℂ)) j x = 0
+    simp
+  simpa only [hz, zero_add] using hc i j hj
+
+private theorem signed_exactBlock_smooth
+    {p : SignedParameters D} {s : StripData D}
+    {P₀ : ℕ → D × ℝ → ℝ} {P : ℕ → D → ℝ} {α₀ κ B : ℝ}
+    {request : ℕ → D × ℝ → SignedWaveUpdate.Vec2}
+    (hc : p.Control s P₀ P α₀ κ)
+    (hR : ∀ i, MeanClass (HarmonicWaveInteraction.productStrip s) (B - 1 / 2 - κ)
+      (fun n x => request n x i)) :
+    (∀ n i, HarmonicResidual.SmoothCoefficients s.domain ((p.exactBlock s request).velocity n i)) ∧
+    (∀ n, HarmonicResidual.SmoothCoefficients s.domain ((p.exactBlock s request).pressure n)) := by
+  have hbounds := hc.bounds request hR
+  have hbs := HarmonicWaveInteraction.waveBounds_smooth hbounds.2.1 (p.exactBlock_zero s request)
+  have hps (n : ℕ) : HarmonicResidual.SmoothCoefficients s.domain ((p.exactBlock s request).pressure n) := by
+    intro j
+    by_cases hj : j = 0
+    · subst j
+      rw [p.exactBlock_pressure_zero s request n]
+      exact contDiffOn_const
+    exact (hbounds.2.2.1 j hj).smooth n
+  exact ⟨hbs, hps⟩
+
+private theorem linearBlockField_cancel_component (c : Context D)
+    (a b good err : HarmonicBlock D)
+    (hg : SameCarrier a good) (he : SameCarrier a err) (n : ℕ) (z : D × ℝ)
+    (hcancel : linearBlockField c a b n z = good.oscillation n z + err.oscillation n z)
+    (i : Fin 3) :
+    linearBlockField c a b n z i = (HarmonicWaveInteraction.withCarrier a good).oscillation n z i +
+      (HarmonicFields.field (err.velocity n i)
+        (a.frequency n) (a.phase n) (a.angularFrequency n) z).re := by
+  rw [withCarrier_of_same hg]
+  have herr : (HarmonicFields.field (err.velocity n i)
+      (a.frequency n) (a.phase n) (a.angularFrequency n) z).re = err.oscillation n z i := by
+    simp only [HarmonicBlock.oscillation, he.frequency, he.phase, he.angular]
+  rw [herr]
+  simpa only [Pi.add_apply] using congrFun hcancel i
+
+private theorem signedBlocks_sameCarrier (p : SignedParameters D) (s : StripData D)
+    (request : ℕ → D × ℝ → SignedWaveUpdate.Vec2) :
+    SameCarrier (p.exactBlock s request) (p.goodBlock s request) ∧
+      SameCarrier (p.exactBlock s request) (p.gaussianBlock s request) := by
+  have hf : (p.exactBlock s request).frequency = p.base.frequency := rfl
+  have hphase : (p.exactBlock s request).phase = (fun n x => p.base.phase n (x, 0)) := rfl
+  have hkp : (p.exactBlock s request).angularFrequency = p.angularFrequency := rfl
+  have hgf : (p.goodBlock s request).frequency = p.base.frequency := rfl
+  have hgphase : (p.goodBlock s request).phase = (fun n x => p.base.phase n (x, 0)) := rfl
+  have hgkp : (p.goodBlock s request).angularFrequency = p.angularFrequency := rfl
+  have hef : (p.gaussianBlock s request).frequency = p.base.frequency := rfl
+  have hephase : (p.gaussianBlock s request).phase = (fun n x => p.base.phase n (x, 0)) := rfl
+  have hekp : (p.gaussianBlock s request).angularFrequency = p.angularFrequency := rfl
+  exact ⟨⟨hgf.trans hf.symm, hgphase.trans hphase.symm, hgkp.trans hkp.symm⟩,
+    ⟨hef.trans hf.symm, hephase.trans hphase.symm, hekp.trans hkp.symm⟩⟩
+
+omit [NormedAddCommGroup D] [NormedSpace ℝ D] in
+private theorem sameCarrier_trans {a b c : HarmonicBlock D}
+    (hab : SameCarrier a b) (hbc : SameCarrier b c) : SameCarrier a c :=
+  ⟨hbc.frequency.trans hab.frequency, hbc.phase.trans hab.phase, hbc.angular.trans hab.angular⟩
+
+private theorem signed_linear_cancel
+    {p : SignedParameters D} {s : StripData D}
+    {P₀ : ℕ → D × ℝ → ℝ} {P : ℕ → D → ℝ} {α₀ κ B : ℝ}
+    {request : ℕ → D × ℝ → SignedWaveUpdate.Vec2}
+    (h : p.Dynamics s request)
+    (hc : p.Control s P₀ P α₀ κ)
+    (hR : ∀ i, MeanClass (HarmonicWaveInteraction.productStrip s) (B - 1 / 2 - κ)
+      (fun n x => request n x i))
+    (c : Context D) (hB : SmoothTriple s.domain c.base)
+    (hmatch : WaveFrameMatch c (HarmonicWaveInteraction.productStrip s) p.directions p.base)
+    (a : HarmonicBlock D) (hcarrier : SameCarrier a (p.exactBlock s request)) :
+    ∀ n x, x ∈ s.domain → ∀ θ i,
+      linearBlockField c a (p.exactBlock s request) n (x, θ) i =
+      (HarmonicWaveInteraction.withCarrier a (p.goodBlock s request)).oscillation n (x, θ) i +
+      (HarmonicFields.field ((p.gaussianBlock s request).velocity n i)
+        (a.frequency n) (a.phase n) (a.angularFrequency n) (x, θ)).re := by
+  obtain ⟨hgood, herr⟩ := signedBlocks_sameCarrier p s request
+  intro n x hx θ i
+  exact linearBlockField_cancel_component c a (p.exactBlock s request)
+    (p.goodBlock s request) (p.gaussianBlock s request)
+    (sameCarrier_trans hcarrier hgood) (sameCarrier_trans hcarrier herr) n (x, θ)
+    (h.context_linear_identity hc hR c hB hmatch a hcarrier n (x, θ) hx) i
+
 /-- The literal harmonic linear remainder has the gain proved for the
 constructed signed coefficient. No output residual class is an input. -/
 theorem SignedParameters.Dynamics.linearGood_bounds
@@ -4186,16 +4295,7 @@ theorem SignedParameters.Dynamics.linearGood_bounds
     (a : HarmonicBlock D) (hcarrier : SameCarrier a (p.exactBlock s request)) :
     (HarmonicWaveInteraction.linearGoodBlock c a (p.exactBlock s request)
       (p.gaussianBlock s request).velocity).WaveBounds s P (B + 1 / 2 - 4 * κ) := by
-  let zero : HarmonicBlock D := ErrorHarmonics.zeroBlock a.frequency a.phase a.angularFrequency 0
-  have hbounds := hc.bounds request hR
-  have hbs := HarmonicWaveInteraction.waveBounds_smooth hbounds.2.1 (p.exactBlock_zero s request)
-  have hps (n : ℕ) : HarmonicResidual.SmoothCoefficients s.domain ((p.exactBlock s request).pressure n) := by
-    intro j
-    by_cases hj : j = 0
-    · subst j
-      rw [p.exactBlock_pressure_zero s request n]
-      exact contDiffOn_const
-    exact (hbounds.2.2.1 j hj).smooth n
+  obtain ⟨hbs, hps⟩ := signed_exactBlock_smooth hc hR
   have hphase (n : ℕ) : ContDiffOn ℝ ∞ (a.phase n) s.domain := by
     rw [← hcarrier.phase]
     exact (h.angular.phase_smooth n).comp (SignedWaveUpdate.zeroSection (D := D)).contDiff.contDiffOn
@@ -4209,32 +4309,10 @@ theorem SignedParameters.Dynamics.linearGood_bounds
     have hh := (contDiff_fst.comp_contDiffOn he).comp
       (SignedWaveUpdate.zeroSection (D := D)).contDiff.contDiffOn (fun x hx => hx)
     exact hh
-  have hgcarrier : SameCarrier a (p.goodBlock s request) :=
-    ⟨hcarrier.frequency, hcarrier.phase, hcarrier.angular⟩
-  have hecarrier : SameCarrier a (p.gaussianBlock s request) :=
-    ⟨hcarrier.frequency, hcarrier.phase, hcarrier.angular⟩
-  have hcancel := linearGoodBlock_cancel_mem c a (p.exactBlock s request) zero
+  exact linearGoodBlock_no_source_mem c a (p.exactBlock s request)
     (p.goodBlock s request) (p.gaussianBlock s request).velocity hrad
-    (fun _ => contDiffOn_const) hB hbs hps hphase hkp
-    (fun n i => ErrorHarmonics.zeroBlock_symmetric _ _ _ _ n i)
-    (SignedWaveUpdate.coefficientBlock_symmetric _ _ _ _ _).1
-    (hc.good_bounds request hR) ?_
-  · intro i j hj
-    have hz (x : D) : (HarmonicFields.constantCoefficient (fun _ : D => (0 : ℂ))).coeff j x = 0 := by
-      change (Finsupp.single (0 : ℤ) (0 : D → ℂ)) j x = 0
-      simp
-    simpa [zero, ErrorHarmonics.zeroBlock, hz] using hcancel i j hj
-  · intro n x hx θ i
-    have he := congrFun (h.context_linear_identity hc hR c hB hmatch a hcarrier n (x,θ) hx) i
-    rw [withCarrier_of_same hgcarrier]
-    have heval : (HarmonicFields.field ((p.gaussianBlock s request).velocity n i)
-        (a.frequency n) (a.phase n) (a.angularFrequency n) (x,θ)).re =
-        (p.gaussianBlock s request).oscillation n (x,θ) i := by
-      simp only [HarmonicBlock.oscillation, hecarrier.frequency, hecarrier.phase, hecarrier.angular]
-    rw [heval]
-    simpa only [zero, HarmonicWaveInteraction.withCarrier, ErrorHarmonics.zeroBlock,
-      HarmonicBlock.oscillation, HarmonicResidual.field_constant, Pi.zero_apply, Complex.ofReal_zero,
-      Complex.zero_re, Pi.add_apply, add_zero] using he
+    hB hbs hps hphase hkp (SignedWaveUpdate.coefficientBlock_symmetric _ _ _ _ _).1
+    (hc.good_bounds request hR) (signed_linear_cancel h hc hR c hB hmatch a hcarrier)
 
 end ConstructedSignedLinear
 

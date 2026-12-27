@@ -281,8 +281,10 @@ theorem compactDeficit_integrand_smooth {h B : ℝ} {f : ℝ → ℝ}
     ContDiffAt ℝ ∞
       (fun z : (ℝ × ℝ) × ℝ => deficitDensity h f z.1 (1 + (B - 1) * z.2)) (p, u) := by
   have hv : 0 < 1 + (B - 1) * u := by nlinarith [mul_nonneg (sub_nonneg.mpr hB) hu.1]
-  exact (deficitDensity_contDiffAt hh hf hν hv).comp (p, u)
-    (contDiffAt_fst.prodMk (contDiffAt_const.add (contDiffAt_const.mul contDiffAt_snd)))
+  have hmap : ContDiffAt ℝ ∞ (fun z : (ℝ × ℝ) × ℝ => (z.1, 1 + (B - 1) * z.2)) (p, u) :=
+    contDiffAt_fst.prodMk (contDiffAt_const.add (contDiffAt_const.mul contDiffAt_snd))
+  have hcomp := (deficitDensity_contDiffAt hh hf hν hv).comp (p, u) hmap
+  exact hcomp
 
 theorem compactDeficit_contDiffOn {h B : ℝ} {f : ℝ → ℝ}
     (hh : 0 < h) (hf : ContDiff ℝ ∞ f) (hB : 1 ≤ B) :
@@ -899,8 +901,8 @@ theorem integrableOn_Ioi_of_eventually_zero {g : ℝ → ℝ} {r : ℝ} (hr : 0 
     (hg : ContinuousOn g (Ioi 0)) (hz : g =ᶠ[atTop] fun _ => 0) :
     IntegrableOn g (Ioi r) := by
   obtain ⟨b, hb⟩ := Filter.eventually_atTop.1 hz
-  have hi : IntegrableOn g (Icc r (max r b)) :=
-    (hg.mono (fun u hu => hr.trans_le hu.1)).integrableOn_Icc
+  have hsubset : Icc r (max r b) ⊆ Ioi (0 : ℝ) := fun _ hu => hr.trans_le hu.1
+  have hi : IntegrableOn g (Icc r (max r b)) := (hg.mono hsubset).integrableOn_Icc
   apply (hi.integrable_indicator measurableSet_Icc).integrableOn.congr
   filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
   by_cases hm : u ≤ max r b
@@ -1171,13 +1173,22 @@ theorem heatAmplitude_annulus_lower {C h t r R Λ : ℝ}
     exact Real.rpow_le_rpow_of_nonpos hb (by nlinarith) (by dsimp [amplitudeExponent]; linarith)
   have harg : 2 * (1 - t) / (R ^ 2 / 2) ≤ 2 * (1 - t) / (r ^ 2 / 2) :=
     div_le_div_of_nonneg_left (by positivity) ha hab
-  have hH := heatProfile_antitoneOn hh (div_pos (by positivity) hb) (div_pos (by positivity) ha) harg
+  have hargR : 2 * (1 - t) / (R ^ 2 / 2) ∈ Ioi (0 : ℝ) :=
+    div_pos (mul_pos zero_lt_two hτ) hb
+  have hargr : 2 * (1 - t) / (r ^ 2 / 2) ∈ Ioi (0 : ℝ) :=
+    div_pos (mul_pos zero_lt_two hτ) ha
+  have hH := heatProfile_antitoneOn hh hargR hargr harg
   have hHa := (RadialHeatProfile.profile_pos (a := 1 + h) (by linarith)
     (show 0 ≤ 2 * (1 - t) / (r ^ 2 / 2) by positivity)).le
   have he := mul_le_mul hpow hH hHa (Real.rpow_nonneg hb.le _)
   have heC := mul_le_mul_of_nonneg_left he hC.le
-  simpa only [TerminalStress.heatAmplitude, RadialHeatProfile.radialProfile_source_formula,
-    amplitudeExponent, mul_assoc, mul_left_comm, mul_comm] using heC
+  simp only [TerminalStress.heatAmplitude, RadialHeatProfile.radialProfile_source_formula]
+  calc
+    _ = C * ((Λ ^ (-amplitudeExponent h) * (r ^ 2 / 2) ^ (-amplitudeExponent h)) *
+      RadialHeatProfile.profile (1 + h) (2 * (1 - t) / (r ^ 2 / 2))) := by
+      unfold amplitudeExponent
+      ac_rfl
+    _ ≤ _ := heC
 
 theorem timeDenominator_le_q {h t z : ℝ} (hh : 0 < h) (hh1 : h < 1 / 2) (ht : t < 1) :
     TerminalStress.timeDenominator h t z ≤ SimilarityProfile.q h (t, (0, z)) := by
@@ -1471,8 +1482,10 @@ theorem outgoing_navierStokesResidual (C : ℝ) (d : OutgoingTail.TailData) (y0 
     have hlocal := TerminalStress.swirlCoefficient_contDiffAt C
       (p := (t, (s, x 2))) (f := outgoingTaper d y0) d.h_pos d.h_lt_half ht (ha.trans hs')
       ((outgoingTaper_contDiff d y0).contDiffAt.of_le (WithTop.coe_le_coe.mpr le_top))
-    exact (((hlocal.comp s (contDiffAt_const.prodMk
-      (contDiffAt_id.prodMk contDiffAt_const))).continuousAt).pow 2).continuousWithinAt
+    have hmap : ContDiffAt ℝ 2 (fun u : ℝ => (t, (u, x 2))) s :=
+      contDiffAt_const.prodMk (contDiffAt_id.prodMk contDiffAt_const)
+    have hcomp := hlocal.comp s hmap
+    exact (hcomp.continuousAt.pow 2).continuousWithinAt
   exact TerminalStress.terminal_navierStokesResidual C d.h_pos d.h_lt_half ht hs
     ((outgoingTaper_contDiff d y0).contDiffAt.of_le (WithTop.coe_le_coe.mpr le_top))
     (show a < AxisymmetricFields.radialEnergy x by dsimp [a]; linarith) hi hc

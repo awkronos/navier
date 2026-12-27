@@ -366,17 +366,15 @@ theorem stressTerm_pairing (u₀ : SchwartzVelocity) (i j : Fin 3)
       ∫ x : ES, ⇑((∂_{basisVec i} (∂_{basisVec j}
         (coordProd u₀ i j) : 𝓢(ES, ℂ)) :
         𝓢(ES, ℂ))) x * ⇑ψ x := by
-  set w : 𝓢(ES, ℂ) := ∂_{basisVec i} (∂_{basisVec j}
-    (coordProd u₀ i j)) with hw
-  have hbb := integral_bilin_fourier_eq w (𝓕⁻ ψ) (ContinuousLinearMap.mul ℂ ℂ)
-  convert hbb using 1
-  · congr
-    ext ξ
-    simp only [SchwartzMap.fourier_coe, SchwartzMap.fourierInv_coe,
-      ContinuousLinearMap.mul_apply']
-  · congr
-    ext x
-    rw [ContinuousLinearMap.mul_apply', FourierTransform.fourier_fourierInv_eq]
+  let w : 𝓢(ES, ℂ) := ∂_{basisVec i} (∂_{basisVec j} (coordProd u₀ i j))
+  let z : 𝓢(ES, ℂ) := 𝓕⁻ ψ
+  have hpair : (∫ ξ : ES, (𝓕 w) ξ * z ξ) = ∫ x : ES, w x * (𝓕 z) x := by
+    simpa only [ContinuousLinearMap.mul_apply'] using
+      integral_bilin_fourier_eq w z (ContinuousLinearMap.mul ℂ ℂ)
+  have hz : 𝓕 z = ψ := FourierTransform.fourier_fourierInv_eq ψ
+  rw [hz] at hpair
+  change (∫ ξ : ES, 𝓕 ⇑w ξ * 𝓕⁻ ⇑ψ ξ) = ∫ x : ES, w x * ψ x
+  simpa only [SchwartzMap.fourier_coe, z, SchwartzMap.fourierInv_coe] using hpair
 
 /-- The summand of the stress pairing is integrable in the frequency slot —
 the side condition for swapping the double sum and the integral. -/

@@ -118,7 +118,10 @@ theorem extended_eq (f : Field) (hf : ContDiffOn ℝ ∞ f W.domain.carrier)
 theorem extended_germ (f : Field) (hf : ContDiffOn ℝ ∞ f W.domain.carrier)
     {p : Point} (hX : 0 < p.1) (heta : p.2 ∈ d.target) :
     d.extended f hf =ᶠ[𝓝 p] f := by
-  filter_upwards [(isOpen_Ioi.prod d.target_open).mem_nhds ⟨hX, heta⟩] with q hq
+  have hp : p ∈ Ioi (0 : ℝ) ×ˢ d.target := ⟨hX, heta⟩
+  have hn : Ioi (0 : ℝ) ×ˢ d.target ∈ 𝓝 p :=
+    (isOpen_Ioi.prod d.target_open).mem_nhds hp
+  filter_upwards [hn] with q hq
   exact d.extended_eq f hf hq.1.le (abs_lt.mpr hq.2).le
 
 noncomputable def f : Field := d.extended W.profiles.f W.profiles.f_smooth
@@ -361,10 +364,13 @@ theorem boundary_subset : boundaryRegion d.modulation d.etaRadius ⊆
 
 theorem exists_realization : Nonempty (ParametricModulation.TrueConeRealization d.a d.m d.p₁ d.p₂
     (modulationRegion d.modulation d.etaRadius) (boundaryRegion d.modulation d.etaRadius)) := by
-  apply ParametricModulation.exists_trueConeRealization _ _ _ _ _ _
-    (isCompact_Icc.prod isCompact_Icc)
-    ((isCompact_singleton.insert _).prod isCompact_Icc)
-    d.a_smooth d.m_smooth d.p₁_smooth d.p₂_smooth
+  have hmodulation : IsCompact (modulationRegion d.modulation d.etaRadius) :=
+    isCompact_Icc.prod isCompact_Icc
+  have hright : IsCompact ({d.modulation.right} : Set ℝ) := isCompact_singleton
+  have hboundary : IsCompact (boundaryRegion d.modulation d.etaRadius) :=
+    (hright.insert d.modulation.left).prod isCompact_Icc
+  exact ParametricModulation.exists_trueConeRealization d.a d.m d.p₁ d.p₂ _ _
+    hmodulation hboundary d.a_smooth d.m_smooth d.p₁_smooth d.p₂_smooth
     (fun p hp => d.positive_a p (d.union_full (Or.inl hp))) d.projection d.true_boundary
 
 abbrev Realization := ParametricModulation.TrueConeRealization d.a d.m d.p₁ d.p₂

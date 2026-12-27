@@ -247,14 +247,16 @@ private theorem integrable_norm_coord_of_Xm1_X1 (u : ES → ComplexSpace) (j : F
   filter_upwards [show ∀ᵐ η : ES, η ≠ 0 by simp [ae_iff, measure_singleton]] with η hη
   rw [norm_norm]
   have h0 : 0 < ‖η‖ := norm_pos_iff.mpr hη
+  have hη_nonneg : 0 ≤ ‖η‖ := h0.le
+  have hu_nonneg : 0 ≤ ‖u η j‖ := norm_nonneg (u η j)
   by_cases hr : ‖η‖ ≤ 1
   · have hstep : ‖u η j‖ ≤ ‖η‖⁻¹ * ‖u η j‖ := by
-      simpa using mul_le_mul_of_nonneg_right ((one_le_inv₀ h0).mpr hr) (norm_nonneg _)
-    exact hstep.trans (le_add_of_nonneg_right (mul_nonneg (norm_nonneg _) (norm_nonneg _)))
+      simpa using mul_le_mul_of_nonneg_right ((one_le_inv₀ h0).mpr hr) hu_nonneg
+    exact hstep.trans (le_add_of_nonneg_right (mul_nonneg hη_nonneg hu_nonneg))
   · have hstep : ‖u η j‖ ≤ ‖η‖ * ‖u η j‖ := by
-      simpa using mul_le_mul_of_nonneg_right (le_of_lt (not_le.mp hr)) (norm_nonneg _)
+      simpa using mul_le_mul_of_nonneg_right (le_of_lt (not_le.mp hr)) hu_nonneg
     exact hstep.trans
-      (le_add_of_nonneg_left (mul_nonneg (inv_nonneg.mpr (norm_nonneg _)) (norm_nonneg _)))
+      (le_add_of_nonneg_left (mul_nonneg (inv_nonneg.mpr hη_nonneg) hu_nonneg))
 
 /-- The pressure density is integrable once every velocity coordinate is
 integrable; this is what makes the reconstruction an `L¹` representative

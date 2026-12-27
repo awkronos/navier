@@ -547,23 +547,31 @@ noncomputable def scaledPulse (c : Parameters) (amp : ℝ → ℝ) (eta z : ℝ)
 theorem scaledPulse_deriv (c : Parameters) (amp : ℝ → ℝ) (eta y : ℝ) :
     c.lam * deriv (scaledPulse c amp eta) (c.lam * y) =
       deriv (fun t => pulseRatio c amp (t, eta)) y := by
-  have hF : (fun t => pulseRatio c amp (t, eta)) = forcing c (parameterPolynomial eta) (amp eta) := by
+  let f := forcing c (parameterPolynomial eta) (amp eta)
+  have hF : (fun t => pulseRatio c amp (t, eta)) = f := by
     funext t
     exact (forcing_eq_pulseRatio c amp eta t).symm
-  have hf := forcing_contDiff c (parameterPolynomial eta) (amp eta)
+  have hf : DifferentiableAt ℝ f y :=
+    (forcing_contDiff c (parameterPolynomial eta) (amp eta)).differentiable (by simp) y
+  have hy' : (c.lam * y) / c.lam = y := mul_div_cancel_left₀ y c.lam_pos.ne'
+  have houter : HasDerivAt f (deriv f y) ((c.lam * y) / c.lam) :=
+    Eq.mpr (congrArg (fun t => HasDerivAt f (deriv f y) t) hy') hf.hasDerivAt
+  have hinner : HasDerivAt (fun z : ℝ => z / c.lam) (1 / c.lam) (c.lam * y) :=
+    (hasDerivAt_id (c.lam * y)).div_const c.lam
   have hc : HasDerivAt (scaledPulse c amp eta)
-      (deriv (forcing c (parameterPolynomial eta) (amp eta)) y / c.lam) (c.lam * y) := by
-    have hscaled : scaledPulse c amp eta =
-        fun z => forcing c (parameterPolynomial eta) (amp eta) (z / c.lam) := by
+      (deriv f y / c.lam) (c.lam * y) := by
+    have hscaled : scaledPulse c amp eta = fun z => f (z / c.lam) := by
       funext z
-      exact (forcing_eq_pulseRatio c amp eta (z / c.lam)).symm
+      exact congrFun hF (z / c.lam)
     rw [hscaled]
-    have h := ((hf.differentiable (by simp) ((c.lam * y) / c.lam)).hasDerivAt).comp (c.lam * y)
-      ((hasDerivAt_id (c.lam * y)).div_const c.lam)
-    simpa only [Function.comp_def, id_eq, mul_div_cancel_left₀ y c.lam_pos.ne', one_div,
-      mul_inv_rev, mul_one, one_mul, div_eq_mul_inv] using h
-  rw [hc.deriv, hF]
-  field_simp [c.lam_pos.ne']
+    have h := houter.comp (c.lam * y) hinner
+    simpa only [Function.comp_def, one_div, div_eq_mul_inv, one_mul] using h
+  calc
+    c.lam * deriv (scaledPulse c amp eta) (c.lam * y) =
+        c.lam * (deriv f y / c.lam) := congrArg (fun d => c.lam * d) hc.deriv
+    _ = deriv f y := by rw [mul_comm c.lam, div_mul_cancel₀ _ c.lam_pos.ne']
+    _ = deriv (fun t => pulseRatio c amp (t, eta)) y :=
+      congrArg (fun F => deriv F y) hF.symm
 
 theorem pulseError_scaled (c : Parameters) (amp : ℝ → ℝ) (eta y : ℝ) :
     pulseError c amp eta y = normalizedLag c amp eta y -

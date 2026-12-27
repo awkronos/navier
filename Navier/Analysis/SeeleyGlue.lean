@@ -347,7 +347,7 @@ theorem differentiable_glued (G : GluedData V) : Differentiable ℝ G.glued := b
     exact (G.hasFDerivAt_glued_boundary z.2).differentiableAt
   · by_cases h : 0 < z.1
     · have hop : IsOpen {w : ℝ × Space | 0 < w.1} :=
-        isOpen_Ioi.preimage (Continuous.fst continuous_id)
+        isOpen_lt continuous_const continuous_fst
       have hnhds : rightHalf ∈ 𝓝 z :=
         Filter.mem_of_superset (hop.mem_nhds h) fun w hw => ⟨Set.mem_Ici.mpr (le_of_lt hw), Set.mem_univ _⟩
       have heq : G.glued =ᶠ[𝓝 z] G.f₁ := by
@@ -422,7 +422,7 @@ theorem fderiv_glued (G : GluedData V) : fderiv ℝ G.glued = G.derived.glued :=
     rw [if_pos (le_refl 0)]
   · by_cases h : 0 < z.1
     · have hop : IsOpen {w : ℝ × Space | 0 < w.1} :=
-        isOpen_Ioi.preimage (Continuous.fst continuous_id)
+        isOpen_lt continuous_const continuous_fst
       have hnhds : rightHalf ∈ 𝓝 z :=
         Filter.mem_of_superset (hop.mem_nhds h) fun w hw => ⟨Set.mem_Ici.mpr (le_of_lt hw), Set.mem_univ _⟩
       have heq : G.glued =ᶠ[𝓝 z] G.f₁ := by

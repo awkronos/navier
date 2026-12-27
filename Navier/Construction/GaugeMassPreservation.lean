@@ -123,8 +123,12 @@ theorem continuous_torus_slice {U : Set Plane} {f : Point → ℝ}
 theorem torusAverage_add_slice (f g : Point → ℝ) (R : ℝ) (s : Plane)
     (hf : Continuous (fun Y => f (R, (s, Y)))) (hg : Continuous (fun Y => g (R, (s, Y)))) :
     PressureStream.torusAverage (fun z => f z + g z) (R, s) =
-      PressureStream.torusAverage f (R, s) + PressureStream.torusAverage g (R, s) :=
-  FourierAlias.torusMean_add hf hg
+      PressureStream.torusAverage f (R, s) + PressureStream.torusAverage g (R, s) := by
+  change FourierAlias.torusMean (fun Y : Plane => f (R, (s, Y)) + g (R, (s, Y))) =
+    FourierAlias.torusMean (fun Y : Plane => f (R, (s, Y))) +
+      FourierAlias.torusMean (fun Y : Plane => g (R, (s, Y)))
+  exact FourierAlias.torusMean_add (f := fun Y : Plane => f (R, (s, Y)))
+    (g := fun Y : Plane => g (R, (s, Y))) hf hg
 
 theorem radialMoment_congr_torusAverage (k : ℕ) (f g : ScalarField Point)
     (n : ℕ) (s : Plane)

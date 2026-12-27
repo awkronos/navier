@@ -707,14 +707,23 @@ noncomputable def validCylindrical (a : ℝ) (j : PolarCharts.Index) : Set Space
     (z.2 1 - PolarCharts.offset j) ∈ Ioo (-(Real.pi / 2)) (Real.pi / 2) ∧
     PolarCharts.polar (z.2 0, z.2 1) ∈ PolarCharts.chartDomain a j}
 
+private theorem positiveCylindricalRadius_open :
+    IsOpen {z : SpaceTime | 0 < z.2 0} :=
+  isOpen_lt (continuous_const : Continuous (fun _ : SpaceTime => (0 : ℝ)))
+    (PhysicalGraphBounds.coordinateProjection 0).continuous
+
 theorem validCylindrical_open (a : ℝ) (j : PolarCharts.Index) :
-    IsOpen (validCylindrical a j) :=
-  (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).inter
-    ((isOpen_Ioo.preimage ((PhysicalGraphBounds.coordinateProjection 1).continuous.sub continuous_const)).inter
-      ((PolarCharts.chartDomain_open a j).preimage
-        (PolarCharts.polar_contDiff.continuous.comp
-          ((PhysicalGraphBounds.coordinateProjection 0).continuous.prodMk
-            (PhysicalGraphBounds.coordinateProjection 1).continuous))))
+    IsOpen (validCylindrical a j) := by
+  have hangle : IsOpen ((fun z : SpaceTime => z.2 1 - PolarCharts.offset j) ⁻¹'
+      Ioo (-(Real.pi / 2)) (Real.pi / 2)) :=
+    isOpen_Ioo.preimage ((PhysicalGraphBounds.coordinateProjection 1).continuous.sub continuous_const)
+  have hchart : IsOpen ((fun z : SpaceTime => PolarCharts.polar (z.2 0, z.2 1)) ⁻¹'
+      PolarCharts.chartDomain a j) :=
+    (PolarCharts.chartDomain_open a j).preimage
+      (PolarCharts.polar_contDiff.continuous.comp
+        ((PhysicalGraphBounds.coordinateProjection 0).continuous.prodMk
+          (PhysicalGraphBounds.coordinateProjection 1).continuous))
+  exact positiveCylindricalRadius_open.inter (hangle.inter hchart)
 
 theorem polarInput_forward {a : ℝ} (ha : 0 < a) (j : PolarCharts.Index) {z : SpaceTime}
     (hz : z ∈ validCylindrical a j) :
@@ -951,8 +960,7 @@ theorem globalCartesianPotential_smoothOn {a : ℝ} (ha : 0 < a)
       · rw [polarCoordinates_radius ha j hj]
         exact hrad
     have hopen : IsOpen {z : SpaceTime | z.1 ∈ times ∧ 0 < z.2 0} :=
-      (hTimes.preimage continuous_fst).inter
-        (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous)
+      (hTimes.preimage continuous_fst).inter positiveCylindricalRadius_open
     exact (cartesianPotential_smoothAt ha j (hB.contDiffAt (hopen.mem_nhds hz))).congr_of_eventuallyEq
       (globalCartesianPotential_germ_local ha B hper j hj)
   · have hnorm : ‖PhysicalGraphBounds.radialProjection x‖ ≤ a / 4 := by

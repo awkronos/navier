@@ -1334,27 +1334,21 @@ private theorem lineDeriv_curlSchwartzCLM (u : SchwartzVelocity) (q : Fin 3) :
   rw [map_sum]
   apply Finset.sum_congr rfl
   intro i _
-  ext x k
-  change (fderiv ℝ
-      (fun y => (LinearMap.toContinuousLinearMap (crossProduct (basisVector i)))
-        ((∂_{basisVector i} u) y)) x) (basisVector q) k = _
-  have hfd := congrArg
-    (fun D : Space →L[ℝ] Space => D (basisVector q) k)
-    (fderiv_comp x
-      (LinearMap.toContinuousLinearMap (crossProduct (basisVector i))).differentiableAt
-      (schwartz_differentiableAt (∂_{basisVector i} u) x))
-  rw [ContinuousLinearMap.fderiv] at hfd
-  have hc := congrArg (fun f : SchwartzVelocity => f x)
-    (lineDerivSchwartz_comm u q i)
-  calc
-    _ = (crossProduct (basisVector i))
-        ((∂_{basisVector q} (∂_{basisVector i} u)) x) k := by
-      change _ = (crossProduct (basisVector i))
-        ((fderiv ℝ ((∂_{basisVector i} u : SchwartzVelocity) : Space → Space) x)
-          (basisVector q)) k
-      convert hfd using 1 <;> rfl
-    _ = _ := by
-      simpa using congrArg (fun z : Space => (crossProduct (basisVector i)) z k) hc
+  let L : Space →L[ℝ] Space := (crossProduct (basisVector i)).toContinuousLinearMap
+  let v : SchwartzVelocity := ∂_{basisVector i} u
+  change ∂_{basisVector q} (SchwartzMap.postcompCLM (𝕜 := ℝ) L v) =
+    SchwartzMap.postcompCLM (𝕜 := ℝ) L (∂_{basisVector i} (∂_{basisVector q} u))
+  rw [← lineDerivSchwartz_comm u q i]
+  change ∂_{basisVector q} (SchwartzMap.postcompCLM (𝕜 := ℝ) L v) =
+    SchwartzMap.postcompCLM (𝕜 := ℝ) L (∂_{basisVector q} v)
+  ext x
+  simp only [SchwartzMap.lineDerivOp_apply_eq_fderiv, SchwartzMap.postcompCLM_apply]
+  have hcomp := L.hasFDerivAt.comp x v.differentiableAt.hasFDerivAt
+  have hfun : (⇑(SchwartzMap.postcompCLM (𝕜 := ℝ) L v) : Space → Space) =
+      L ∘ (⇑v) := rfl
+  rw [hfun, hcomp.fderiv]
+  exact congrArg (fun w : Space => w _) <|
+    ContinuousLinearMap.comp_apply L (fderiv ℝ (⇑v) x) (basisVector q)
 
 private theorem lineDeriv_divergenceSchwartz (u : SchwartzVelocity) (q : Fin 3) :
     ∂_{basisVector q} (divergenceSchwartz u) =
@@ -2688,16 +2682,16 @@ theorem coefficientFlow_displacement_identity (W : GalerkinBasisFamily) {ν : �
         (Set.Ioi z) z := hasDerivWithinAt_const _ _ _
       have h := hd.inner ℝ hconstd
       simpa using h
+    have hsub : Set.Icc x y ⊆ Set.Ici (0 : ℝ) := fun _ hr => hx.trans hr.1
     have hcontOn : ContinuousOn (fun s => (inner ℝ (c m s) w : ℝ)) (Set.Icc x y) := by
       intro s hs
       have hs0 : 0 ≤ s := le_trans hx hs.1
-      exact (((hc m s hs0).continuousWithinAt).mono
-        (fun r hr => le_trans hx hr.1)).inner continuousWithinAt_const
+      exact ((hc m s hs0).continuousWithinAt.mono hsub).inner continuousWithinAt_const
     have hcontF : ContinuousOn (fun s => (inner ℝ (F s) w : ℝ)) (Set.Icc x y) := by
       intro s hs
       have hs0 : 0 ≤ s := le_trans hx hs.1
       have hcm : ContinuousWithinAt (c m) (Set.Icc x y) s :=
-        ((hc m s hs0).continuousWithinAt).mono (fun r hr => le_trans hx hr.1)
+        (hc m s hs0).continuousWithinAt.mono hsub
       have hA : ContinuousWithinAt (fun r => W.stokesOperator m (c m r)) (Set.Icc x y) s :=
         (W.stokesOperator m).continuous.continuousAt.comp_continuousWithinAt hcm
       have hB : ContinuousWithinAt (fun r => W.convectionOperator m (c m r))
@@ -3015,6 +3009,35 @@ theorem sqrt_le_add_one (x : ℝ) (hx : 0 ≤ x) : Real.sqrt x ≤ x + 1 := by
   have hnn : 0 ≤ Real.sqrt x := Real.sqrt_nonneg x
   nlinarith [sq_nonneg (Real.sqrt x - 1), he, hnn]
 
+private theorem intervalIntegral_mul_sqrt_add_le {a T E Φ : ℝ} {f g : ℝ → ℝ}
+    (ha : 0 ≤ a) (haT : a ≤ T) (hΦ : 0 ≤ Φ)
+    (hf : ContinuousOn f (Set.Icc a T)) (hg : ContinuousOn g (Set.Icc a T))
+    (hfn : ∀ t ∈ Set.Icc a T, 0 ≤ f t) (hgn : ∀ t ∈ Set.Icc a T, 0 ≤ g t)
+    (hfE : (∫ t in a..T, f t) ≤ E) (hgE : (∫ t in a..T, g t) ≤ E)
+    (hsqrt : IntervalIntegrable (fun t => Φ * (Real.sqrt (f t) + Real.sqrt (g t)))
+      volume a T) :
+    (∫ t in a..T, Φ * (Real.sqrt (f t) + Real.sqrt (g t))) ≤ Φ * (2 * E + 2 * T) := by
+  have hfi : IntervalIntegrable f volume a T :=
+    ContinuousOn.intervalIntegrable (by rwa [Set.uIcc_of_le haT])
+  have hgi : IntervalIntegrable g volume a T :=
+    ContinuousOn.intervalIntegrable (by rwa [Set.uIcc_of_le haT])
+  have hci : IntervalIntegrable (fun _ : ℝ => (1 : ℝ)) volume a T :=
+    intervalIntegrable_const
+  have hsum : (∫ t in a..T, (f t + 1) + (g t + 1)) ≤ 2 * E + 2 * T := by
+    rw [intervalIntegral.integral_add (hfi.add hci) (hgi.add hci),
+      intervalIntegral.integral_add hfi hci, intervalIntegral.integral_add hgi hci]
+    simp only [intervalIntegral.integral_const, smul_eq_mul, mul_one]
+    linarith
+  calc
+    _ ≤ ∫ t in a..T, Φ * ((f t + 1) + (g t + 1)) := by
+      refine intervalIntegral.integral_mono_on haT hsqrt
+        (((hfi.add hci).add (hgi.add hci)).const_mul Φ) ?_
+      intro t ht
+      exact mul_le_mul_of_nonneg_left
+        (add_le_add (sqrt_le_add_one _ (hfn t ht)) (sqrt_le_add_one _ (hgn t ht))) hΦ
+    _ = Φ * (∫ t in a..T, (f t + 1) + (g t + 1)) := intervalIntegral.integral_const_mul _ _
+    _ ≤ _ := mul_le_mul_of_nonneg_left hsum hΦ
+
 /-- **The time-integrated displacement bound on a forward window.**
 
 On any window `[a, T]` with `0 ≤ a` and `0 ≤ a + h` — so that both `t` and
@@ -3048,14 +3071,14 @@ theorem coefficientFlow_shifted_displacement_integral_le (W : GalerkinBasisFamil
       * (2 * enstrophyBound + 2 * T) := by
   classical
   have hE0 : 0 ≤ enstrophyBound := by simpa using henst m 0 le_rfl
-  have hT0 : 0 ≤ T := le_trans ha haT
-  have hTh : 0 ≤ T + h := by linarith
   set Φ : ℝ := (ν + 1) * θ * enstrophyBound
       + (ν / (4 * θ) + Cconv * (2 * ν * enstrophyBound) / (4 * θ ^ 3)) * |h| with hΦ
   have hΦn : 0 ≤ Φ := by rw [hΦ]; positivity
-  have hOm : ∀ s : ℝ, 0 ≤ W.coefficientEnstrophy (c m s) :=
+  let Ω (s : ℝ) : ℝ := W.coefficientEnstrophy (c m s)
+  have hOm : ∀ s : ℝ, 0 ≤ Ω s :=
     fun s => integral_nonneg fun x => by positivity
-  have hOmcont := coefficientFlow_enstrophy_continuousOn W c hc m
+  have hOmcont : ContinuousOn Ω (Set.Ici (0 : ℝ)) :=
+    coefficientFlow_enstrophy_continuousOn W c hc m
   -- continuity of the pieces on `[a, T]` and on its translate
   have hcOn : ContinuousOn (c m) (Set.Ici (0:ℝ)) := fun s hs => (hc m s hs).continuousWithinAt
   have hsubIci : Set.Icc a T ⊆ Set.Ici (0:ℝ) := fun r hr => le_trans ha hr.1
@@ -3069,28 +3092,28 @@ theorem coefficientFlow_shifted_displacement_integral_le (W : GalerkinBasisFamil
   have hbaseC : ContinuousOn (c m) (Set.Icc a T) := hcOn.mono hsubIci
   have hdispCont : ContinuousOn (fun t => ‖c m (t + h) - c m t‖ ^ 2) (Set.Icc a T) :=
     ((hshiftC.sub hbaseC).norm).pow 2
-  have hOmShiftC : ContinuousOn (fun r : ℝ => W.coefficientEnstrophy (c m (r + h)))
+  have hOmShiftC : ContinuousOn (fun r : ℝ => Ω (r + h))
       (Set.Icc a T) :=
     hOmcont.comp (continuous_id.add continuous_const).continuousOn hmaps
-  have hOmBaseC : ContinuousOn (fun r => W.coefficientEnstrophy (c m r)) (Set.Icc a T) :=
+  have hOmBaseC : ContinuousOn (fun r => Ω r) (Set.Icc a T) :=
     hOmcont.mono hsubIci
   have hsqrtShiftCont : ContinuousOn
-      (fun t => Real.sqrt (W.coefficientEnstrophy (c m (t + h)))
-        + Real.sqrt (W.coefficientEnstrophy (c m t))) (Set.Icc a T) :=
+      (fun t => Real.sqrt (Ω (t + h))
+        + Real.sqrt (Ω t)) (Set.Icc a T) :=
     (Real.continuous_sqrt.comp_continuousOn hOmShiftC).add
       (Real.continuous_sqrt.comp_continuousOn hOmBaseC)
   have hint1 : IntervalIntegrable (fun t => ‖c m (t + h) - c m t‖ ^ 2) volume a T := by
     apply ContinuousOn.intervalIntegrable; rwa [Set.uIcc_of_le haT]
   have hint2 : IntervalIntegrable
-      (fun t => Φ * (Real.sqrt (W.coefficientEnstrophy (c m (t + h)))
-        + Real.sqrt (W.coefficientEnstrophy (c m t)))) volume a T := by
+      (fun t => Φ * (Real.sqrt (Ω (t + h))
+        + Real.sqrt (Ω t))) volume a T := by
     apply ContinuousOn.intervalIntegrable
     rw [Set.uIcc_of_le haT]
     exact continuousOn_const.mul hsqrtShiftCont
   -- (1) the pointwise displacement estimate on the window
   have hstep1 : (∫ t in a..T, ‖c m (t + h) - c m t‖ ^ 2)
-      ≤ ∫ t in a..T, Φ * (Real.sqrt (W.coefficientEnstrophy (c m (t + h)))
-          + Real.sqrt (W.coefficientEnstrophy (c m t))) := by
+      ≤ ∫ t in a..T, Φ * (Real.sqrt (Ω (t + h))
+          + Real.sqrt (Ω t)) := by
     refine intervalIntegral.integral_mono_on haT hint1 hint2 ?_
     intro t ht
     have ht0 : (0:ℝ) ≤ t := le_trans ha ht.1
@@ -3103,76 +3126,25 @@ theorem coefficientFlow_shifted_displacement_integral_le (W : GalerkinBasisFamil
     rw [habs] at hbase
     exact hbase
   -- (2) the outer factor: `√Ω ≤ Ω + 1`, twice, against the budget
-  have hbudgetBase : (∫ t in a..T, W.coefficientEnstrophy (c m t)) ≤ enstrophyBound := by
-    rw [intervalIntegral.integral_of_le haT]
-    calc (∫ t in Set.Ioc a T, W.coefficientEnstrophy (c m t))
-        ≤ ∫ t in Set.Ioc (0:ℝ) T, W.coefficientEnstrophy (c m t) := by
-          refine setIntegral_mono_set ?_ (Filter.Eventually.of_forall fun s => hOm s)
-            (LE.le.eventuallyLE (Set.Ioc_subset_Ioc_left ha))
-          exact (((hOmcont.mono Set.Icc_subset_Ici_self).integrableOn_Icc).mono_set
-            Set.Ioc_subset_Icc_self)
-      _ ≤ enstrophyBound := henst m T hT0
-  have hbudgetShift : (∫ t in a..T, W.coefficientEnstrophy (c m (t + h))) ≤ enstrophyBound := by
-    rw [intervalIntegral.integral_comp_add_right
-      (f := fun s => W.coefficientEnstrophy (c m s)) h,
-      intervalIntegral.integral_of_le (by linarith : a + h ≤ T + h)]
-    calc (∫ t in Set.Ioc (a + h) (T + h), W.coefficientEnstrophy (c m t))
-        ≤ ∫ t in Set.Ioc (0:ℝ) (T + h), W.coefficientEnstrophy (c m t) := by
-          refine setIntegral_mono_set ?_ (Filter.Eventually.of_forall fun s => hOm s)
-            (LE.le.eventuallyLE (Set.Ioc_subset_Ioc_left hah))
-          exact (((hOmcont.mono Set.Icc_subset_Ici_self).integrableOn_Icc).mono_set
-            Set.Ioc_subset_Icc_self)
-      _ ≤ enstrophyBound := henst m (T + h) hTh
+  have hbudget (s u : ℝ) (hs : 0 ≤ s) (hsu : s ≤ u) :
+      (∫ t in s..u, Ω t) ≤ enstrophyBound := by
+    rw [intervalIntegral.integral_of_le hsu]
+    calc
+      (∫ t in Set.Ioc s u, Ω t) ≤ ∫ t in Set.Ioc (0 : ℝ) u, Ω t := by
+        have hi : IntegrableOn Ω (Set.Ioc (0 : ℝ) u) :=
+          ((hOmcont.mono Set.Icc_subset_Ici_self).integrableOn_Icc).mono_set
+            Set.Ioc_subset_Icc_self
+        exact setIntegral_mono_set hi (Filter.Eventually.of_forall hOm)
+          (LE.le.eventuallyLE (Set.Ioc_subset_Ioc_left hs))
+      _ ≤ enstrophyBound := henst m u (hs.trans hsu)
+  have hbudgetBase : (∫ t in a..T, Ω t) ≤ enstrophyBound := hbudget a T ha haT
+  have hbudgetShift : (∫ t in a..T, Ω (t + h)) ≤ enstrophyBound := by
+    rw [intervalIntegral.integral_comp_add_right (f := Ω) h]
+    exact hbudget (a + h) (T + h) hah (add_le_add_left haT h)
   -- (3) `√x ≤ x + 1`, then linearity
-  have hiA : IntervalIntegrable (fun t => W.coefficientEnstrophy (c m (t + h))) volume a T := by
-    apply ContinuousOn.intervalIntegrable; rwa [Set.uIcc_of_le haT]
-  have hiB : IntervalIntegrable (fun t => W.coefficientEnstrophy (c m t)) volume a T := by
-    apply ContinuousOn.intervalIntegrable; rwa [Set.uIcc_of_le haT]
-  have hint3 : IntervalIntegrable
-      (fun t => Φ * ((W.coefficientEnstrophy (c m (t + h)) + 1)
-        + (W.coefficientEnstrophy (c m t) + 1))) volume a T :=
-    (((hiA.add (intervalIntegrable_const (c := (1:ℝ)))).add
-      (hiB.add (intervalIntegrable_const (c := (1:ℝ)))))).const_mul Φ
-  have hstep2 : (∫ t in a..T, Φ * (Real.sqrt (W.coefficientEnstrophy (c m (t + h)))
-          + Real.sqrt (W.coefficientEnstrophy (c m t))))
-      ≤ ∫ t in a..T, Φ * ((W.coefficientEnstrophy (c m (t + h)) + 1)
-          + (W.coefficientEnstrophy (c m t) + 1)) := by
-    refine intervalIntegral.integral_mono_on haT hint2 hint3 ?_
-    intro t _
-    refine mul_le_mul_of_nonneg_left (add_le_add ?_ ?_) hΦn
-    · exact sqrt_le_add_one _ (hOm _)
-    · exact sqrt_le_add_one _ (hOm _)
-  have hval : (∫ t in a..T, Φ * ((W.coefficientEnstrophy (c m (t + h)) + 1)
-        + (W.coefficientEnstrophy (c m t) + 1)))
-      = Φ * (∫ t in a..T, W.coefficientEnstrophy (c m (t + h)))
-        + Φ * (∫ t in a..T, W.coefficientEnstrophy (c m t)) + 2 * Φ * (T - a) := by
-    rw [show (fun t => Φ * ((W.coefficientEnstrophy (c m (t + h)) + 1)
-          + (W.coefficientEnstrophy (c m t) + 1)))
-        = fun t => (Φ * W.coefficientEnstrophy (c m (t + h))
-            + Φ * W.coefficientEnstrophy (c m t)) + 2 * Φ from by funext t; ring]
-    rw [intervalIntegral.integral_add ((hiA.const_mul Φ).add (hiB.const_mul Φ))
-        (intervalIntegrable_const),
-      intervalIntegral.integral_add (hiA.const_mul Φ) (hiB.const_mul Φ),
-      intervalIntegral.integral_const_mul, intervalIntegral.integral_const_mul,
-      intervalIntegral.integral_const, smul_eq_mul]
-    ring
-  have hfinal : Φ * (∫ t in a..T, W.coefficientEnstrophy (c m (t + h)))
-      + Φ * (∫ t in a..T, W.coefficientEnstrophy (c m t)) + 2 * Φ * (T - a)
-      ≤ Φ * (2 * enstrophyBound + 2 * T) := by
-    have h1 : Φ * (∫ t in a..T, W.coefficientEnstrophy (c m (t + h)))
-        ≤ Φ * enstrophyBound := mul_le_mul_of_nonneg_left hbudgetShift hΦn
-    have h2 : Φ * (∫ t in a..T, W.coefficientEnstrophy (c m t))
-        ≤ Φ * enstrophyBound := mul_le_mul_of_nonneg_left hbudgetBase hΦn
-    have h3 : 2 * Φ * (T - a) ≤ 2 * Φ * T := by nlinarith [hΦn, ha]
-    nlinarith [h1, h2, h3]
-  calc (∫ t in a..T, ‖c m (t + h) - c m t‖ ^ 2)
-      ≤ ∫ t in a..T, Φ * (Real.sqrt (W.coefficientEnstrophy (c m (t + h)))
-          + Real.sqrt (W.coefficientEnstrophy (c m t))) := hstep1
-    _ ≤ ∫ t in a..T, Φ * ((W.coefficientEnstrophy (c m (t + h)) + 1)
-          + (W.coefficientEnstrophy (c m t) + 1)) := hstep2
-    _ = Φ * (∫ t in a..T, W.coefficientEnstrophy (c m (t + h)))
-        + Φ * (∫ t in a..T, W.coefficientEnstrophy (c m t)) + 2 * Φ * (T - a) := hval
-    _ ≤ Φ * (2 * enstrophyBound + 2 * T) := hfinal
+  apply hstep1.trans
+  exact intervalIntegral_mul_sqrt_add_le ha haT hΦn hOmShiftC hOmBaseC
+    (fun t _ => hOm (t + h)) (fun t _ => hOm t) hbudgetShift hbudgetBase hint2
 
 /-- **Aubin–Lions time equicontinuity for the Galerkin coefficient flow, given
 the convective estimate.**

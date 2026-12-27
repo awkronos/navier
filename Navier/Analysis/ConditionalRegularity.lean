@@ -2,7 +2,6 @@ import Navier.Analysis.EnergyNormBridge
 import Navier.Analysis.ParabolicCaccioppoli
 import Navier.Scaling
 import Navier.Analysis.ESSInputs
-import Navier.Analysis.EnergyNormBridge
 import Navier.Analysis.HeatSemigroupSmoothing
 import Navier.Analysis.WholeSpaceCutoffLimit
 
@@ -230,11 +229,16 @@ theorem compactSpaceTime_bounded
   have hcont : ContinuousOn (fun z : ℝ × Space => ‖u z.1 z.2‖) (Set.Icc a b ×ˢ K) :=
     (norm_continuousOn_spacetimeBefore hu).mono hsub
   have hcpt : IsCompact (Set.Icc a b ×ˢ K) := isCompact_Icc.prod hK
-  obtain ⟨R, hR⟩ := hcpt.bddAbove_image hcont
+  let velocityNorm := fun z : ℝ × Space => ‖u z.1 z.2‖
+  have hbounded : BddAbove (velocityNorm '' (Set.Icc a b ×ˢ K)) :=
+    hcpt.bddAbove_image hcont
+  obtain ⟨R, hR⟩ := hbounded
   refine ⟨max R 0, le_max_right _ _, ?_⟩
   intro t hat htb x hx
   have hmem : ((t, x) : ℝ × Space) ∈ Set.Icc a b ×ˢ K := ⟨⟨hat, htb⟩, hx⟩
-  exact le_trans (hR (Set.mem_image_of_mem _ hmem)) (le_max_left _ _)
+  have himage : velocityNorm (t, x) ∈ velocityNorm '' (Set.Icc a b ×ˢ K) :=
+    Set.mem_image_of_mem velocityNorm hmem
+  exact le_trans (hR himage) (le_max_left _ _)
 
 /-- **Far-field reduction on a closed time window.**  On `[a,b]` with `b < T`, a
 bound outside a single closed ball upgrades to a uniform bound on all of

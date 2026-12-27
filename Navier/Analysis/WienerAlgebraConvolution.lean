@@ -66,7 +66,7 @@ theorem summable_prod_abs {f g : G → ℝ} (hf : InWiener f) (hg : InWiener g) 
     Summable (fun p : G × G => |f p.1| * |g p.2|) := by
   have hf' : Summable fun k => ‖|f k|‖ := by simpa [Real.norm_eq_abs, abs_abs] using hf
   have hg' : Summable fun k => ‖|g k|‖ := by simpa [Real.norm_eq_abs, abs_abs] using hg
-  exact summable_mul_of_summable_norm hf' hg'
+  exact summable_mul_of_summable_norm (f := fun k => |f k|) (g := fun k => |g k|) hf' hg'
 
 /-- The total mass of the product family factorises. -/
 theorem tsum_prod_abs {f g : G → ℝ} (hf : InWiener f) (hg : InWiener g) :

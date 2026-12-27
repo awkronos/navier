@@ -145,11 +145,11 @@ theorem trilinear_zero (hum : StronglyMeasurable u) (hb : ∀ ξ, ‖u ξ‖ ≤
         exact mul_le_mul (norm_le_pi_norm _ j) ((norm_le_pi_norm _ i).trans (hb _))
           (norm_nonneg _) (norm_nonneg _)
     unfold G0
-    rw [integral_finset_sum _ fun i _ => integrable_finset_sum _ fun j _ =>
+    rw [integral_finsetSum _ fun i _ => integrable_finsetSum _ fun j _ =>
       ((hint i j).const_mul (u (-ξ) i * ((ξ j : ℝ) : ℂ))).congr
         (Eventually.of_forall fun η => by simp only; ring)]
     refine Finset.sum_congr rfl fun i _ => ?_
-    rw [integral_finset_sum _ fun j _ =>
+    rw [integral_finsetSum _ fun j _ =>
       ((hint i j).const_mul (u (-ξ) i * ((ξ j : ℝ) : ℂ))).congr
         (Eventually.of_forall fun η => by simp only; ring), Finset.mul_sum]
     refine Finset.sum_congr rfl fun j _ => ?_

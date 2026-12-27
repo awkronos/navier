@@ -59,8 +59,12 @@ theorem continuous_heatLiftCoefficient_apply (ν : ℝ) (u : WeightedLatticeBana
     funext τ
     exact complexFrequencyHeatLeray_apply_coordinate ν τ (latticeFrequency m)
       (weightedLatticeCoefficient u m) i]
-  unfold complexHeatDecay heatDecay
-  fun_prop
+  have hdecay : Continuous fun τ : ℝ => complexHeatDecay ν τ (latticeFrequency m) := by
+    simp only [complexHeatDecay, heatDecay]
+    fun_prop
+  exact Continuous.mul (f := fun τ : ℝ => (complexHeatDecay ν τ (latticeFrequency m) : ℂ))
+    (g := fun _ : ℝ => complexLeray (latticeFrequency m) (weightedLatticeCoefficient u m) i)
+    (Complex.continuous_ofReal.comp hdecay) continuous_const
 
 /-- The finite-dimensional Euclidean encoding is continuous; this is the
 bridge from coordinate formulas to completed-coordinate truncations. -/

@@ -856,7 +856,7 @@ def fullHistory (d : TailData) (eta y : ℝ) : ℝ :=
 theorem fullHistory_eq_flat (d : TailData) (eta : ℝ) {y : ℝ}
     (hy0 : 0 ≤ y) (hyR : y ≤ d.releaseStart) : fullHistory d eta y = flatHistory d eta y := by
   unfold fullHistory flatHistory OutgoingSchedule.primitive
-  congr 1
+  refine congrArg₂ (· + ·) rfl ?_
   apply intervalIntegral.integral_congr
   intro t ht
   have ht' : t ≤ y := (uIcc_of_le hy0 ▸ ht).2
@@ -1071,10 +1071,22 @@ def correctedAngular (d : TailData) (c : ℝ → Coeff) (p : ℝ × ℝ) : ℝ :
   finalAngular d p * (1 + relative (c p.2) (p.1 - correctionCenter d))
 
 theorem correctedAngular_contDiff (d : TailData) (c : ℝ → Coeff) (hc : ContDiff ℝ ∞ c) :
-    ContDiff ℝ ∞ (correctedAngular d c) :=
-  (finalAngular_contDiff d).mul
-    (contDiff_const.add (relative_joint_contDiff.comp
-      ((hc.comp contDiff_snd).prodMk (contDiff_fst.sub contDiff_const))))
+    ContDiff ℝ ∞ (correctedAngular d c) := by
+  have hin : ContDiff ℝ ∞ (fun p : ℝ × ℝ => (c p.2, p.1 - correctionCenter d)) :=
+    (hc.comp (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : ℝ × ℝ → ℝ))).prodMk
+      ((contDiff_fst : ContDiff ℝ ∞ (Prod.fst : ℝ × ℝ → ℝ)).sub contDiff_const)
+  have hrel : ContDiff ℝ ∞
+      (fun p : ℝ × ℝ => relative (c p.2) (p.1 - correctionCenter d)) :=
+    ContDiff.comp (g := fun z : Coeff × ℝ => relative z.1 z.2)
+      (f := fun p : ℝ × ℝ => (c p.2, p.1 - correctionCenter d)) relative_joint_contDiff hin
+  have h1 : ContDiff ℝ ∞
+      (fun p : ℝ × ℝ => 1 + relative (c p.2) (p.1 - correctionCenter d)) :=
+    ContDiff.add (f := fun _ : ℝ × ℝ => (1 : ℝ)) contDiff_const hrel
+  show ContDiff ℝ ∞ (fun p : ℝ × ℝ =>
+    finalAngular d p * (1 + relative (c p.2) (p.1 - correctionCenter d)))
+  exact ContDiff.mul (f := fun p : ℝ × ℝ => finalAngular d p)
+    (g := fun p : ℝ × ℝ => 1 + relative (c p.2) (p.1 - correctionCenter d))
+    (finalAngular_contDiff d) h1
 
 theorem correctedAngular_unchanged (d : TailData) (c : ℝ → Coeff) (eta : ℝ) {y : ℝ}
     (hy : y ∉ Ioo (d.releaseStart - 4) d.releaseStart) :

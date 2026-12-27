@@ -66,8 +66,10 @@ theorem integrable_slab_of_integral_norm_le {E : Type*} [NormedAddCommGroup E]
 theorem continuousOn_time_weight {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
     {T : ℝ} {a : ℝ → ℝ} {f : SpaceTime → E}
     (ha : ContinuousOn a (Icc 0 T)) (hf : ContinuousOn f (slab 0 T)) :
-    ContinuousOn (fun z : SpaceTime => a z.1 • f z) (slab 0 T) :=
-  (ha.comp continuous_fst.continuousOn (fun _ hz => hz.1)).smul hf
+    ContinuousOn (fun z : SpaceTime => a z.1 • f z) (slab 0 T) := by
+  have h1 : ContinuousOn (fun z : SpaceTime => a z.1) (slab 0 T) :=
+    ha.comp continuous_fst.continuousOn (fun _ hz => hz.1)
+  exact ContinuousOn.smul (f := fun z : SpaceTime => a z.1) (g := f) h1 hf
 
 /-- Each time slice at a fixed spatial point is integrable, including at the
 endpoints of the closed time interval. -/
@@ -248,8 +250,10 @@ theorem timeAverage_memLp_two {E : Type*} [NormedAddCommGroup E]
     (ha : ContinuousOn a (Icc 0 T)) (hf : ContinuousOn f (slab 0 T))
     (hslice : ∀ t ∈ Icc 0 T, Integrable (fun x : Space => ‖f (t, x)‖ ^ 2))
     (hbound : ∀ t ∈ Icc 0 T, (∫ x : Space, ‖f (t, x)‖ ^ 2) ≤ M) :
-    MemLp (timeAverage T a f) 2 volume :=
-  memLp_two_timeIntegral (aestronglyMeasurable_slab (continuousOn_time_weight ha hf))
+    MemLp (timeAverage T a f) 2 volume := by
+  show MemLp (fun x : Space => ∫ t in Icc 0 T, a t • f (t, x)) 2 volume
+  exact memLp_two_timeIntegral (f := fun z : SpaceTime => a z.1 • f z)
+    (aestronglyMeasurable_slab (continuousOn_time_weight ha hf))
     (timeAverage_integrand_integrable_sq_norm ha hf hslice hbound)
 
 /-- A quantitative square-integral estimate using only the time weight and
@@ -387,14 +391,20 @@ theorem l2_inner_integrable_and_norm_integral_le {E : Type*} [NormedAddCommGroup
   have hpoint (x : Space) : ‖⟪f x, g x⟫_ℝ‖ ≤ ‖f x‖ ^ 2 + ‖g x‖ ^ 2 := by
     apply (norm_inner_le_norm (f x) (g x)).trans
     nlinarith [sq_nonneg (‖f x‖ - ‖g x‖), mul_nonneg (norm_nonneg (f x)) (norm_nonneg (g x))]
-  have hint := (hf_sq.add hg_sq).mono'
-    (hf.aestronglyMeasurable.inner hg.aestronglyMeasurable)
-    (Filter.Eventually.of_forall hpoint)
+  have hS : Integrable (fun x : Space => ‖f x‖ ^ 2 + ‖g x‖ ^ 2) :=
+    Integrable.add (f := fun x : Space => ‖f x‖ ^ 2) (g := fun x : Space => ‖g x‖ ^ 2)
+      hf_sq hg_sq
+  have hint : Integrable (fun x => ⟪f x, g x⟫_ℝ) :=
+    Integrable.mono' (f := fun x => ⟪f x, g x⟫_ℝ) hS
+      (hf.aestronglyMeasurable.inner hg.aestronglyMeasurable)
+      (Filter.Eventually.of_forall hpoint)
   refine ⟨hint, ?_⟩
-  calc
-    (∫ x : Space, ‖⟪f x, g x⟫_ℝ‖) ≤ ∫ x : Space, ‖f x‖ ^ 2 + ‖g x‖ ^ 2 :=
-      integral_mono hint.norm (hf_sq.add hg_sq) hpoint
-    _ = l2Sq f + l2Sq g := integral_add hf_sq hg_sq
+  have hM : (∫ x : Space, ‖⟪f x, g x⟫_ℝ‖) ≤ ∫ x : Space, ‖f x‖ ^ 2 + ‖g x‖ ^ 2 :=
+    integral_mono hint.norm hS hpoint
+  have hE : (∫ x : Space, ‖f x‖ ^ 2 + ‖g x‖ ^ 2) = l2Sq f + l2Sq g := by
+    rw [integral_add hf_sq hg_sq]
+    simp only [l2Sq]
+  exact hM.trans_eq hE
 
 /-- The spatial `L²` pairing commutes with time averaging. Compact smooth
 spatial tests are covered as a special case of a continuous `L²` test. -/
@@ -508,12 +518,19 @@ theorem l2_complex_mul_integrable_and_norm_integral_le {f : Space → ℝ} {ψ :
     nlinarith [sq_nonneg (‖f x‖ - ‖ψ x‖), mul_nonneg (norm_nonneg (f x)) (norm_nonneg (ψ x))]
   have hmeas := (Complex.continuous_ofReal.comp_aestronglyMeasurable
     hf.aestronglyMeasurable).mul hψ.aestronglyMeasurable
-  have hint := (hf_sq.add hψ_sq).mono' hmeas (Filter.Eventually.of_forall hpoint)
+  have hS : Integrable (fun x : Space => ‖f x‖ ^ 2 + ‖ψ x‖ ^ 2) :=
+    Integrable.add (f := fun x : Space => ‖f x‖ ^ 2) (g := fun x : Space => ‖ψ x‖ ^ 2)
+      hf_sq hψ_sq
+  have hint : Integrable (fun x : Space => (f x : ℂ) * ψ x) :=
+    Integrable.mono' (f := fun x : Space => (f x : ℂ) * ψ x) hS hmeas
+      (Filter.Eventually.of_forall hpoint)
   refine ⟨hint, ?_⟩
-  calc
-    (∫ x : Space, ‖(f x : ℂ) * ψ x‖) ≤ ∫ x : Space, ‖f x‖ ^ 2 + ‖ψ x‖ ^ 2 :=
-      integral_mono hint.norm (hf_sq.add hψ_sq) hpoint
-    _ = l2Sq f + l2Sq ψ := integral_add hf_sq hψ_sq
+  have hM : (∫ x : Space, ‖(f x : ℂ) * ψ x‖) ≤ ∫ x : Space, ‖f x‖ ^ 2 + ‖ψ x‖ ^ 2 :=
+    integral_mono hint.norm hS hpoint
+  have hE : (∫ x : Space, ‖f x‖ ^ 2 + ‖ψ x‖ ^ 2) = l2Sq f + l2Sq ψ := by
+    rw [integral_add hf_sq hψ_sq]
+    simp only [l2Sq]
+  exact hM.trans_eq hE
 
 /-- A uniformly square-integrable real field can be paired with a continuous
 complex `L²` spatial test before interchanging time and space. -/

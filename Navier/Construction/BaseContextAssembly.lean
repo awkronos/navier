@@ -621,8 +621,9 @@ theorem rawStress_zero_near_axis (n : ℕ) {x : Point} (hT : 0 < x.2.1.1) (hR : 
       slowCoordinates_apply, hR]
   have hx : (BaseChartJets.normalizedCoordinates F.data.h (slowCoordinates x)).2.1 <
       NominalConeAssembly.activeLeft W := by rw [hzero]; exact NominalConeAssembly.activeLeft_pos W
-  filter_upwards [(isOpen_lt continuous_const continuous_snd.fst.fst).mem_nhds hT,
-    hc.snd.fst.continuousAt.eventually (Iio_mem_nhds hx)] with y hy hY
+  have hn : {y : Point | 0 < y.2.1.1} ∈ 𝓝 x :=
+    (isOpen_lt continuous_const continuous_snd.fst.fst).mem_nhds hT
+  filter_upwards [hn, hc.snd.fst.continuousAt.eventually (Iio_mem_nhds hx)] with y hy hY
   exact rawStress_zero_inner H v upper B n hy hY.le
 
 theorem virtualStress_smooth (U : Set Plane) (hT : ∀ p ∈ U, 0 < p.1) (n : ℕ) :
@@ -630,7 +631,9 @@ theorem virtualStress_smooth (U : Set Plane) (hT : ∀ p ∈ U, 0 < p.1) (n : �
   intro x hx
   by_cases hR : 0 < x.1
   · have he : virtualStress H v upper B n =ᶠ[𝓝 x] rawStress H v upper B n := by
-      filter_upwards [(isOpen_lt continuous_const continuous_fst).mem_nhds hR] with y hy
+      have hn : {y : Point | 0 < y.1} ∈ 𝓝 x :=
+        (isOpen_lt continuous_const continuous_fst).mem_nhds hR
+      filter_upwards [hn] with y hy
       exact virtualStress_eq_raw H v upper B n hy
     exact (rawStress_smooth H v upper B U hT n x hx).congr_of_eventuallyEq
       (he.filter_mono nhdsWithin_le_nhds) he.self_of_nhds

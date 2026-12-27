@@ -151,7 +151,8 @@ theorem powerStage_scale_germ (c b : ℝ) (f : Inner → V) {q : ℝ}
     powerStage c b f ∘ scaleMap q =ᶠ[𝓝 (1, w)]
       (fun y => q ^ b • template (c * q) b f y) := by
   have hp : ∀ᶠ y : Chart in 𝓝 (1, w), 0 < y.1 :=
-    continuous_fst.continuousAt (Ioi_mem_nhds (by norm_num : (0 : ℝ) < 1))
+    (continuous_fst.tendsto ((1 : ℝ), w)).eventually
+      (Ioi_mem_nhds (by norm_num : (0 : ℝ) < 1))
   have hl : ∀ᶠ y : Chart in 𝓝 (1, w), localPower b y.1 = y.1 ^ b :=
     (localPower_eventually_eq b).comp_tendsto continuous_fst.continuousAt
   filter_upwards [hp, hl] with y hy hyl

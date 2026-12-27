@@ -56,7 +56,9 @@ theorem blownJet_eq_zero_of_above_one {f : Chart → V}
     (hf : ∀ y : Chart, 1 < y.1 → f y = 0) {q : ℝ} (hq : 1 < q)
     (w : Inner) (m : ℕ) : SlowBorelBase.blownJet m f (q, w) = 0 := by
   have he : f =ᶠ[𝓝 (q, w)] (fun _ => 0) := by
-    filter_upwards [(isOpen_lt continuous_const continuous_fst).mem_nhds hq] with y hy
+    have hn : {y : Chart | 1 < y.1} ∈ 𝓝 (q, w) :=
+      (isOpen_lt continuous_const continuous_fst).mem_nhds hq
+    filter_upwards [hn] with y hy
     exact hf y hy
   have hmap : SlowBorelBase.scaleMap q (1, w) = (q, w) := by simp
   have ht : Tendsto (SlowBorelBase.scaleMap q) (𝓝 (1, w)) (𝓝 (q, w)) := by

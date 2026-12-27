@@ -553,7 +553,9 @@ private theorem measurePreserving_ofLp :
 
 private theorem sobWeight_es_integrable :
     Integrable (fun ξ : ES => Navier.Analysis.WeightIntegrability.sobWeight ξ) :=
-  MeasurePreserving.integrable_comp_of_integrable measurePreserving_ofLp
+  measurePreserving_ofLp.integrable_comp_of_integrable
+    (f := @WithLp.ofLp 2 (Fin 3 → ℝ))
+    (g := Navier.Analysis.WeightIntegrability.sobWeight)
     Navier.Analysis.WeightIntegrability.sobWeight_integrable
 
 private theorem sobWeight_es_aesm :

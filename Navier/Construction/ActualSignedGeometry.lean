@@ -42,8 +42,9 @@ noncomputable def standardSlowRegion {h : ℝ} (hh : 0 < h) (hh1 : h < 1 / 2) :
     intro z hz
     have hq := (SimilarityCoordinates.coordinateQ_smooth
       (by linarith : 0 < 2 * h) (by linarith : 2 * h < 1) hz.1).continuousAt
-    exact inter_mem (isOpen_lt continuous_const continuous_fst |>.mem_nhds hz.1)
-      (hq.preimage_mem_nhds (isOpen_Ioo.mem_nhds hz.2))
+    have ht : {y : Plane | 0 < y.1} ∈ 𝓝 z :=
+      (isOpen_lt continuous_const continuous_fst).mem_nhds hz.1
+    exact inter_mem ht (hq.preimage_mem_nhds (isOpen_Ioo.mem_nhds hz.2))
   coord_pos := by linarith
   coord_lt_one := by linarith
   qlo := 1 / 2
@@ -989,6 +990,14 @@ private theorem normal_pullback {X : Type} [NormedAddCommGroup X] [NormedSpace �
   fin_cases i <;> simp [HarmonicCalculus.phaseNormal, PhaseCalculus.phaseNormal,
     HarmonicCalculus.along, hd, hr, ht, hz]
 
+private theorem phaseNormal_change_angle {epsilon : ℝ} (hε : epsilon ≠ 0)
+    (p pz x0 : ℝ) (F G : Slow → ℝ) (s : Slow) (theta theta' tau : ℝ)
+    (hF : DifferentiableAt ℝ F s) (hG : DifferentiableAt ℝ G s) :
+    PhaseCalculus.phaseNormal epsilon p pz x0 F G (s, (theta, tau)) =
+      PhaseCalculus.phaseNormal epsilon p pz x0 F G (s, (theta', tau)) := by
+  exact (PhaseCalculus.phaseNormal_formula epsilon p pz x0 F G (s, (theta, tau)) hε hF hG).trans
+    (PhaseCalculus.phaseNormal_formula epsilon p pz x0 F G (s, (theta', tau)) hε hF hG).symm
+
 theorem nativePhase_normal (l : SlotColoring.Label) (gap i : ℕ) {Q : ℝ} (hQ : 0 < Q)
     (p pz x0 : ℝ) (F G : Slow → ℝ) (k : TorusInverse.Frequency) (theta : ℝ)
     {x : Cylinder} (hF : DifferentiableAt ℝ F (x.1.1, x.1.2.1))
@@ -1007,12 +1016,9 @@ theorem nativePhase_normal (l : SlotColoring.Label) (gap i : ℕ) {Q : ℝ} (hQ 
     (by rw [hc.fderiv]; exact slot_coordinates_radial sys l gap i Q x)
     (by rw [hc.fderiv]; exact slot_coordinates_angular _ _)
     (by rw [hc.fderiv]; exact slot_coordinates_axial _ _ _ _ _)
-  change HarmonicCalculus.phaseNormal (fun y => (slotCoordinates (slotGeometry sys vectors_det l gap) k y).1.1)
-    _ _ _ _ _ = _
-  rw [he]
-  rw [PhaseCalculus.phaseNormal_formula _ _ _ _ _ _ _ (Real.rpow_pos_of_pos hQ _).ne' hF hG,
-    PhaseCalculus.phaseNormal_formula _ _ _ _ _ _ _ (Real.rpow_pos_of_pos hQ _).ne' hF hG]
-  rfl
+  exact he.trans (phaseNormal_change_angle (Real.rpow_pos_of_pos hQ h).ne' p pz x0 F G
+    (x.1.1, x.1.2.1) x.2 theta ((slotGeometry sys vectors_det l gap).coordinates k x.1.2.2).2
+    hF hG)
 
 theorem periodicPhase_differentiableAt (l : SlotColoring.Label) (gap : ℕ)
     (epsilon p pz x0 : ℝ) (F G : Slow → ℝ) {x : Cylinder}

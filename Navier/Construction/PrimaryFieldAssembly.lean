@@ -530,7 +530,11 @@ noncomputable def sourceMatrix : Mat2 :=
     (fun j _ => A.length j) () A.point
 
 theorem sourceMatrix_eq : A.sourceMatrix = A.pairData.matrix := by
-  exact primaryCovariance_eq_canonicalPairMatrix _ _ _ _ _ () A.domain A.point A.point_mem
+  unfold sourceMatrix
+  exact primaryCovariance_eq_canonicalPairMatrix
+    (fun j (_ : Unit) => nativePrefactor vr vt sys.radius * A.stretch j * A.length j)
+    (fun j _ => A.frame j) (fun j _ => A.lam j) (fun j _ => A.rate j)
+    (fun j _ => A.length j) () A.domain A.point A.point_mem
     A.length_pos A.coefficient_continuous A.kinematics vr vt sys.radius A.stretch
     (fun _ => rfl)
 
@@ -969,10 +973,9 @@ theorem slotVelocity_angular_periodic {U : UnsignedLabel} (P : PairData sys U)
       slotVelocity P hdet outer ε T q x j Y θ := by
   funext i
   simp only [slotVelocity_formula]
-  congr 1
   rw [show (P.modes j : ℝ) * (θ + 2 * Real.pi) + P.phases j Y =
-    ((P.modes j : ℝ) * θ + P.phases j Y) + (P.modes j : ℝ) * (2 * Real.pi) by ring]
-  exact Real.cos_add_int_mul_two_pi _ _
+    ((P.modes j : ℝ) * θ + P.phases j Y) + (P.modes j : ℝ) * (2 * Real.pi) by ring,
+    Real.cos_add_int_mul_two_pi]
 
 theorem principalField_angular_periodic {N : ℕ}
     (P : (U : UnsignedLabel) → PairData sys (tailLabel N U))

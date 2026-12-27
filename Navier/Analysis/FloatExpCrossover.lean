@@ -57,6 +57,10 @@ set_option exponentiation.threshold 4096
 
 namespace Navier.FloatExpCrossover
 
+-- rc2 / Mathlib 1b1ccf4b: `Real.lt` is a plain private def, so elaborating `<` on
+-- concrete reals tries to evaluate it ("maximum recursion depth"); keep it opaque.
+attribute [local irreducible] Real.instLT
+
 /-! ### Anchors, thresholds, and their exact rational values -/
 
 /-- `709.782712893384` as an exact rational (the value carried by that float).

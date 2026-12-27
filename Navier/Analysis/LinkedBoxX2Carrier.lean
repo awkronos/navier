@@ -643,40 +643,31 @@ theorem coordinateX0Mass_le_xm1_add_moment2 (u : ES → ComplexSpace)
       · calc (1 : ℝ) ≤ ‖(η : ES)‖⁻¹ := (one_le_inv₀ hpos).mpr (le_of_lt hlt)
           _ ≤ ‖(η : ES)‖⁻¹ + ‖(η : ES)‖ ^ 2 :=
             le_add_of_nonneg_right (pow_nonneg (norm_nonneg η) 2)
-      · have ht : ‖(η : ES)‖ ≤ ‖(η : ES)‖ ^ 2 := by
-          calc ‖(η : ES)‖ = ‖(η : ES)‖ * 1 := (mul_one _).symm
-            _ ≤ ‖(η : ES)‖ * ‖(η : ES)‖ :=
-                mul_le_mul_of_nonneg_left hge (norm_nonneg η)
-            _ = ‖(η : ES)‖ ^ 2 := (pow_two _).symm
-        calc (1 : ℝ) ≤ ‖(η : ES)‖ := hge
-          _ ≤ ‖(η : ES)‖ ^ 2 := ht
-          _ ≤ ‖(η : ES)‖⁻¹ + ‖(η : ES)‖ ^ 2 :=
-            le_add_of_nonneg_left (inv_nonneg.mpr (norm_nonneg η))
+      · exact (one_le_pow₀ hge : (1 : ℝ) ≤ ‖η‖ ^ 2).trans
+          (le_add_of_nonneg_left (inv_nonneg.mpr (norm_nonneg η)))
     calc ‖u η i‖ = (1 : ℝ) * ‖u η i‖ := (one_mul _).symm
       _ ≤ (‖(η : ES)‖⁻¹ + ‖(η : ES)‖ ^ 2) * ‖u η i‖ :=
           mul_le_mul_of_nonneg_right h1 (norm_nonneg _)
       _ = ‖(η : ES)‖⁻¹ * ‖u η i‖ + ‖(η : ES)‖ ^ 2 * ‖u η i‖ := add_mul _ _ _
-  unfold coordinateX0Mass coordinateXm1Mass coordinateMomentMass normXm1
-  have hp (i : Fin 3) :
-      ∫ ξ, ‖u ξ i‖ ≤ (∫ ξ, ‖ξ‖⁻¹ * ‖u ξ i‖) + ∫ ξ, ‖ξ‖ ^ 2 * ‖u ξ i‖ := by
-    have hae : (fun ξ => ‖u ξ i‖) ≤ᵐ[volume]
-        fun η => ‖(η : ES)‖⁻¹ * ‖u η i‖ + ‖(η : ES)‖ ^ 2 * ‖u η i‖ :=
-      hzero.mono fun η hη => hpnt i η hη
-    have hint : Integrable (fun ξ : ES => ‖u ξ i‖) :=
-      ((hu1 i).add (hu2 i)).mono' (huM i).norm <|
-        hzero.mono fun η hη => by
-          rw [Real.norm_of_nonneg (norm_nonneg _)]
-          exact hpnt i η hη
-    calc ∫ ξ, ‖u ξ i‖
-        ≤ ∫ ξ, (‖ξ‖⁻¹ * ‖u ξ i‖ + ‖ξ‖ ^ 2 * ‖u ξ i‖) :=
-            integral_mono_ae hint ((hu1 i).add (hu2 i)) hae
-      _ = (∫ ξ, ‖ξ‖⁻¹ * ‖u ξ i‖) + ∫ ξ, ‖ξ‖ ^ 2 * ‖u ξ i‖ :=
-            integral_add (hu1 i) (hu2 i)
-  calc ∑ i : Fin 3, ∫ ξ, ‖u ξ i‖
-      ≤ ∑ i : Fin 3, ((∫ ξ, ‖ξ‖⁻¹ * ‖u ξ i‖) + ∫ ξ, ‖ξ‖ ^ 2 * ‖u ξ i‖) :=
-          Finset.sum_le_sum fun i _ => hp i
-    _ = (∑ i : Fin 3, ∫ ξ, ‖ξ‖⁻¹ * ‖u ξ i‖) +
-          ∑ i : Fin 3, ∫ ξ, ‖ξ‖ ^ 2 * ‖u ξ i‖ := Finset.sum_add_distrib
+  let f₀ (i : Fin 3) (ξ : ES) : ℝ := ‖u ξ i‖
+  let f₁ (i : Fin 3) (ξ : ES) : ℝ := ‖ξ‖⁻¹ * ‖u ξ i‖
+  let f₂ (i : Fin 3) (ξ : ES) : ℝ := ‖ξ‖ ^ 2 * ‖u ξ i‖
+  have hp (i : Fin 3) : (∫ ξ, f₀ i ξ) ≤ (∫ ξ, f₁ i ξ) + ∫ ξ, f₂ i ξ := by
+    have h₁ : Integrable (f₁ i) volume := hu1 i
+    have h₂ : Integrable (f₂ i) volume := hu2 i
+    have hsum : Integrable (f₁ i + f₂ i) volume := h₁.add h₂
+    have hae : f₀ i ≤ᵐ[volume] f₁ i + f₂ i := hzero.mono (hpnt i)
+    have h₀ : Integrable (f₀ i) volume := hsum.mono' (huM i).norm <|
+      hzero.mono fun η hη => by
+        change ‖‖u η i‖‖ ≤ _
+        rw [Real.norm_of_nonneg (norm_nonneg _)]
+        exact hpnt i η hη
+    calc (∫ ξ, f₀ i ξ) ≤ ∫ ξ, (f₁ i + f₂ i) ξ := integral_mono_ae h₀ hsum hae
+      _ = _ := integral_add h₁ h₂
+  change (∑ i : Fin 3, ∫ ξ, f₀ i ξ) ≤
+    (∑ i : Fin 3, ∫ ξ, f₁ i ξ) + ∑ i : Fin 3, ∫ ξ, f₂ i ξ
+  rw [← Finset.sum_add_distrib]
+  exact Finset.sum_le_sum fun i _ => hp i
 
 /-- Provider leg `hv0` for the gated extended representative: unweighted
 coordinate integrability at every time. -/

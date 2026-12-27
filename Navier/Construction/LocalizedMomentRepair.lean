@@ -224,12 +224,10 @@ def repairLinearMap (a l u : Fin n → ℝ) : (Fin n → ℝ) →ₗ[ℝ] (ℝ �
 theorem continuous_repair_eval (a l u : Fin n → ℝ) (t : ℝ) :
     Continuous (fun d => repair a l u d t) := by
   unfold repair coefficients Matrix.mulVec dotProduct
-  apply continuous_finsetSum
-  intro j _
-  apply Continuous.mul _ continuous_const
-  apply continuous_finsetSum
-  intro k _
-  exact continuous_const.mul (continuous_apply k)
+  refine continuous_finsetSum _ fun j _ => ?_
+  refine Continuous.mul
+    (f := fun d : Fin n → ℝ => ∑ k, (matrix a l u)⁻¹ j k * d k) ?_ continuous_const
+  exact continuous_finsetSum _ fun k _ => continuous_const.mul (continuous_apply k)
 
 /-- Continuity in the pointwise function topology; the later jet bounds are stronger. -/
 theorem continuous_repair (a l u : Fin n → ℝ) : Continuous (repair a l u) :=

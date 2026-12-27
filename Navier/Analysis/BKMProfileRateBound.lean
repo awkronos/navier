@@ -229,12 +229,11 @@ theorem vorticityRateBound_of_sandwich {u : EVelocityField}
   have hintg : ∀ t ∈ Ico t₀ (1 : ℝ),
       IntervalIntegrable (fun s : ℝ => (1 - s) ^ (-α)) volume t₀ t := by
     intro t ht
-    refine ContinuousOn.intervalIntegrable_of_Icc ht.1
-      ((continuousOn_const.sub continuousOn_id).rpow continuousOn_const
-        (fun x hx => Or.inl (by
-          intro h
-          have hb : (1 : ℝ) - x = 0 := by simpa using h
-          linarith [hb, hx.2, ht.2])))
+    have hbase : ContinuousOn (fun x : ℝ => (1 : ℝ) - x) (Icc t₀ t) :=
+      continuousOn_const.sub continuousOn_id
+    have hexponent : ContinuousOn (fun _ : ℝ => -α) (Icc t₀ t) := continuousOn_const
+    exact (hbase.rpow hexponent fun x hx =>
+      Or.inl (sub_pos.mpr (lt_of_le_of_lt hx.2 ht.2)).ne').intervalIntegrable_of_Icc ht.1
   have hsub : ∀ t ∈ Ico t₀ (1 : ℝ),
       ∫ s in t₀..t, (1 - s) ^ (-α) = g t - g t₀ := by
     intro t ht

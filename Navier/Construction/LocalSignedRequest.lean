@@ -495,13 +495,14 @@ theorem chartKernel_unweighted {coord : ℝ} (U : SlowRegion coord)
     (hg : ContDiffOn ℝ ∞ g PhysicalCoordinateBounds.positiveTime) :
     UnweightedClass (movingStripData U a b cL cR ha hcL hcR ε L hε hεone hL) 0
       (fun _ => MeanRankUpdate.chartKernel coord g) := by
+  have hT : ∀ x ∈ (movingStripData U a b cL cR ha hcL hcR ε L hε hεone hL).domain,
+      MeanRankUpdate.chartInput x ∈ PhysicalCoordinateBounds.positiveTime :=
+    fun x hx => U.time_pos x.2.1 hx.1
   apply unweighted_of_finiteJetBounds
-  · exact MeanRankUpdate.chartKernel_contDiffOn U.coord_pos U.coord_lt_one
-      (fun x hx => U.time_pos x.2.1 hx.1) hg
+  · exact MeanRankUpdate.chartKernel_contDiffOn U.coord_pos U.coord_lt_one hT hg
   · intro m
     obtain ⟨C, _, hC⟩ := MeanRankUpdate.chartKernel_finiteJetBounds U.coord_pos U.coord_lt_one
-      U.qlo_pos (fun x (hx : x ∈ (movingStripData U a b cL cR ha hcL hcR ε L hε hεone hL).domain) =>
-        U.time_pos x.2.1 hx.1)
+      U.qlo_pos hT
       (fun x hx => U.q_mem x.2.1 hx.1)
       (fun x hx => moving_radial_bounds U ha hx.1 hx.2.1) hg m
     exact ⟨C, hC⟩

@@ -125,14 +125,14 @@ theorem summable_re_inner_projectedModeForcing
       (inner ℂ
         (complexEuclideanPoint (weightedLatticeCoefficient (A t) k))
         (complexEuclideanPoint (projectedModeForcing A k t))).re := by
-  let u := A t
-  have hp := summable_projectedPhysicalTriadEnergy u (hdiv t)
-  have hsigma : Summable (fun x :
-      Σ k : LatticeMode, latticeOutputMode ⁻¹' ({k} : Set LatticeMode) =>
-      projectedPhysicalTriadEnergy u x.2.1.1 x.2.1.2) := by
-    exact latticeOutputFiberSigmaEquiv.summable_iff.mpr hp
-  have hfiber := hsigma.sigma
-  simpa only [re_inner_projectedModeForcing_eq_fiber A hdiv t] using hfiber
+  let F (ij : LatticeMode × LatticeMode) : ℝ :=
+    projectedPhysicalTriadEnergy (A t) ij.1 ij.2
+  have hp : Summable F := summable_projectedPhysicalTriadEnergy (A t) (hdiv t)
+  have hsigma : Summable (F ∘ latticeOutputFiberSigmaEquiv) :=
+    latticeOutputFiberSigmaEquiv.summable_iff.mpr hp
+  have hfiber : Summable (fun k : LatticeMode =>
+      ∑' ij : latticeOutputMode ⁻¹' ({k} : Set LatticeMode), F ij.1) := hsigma.sigma
+  exact hfiber.congr fun k => (re_inner_projectedModeForcing_eq_fiber A hdiv t k).symm
 
 /-- Summing the actual modewise projected forcing over high outputs is exactly
 the raw-normalized high-frequency triad flux. -/

@@ -292,8 +292,8 @@ INPUT frequency variable `η` rather than the output `ξ`:
 together with the bare per-slice measurability **(FC-smeas)**
 `∀ s ∈ w, ∀ j, AEStronglyMeasurable (fun η => v s η j)` (on the window only).  Mechanism: for almost every
 output frequency `ξ`, at each `s₀ ∈ w` the fiberwise filter dominated
-convergence theorem (`tendsto_integral_filter_of_dominated_convergence`)
-along `𝓝[∩ w] s₀` acts on the convolution integrand
+convergence theorem (`continuousOn_of_dominated`)
+on `w` acts on the convolution integrand
 `η ↦ v s η j * v s (ξ - η) k`.  Its dominating function is the shifted profile
 product `η ↦ M η * M (ξ - η)`, integrable in `η` for a.e. `ξ` because `M ∈ L¹`
 makes `(ξ, η) ↦ M η * M (ξ - η)` product-integrable
@@ -334,52 +334,36 @@ theorem ae_ContinuousOn_weightedSource_of_fiberData
   filter_upwards [hbound] with ξ hbound
   have hsubpres : MeasurePreserving (fun η : ES => ξ - η) volume volume :=
     Measure.measurePreserving_sub_left volume ξ
-  -- transport the a.e. leaves along the volume-preserving reflection-translation
-  have hAEm : AEMeasurable (fun η : ES => ξ - η) volume :=
-    (continuous_const.sub continuous_id).aemeasurable
-  have transport (p : ES → Prop) (hp : ∀ᵐ η ∂volume, p η) :
-      ∀ᵐ η ∂volume, p (ξ - η) := by
-    rw [← hsubpres.map_eq] at hp
-    exact ae_of_ae_map hAEm hp
   have hcont_shift : ∀ᵐ η ∂volume, ∀ j : Fin 3,
-      ContinuousOn (fun s : ℝ => v s (ξ - η) j) w := transport _ hv_cont
+      ContinuousOn (fun s : ℝ => v s (ξ - η) j) w :=
+    hsubpres.quasiMeasurePreserving.ae hv_cont
   have hMmaj_shift : ∀ᵐ η ∂volume, ∀ s ∈ w, ∀ j : Fin 3,
-      ‖v s (ξ - η) j‖ ≤ M (ξ - η) := transport _ hMmaj
-  -- fiber continuity of one convolution integrand pair at the output frequency
-  have hpair : ∀ j k : Fin 3, ∀ s₀ ∈ w, ContinuousWithinAt
-      (fun s : ℝ => ∫ η : ES,
-          ContinuousLinearMap.mul ℂ ℂ (v s η j) (v s (ξ - η) k)) w s₀ := by
-    intro j k s₀ hs₀
-    have hmeas : ∀ s ∈ w, AEStronglyMeasurable
-        (fun η : ES => ContinuousLinearMap.mul ℂ ℂ (v s η j) (v s (ξ - η) k)) := by
-      intro s hs
-      have hg : AEStronglyMeasurable (fun x : ES => v s x k)
-          (Measure.map (fun η : ES => ξ - η) volume) := by
-        rw [hsubpres.map_eq]
-        exact hv_meas s hs k
-      exact (hv_meas s hs j).convolution_integrand_snd' (ContinuousLinearMap.mul ℂ ℂ) hg
-    refine tendsto_integral_filter_of_dominated_convergence
-        (fun η : ES => M η * M (ξ - η)) (eventually_nhdsWithin_of_forall hmeas)
-        (eventually_nhdsWithin_iff.mpr (Eventually.of_forall fun s hs =>
-          (hMmaj.and hMmaj_shift).mono fun η hη => by
-            rw [ContinuousLinearMap.mul_apply', norm_mul]
-            exact mul_le_mul (hη.1 s hs j) (hη.2 s hs k) (norm_nonneg _)
-              (le_trans (norm_nonneg _) (hη.1 s hs j))))
-        hbound
-        ((hv_cont.and hcont_shift).mono fun η hc => by
-          rw [ContinuousLinearMap.mul_apply']
-          exact Tendsto.mul ((hc.1 j).continuousWithinAt hs₀).tendsto
-            ((hc.2 k).continuousWithinAt hs₀).tendsto)
-  -- assemble the raw convection vector coordinatewise
-  have hraw : ∀ s₀ ∈ w, ContinuousWithinAt
-      (fun s : ℝ => rawNavierConvection (v s) (v s) ξ) w s₀ := by
-    intro s₀ hs₀
-    refine continuousWithinAt_pi.mpr fun k => ?_
-    show ContinuousWithinAt (fun s : ℝ =>
+      ‖v s (ξ - η) j‖ ≤ M (ξ - η) := hsubpres.quasiMeasurePreserving.ae hMmaj
+  have hpair (j k : Fin 3) : ContinuousOn
+      (fun s : ℝ => ∫ η : ES, v s η j * v s (ξ - η) k) w := by
+    let F (s : ℝ) (η : ES) : ℂ := v s η j * v s (ξ - η) k
+    change ContinuousOn (fun s => ∫ η, F s η ∂(volume : Measure ES)) w
+    refine continuousOn_of_dominated (bound := fun η : ES => M η * M (ξ - η))
+      ?_ ?_ hbound ?_
+    · intro s hs
+      have hg : AEStronglyMeasurable (fun η : ES => v s (ξ - η) k) volume :=
+        (hv_meas s hs k).comp_quasiMeasurePreserving hsubpres.quasiMeasurePreserving
+      exact (hv_meas s hs j).mul hg
+    · intro s hs
+      filter_upwards [hMmaj, hMmaj_shift] with η hj hk
+      change ‖v s η j * v s (ξ - η) k‖ ≤ _
+      rw [norm_mul]
+      exact mul_le_mul (hj s hs j) (hk s hs k) (norm_nonneg _)
+        ((norm_nonneg _).trans (hj s hs j))
+    · filter_upwards [hv_cont, hcont_shift] with η hj hk
+      exact (hj j).mul (hk k)
+  have hraw : ContinuousOn (fun s : ℝ => rawNavierConvection (v s) (v s) ξ) w := by
+    refine continuousOn_pi.mpr fun k => ?_
+    show ContinuousOn (fun s : ℝ =>
         ∑ j : Fin 3, (ξ j : ℂ) * ∫ η : ES,
-          ContinuousLinearMap.mul ℂ ℂ (v s η j) (v s (ξ - η) k)) w s₀
-    refine tendsto_finsetSum Finset.univ fun j _ => Tendsto.mul tendsto_const_nhds
-      ((hpair j k s₀ hs₀).tendsto)
+          ContinuousLinearMap.mul ℂ ℂ (v s η j) (v s (ξ - η) k)) w
+    simp only [ContinuousLinearMap.mul_apply']
+    exact continuousOn_finsetSum _ fun j _ => continuousOn_const.mul (hpair j k)
   -- the Leray phase is a continuous linear map on the finite-dimensional carrier
   have hsm : Continuous (fun z : ComplexSpace => Complex.I • z) :=
     Continuous.smul (continuous_const : Continuous (fun _ : ComplexSpace => Complex.I))
@@ -387,19 +371,13 @@ theorem ae_ContinuousOn_weightedSource_of_fiberData
   have hleray : Continuous (fun z : ComplexSpace =>
       continuousLeray ξ (Complex.I • z)) :=
     (complexLeray (spaceProj ξ)).continuous_of_finiteDimensional.comp hsm
-  have hsrc : ∀ s₀ ∈ w, ContinuousWithinAt
-      (fun s : ℝ => continuousNavierSource v v s ξ i) w s₀ := by
-    intro s₀ hs₀
-    exact (((continuous_apply i).comp hleray).tendsto
-        (rawNavierConvection (v s₀) (v s₀) ξ)).comp (hraw s₀ hs₀).tendsto
-  -- the heat weight is a continuous scalar
+  have hsrc : ContinuousOn (fun s : ℝ => continuousNavierSource v v s ξ i) w :=
+    ((continuous_apply i).comp hleray).comp_continuousOn hraw
   have hsc : Continuous (fun s : ℝ =>
       ((Real.exp (ν * ‖ξ‖ ^ 2 * s) : ℝ) : ℂ)) :=
     Complex.continuous_ofReal.comp
       (Real.continuous_exp.comp (continuous_const.mul continuous_id))
-  intro s₀ hs₀
-  refine Tendsto.mul (Tendsto.mono_left (hsc.tendsto s₀) nhdsWithin_le_nhds)
-    (hsrc s₀ hs₀)
+  exact hsc.continuousOn.smul hsrc
 
 /-- **The `hcont` residual is inhabited: the free heat trajectory of a
 Schwartz datum satisfies it on every window.**  For

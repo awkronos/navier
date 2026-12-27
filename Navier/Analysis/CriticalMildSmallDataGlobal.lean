@@ -358,7 +358,7 @@ theorem norm_heatRegularizedSpectralOutput_le_gap_exp
     have hsum : Summable (fun ij : latticeOutputMode ⁻¹' ({k} : Set LatticeMode) =>
         c * outputHeatPairMajorant ν τ u v ij.1) :=
       ((summable_outputHeatPairMajorant ν τ u v).subtype
-        (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))).mul_left c
+        (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))).mul_left c
     exact (tsum_of_norm_bounded hsum.hasSum (fun ij => hterm k ij)).trans
       (le_of_eq tsum_mul_left)
   have hFmaj : Summable (fun k => c * outputHeatFiberMajorant ν τ u v k) :=

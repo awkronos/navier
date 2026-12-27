@@ -74,7 +74,7 @@ theorem realizes (B N0 : ℕ) :
 theorem context (B n m k : ℕ)
     (hi : CommonWindow.index h n + k = CommonWindow.index h m) :
     CycleStateCoherence.ContextBand geometry (overlap n m) n m k (commonContext B) :=
-  ActualInitialCoherence.context_band B
+  ActualInitialCoherence.context_band B (V := overlap n m)
     (fun s hs => standardRegion.time_pos s hs.1) n m k hi
 
 theorem initial_state (B N0 : ℕ) : StateCoherent (ActualInitialization.initialState B N0) :=

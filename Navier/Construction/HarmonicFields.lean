@@ -342,7 +342,7 @@ theorem meanResidual_product_covariance
       angularMean (fun θ => field c 1 Ψ kp (q, θ) * field d 1 Ψ kp (q, θ)) := by
     simp only [MeanResidual.average, angularMean, MeanResidual.period, period,
       Complex.real_smul, Complex.ofReal_inv]
-    congr 1
+    refine congrArg (fun y : ℂ => ((2 * Real.pi : ℝ) : ℂ)⁻¹ * y) ?_
     apply intervalIntegral.integral_congr
     intro θ hθ
     dsimp only
@@ -675,13 +675,18 @@ theorem field_hasDerivAt_angle {α : Type*} (c : Coefficients α) (k : ℝ)
       (field (angularDifferentiate kp c) k Φ kp (x, θ)) θ := by
   have hd := HasDerivAt.fun_sum (u := c.support) (fun j _ =>
     (character_hasDerivAt (j * kp) θ).const_mul (c j x * character j (k * Φ x)))
-  convert! hd using 1
-  · funext a
-    exact field_expansion c k Φ kp x a
-  · rw [field, evaluate_over _ c.support (support_angularDifferentiate kp c)]
+  have hf : (fun a => field c k Φ kp (x, a)) = fun a =>
+      ∑ j ∈ c.support, c j x * character j (k * Φ x) * character (j * kp) a :=
+    funext fun a => field_expansion c k Φ kp x a
+  have hv : field (angularDifferentiate kp c) k Φ kp (x, θ) =
+      ∑ j ∈ c.support, c j x * character j (k * Φ x) *
+        (((j * kp : ℤ) : ℂ) * Complex.I * character (j * kp) θ) := by
+    rw [field, evaluate_over _ c.support (support_angularDifferentiate kp c)]
     apply Finset.sum_congr rfl
     intro j hj
     simp only [angularDifferentiate_apply, character_phase_add, character_int_mul]
     ring
+  rw [hf, hv]
+  exact hd
 
 end Navier.Construction.HarmonicFields

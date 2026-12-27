@@ -163,35 +163,19 @@ structure OpenRestartDatum (ν L : ℝ) (v : VelocityField) (vel : ℝ → Veloc
 
 /-! ## The datum is implied by the clause it replaces (satisfiability guard) -/
 
-/-- **Satisfiability guard.**  Closed-slab joint smoothness gives the datum: at the start point the
-joint `ContinuousOn` restricts to right-continuity of every spatial slice.  So
-`OpenSolClass`/`OpenRestartDatum` are relaxations, not extra assumptions — anything already
-qualifying as a `SolClass` qualifies here.  The `ε δ` form is used rather than a filter transfer
-because `nhdsWithin 0 (Ioi 0)` and `nhdsWithin 0 (Ico 0 T)` are incomparable: the second also
-contains the point `0`. -/
+/-- Closed-slab joint smoothness gives pointwise right-continuity at the start
+by restricting to a fixed spatial point. -/
 theorem rightContinuousAtStart_of_closed {T : ℝ} {u : VelocityEvolution}
     (hsm : SmoothVelocityBefore T u) (hT : 0 < T) : RightContinuousAtStart u := by
   intro x
-  have hc : ContinuousOn (fun z : ℝ × Space => u z.1 z.2)
-      (Ico (0 : ℝ) T ×ˢ (univ : Set Space)) := continuousOn_vel hsm
-  have h0 : Tendsto (fun z : ℝ × Space => u z.1 z.2)
-      (nhdsWithin (0, x) (Ico (0 : ℝ) T ×ˢ univ)) (𝓝 (u 0 x)) :=
-    hc (0, x) ⟨⟨le_rfl, hT⟩, mem_univ _⟩
-  rw [Metric.tendsto_nhdsWithin_nhds] at h0 ⊢
-  intro ε hε
-  obtain ⟨δ, hδ, hh⟩ := h0 ε hε
-  refine ⟨min δ (T / 2), lt_min hδ (by linarith), fun r hr hrd => ?_⟩
-  have hmem : (r, x) ∈ Ico (0 : ℝ) T ×ˢ (univ : Set Space) := by
-    refine ⟨⟨hr.le, ?_⟩, mem_univ _⟩
-    have h : dist (r : ℝ) (0 : ℝ) < T :=
-      lt_of_lt_of_le hrd (le_trans (min_le_right _ _) (by linarith))
-    rw [Real.dist_eq, sub_zero] at h
-    exact (le_abs_self r).trans_lt h
-  have hd : dist ((r, x) : ℝ × Space) (0, x) < δ := by
-    show max (dist (r : ℝ) (0 : ℝ)) (dist (x : Space) x) < δ
-    rw [dist_self, max_eq_left dist_nonneg]
-    exact hrd.trans_le (min_le_left _ _)
-  exact hh hmem hd
+  have hs : Continuous (fun r : ℝ => (r, x)) := continuous_id.prodMk continuous_const
+  have hm : MapsTo (fun r : ℝ => (r, x)) (Ico 0 T) (Ico 0 T ×ˢ (univ : Set Space)) :=
+    fun r hr => ⟨hr, mem_univ x⟩
+  have hc : ContinuousOn (fun r : ℝ => u r x) (Ico 0 T) :=
+    (continuousOn_vel hsm).comp hs.continuousOn hm
+  have hIco : Ico (0 : ℝ) T ∈ nhdsWithin 0 (Ioi (0 : ℝ)) :=
+    mem_of_superset (Ioo_mem_nhdsGT hT) Ioo_subset_Ico_self
+  exact ((hc 0 ⟨le_rfl, hT⟩).mono_of_mem_nhdsWithin hIco).tendsto
 
 /-- Every genuine `SolClass` is an `OpenSolClass`. -/
 theorem OpenSolClass.of_solClass {ν T : ℝ} {u : VelocityEvolution} {p : PressureEvolution}
@@ -387,6 +371,29 @@ theorem time_slice_energy_open {ν T K t : ℝ} (hν : 0 ≤ ν) {u v : Velocity
   unfold Ediff
   linarith [h.2]
 
+private theorem abs_sum_energy_le (U V DU DV : Space) :
+    |∑ i : Fin 3, 2 * (U i - V i) * (DU i - DV i)| ≤
+      2 * (∑ i : Fin 3, U i ^ 2) + 2 * (∑ i : Fin 3, V i ^ 2) +
+        6 * (‖DU‖ ^ 2 + ‖DV‖ ^ 2) := by
+  refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
+  have hi (i : Fin 3) : |2 * (U i - V i) * (DU i - DV i)| ≤
+      2 * (U i ^ 2 + V i ^ 2) + 2 * (‖DU‖ ^ 2 + ‖DV‖ ^ 2) := by
+    set a := U i - V i
+    set b := DU i - DV i
+    have hab : |2 * a * b| ≤ a ^ 2 + b ^ 2 := by
+      rw [abs_mul, abs_mul, abs_two]
+      nlinarith [sq_nonneg (|a| - |b|), sq_abs a, sq_abs b]
+    have ha : a ^ 2 ≤ 2 * (U i ^ 2 + V i ^ 2) := by
+      nlinarith [sq_nonneg (U i + V i)]
+    have hb : b ^ 2 ≤ 2 * (‖DU‖ ^ 2 + ‖DV‖ ^ 2) := by
+      nlinarith [sq_nonneg (DU i + DV i), sq_component_le DU i, sq_component_le DV i]
+    linarith only [hab, ha, hb]
+  refine (Finset.sum_le_sum fun i _ => hi i).trans_eq ?_
+  simp only [Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
+    Fintype.card_fin, nsmul_eq_mul]
+  push_cast
+  ring
+
 /-- `Fint_section` for open-slab fields. -/
 theorem Fint_section_open {ν T K r : ℝ} (hν : 0 ≤ ν) {u v : VelocityEvolution}
     {p q : PressureEvolution} {Eu Ev : ℝ} (hu : OpenSolClass ν T u p Eu)
@@ -402,72 +409,32 @@ theorem Fint_section_open {ν T K r : ℝ} (hν : 0 ≤ ν) {u v : VelocityEvolu
   have hfun : (fun x => Fint u v (r, x)) = fun x => ∑ i : Fin 3, 2 * (u r x i - v r x i) *
       (timeDerivative u r x i - timeDerivative v r x i) := by
     funext x; unfold Fint; simp only [htdu, htdv]
-  refine ⟨hfun ▸ hint, ?_⟩
-  -- pointwise domination
+  have hFi : Integrable (fun x => Fint u v (r, x)) := hfun ▸ hint
+  refine ⟨hFi, ?_⟩
   have huc : Continuous (u r) := (contDiff_slice_open hsu hr).continuous
   have hvc : Continuous (v r) := (contDiff_slice_open hsv hr).continuous
-  have hdu : Continuous (fun x => timeDerivative u r x) := by
-    have : (fun x => timeDerivative u r x) = fun x => tD u r x := funext htdu
-    rw [this]
-    exact ((continuousOn_tD_open hsu).comp_continuous (continuous_const.prodMk continuous_id)
-      (fun x => ⟨hr, mem_univ _⟩))
-  have hdv : Continuous (fun x => timeDerivative v r x) := by
-    have : (fun x => timeDerivative v r x) = fun x => tD v r x := funext htdv
-    rw [this]
-    exact ((continuousOn_tD_open hsv).comp_continuous (continuous_const.prodMk continuous_id)
-      (fun x => ⟨hr, mem_univ _⟩))
-  set G : Space → ℝ := fun x => 2 * (∑ i : Fin 3, u r x i ^ 2 + ∑ i : Fin 3, v r x i ^ 2) +
-    6 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2) with hG
-  have hGi : Integrable G :=
-    (((integrable_sum_sq huc (hu.fe r hr.1.le hr.2)).add
-      (integrable_sum_sq hvc (hv.fe r hr.1.le hr.2))).const_mul 2).add
-      ((hRu.2.2.1.1.add hRv.2.2.1.1).const_mul 6)
-  have hbd : ∀ x, ‖Fint u v (r, x)‖ ≤ G x := by
-    intro x
-    rw [congrFun hfun x, Real.norm_eq_abs]
-    refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-    have hi : ∀ i : Fin 3, |2 * (u r x i - v r x i) * (timeDerivative u r x i -
-        timeDerivative v r x i)| ≤ 2 * (u r x i ^ 2 + v r x i ^ 2) +
-          2 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2) := by
-      intro i
-      have a1 := sq_component_le (timeDerivative u r x) i
-      have a2 := sq_component_le (timeDerivative v r x) i
-      set a := u r x i - v r x i
-      set b := timeDerivative u r x i - timeDerivative v r x i
-      have hab : |2 * a * b| ≤ a ^ 2 + b ^ 2 := by
-        rw [abs_mul, abs_mul, abs_two]
-        nlinarith [sq_nonneg (|a| - |b|), sq_abs a, sq_abs b]
-      have ha : a ^ 2 ≤ 2 * (u r x i ^ 2 + v r x i ^ 2) := by
-        nlinarith [sq_nonneg (u r x i + v r x i)]
-      have hb : b ^ 2 ≤ 2 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2) := by
-        nlinarith [sq_nonneg (timeDerivative u r x i + timeDerivative v r x i)]
-      linarith
-    refine (Finset.sum_le_sum fun i _ => hi i).trans (le_of_eq ?_)
-    simp only [hG, Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_const, Finset.card_univ,
-      Fintype.card_fin, nsmul_eq_mul]
-    push_cast
-    ring
-  have hFn : Integrable (fun x => ‖Fint u v (r, x)‖) := (hfun ▸ hint).norm
-  refine (integral_mono hFn hGi hbd).trans ?_
   have iU : Integrable (fun x => ∑ i : Fin 3, u r x i ^ 2) :=
     integrable_sum_sq huc (hu.fe r hr.1.le hr.2)
   have iV : Integrable (fun x => ∑ i : Fin 3, v r x i ^ 2) :=
     integrable_sum_sq hvc (hv.fe r hr.1.le hr.2)
-  have iDU : Integrable (fun x => ‖timeDerivative u r x‖ ^ 2) := hRu.2.2.1.1
-  have iDV : Integrable (fun x => ‖timeDerivative v r x‖ ^ 2) := hRv.2.2.1.1
-  have i1 : Integrable (fun x => 2 * (∑ i : Fin 3, u r x i ^ 2 + ∑ i : Fin 3, v r x i ^ 2)) :=
-    (iU.add iV).const_mul 2
-  have i2 : Integrable (fun x => 6 * (‖timeDerivative u r x‖ ^ 2 +
-      ‖timeDerivative v r x‖ ^ 2)) := (iDU.add iDV).const_mul 6
-  show ∫ x, (2 * (∑ i : Fin 3, u r x i ^ 2 + ∑ i : Fin 3, v r x i ^ 2) +
-    6 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2)) ≤ _
-  rw [integral_add i1 i2, integral_const_mul, integral_const_mul, integral_add iU iV,
-    integral_add iDU iDV]
-  have e1 : ∫ x, ∑ i : Fin 3, u r x i ^ 2 ≤ Eu := hu.ebd r hr.1.le hr.2
-  have e2 : ∫ x, ∑ i : Fin 3, v r x i ^ 2 ≤ Ev := hv.ebd r hr.1.le hr.2
-  have e3 := hRu.2.2.1.2
-  have e4 := hRv.2.2.1.2
-  linarith
+  have hTU : TimeSlice K u r := hRu.2.2.1
+  have hTV : TimeSlice K v r := hRv.2.2.1
+  have hvel : Integrable (fun x => (2 * ∑ i : Fin 3, u r x i ^ 2) + (2 * ∑ i : Fin 3, v r x i ^ 2)) :=
+    (iU.const_mul 2).add (iV.const_mul 2)
+  have htime : Integrable (fun x => 6 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2)) :=
+    (hTU.1.add hTV.1).const_mul 6
+  have hbound (x : Space) : ‖Fint u v (r, x)‖ ≤
+      (2 * ∑ i : Fin 3, u r x i ^ 2) + (2 * ∑ i : Fin 3, v r x i ^ 2) +
+        6 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2) := by
+    rw [congrFun hfun x, Real.norm_eq_abs]
+    exact abs_sum_energy_le (u r x) (v r x) (timeDerivative u r x) (timeDerivative v r x)
+  refine (integral_mono hFi.norm (hvel.add htime) hbound).trans ?_
+  simp only [Pi.add_apply]
+  rw [integral_add hvel htime, integral_add (iU.const_mul 2) (iV.const_mul 2),
+    integral_const_mul, integral_const_mul, integral_const_mul, integral_add hTU.1 hTV.1]
+  have eU : ∫ x, ∑ i : Fin 3, u r x i ^ 2 ≤ Eu := hu.ebd r hr.1.le hr.2
+  have eV : ∫ x, ∑ i : Fin 3, v r x i ^ 2 ≤ Ev := hv.ebd r hr.1.le hr.2
+  linarith only [eU, eV, hTU.2, hTV.2]
 
 /-- `Ediff_le` at a strictly positive time for open-slab fields. -/
 theorem Ediff_le_open {ν T t Eu Ev : ℝ} {u v : VelocityEvolution} {p q : PressureEvolution}

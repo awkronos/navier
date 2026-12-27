@@ -1819,7 +1819,11 @@ theorem exists_comparable_ramp {h j σ Λ C B K r0 : ℝ} {P0 : ℝ → ℝ}
         ((abs_sub_of_common_center (ha.2.1.trans_le hAU) huη).trans hUraw)
   refine ⟨r, c, ⟨hRef, hJet, hκc, hStocks, ?_, ?_⟩, hInit, hExtra, hLogExtra⟩
   · intro p hp hendp
-    apply hTransfer P rfl p hp (r.profiles_mem hp.2 ((div_pos (by norm_num) hΛ).le.trans hp.1.1))
+    have hPPressure : P.pressure0 = P0 := rfl
+    have hQPressure : Q.pressure0 = P0 := rfl
+    have hPressure : P.pressure0 = Q.pressure0 := hPPressure.trans hQPressure.symm
+    apply hTransfer P hPressure p hp
+      (r.profiles_mem hp.2 ((div_pos (by norm_num) hΛ).le.trans hp.1.1))
     intro t ht
     exact hPrefix (t, p.2) ⟨⟨ht.1, ht.2.trans hp.1.2⟩, hp.2⟩ (ht.2.trans hendp)
   · intro p hp

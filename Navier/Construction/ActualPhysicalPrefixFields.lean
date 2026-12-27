@@ -113,6 +113,10 @@ theorem polarVelocity_forward {a : ℝ} (ha : 0 < a) (i : PolarCharts.Index)
   simp only [CylindricalResidual.frame_apply, (polarInput_cos_sin ha i hr hc).1,
     (polarInput_cos_sin ha i hr hc).2]
 
+private theorem positiveRadius_mem_nhds {z : SpaceTime} (hr : 0 < z.2 0) :
+    {y : SpaceTime | 0 < y.2 0} ∈ 𝓝 z :=
+  (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hr
+
 theorem velocity_pullback_germ {a : ℝ} (ha : 0 < a) (i : PolarCharts.Index)
     {u f : VelocityField} (hf : AngularPeriodic f) {V : Set SpaceTime} (hV : IsOpen V)
     (hu : EqOn u (CyclePhysicalPrefixes.polarVelocityMap a i f) V)
@@ -122,8 +126,7 @@ theorem velocity_pullback_germ {a : ℝ} (ha : 0 < a) (i : PolarCharts.Index)
   filter_upwards [forward_smooth.continuous.continuousAt (hV.mem_nhds hz),
     forward_smooth.continuous.continuousAt
       ((ActualMeanPotentialRealization.cartesianDomain_open a i).mem_nhds hc),
-    (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hr]
-    with y hy hyc hyr
+    positiveRadius_mem_nhds hr] with y hy hyc hyr
   exact (hu hy).trans (polarVelocity_forward ha i hf hyr hyc)
 
 theorem pressure_pullback_germ {a : ℝ} (ha : 0 < a) (i : PolarCharts.Index)
@@ -135,8 +138,7 @@ theorem pressure_pullback_germ {a : ℝ} (ha : 0 < a) (i : PolarCharts.Index)
   filter_upwards [forward_smooth.continuous.continuousAt (hV.mem_nhds hz),
     forward_smooth.continuous.continuousAt
       ((ActualMeanPotentialRealization.cartesianDomain_open a i).mem_nhds hc),
-    (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hr]
-    with y hy hyc hyr
+    positiveRadius_mem_nhds hr] with y hy hyc hyr
   exact (hP hy).trans (polarPressure_forward ha i hf hyr hyc)
 
 /-! ## Periodicity comes from the stored harmonic representation -/
@@ -251,9 +253,7 @@ theorem graphSource_open (G : ScaledGraph) (hl : 0 < G.radialScale)
   have hg : ContinuousAt (PhysicalResidualTZ.graphMapTZ G) z :=
     PhysicalResidualTZ.swapCylinder.continuous.continuousAt.comp
       (G.map_smoothAt (mul_pos hl hz.1).ne').continuousAt
-  exact Filter.inter_mem
-    ((isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hz.1)
-    (hg (hU.mem_nhds hz.2))
+  exact Filter.inter_mem (positiveRadius_mem_nhds hz.1) (hg (hU.mem_nhds hz.2))
 
 theorem exists_cartesianChart {z : SpaceTime} (hr : 0 < z.2 0) :
     ∃ a : ℝ, 0 < a ∧ ∃ i : PolarCharts.Index,
@@ -371,10 +371,12 @@ theorem StageRealizations.velocity_prefix {B N0 Nr : ℕ}
     EqOn (MixedDiagonalResidual.uncutVelocity A D J)
       (CyclePhysicalPrefixes.velocity a i (ActualCycleResidualBounds.actualBandGraph n) n (commonContext B)
         (CycleState.iterate p (commonContext B) (ActualInitialization.initialCycleState B N0) J).state)
-      (cartesianChartDomain qbig n a i) :=
-  mixedVelocity_eqOn p (commonContext B) (ActualInitialization.initialCycleState B N0)
+      (cartesianChartDomain qbig n a i) := by
+  have hsub : cartesianChartDomain qbig n a i ⊆ CutStageEstimates.physicalSublevel h qbig :=
+    inter_subset_left
+  exact mixedVelocity_eqOn p (commonContext B) (ActualInitialization.initialCycleState B N0)
     a i _ n (cartesianChartDomain_open qbig n ha i) A D
-    (fun k => ((hA k).mono (fun _ hx => hx.1)).differentiableOn (by simp))
+    (fun k => ((hA k).mono hsub).differentiableOn (by simp))
     (H.potential n hn a ha i) (H.direct n hn a ha i) J
 
 theorem StageRealizations.pressure_prefix {B N0 Nr : ℕ}

@@ -74,9 +74,13 @@ theorem isOpen_stockDomain (h : ℝ) : IsOpen (stockDomain h) := by
   have hL : Continuous (fun q : StockArgument => NaturalAxisData.L h q.1.2) := by
     unfold NaturalAxisData.L
     fun_prop
-  exact (isOpen_lt continuous_const (continuous_fst.comp continuous_fst)).inter
-    ((isOpen_ne_fun hL continuous_const).inter
-      (isOpen_lt continuous_const ((continuous_apply 0).comp continuous_snd)))
+  have hX : IsOpen {q : StockArgument | 0 < q.1.1} :=
+    isOpen_lt continuous_const (continuous_fst.comp continuous_fst)
+  have hLne : IsOpen {q : StockArgument | NaturalAxisData.L h q.1.2 ≠ 0} :=
+    isOpen_ne_fun hL continuous_const
+  have hfirst : IsOpen {q : StockArgument | 0 < q.2 0} :=
+    isOpen_lt continuous_const ((continuous_apply 0).comp continuous_snd)
+  exact hX.inter (hLne.inter hfirst)
 
 theorem stockMap_smooth (h : ℝ) : ContDiffOn ℝ ∞ (stockMap h) (stockDomain h) := by
   intro q hq

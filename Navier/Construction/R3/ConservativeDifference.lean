@@ -376,16 +376,21 @@ theorem component_test_hasDerivAt {a b t : ℝ} {w : VelocityField} {ψ : Space 
       (∫ x, temporalDerivative w t x k * ψ x) t := by
   have hF : ContDiffOn ℝ 1 (fun z : SpaceTime => w z k * ψ z.2)
       (Icc a b ×ˢ univ) :=
-    (((EuclideanSpace.proj k : Space →L[ℝ] ℝ).contDiff.comp_contDiffOn hw).mul
-      (hψ.comp contDiff_snd).contDiffOn).of_le (nat_le_infty 1)
+    (ContDiffOn.mul (f := fun z : SpaceTime => w z k) (g := fun z : SpaceTime => ψ z.2)
+      ((EuclideanSpace.proj k : Space →L[ℝ] ℝ).contDiff.comp_contDiffOn hw)
+      (hψ.comp (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : SpaceTime → Space))).contDiffOn).of_le
+      (nat_le_infty 1)
   refine CompactTimeIntegral.hasDerivAt_integral_of_contDiffOn_of_hasDerivAt
-    hcψ hF ?_ ht ?_
+    (F := fun z : SpaceTime => w z k * ψ z.2)
+    (G := fun x : Space => temporalDerivative w t x k * ψ x) hcψ hF ?_ ht ?_
   · intro s hs x hx
     rw [image_eq_zero_of_notMem_tsupport hx, mul_zero]
   · intro x
     have htime : HasDerivAt (fun s => w (s, x)) (temporalDerivative w t x) t :=
       (time_differentiable_at_interior hw ht x).hasDerivAt
-    exact ((EuclideanSpace.proj k : Space →L[ℝ] ℝ).hasFDerivAt.comp_hasDerivAt t htime).mul_const (ψ x)
+    have hk : HasDerivAt (fun s => w (s, x) k) (temporalDerivative w t x k) t :=
+      (EuclideanSpace.proj k : Space →L[ℝ] ℝ).hasFDerivAt.comp_hasDerivAt t htime
+    exact HasDerivAt.mul_const (c := fun s => w (s, x) k) hk (ψ x)
 
 /-- The time derivative has zero distributional divergence. This follows by
 differentiating a compact pairing that is identically zero on the time interval. -/

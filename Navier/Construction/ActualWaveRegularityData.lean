@@ -1247,6 +1247,12 @@ theorem particular_pull_class {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ
     simpa only [majorant, particularFullStrip, ParticularWaveBounds.reindexStrip,
       StripData.growth, LinearIsometryEquiv.symm_apply_apply] using hh
 
+private theorem particularChart_maps_fullDomain :
+    MapsTo ActualWaveRegularity.particularChart.symm
+      (ActualWaveRegularity.nativeDomain ActualWaveRegularity.particularChart ActualPrimary.standardRegion)
+      (ActualWaveRegularity.fullDomain ActualPrimary.standardRegion) :=
+  fun _ hx => hx
+
 /-- No new radial coordinate or flat weight is chosen for the particular
 solver. Reassociation preserves the actual derivative norms. -/
 theorem particular_full_regular_of_class {E : Type} [NormedAddCommGroup E] [NormedSpace ℝ E]
@@ -1272,7 +1278,7 @@ theorem particular_full_regular_of_class {E : Type} [NormedAddCommGroup E] [Norm
       (by simpa only [LinearIsometryEquiv.symm_apply_apply] using ho)) n
   constructor
   · have hh := hs.1.comp ActualWaveRegularity.particularChart.symm.contDiff.contDiffOn
-      (fun _ hz => hz)
+      particularChart_maps_fullDomain
     simp only [Function.comp_def, LinearIsometryEquiv.apply_symm_apply] at hh ⊢
     exact hh
   · intro m z hz he
@@ -1295,6 +1301,15 @@ noncomputable def particularCopies (l : ActualParticularStageControls.Label B N0
 
 noncomputable def particularPositive : Set ActualWaveRegularity.ParticularSpace :=
   ActualWaveRegularity.particularChart.symm ⁻¹' positiveDomain
+
+private theorem particularChart_maps_positiveDomain :
+    MapsTo ActualWaveRegularity.particularChart.symm particularPositive positiveDomain :=
+  fun _ hx => hx
+
+private theorem particularPositive_subset_nativeDomain :
+    particularPositive ⊆
+      ActualWaveRegularity.nativeDomain ActualWaveRegularity.particularChart ActualPrimary.standardRegion :=
+  fun _ hx => hx.1
 
 theorem nativeToFull_eq : ActualParticularStageControls.nativeToFull =
     ActualWaveRegularity.particularChart.symm := rfl
@@ -1380,7 +1395,7 @@ theorem particular_smooth_of_positive_or_zero {E : Type} [NormedAddCommGroup E] 
           LinearIsometryEquiv.symm_apply_apply] using hx) hr).comp_tendsto
         ActualWaveRegularity.particularChart.continuous.continuousAt
   have hh := hs.comp ActualWaveRegularity.particularChart.symm.contDiff.contDiffOn
-    (fun _ hx => hx)
+    particularChart_maps_fullDomain
   simp only [Function.comp_def, LinearIsometryEquiv.apply_symm_apply] at hh ⊢
   exact hh
 
@@ -1429,10 +1444,10 @@ theorem particular_normal_smooth (n : ℕ) :
   apply particular_smooth_of_positive_or_zero
   · have hN := (CurlClassBounds.phaseNormal_contDiffOn (positive_geometry (l.2,l.1) n)
         (positive_phase (l.2,l.1) n)).comp
-      ActualWaveRegularity.particularChart.symm.contDiff.contDiffOn (fun _ hx => hx)
+      ActualWaveRegularity.particularChart.symm.contDiff.contDiffOn particularChart_maps_positiveDomain
     apply CurlClassBounds.normalCoefficient_contDiffOn
       (hN.congr (fun z hm => he z hm))
-      (((particular_full_regular_of_class ha hz n).1).mono (fun _ hx => hx.1))
+      ((particular_full_regular_of_class ha hz n).1.mono particularPositive_subset_nativeDomain)
     intro z hm
     rw [he z hm]
     exact ActualPrimaryCoherence.piece_normal_ne ActualPrimary.standardRegion l.1 l.2 n hm.2
@@ -1475,8 +1490,8 @@ theorem particular_corrected_smooth (n : ℕ) :
   · have hgeom := particular_geometry_smooth l n
     have hc := CurlClassBounds.cylindricalCurl_contDiffOn particularPositive_open
       (hgeom.1.inv hgeom.2.1) hgeom.2.2.1 hgeom.2.2.2.1 hgeom.2.2.2.2
-      ((particular_normal_smooth l c u b G A j hphase ha hz n).mono (fun _ hx => hx.1))
-    exact ((particular_full_regular_of_class ha hz n).1.mono (fun _ hx => hx.1)).add
+      ((particular_normal_smooth l c u b G A j hphase ha hz n).mono particularPositive_subset_nativeDomain)
+    exact ((particular_full_regular_of_class ha hz n).1.mono particularPositive_subset_nativeDomain).add
       ((hc.const_smul Complex.I).const_smul (1 / (particularCopies l c u b G A j).background.frequency n))
   · intro z hm hr
     apply particular_corrected_zero_germ l c u b G A j hz n hm

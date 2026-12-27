@@ -81,8 +81,8 @@ theorem integral_chain_hasDerivAt (n : ℕ) {ν : ℝ} (hν : 0 < ν) :
     (F := fun u t => J n u t) (F' := fun u t => J (n + 1) u t)
     (bound := b) (μ := μ) (Metric.ball_mem_nhds ν (show 0 < ν / 2 by linarith))
     (by
-      filter_upwards [isOpen_Ioi.mem_nhds hν] with u hu
-      exact hm n u (show 0 < u from hu).le)
+      filter_upwards [(isOpen_Ioi (a := (0 : ℝ))).mem_nhds (Set.mem_Ioi.mpr hν)] with u hu
+      exact hm n u (Set.mem_Ioi.mp hu).le)
     (chain_integrable hm hb n hν.le) (hm (n + 1) ν hν.le)
     (hbound.mono fun t ht u hu => ht u ⟨(hball u hu).1.le, (hball u hu).2⟩)
     hi (by
@@ -231,13 +231,13 @@ theorem correctionJet_hasDerivWithinAt {h K ν X : ℝ} (hh : 0 < h)
   cases n with
   | zero =>
       have hd := (((RadialHeatProfile.profile_hasDerivWithinAt (a := 1 + h)
-        (by linarith) hz).comp ν hi hmap).sub_const 1).const_mul (switch K X)
+        (by linarith) hz).comp (h := fun u : ℝ => 2 * u / X) ν hi hmap).sub_const 1).const_mul (switch K X)
       convert! hd using 1
       simp only [correctionJet]
       ring
   | succ n =>
       have hd := ((RadialHeatProfile.profileJet_hasDerivWithinAt (a := 1 + h)
-        (by linarith) (n + 1) hz).comp ν hi hmap).const_mul
+        (by linarith) (n + 1) hz).comp (h := fun u : ℝ => 2 * u / X) ν hi hmap).const_mul
           (switch K X * (2 / X) ^ (n + 1))
       convert! hd using 1
       simp only [correctionJet, pow_succ]

@@ -582,10 +582,16 @@ theorem residualDifferenceBlock_algebra (c : CorrectionState.Context D)
   change HarmonicResidual.nonconstant (HarmonicResidual.realCoefficients (N₁ - G n i - A₁ n i)) -
     HarmonicResidual.nonconstant (HarmonicResidual.realCoefficients (N₀ - G n i - A₀ n i)) = _
   rw [← nonconstant_sub, ← realCoefficients_sub]
-  congr 2
-  calc
-    (N₁ - G n i - A₁ n i) - (N₀ - G n i - A₀ n i) = (N₁ - N₀) - (A₁ n i - A₀ n i) := by abel
-    _ = _ := by rw [nonlinear_difference_algebra]
+  have rearrange (x y g a₁ a₀ : Coefficients D) :
+      (x - g - a₁) - (y - g - a₀) = (x - y) - (a₁ - a₀) := by abel
+  have hd := nonlinear_difference_algebra (HarmonicResidual.contextFrame c n)
+    (b.frequency n) (b.phase n) (b.angularFrequency n)
+    (HarmonicResidual.contextBase c n + HarmonicResidual.stateMean s₀ n)
+    (HarmonicResidual.contextBase c n + HarmonicResidual.stateMean s₁ n)
+    (blockAmplitude b n) (HarmonicResidual.realCoefficients (b.pressure n)) i
+  have he := (rearrange N₁ N₀ (G n i) (A₁ n i) (A₀ n i)).trans
+    (congrArg (fun a => a - (A₁ n i - A₀ n i)) hd)
+  exact congrArg (fun a => HarmonicResidual.nonconstant (HarmonicResidual.realCoefficients a)) he
 
 /-- A mean-only update preserves the existing harmonic-value bound. -/
 theorem residualDifferenceBlock_band (c : CorrectionState.Context D)

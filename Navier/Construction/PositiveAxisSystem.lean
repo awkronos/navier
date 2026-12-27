@@ -795,18 +795,23 @@ private theorem data_square_contDiffAt {n : WithTop ℕ∞} {F : CoefficientData
   have hdata := hF
   change 1 - 2 * h * w.2 ^ 2 ≠ 0 at hL
   have hlinv : ContDiffAt ℝ n (fun v : ℝ × ℂ => (1 - 2 * h * v.2 ^ 2)⁻¹) w :=
-    (contDiffAt_const.sub (contDiffAt_const.mul (contDiffAt_snd.pow 2))).inv hL
+    ContDiffAt.inv (f := fun v : ℝ × ℂ => 1 - 2 * h * v.2 ^ 2)
+      (ContDiffAt.sub (f := fun _ : ℝ × ℂ => (1 : ℂ)) (g := fun v : ℝ × ℂ => 2 * h * v.2 ^ 2)
+        contDiffAt_const
+        (ContDiffAt.mul (f := fun _ : ℝ × ℂ => 2 * h) (g := fun v : ℝ × ℂ => v.2 ^ 2)
+          contDiffAt_const (ContDiffAt.pow (f := fun v : ℝ × ℂ => v.2) contDiffAt_snd 2))) hL
   have hcoe : ContDiffAt ℝ n (fun v : ℝ × ℂ => (v.1 : ℂ)) w :=
     Complex.ofRealCLM.contDiff.contDiffAt.comp w contDiffAt_fst
   fin_cases i <;> fin_cases j <;>
     simp [coefficient0, A0, coefficientBase, axialValue, ell, edge,
       Matrix.cons_val_zero, Matrix.cons_val_one, div_eq_mul_inv] <;>
-    (repeat' first
+    (repeat' with_reducible_and_instances first
       | exact contDiffAt_const
       | exact hdata _
       | exact contDiffAt_snd
       | exact hcoe
       | exact hlinv
+      | apply ContDiffAt.pow
       | apply ContDiffAt.add
       | apply ContDiffAt.sub
       | apply ContDiffAt.mul
@@ -819,18 +824,23 @@ private theorem data_square_contDiffAt {n : WithTop ℕ∞} {F : CoefficientData
   have hdata := hF
   change 1 - 2 * h * w.2 ^ 2 ≠ 0 at hL
   have hlinv : ContDiffAt ℝ n (fun v : ℝ × ℂ => (1 - 2 * h * v.2 ^ 2)⁻¹) w :=
-    (contDiffAt_const.sub (contDiffAt_const.mul (contDiffAt_snd.pow 2))).inv hL
+    ContDiffAt.inv (f := fun v : ℝ × ℂ => 1 - 2 * h * v.2 ^ 2)
+      (ContDiffAt.sub (f := fun _ : ℝ × ℂ => (1 : ℂ)) (g := fun v : ℝ × ℂ => 2 * h * v.2 ^ 2)
+        contDiffAt_const
+        (ContDiffAt.mul (f := fun _ : ℝ × ℂ => 2 * h) (g := fun v : ℝ × ℂ => v.2 ^ 2)
+          contDiffAt_const (ContDiffAt.pow (f := fun v : ℝ × ℂ => v.2) contDiffAt_snd 2))) hL
   have hcoe : ContDiffAt ℝ n (fun v : ℝ × ℂ => (v.1 : ℂ)) w :=
     Complex.ofRealCLM.contDiff.contDiffAt.comp w contDiffAt_fst
   fin_cases i <;> fin_cases j <;>
     simp [coefficient1, A1, coefficientBase, ell, edge,
       Matrix.cons_val_zero, Matrix.cons_val_one, div_eq_mul_inv] <;>
-    (repeat' first
+    (repeat' with_reducible_and_instances first
       | exact contDiffAt_const
       | exact hdata _
       | exact contDiffAt_snd
       | exact hcoe
       | exact hlinv
+      | apply ContDiffAt.pow
       | apply ContDiffAt.add
       | apply ContDiffAt.sub
       | apply ContDiffAt.mul
@@ -843,18 +853,23 @@ private theorem data_square_contDiffAt {n : WithTop ℕ∞} {F : CoefficientData
   have hdata := hF
   change 1 - 2 * h * w.2 ^ 2 ≠ 0 at hL
   have hlinv : ContDiffAt ℝ n (fun v : ℝ × ℂ => (1 - 2 * h * v.2 ^ 2)⁻¹) w :=
-    (contDiffAt_const.sub (contDiffAt_const.mul (contDiffAt_snd.pow 2))).inv hL
+    ContDiffAt.inv (f := fun v : ℝ × ℂ => 1 - 2 * h * v.2 ^ 2)
+      (ContDiffAt.sub (f := fun _ : ℝ × ℂ => (1 : ℂ)) (g := fun v : ℝ × ℂ => 2 * h * v.2 ^ 2)
+        contDiffAt_const
+        (ContDiffAt.mul (f := fun _ : ℝ × ℂ => 2 * h) (g := fun v : ℝ × ℂ => v.2 ^ 2)
+          contDiffAt_const (ContDiffAt.pow (f := fun v : ℝ × ℂ => v.2) contDiffAt_snd 2))) hL
   have hcoe : ContDiffAt ℝ n (fun v : ℝ × ℂ => (v.1 : ℂ)) w :=
     Complex.ofRealCLM.contDiff.contDiffAt.comp w contDiffAt_fst
   fin_cases i <;>
     simp [sourceField, forcing, coefficientSource, pressureSource, ell,
       Matrix.cons_val_zero, Matrix.cons_val_one, div_eq_mul_inv] <;>
-    (repeat' first
+    (repeat' with_reducible_and_instances first
       | exact contDiffAt_const
       | exact hdata _
       | exact contDiffAt_snd
       | exact hcoe
       | exact hlinv
+      | apply ContDiffAt.pow
       | apply ContDiffAt.add
       | apply ContDiffAt.sub
       | apply ContDiffAt.mul)
@@ -864,15 +879,22 @@ private theorem data_square_contDiffAt {n : WithTop ℕ∞} {F : CoefficientData
     AnalyticAt ℂ (fun v => coefficient0 h lam C F r v i j) z := by
   change 1 - 2 * h * z ^ 2 ≠ 0 at hL
   have hlinv : AnalyticAt ℂ (fun v : ℂ => (1 - 2 * h * v ^ 2)⁻¹) z :=
-    (analyticAt_const.sub (analyticAt_const.mul (analyticAt_id.pow 2))).inv hL
+    AnalyticAt.inv (f := fun v : ℂ => 1 - 2 * h * v ^ 2)
+      (AnalyticAt.sub (f := fun _ : ℂ => (1 : ℂ)) (g := fun v : ℂ => 2 * h * v ^ 2)
+        analyticAt_const
+        (AnalyticAt.mul (f := fun _ : ℂ => 2 * h) (g := fun v : ℂ => v ^ 2)
+          analyticAt_const (AnalyticAt.pow (f := fun v : ℂ => v) analyticAt_id 2))) hL
+  have hid : AnalyticAt ℂ (fun v : ℂ => v) z := analyticAt_id
   fin_cases i <;> fin_cases j <;>
     simp [coefficient0, A0, coefficientBase, axialValue, ell, edge,
       Matrix.cons_val_zero, Matrix.cons_val_one, div_eq_mul_inv] <;>
-    (repeat' first
+    (repeat' with_reducible_and_instances first
       | exact analyticAt_const
       | exact hF _
       | exact analyticAt_id
+      | exact hid
       | exact hlinv
+      | apply AnalyticAt.fun_pow
       | apply AnalyticAt.fun_add
       | apply AnalyticAt.fun_sub
       | apply AnalyticAt.fun_mul
@@ -883,15 +905,22 @@ private theorem data_square_contDiffAt {n : WithTop ℕ∞} {F : CoefficientData
     AnalyticAt ℂ (fun v => coefficient1 h F r v i j) z := by
   change 1 - 2 * h * z ^ 2 ≠ 0 at hL
   have hlinv : AnalyticAt ℂ (fun v : ℂ => (1 - 2 * h * v ^ 2)⁻¹) z :=
-    (analyticAt_const.sub (analyticAt_const.mul (analyticAt_id.pow 2))).inv hL
+    AnalyticAt.inv (f := fun v : ℂ => 1 - 2 * h * v ^ 2)
+      (AnalyticAt.sub (f := fun _ : ℂ => (1 : ℂ)) (g := fun v : ℂ => 2 * h * v ^ 2)
+        analyticAt_const
+        (AnalyticAt.mul (f := fun _ : ℂ => 2 * h) (g := fun v : ℂ => v ^ 2)
+          analyticAt_const (AnalyticAt.pow (f := fun v : ℂ => v) analyticAt_id 2))) hL
+  have hid : AnalyticAt ℂ (fun v : ℂ => v) z := analyticAt_id
   fin_cases i <;> fin_cases j <;>
     simp [coefficient1, A1, coefficientBase, ell, edge,
       Matrix.cons_val_zero, Matrix.cons_val_one, div_eq_mul_inv] <;>
-    (repeat' first
+    (repeat' with_reducible_and_instances first
       | exact analyticAt_const
       | exact hF _
       | exact analyticAt_id
+      | exact hid
       | exact hlinv
+      | apply AnalyticAt.fun_pow
       | apply AnalyticAt.fun_add
       | apply AnalyticAt.fun_sub
       | apply AnalyticAt.fun_mul
@@ -902,15 +931,22 @@ private theorem data_square_contDiffAt {n : WithTop ℕ∞} {F : CoefficientData
     AnalyticAt ℂ (fun v => sourceField h C F r v i) z := by
   change 1 - 2 * h * z ^ 2 ≠ 0 at hL
   have hlinv : AnalyticAt ℂ (fun v : ℂ => (1 - 2 * h * v ^ 2)⁻¹) z :=
-    (analyticAt_const.sub (analyticAt_const.mul (analyticAt_id.pow 2))).inv hL
+    AnalyticAt.inv (f := fun v : ℂ => 1 - 2 * h * v ^ 2)
+      (AnalyticAt.sub (f := fun _ : ℂ => (1 : ℂ)) (g := fun v : ℂ => 2 * h * v ^ 2)
+        analyticAt_const
+        (AnalyticAt.mul (f := fun _ : ℂ => 2 * h) (g := fun v : ℂ => v ^ 2)
+          analyticAt_const (AnalyticAt.pow (f := fun v : ℂ => v) analyticAt_id 2))) hL
+  have hid : AnalyticAt ℂ (fun v : ℂ => v) z := analyticAt_id
   fin_cases i <;>
     simp [sourceField, forcing, coefficientSource, pressureSource, ell,
       Matrix.cons_val_zero, Matrix.cons_val_one, div_eq_mul_inv] <;>
-    (repeat' first
+    (repeat' with_reducible_and_instances first
       | exact analyticAt_const
       | exact hF _
       | exact analyticAt_id
+      | exact hid
       | exact hlinv
+      | apply AnalyticAt.fun_pow
       | apply AnalyticAt.fun_add
       | apply AnalyticAt.fun_sub
       | apply AnalyticAt.fun_mul)

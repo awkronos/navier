@@ -66,6 +66,16 @@ def scalarHeatVolterra {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]
   exponentialPhase (-a) t • x₀ +
     ∫ s in (0 : ℝ)..t, exponentialPhase (-a) (t - s) • f s
 
+private theorem scalarHeatVolterra_congr {E : Type*} [NormedAddCommGroup E]
+    [NormedSpace ℂ E] (a : ℝ) {x₀ y₀ : E} {f g : ℝ → E} {t : ℝ} (h₀ : x₀ = y₀)
+    (hfg : ∀ s ∈ uIcc (0 : ℝ) t, f s = g s) :
+    scalarHeatVolterra a x₀ f t = scalarHeatVolterra a y₀ g t := by
+  unfold scalarHeatVolterra
+  apply congrArg₂ (· + ·)
+  · rw [h₀]
+  · exact intervalIntegral.integral_congr fun s hs =>
+      congrArg (fun v => exponentialPhase (-a) (t - s) • v) (hfg s hs)
+
 theorem scalarHeatVolterra_zero {E : Type*} [NormedAddCommGroup E]
     [NormedSpace ℂ E] (a : ℝ) (x₀ : E) (f : ℝ → E) :
     scalarHeatVolterra a x₀ f 0 = x₀ := by
@@ -586,11 +596,11 @@ theorem galileanMeanRemovedPath_fixedPoint_on_horizon
           (exponentialPhase (physicalTranslationRate c k) s • xv s)
     have hf : Continuous f :=
       continuous_criticalMildForcingMode_path k u huc
-    have hut : u τ.1 k = xv τ.1 := by
-      have hfixed := congrArg (fun w : WeightedLatticeBanach => w k) (hmild τ)
+    have huScalar (s : ℝ) (hs0 : 0 ≤ s) (hsT : s ≤ T) : u s k = xv s := by
+      have hfixed := congrArg (fun w : WeightedLatticeBanach => w k) (hmild ⟨s, hs0, hsT⟩)
       exact hfixed.trans (criticalMildImage_apply_eq_scalarHeatVolterra
-        ν hν u₀ hu₀ u huc hu hRu τ.2.1
-        (fun s hs => huR s ⟨hs.1, hs.2.trans τ.2.2⟩) k)
+        ν hν u₀ hu₀ u huc hu hRu hs0
+        (fun q hq => huR q ⟨hq.1, hq.2.trans hsT⟩) k)
     have hphaseVolterra :
         exponentialPhase (physicalTranslationRate c k) τ.1 • xv τ.1 =
           scalarHeatVolterra (modeHeatRate ν k) (u₀ k) g τ.1 := by
@@ -600,45 +610,37 @@ theorem galileanMeanRemovedPath_fixedPoint_on_horizon
       rw [meanRemovedCarrier_apply_ne_zero c 0 u₀ hk,
         translationPhaseCarrier_apply]
       simp [physicalTranslationPhase]
-    have hforcing : ∀ s ∈ uIcc (0 : ℝ) τ.1,
-        criticalMildForcingMode k (y s) = g s := by
+    let fy (s : ℝ) : ComplexE3 := criticalMildForcingMode k (y s)
+    have hforcing : ∀ s ∈ uIcc (0 : ℝ) τ.1, fy s = g s := by
       intro s hs
-      have hs0 : 0 ≤ s := by
-        rw [uIcc_of_le τ.2.1] at hs
-        exact hs.1
-      have hsT : s ≤ T := by
-        rw [uIcc_of_le τ.2.1] at hs
-        exact hs.2.trans τ.2.2
-      let σ : Icc (0 : ℝ) T := ⟨s, hs0, hsT⟩
-      have hus : u s k = xv s := by
-        have hfixed := congrArg (fun w : WeightedLatticeBanach => w k) (hmild σ)
-        exact hfixed.trans (criticalMildImage_apply_eq_scalarHeatVolterra
-          ν hν u₀ hu₀ u huc hu hRu hs0
-          (fun q hq => huR q ⟨hq.1, hq.2.trans hsT⟩) k)
+      rw [uIcc_of_le τ.2.1] at hs
+      have hus : u s k = xv s := huScalar s hs.1 (hs.2.trans τ.2.2)
+      change criticalMildForcingMode k (y s) = g s
       rw [show y s = meanRemovedCarrier c s (u s) by rfl,
         criticalMildForcingMode_meanRemoved c s k (u s) (hu s)]
       rw [translationPhaseCarrier_apply,
         physicalTranslationPhase_eq_exponentialPhase, hus]
     have hscalar :
-        scalarHeatVolterra (modeHeatRate ν k)
-            (meanRemovedCarrier c 0 u₀ k)
-            (fun s => criticalMildForcingMode k (y s)) τ.1 =
-          scalarHeatVolterra (modeHeatRate ν k) (u₀ k) g τ.1 := by
-      unfold scalarHeatVolterra
-      rw [hy0k]
-      congr 1
-      apply intervalIntegral.integral_congr
-      intro s hs
-      dsimp
-      rw [hforcing s hs]
-    have himage := criticalMildImage_apply_eq_scalarHeatVolterra
-      ν hν (meanRemovedCarrier c 0 u₀) hy₀free y hyc hy hRy τ.2.1
-      (fun s hs => hyR s ⟨hs.1, hs.2.trans τ.2.2⟩) k
-    rw [himage, hscalar, ← hphaseVolterra]
-    rw [show y τ.1 k = translationPhaseCarrier c τ.1 (u τ.1) k by
-      exact meanRemovedCarrier_apply_ne_zero c τ.1 (u τ.1) hk]
-    rw [translationPhaseCarrier_apply,
-      physicalTranslationPhase_eq_exponentialPhase, hut]
+        scalarHeatVolterra (modeHeatRate ν k) (meanRemovedCarrier c 0 u₀ k) fy τ.1 =
+          scalarHeatVolterra (modeHeatRate ν k) (u₀ k) g τ.1 :=
+      scalarHeatVolterra_congr (modeHeatRate ν k) hy0k hforcing
+    have himage :
+        criticalMildImage ν hν (meanRemovedCarrier c 0 u₀) y hy τ.1 τ.2.1 k =
+          scalarHeatVolterra (modeHeatRate ν k) (meanRemovedCarrier c 0 u₀ k) fy τ.1 :=
+      criticalMildImage_apply_eq_scalarHeatVolterra
+        ν hν (meanRemovedCarrier c 0 u₀) hy₀free y hyc hy hRy τ.2.1
+        (fun s hs => hyR s ⟨hs.1, hs.2.trans τ.2.2⟩) k
+    let phase := exponentialPhase (physicalTranslationRate c k) τ.1
+    have hyPhase : y τ.1 k = phase • u τ.1 k :=
+      (meanRemovedCarrier_apply_ne_zero c τ.1 (u τ.1) hk).trans
+        (translationPhaseCarrier_apply c τ.1 (u τ.1) k)
+    change y τ.1 k = criticalMildImage ν hν (meanRemovedCarrier c 0 u₀) y hy τ.1 τ.2.1 k
+    calc
+      y τ.1 k = phase • u τ.1 k := hyPhase
+      _ = phase • xv τ.1 := congrArg (fun v : ComplexE3 => phase • v)
+        (huScalar τ.1 τ.2.1 τ.2.2)
+      _ = scalarHeatVolterra (modeHeatRate ν k) (u₀ k) g τ.1 := hphaseVolterra
+      _ = _ := (himage.trans hscalar).symm
 
 #check Navier.Analysis.CriticalMildGalileanVolterra.galileanMeanRemovedPath_fixedPoint_on_horizon
 #print axioms Navier.Analysis.CriticalMildGalileanVolterra.norm_meanRemovedCarrier_le

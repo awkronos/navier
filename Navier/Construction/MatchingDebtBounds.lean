@@ -102,8 +102,11 @@ theorem radialClamp_mem {scale : ℝ} (hscale : 0 < scale) (X : ℝ) :
 noncomputable def strip (scale : ℝ) : Set Point :=
   {p | -20 < scale * p.1 ∧ p.2 ∈ ReferencePath.parameterInterval}
 
-theorem strip_open (scale : ℝ) : IsOpen (strip scale) :=
-  (isOpen_lt continuous_const (continuous_const.mul continuous_fst)).inter
+theorem strip_open (scale : ℝ) : IsOpen (strip scale) := by
+  have hthreshold : Continuous (fun _ : Point => (-20 : ℝ)) := continuous_const
+  have hradial : Continuous (fun p : Point => scale * p.1) :=
+    continuous_const.mul continuous_fst
+  exact (isOpen_lt hthreshold hradial).inter
     (ReferencePath.parameterInterval_open.preimage continuous_snd)
 
 noncomputable def extendParameter (g : ℝ → ℝ) (eta : ℝ) : ℝ := g (parameterClamp eta)

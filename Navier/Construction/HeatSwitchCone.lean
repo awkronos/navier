@@ -517,38 +517,26 @@ theorem logE_eq_realize (F : Profile) (XR : ℝ) (c : ℝ → Coeff) (hXR : 0 < 
     logE F XR c p = realize (freeE F) (1 / XR) c p :=
   (freeE_eq_physical F XR c hXR p.1 p.2 hp).symm
 
+private theorem logE_eq_freeE_on_parameter
+    (F : Profile) (XR : ℝ) (c : ℝ → Coeff) (hXR : 0 < XR)
+    {eta : ℝ} (heta : eta ∈ HeatedOutgoing.parameterDomain) (t : ℝ) :
+    logE F XR c (t, eta) = freeE F ((1 / XR, c eta), (t, eta)) :=
+  logE_eq_realize F XR c hXR (t, eta) heta
+
 theorem logI_eq_realize (F : Profile) (XR : ℝ) (c : ℝ → Coeff) (hXR : 0 < XR)
     (p : Point) (hp : p.2 ∈ HeatedOutgoing.parameterDomain) :
     logI F XR c p = realize (freeI F) (1 / XR) c p := by
-  unfold logI realize freeI finitePrefix
-  congr 1
-  apply intervalIntegral.integral_congr
-  intro t _
-  dsimp only
-  rw [logE_eq_realize F XR c hXR (t, p.2) hp]
-  rfl
+  simp only [logI, realize, freeI, finitePrefix, logE_eq_freeE_on_parameter F XR c hXR hp]
 
 theorem logS_eq_realize (F : Profile) (XR : ℝ) (c : ℝ → Coeff) (hXR : 0 < XR)
     (p : Point) (hp : p.2 ∈ HeatedOutgoing.parameterDomain) :
     logS F XR c p = realize (freeS F) (1 / XR) c p := by
-  unfold logS realize freeS finitePrefix
-  congr 2
-  apply intervalIntegral.integral_congr
-  intro t _
-  dsimp only
-  rw [logE_eq_realize F XR c hXR (t, p.2) hp]
-  rfl
+  simp only [logS, realize, freeS, finitePrefix, logE_eq_freeE_on_parameter F XR c hXR hp]
 
 theorem logPi_eq_realize (F : Profile) (XR : ℝ) (c : ℝ → Coeff) (hXR : 0 < XR)
     (p : Point) (hp : p.2 ∈ HeatedOutgoing.parameterDomain) :
     logPi F XR c p = realize (freePi F) (1 / XR) c p := by
-  unfold logPi realize freePi finitePrefix
-  congr 2
-  apply intervalIntegral.integral_congr
-  intro t _
-  dsimp only
-  rw [logE_eq_realize F XR c hXR (t, p.2) hp]
-  rfl
+  simp only [logPi, realize, freePi, finitePrefix, logE_eq_freeE_on_parameter F XR c hXR hp]
 
 theorem logE_before_patch (F : Profile) {XR : ℝ} (hXR : 0 < XR) (c : ℝ → Coeff)
     {p : Point} (hp : p.1 ≤ OutgoingDilation.patchClock F) : logE F XR c p = F.logE p := by

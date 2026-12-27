@@ -537,11 +537,15 @@ theorem unitCellEnstrophy_continuousOn
     ContinuousOn (unitCellEnstrophy u) (Icc 0 T) := by
   have hew := Navier.Analysis.EuclideanPDETransport.euclideanVelocity_smoothOnNonnegativeTime
     (vorticity_smoothOnNonnegativeTime hsol)
+  have hsub :
+      Set.Icc 0 T ×ˢ (Set.univ : Set Navier.Analysis.EuclideanPDETransport.ESpace) ⊆
+        Set.Ici 0 ×ˢ Set.univ :=
+    Set.prod_mono (fun _ ht => ht.1) Set.Subset.rfl
   have hF : ContinuousOn (fun z :
       ℝ × Navier.Analysis.EuclideanPDETransport.ESpace =>
       ‖euclideanVorticity u z‖ ^ 2)
       (Set.Icc 0 T ×ˢ (Set.univ : Set Navier.Analysis.EuclideanPDETransport.ESpace)) :=
-    ((hew.mono (fun z hz => ⟨hz.1.1, Set.mem_univ _⟩)).continuousOn.norm).pow 2
+    ((hew.mono hsub).continuousOn.norm).pow 2
   have hc := Navier.Construction.PeriodicIntegration.cubeIntegral_continuousOn_Icc hF
   have hfun : (fun t => unitCellEnstrophy u t) =
       fun t => (1 / 2 : ℝ) * Navier.Construction.PeriodicIntegration.cubeIntegral

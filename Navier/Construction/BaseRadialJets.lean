@@ -129,7 +129,9 @@ theorem normalizedStream_deriv_Z {a : ℕ → ℕ} (ha : StrictMono a) {h C Q : 
   change DifferentiableAt ℝ (SlowBorelBase.streamFactor a h C d) (bandInput h Q p) at hs
   have he : normalizedStream a h d Q =ᶠ[𝓝 p]
       (fun q => Q ^ CoordinateAlgebra.A h * SlowBorelBase.streamFactor a h C d (bandInput h Q q)) := by
-    filter_upwards [(isOpen_lt continuous_const continuous_snd.snd).mem_nhds hT] with q hq
+    have hn : {q : Slow | 0 < q.2.2} ∈ 𝓝 p :=
+      (isOpen_lt continuous_const continuous_snd.snd).mem_nhds hT
+    filter_upwards [hn] with q hq
     exact normalizedStream_eq hh hh1 hQ d hq
   have hb := ((bandInput_smooth h Q).differentiable (by simp)).differentiableAt (x := p) |>.hasFDerivAt
   have hder := (hs.hasFDerivAt.comp p hb).const_mul (Q ^ CoordinateAlgebra.A h)

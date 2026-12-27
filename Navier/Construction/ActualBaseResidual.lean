@@ -124,9 +124,10 @@ noncomputable def domain : Set Full := {x | 0 < x.1.1 ∧ 0 < x.1.2.1.1}
 
 noncomputable def timeDomain : Set Full := {x | 0 < x.1.2.1.1}
 
-theorem domain_open : IsOpen domain :=
-  (isOpen_lt continuous_const continuous_fst.fst).inter
-    (isOpen_lt continuous_const continuous_fst.snd.fst.fst)
+theorem domain_open : IsOpen domain := by
+  have hzero : Continuous (fun _ : Full => (0 : ℝ)) := continuous_const
+  exact (isOpen_lt hzero continuous_fst.fst).inter
+    (isOpen_lt hzero continuous_fst.snd.fst.fst)
 
 theorem timeDomain_open : IsOpen timeDomain :=
   isOpen_lt continuous_const continuous_fst.snd.fst.fst
@@ -190,6 +191,10 @@ theorem physicalPoint_time {h Q : ℝ} (hQ : 0 < Q) {x : Full}
     (hx : 0 < x.1.2.1.1) : (physicalPoint h Q x).1 < 1 := by
   change 1 - Q * x.1.2.1.1 < 1
   linarith [mul_pos hQ hx]
+
+private theorem physicalPoint_mapsTo_past (h : ℝ) {Q : ℝ} (hQ : 0 < Q) :
+    MapsTo (physicalPoint h Q) timeDomain BaseResidual.past :=
+  fun _ hx => ⟨physicalPoint_time hQ hx, Set.mem_univ _⟩
 
 theorem profilePoint_chart (t : ℝ) (q : Space) :
     AxisymmetricFields.profilePoint t (CylindricalResidual.chart q) =
@@ -321,10 +326,13 @@ noncomputable def cartesianCylinder (x : SpaceTime) : SpaceTime :=
 theorem cartesianCylinder_smooth : ContDiff ℝ ∞ cartesianCylinder :=
   contDiff_fst.prodMk (CylindricalResidual.contDiff_chart.comp contDiff_snd)
 
+private theorem cartesianCylinder_mapsTo_past :
+    MapsTo cartesianCylinder BaseResidual.past BaseResidual.past := fun _ hx => hx
+
 theorem velocityComponents_smooth {u : ProblemStatement.VelocityField}
     (hu : ContDiffOn ℝ ∞ u BaseResidual.past) :
     ContDiffOn ℝ ∞ (CylindricalResidual.velocityComponents u) BaseResidual.past := by
-  have hc := hu.comp cartesianCylinder_smooth.contDiffOn (fun _ hx => hx)
+  have hc := hu.comp cartesianCylinder_smooth.contDiffOn cartesianCylinder_mapsTo_past
   have hangle : ContDiff ℝ ∞ (fun x : SpaceTime => -(x.2 1)) :=
     ((AxisymmetricFields.projection 1).contDiff.comp contDiff_snd).neg
   exact (CylindricalResidual.contDiff_frame.comp hangle).contDiffOn.clm_apply hc
@@ -332,7 +340,7 @@ theorem velocityComponents_smooth {u : ProblemStatement.VelocityField}
 theorem pressurePullback_smooth {p : ProblemStatement.PressureField}
     (hp : ContDiffOn ℝ ∞ p BaseResidual.past) :
     ContDiffOn ℝ ∞ (CylindricalResidual.pressurePullback p) BaseResidual.past :=
-  hp.comp cartesianCylinder_smooth.contDiffOn (fun _ hx => hx)
+  hp.comp cartesianCylinder_smooth.contDiffOn cartesianCylinder_mapsTo_past
 
 end CylindricalRegularity
 
@@ -513,12 +521,12 @@ noncomputable def baseError (n : ℕ) : Full → Fin 3 → ℝ :=
 theorem pressureAtScale_smooth {Q : ℝ} (hQ : 0 < Q) :
     ContDiffOn ℝ ∞ (pressureAtScale H v upper B Q) timeDomain :=
   contDiffOn_const.mul ((FinalSlowBase.pressure_smooth H v upper B).comp
-    (physicalPoint_smooth F.data.h Q).contDiffOn (fun _ hx => ⟨physicalPoint_time (h := F.data.h) hQ hx, Set.mem_univ _⟩))
+    (physicalPoint_smooth F.data.h Q).contDiffOn (physicalPoint_mapsTo_past F.data.h hQ))
 
 theorem errorAtScale_smooth {Q : ℝ} (hQ : 0 < Q) (i : Fin 3) :
     ContDiffOn ℝ ∞ (fun x => errorAtScale H v upper B Q x i) timeDomain := by
   have he := (FinalSlowBase.error_smooth H v upper B).comp
-    (physicalPoint_smooth F.data.h Q).contDiffOn (fun _ hx => ⟨physicalPoint_time (h := F.data.h) hQ hx, Set.mem_univ _⟩)
+    (physicalPoint_smooth F.data.h Q).contDiffOn (physicalPoint_mapsTo_past F.data.h hQ)
   have hr := (CylindricalResidual.contDiff_frame.comp contDiff_snd.neg).contDiffOn.clm_apply he
   exact contDiffOn_const.mul ((AxisymmetricFields.projection i).contDiff.comp_contDiffOn hr)
 
@@ -709,13 +717,15 @@ theorem stressAtScale_eq_virtualDivergence (index : ℕ → ℕ) (n : ℕ) {x : 
       F.data.h_pos F.data.h_lt_half (SlowBorelBase.bundleComponent_smooth
         (FinalSlowBase.coefficients_smooth H v) W.axis.normalization 4)
       (-CoordinateAlgebra.A F.data.h - 1 / 2) ht).differentiableAt (by simp)
+  have hR : ∀ᶠ y in 𝓝 x.1, 0 < y.1 :=
+    (continuous_fst : Continuous (fun y : Point => y.1)).continuousAt.eventually (Ioi_mem_nhds hx.1)
   have hθeq : c.virtualTheta n =ᶠ[𝓝 x.1]
       (fun y => Q ^ (2 * CoordinateAlgebra.A F.data.h) * Sθ (profileAtScale F.data.h Q y)) := by
-    filter_upwards [(isOpen_lt continuous_const (continuous_fst : Continuous (fun y : Point => y.1))).mem_nhds hx.1] with y hy
+    filter_upwards [hR] with y hy
     exact virtualTheta_eq H v upper B index n hy
   have hzeq : c.virtualAxial n =ᶠ[𝓝 x.1]
       (fun y => Q ^ (2 * CoordinateAlgebra.A F.data.h) * Sz (profileAtScale F.data.h Q y)) := by
-    filter_upwards [(isOpen_lt continuous_const (continuous_fst : Continuous (fun y : Point => y.1))).mem_nhds hx.1] with y hy
+    filter_upwards [hR] with y hy
     exact virtualAxial_eq H v upper B index n hy
   have hθdiv := normalized_profile_radialDiv c.operators n rfl rfl
     (w := TorusInverse.vector .radial) rfl (ChartScales.Q_pos n) F.data.h 2 Sθ hx.1 hθ
@@ -757,8 +767,7 @@ theorem stressAtScale_eq_virtualDivergence (index : ℕ → ℕ) (n : ℕ) {x : 
 theorem velocityAtScale_smooth {Q : ℝ} (hQ : 0 < Q) (i : Fin 3) :
     ContDiffOn ℝ ∞ (fun x => velocityAtScale H v upper B Q x i) timeDomain := by
   have hu := (FinalSlowBase.velocity_smooth H v upper B).comp
-    (physicalPoint_smooth F.data.h Q).contDiffOn
-      (fun _ hx => ⟨physicalPoint_time (h := F.data.h) hQ hx, Set.mem_univ _⟩)
+    (physicalPoint_smooth F.data.h Q).contDiffOn (physicalPoint_mapsTo_past F.data.h hQ)
   have hr := (CylindricalResidual.contDiff_frame.comp contDiff_snd.neg).contDiffOn.clm_apply hu
   exact contDiffOn_const.mul ((AxisymmetricFields.projection i).contDiff.comp_contDiffOn hr)
 

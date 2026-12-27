@@ -865,12 +865,11 @@ theorem wienerH3Apriori_of_h3DampedRateBoardE
         have hl := h1.log (ne_of_gt (by linarith [hE3nn (s + δ)]))
         unfold Z Z'
         exact hl
-      have h3 : HasDerivWithinAt Z (Z' (s + δ)) Set.univ (s + δ) := h2.hasDerivWithinAt
-      have hid : HasDerivWithinAt (fun x : ℝ => x + δ) 1 (Ici s) s :=
-        (hasDerivWithinAt_id s (Ici s)).add_const δ
-      have h4 := HasDerivWithinAt.comp s h3 hid (fun x _ => Set.mem_univ _)
-      have h4' : HasDerivWithinAt (Z ∘ fun x => x + δ) (Z' (s + δ)) (Ici s) s := by simpa [mul_one] using h4
-      exact h4'
+      have hshift : HasDerivAt (fun x : ℝ => x + δ) 1 s := (hasDerivAt_id s).add_const δ
+      have hcomp : HasDerivAt (Z ∘ fun x : ℝ => x + δ) (Z' (s + δ) * 1) s :=
+        HasDerivAt.comp s (h := fun x : ℝ => x + δ) (h₂ := Z) h2 hshift
+      rw [mul_one] at hcomp
+      exact hcomp.hasDerivWithinAt
     have haCShift : ∀ δ : ℝ, 0 < δ → δ < T' →
         ContinuousOn (fun sh => rate * y (sh + δ)) (Icc (0 : ℝ) (T' - δ)) := by
       intro δ hδ0 hδT'

@@ -404,8 +404,11 @@ theorem singletonVectorMode_eq (x : FullPoint) :
   apply Eq.trans ?_ he
   funext i
   dsimp only [singletonVectorMode, vectorMode, mode, ActualSignedPhysicalData.referencePotentialCoefficient]
-  erw [DependentSignedPhysicalFamily.Family.singleton_referenceRequest,
-    ActualSignedExterior.family_referenceRequest_nativeLabel]
+  let states := measuredStates (N0 := N0) ActualInitialization.patch u H hp
+  have hRequest := ((ActualSignedExterior.family states).singleton_referenceRequest
+    (ActualSignedExterior.nativeLabel l)).trans
+      (ActualSignedExterior.family_referenceRequest_nativeLabel states l)
+  rw [hRequest]
   dsimp only [DependentSignedPhysicalFamily.Family.singleton]
   dsimp only [ActualSignedExterior.family, DependentSignedPhysicalFamily.Family.singletonLabel]
   generalize_proofs
@@ -432,8 +435,11 @@ theorem singletonPressureMode_eq (x : FullPoint) :
     rfl
   apply Eq.trans ?_ he
   dsimp only [singletonPressureMode, mode]
-  erw [DependentSignedPhysicalFamily.Family.singleton_referenceRequest,
-    ActualSignedExterior.family_referenceRequest_nativeLabel]
+  let states := measuredStates (N0 := N0) ActualInitialization.patch u H hp
+  have hRequest := ((ActualSignedExterior.family states).singleton_referenceRequest
+    (ActualSignedExterior.nativeLabel l)).trans
+      (ActualSignedExterior.family_referenceRequest_nativeLabel states l)
+  rw [hRequest]
   dsimp only [DependentSignedPhysicalFamily.Family.singleton]
   dsimp only [ActualSignedExterior.family, DependentSignedPhysicalFamily.Family.singletonLabel]
   erw [ActualSignedExterior.actualLabel_nativeLabel]

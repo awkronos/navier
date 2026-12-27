@@ -55,7 +55,7 @@ theorem summable_latticeWeightedFiberTerm (k : LatticeMode)
     (hw : LatticeTwoWeightL1 w) :
     Summable (latticeWeightedFiberTerm k v w) := by
   have hpair := (summable_latticeOneDerivativeInputMajorant v w hv hw).subtype
-    (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
+    (fun ij => ij ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
   exact hpair.of_norm_bounded (norm_latticeWeightedFiberTerm_le k v w)
 
 /-- Norm estimate for the actual weighted vector fiber sum. -/

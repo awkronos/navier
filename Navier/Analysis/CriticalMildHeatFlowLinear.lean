@@ -494,14 +494,20 @@ theorem summable_outputHeatHalfMomentPairMajorant
   have hv0 : Summable fun m : LatticeMode => ‖v m‖ := by simpa using v.2.summable
   have hleft : Summable fun ij : LatticeMode × LatticeMode =>
       (‖complexFrequency (latticeFrequency ij.1)‖ * ‖u ij.1‖) * ‖v ij.2‖ :=
-    hu.mul_of_nonneg hv0
+    Summable.mul_of_nonneg
+      (f := fun m => ‖complexFrequency (latticeFrequency m)‖ * ‖u m‖)
+      (g := fun m => ‖v m‖) hu hv0
       (fun _ => mul_nonneg (norm_nonneg _) (norm_nonneg _)) (fun _ => norm_nonneg _)
   have hright : Summable fun ij : LatticeMode × LatticeMode =>
       ‖u ij.1‖ *
         (‖complexFrequency (latticeFrequency ij.2)‖ * ‖v ij.2‖) :=
-    hu0.mul_of_nonneg hv (fun _ => norm_nonneg _)
+    Summable.mul_of_nonneg
+      (f := fun m => ‖u m‖)
+      (g := fun m => ‖complexFrequency (latticeFrequency m)‖ * ‖v m‖)
+      hu0 hv (fun _ => norm_nonneg _)
       (fun _ => mul_nonneg (norm_nonneg _) (norm_nonneg _))
-  exact (hleft.add hright).mul_left _
+  unfold outputHeatHalfMomentPairMajorant
+  exact (hleft.add hright).mul_left (Real.sqrt (ν * τ))⁻¹
 
 /-- The exact base pair majorant gains its extra output frequency by assigning
 it to either input. -/
@@ -587,9 +593,9 @@ theorem frequency_mul_norm_constrainedHeatRegularizedFiber_le
   have hbase := norm_constrainedHeatRegularizedFiber_le_outputHeatFiberMajorant
     ν τ hν hτ u v hu k
   have hbaseSum := (summable_outputHeatPairMajorant ν τ u v).subtype
-    (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
+    (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
   have hhalfSum := (summable_outputHeatHalfMomentPairMajorant ν τ u v huM hvM).subtype
-    (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
+    (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
   calc
     ‖complexFrequency (latticeFrequency k)‖ *
         ‖constrainedHeatRegularizedFiber ν τ hν hτ u v hu k‖ ≤

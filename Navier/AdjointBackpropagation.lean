@@ -158,7 +158,7 @@ theorem hasGradientAt_obsMisfit (L : E →L[ℝ] F) (z : F) (u : E) :
     linarith
   calc ‖(1 / 2 : ℝ) * ‖L h‖ ^ 2‖
       = (1 / 2 : ℝ) * ‖L h‖ ^ 2 :=
-        RCLike.norm_of_nonneg' (by positivity)
+        Real.norm_of_nonneg (by positivity)
     _ ≤ (1 / 2 : ℝ) * (‖L‖ * ‖h‖) ^ 2 :=
         mul_le_mul_of_nonneg_left
           (pow_le_pow_left₀ (norm_nonneg _) (ContinuousLinearMap.le_opNorm L h) 2)

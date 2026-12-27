@@ -343,7 +343,7 @@ theorem summable_constrainedHeatRegularizedFiberTerm
     (k : LatticeMode) :
     Summable (constrainedHeatRegularizedFiberTerm ν τ k u v) := by
   exact ((summable_outputHeatPairMajorant ν τ u v).subtype
-    (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))).of_norm_bounded
+    (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))).of_norm_bounded
       (norm_constrainedHeatRegularizedFiberTerm_le ν τ hν hτ u v hu k)
 
 /-- The completed constrained fiber obtained by summing the actual heat

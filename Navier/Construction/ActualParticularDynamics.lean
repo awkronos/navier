@@ -389,9 +389,10 @@ theorem native_normal_germ {x : CycleState (Label B N0)} (H : PreservesCarriers 
       |>.mem_nhds hp)
   have ht' := (referencePoint_contDiff l n k hi).continuous.snd.snd.continuousAt.eventually
     (isOpen_Ioo.mem_nhds ht)
+  have hzero : Continuous (fun _ : Native => (0 : ℝ)) := continuous_const
   filter_upwards [hn, hp', ht',
-    (isOpen_lt continuous_const continuous_fst.fst.fst).mem_nhds hR,
-    (isOpen_lt continuous_const continuous_fst.fst.snd.fst).mem_nhds hT] with y hny hpy hty hRy hTy
+    (isOpen_lt hzero continuous_fst.fst.fst).mem_nhds hR,
+    (isOpen_lt hzero continuous_fst.fst.snd.fst).mem_nhds hT] with y hny hpy hty hRy hTy
   rw [data_normal H, background_normal l n hRy hTy, hny,
     tangent_normal (carrier_frequency H) l j hj,
     ← referencePoint_eq_copy l n k hi y]
@@ -719,6 +720,66 @@ noncomputable def modalStrip (e : ℕ → ActivePair B N0) :=
     (CommonCoverClass.sourceStrip (ActualParticularControl.angleStrip (selectedStrip e)))
     (fun q => (q, ()))
 
+private theorem selected_epsilon_eq (e : ℕ → ActivePair B N0) (q : ℕ) :
+    (modalStrip e).epsilon q = (ParticularParameters.nativeStrip associatedStrip).epsilon (selectedBand e q) := by
+  have he : (modalStrip e).epsilon q =
+      (CommonCoverClass.sourceStrip (ActualParticularControl.angleStrip slowStrip)).epsilon
+        (selectedBand e q) := rfl
+  rw [ActualParticularStageControls.nativeStrip_eq] at he
+  exact he
+
+private theorem selected_normal_eq (e : ℕ → ActivePair B N0)
+    (x : CycleState (Label B N0)) (j : ℤ) (q : ℕ) :
+    (selectedBackground e x j ()).normal (modalStrip e) (selectedDirections e) q =
+      (data x (selectedLabel e q) j).background.normal (ParticularParameters.nativeStrip associatedStrip)
+        (directions (B := B)) (selectedBand e q) := by
+  unfold LinearWaveBounds.WaveCoefficients.normal LinearWaveBounds.GraphDirections.axialField
+    LinearWaveBounds.GraphDirections.radialField
+  simp only [selectedDirections, selectedBackground, ParticularCopyBounds.reindexedBase, data,
+    selected_epsilon_eq]
+
+private theorem selected_radialField_eq (e : ℕ → ActivePair B N0) (q : ℕ) :
+    (selectedDirections e).radialField q = (directions (B := B)).radialField (selectedBand e q) := rfl
+
+private theorem selected_axialField_eq (e : ℕ → ActivePair B N0) (q : ℕ) :
+    (selectedDirections e).axialField (modalStrip e) q =
+      (directions (B := B)).axialField (ParticularParameters.nativeStrip associatedStrip) (selectedBand e q) := by
+  unfold LinearWaveBounds.GraphDirections.axialField
+  rw [selected_epsilon_eq e q]
+  rfl
+
+private theorem selected_amplitude_eq (e : ℕ → ActivePair B N0)
+    (x : CycleState (Label B N0)) (j : ℤ) (q : ℕ) (k : Frequency)
+    (hL : ∀ r, 0 < selectedLength e () r) :
+    (complexCopyCoefficients (selectedBackground e x j ()) (selectedTangent e x j ())
+      (selectedSource e x j ()) (selectedGeometry e ()) (fun _ => k)
+      (selectedLength e ()) hL).amplitude q =
+      (data x (selectedLabel e q) j).amplitude (selectedBand e q) k := rfl
+
+private theorem selected_principal_eq (e : ℕ → ActivePair B N0)
+    (x : CycleState (Label B N0)) (j : ℤ) (q : ℕ) (k : Frequency)
+    (hL : ∀ r, 0 < selectedLength e () r) :
+    (complexCopyCoefficients (selectedBackground e x j ()) (selectedTangent e x j ())
+      (selectedSource e x j ()) (selectedGeometry e ()) (fun _ => k) (selectedLength e ()) hL).principal
+      (modalStrip e) (selectedDirections e) q =
+      ((data x (selectedLabel e q) j).raw k).principal (ParticularParameters.nativeStrip associatedStrip)
+        (directions (B := B)) (selectedBand e q) := by
+  unfold LinearWaveBounds.WaveCoefficients.principal
+  rw [selected_epsilon_eq e q, selected_radialField_eq e q, selected_axialField_eq e q]
+  rfl
+
+private noncomputable def selectedModalControl {x : CycleState (Label B N0)}
+    (Hc : PreservesCarriers x) {α : ℝ} (j : ℤ) (hj : j ≠ 0)
+    (Hs : LabelSumBounds.UniformWaveClass
+      (CommonCoverClass.sourceStrip (ActualParticularControl.angleStrip slowStrip))
+      nativeEnvelope α (currentSource x j))
+    (e : ℕ → ActivePair B N0) (part : ComplexVector →L[ℝ] ProblemStatement.Space) :
+    ParticularCopyBounds.ModalControl (modalStrip e) α (selectedFrame e)
+      (fun n => ScaledActualParticularControl.withSource (selectedTangent e x j () n)
+        (fun z => part (selectedSource e x j () n z)))
+      j (selectedGeometry e ()) (selectedLength e ()) (selectedPulseEnvelope e ()) (selectedPatch e ()) :=
+  (selectedActualControl e x (carrier_frequency Hc) j hj Hs part).pull (fun n => (n, ()))
+
 theorem selected_principal {x : CycleState (Label B N0)} (Hc : PreservesCarriers x)
     {α : ℝ} (j : ℤ) (hj : j ≠ 0)
     (Hs : LabelSumBounds.UniformWaveClass
@@ -737,47 +798,50 @@ theorem selected_principal {x : CycleState (Label B N0)} (Hc : PreservesCarriers
     ((data x (selectedLabel e q) j).raw k).principal
       (ParticularParameters.nativeStrip associatedStrip) (directions (B := B)) (selectedBand e q) z =
         -(data x (selectedLabel e q) j).source (selectedBand e q) z := by
-  let hr := (selectedActualControl e x (carrier_frequency Hc) j hj Hs
-    ParticularWaveBounds.realPart).pull (fun q => (q, ()))
-  let hi := (selectedActualControl e x (carrier_frequency Hc) j hj Hs
-    ParticularWaveBounds.imagPart).pull (fun q => (q, ()))
+  let hr := selectedModalControl Hc j hj Hs e ParticularWaveBounds.realPart
+  let hi := selectedModalControl Hc j hj Hs e ParticularWaveBounds.imagPart
   have hindex := CommonWindow.index_le (h := ActualPrimary.h) (e q).property.2
   have hfreq : (selectedBackground e x j ()).frequency q ≠ 0 := by
     change (data x (selectedLabel e q) j).background.frequency (selectedBand e q) ≠ 0
     rw [data_frequency Hc]
     exact mul_ne_zero (Int.cast_ne_zero.mpr hj)
       (Scaling.carrier_frequency_pos (ChartScales.epsilon_pos ActualPrimary.h (selectedBand e q))).ne'
-  have hnormal :
-      (selectedBackground e x j ()).normal (modalStrip e) (selectedDirections e) q z =
-        (data x (selectedLabel e q) j).background.normal
-          (ParticularParameters.nativeStrip associatedStrip) (directions (B := B))
-          (selectedBand e q) z := rfl
   have hN : (selectedBackground e x j ()).normal (modalStrip e) (selectedDirections e) q z =
       (selectedTangent e x j () q).normal
         (ParticularWaveBounds.nativePoint (selectedGeometry e () q) k z) := by
-    rw [hnormal]
-    exact native_normal_match Hc (selectedLabel e q) j hj (selectedBand e q) k
-      hindex hR hT hp ht hc
+    rw [selected_normal_eq e x j q, selected_geometry_eq e x q]
+    exact native_normal_match (x := x) Hc (selectedLabel e q) j hj (selectedBand e q) k
+      (z := z) hindex hR hT hp ht hc
   have hδ : (selectedTangent e x j () q).damping
       (ParticularWaveBounds.nativePoint (selectedGeometry e () q) k z) =
       (modalStrip e).epsilon q * (selectedBackground e x j ()).frequency q ^ 2 *
         ‖(selectedBackground e x j ()).normal (modalStrip e) (selectedDirections e) q z‖ ^ 2 := by
-    rw [hnormal]
-    exact native_damping_match Hc (selectedLabel e q) j (selectedBand e q) k hindex hR hT hc
+    rw [selected_normal_eq e x j q, selected_geometry_eq e x q, selected_epsilon_eq e q]
+    exact native_damping_match (x := x) Hc (selectedLabel e q) j (selectedBand e q) k
+      (z := z) hindex hR hT hc
   have hfast : (selectedDirections e).fastScale q • (selectedDirections e).fast =
       ((0 : Parameter × ℝ), slotDirection (selectedGeometry e () q)) :=
     native_fast x (selectedLabel e q) (selectedBand e q) hindex
-  have hA := native_action_match x (selectedLabel e q) j (selectedBand e q) k hindex hR hT
-  have result := NativePrincipalEquations.complexCopyCoefficients_principal_at
+  have hA (v : ProblemStatement.Space) :
+      CurlClassBounds.complexify ((selectedTangent e x j () q).action
+        (ParticularWaveBounds.nativePoint (selectedGeometry e () q) k z) v) =
+      LinearWaveResidual.shear ((selectedBackground e x j ()).radius q)
+        ((selectedBackground e x j ()).frequencyBase q) ((selectedBackground e x j ()).axialBase q)
+        ((selectedDirections e).radialField q) (fun _ => CurlClassBounds.complexify v) z := by
+    rw [selected_geometry_eq e x q, selected_radialField_eq e q]
+    exact native_action_match x (selectedLabel e q) j (selectedBand e q) k (z := z) hindex hR hT v
+  have hL (r : ℕ) : 0 < selectedLength e () r :=
+    ScaledActualParticularControl.length_pos (selectedConstruction e) (selectedClock e) () r
+  have hSolve := NativePrincipalEquations.complexCopyCoefficients_principal_at
+    (P := Parameter × ℝ) (α := α)
     (s := modalStrip e) (dirs := selectedDirections e)
     (frame := fun r => selectedFrame e r) (t := selectedTangent e x j ())
     (source := selectedSource e x j ()) (harmonic := j)
     (g := selectedGeometry e ()) (L := selectedLength e ())
     (envelope := selectedPulseEnvelope e ()) (K := fun r => selectedPatch e () r)
-    (selectedBackground e x j ())
-    (fun r => ScaledActualParticularControl.length_pos (selectedConstruction e) (selectedClock e) () r)
-    hr hi q k hz hcell hfreq hN hδ hfast hA
-  exact result
+    (selectedBackground e x j ()) hL hr hi q k (x := z) hz hcell hfreq hN hδ hfast hA
+  rw [selected_principal_eq e x j q k hL] at hSolve
+  exact hSolve
 
 
 theorem controlPatch_geometry (x : CycleState (Label B N0)) (l : Label B N0)
@@ -846,10 +910,8 @@ theorem native_tangency_germ {x : CycleState (Label B N0)} (Hc : PreservesCarrie
       (ParticularParameters.nativeStrip associatedStrip) (directions (B := B)) n y)
       ((data x l j).amplitude n k y)) =ᶠ[𝓝 z] fun _ => 0 := by
   let e : ℕ → ActivePair B N0 := fun _ => ⟨(l,n),hz.1⟩
-  let hr := (selectedActualControl e x (carrier_frequency Hc) j hj Hs
-    ParticularWaveBounds.realPart).pull (fun q => (q, ()))
-  let hi := (selectedActualControl e x (carrier_frequency Hc) j hj Hs
-    ParticularWaveBounds.imagPart).pull (fun q => (q, ()))
+  let hr := selectedModalControl Hc j hj Hs e ParticularWaveBounds.realPart
+  let hi := selectedModalControl Hc j hj Hs e ParticularWaveBounds.imagPart
   obtain ⟨hR,hT,hp,ht,hcore⟩ := controlPatch_geometry x l n k hz
   have hindex := CommonWindow.index_le (h := ActualPrimary.h) hz.1.2
   have hcell : z ∈ selectedPatch e () 0 k := by
@@ -857,18 +919,21 @@ theorem native_tangency_germ {x : CycleState (Label B N0)} (Hc : PreservesCarrie
     exact hz
   have hN : (selectedBackground e x j ()).normal (modalStrip e) (selectedDirections e) 0 =ᶠ[𝓝 z]
       fun y => (selectedTangent e x j () 0).normal
-        (ParticularWaveBounds.nativePoint (selectedGeometry e () 0) k y) :=
-    native_normal_germ Hc l j hj n k hindex hR hT hp ht hcore
-  have result := complexCopy_tangent_germ
+        (ParticularWaveBounds.nativePoint (selectedGeometry e () 0) k y) := by
+    rw [selected_normal_eq e x j 0, selected_geometry_eq e x 0]
+    exact native_normal_germ (x := x) Hc l j hj n k (z := z) hindex hR hT hp ht hcore
+  have hz' : z ∈ (modalStrip e).domain := hz.2.1.1
+  have hL (r : ℕ) : 0 < selectedLength e () r :=
+    ScaledActualParticularControl.length_pos (selectedConstruction e) (selectedClock e) () r
+  have hSolve := complexCopy_tangent_germ (P := Parameter × ℝ) (α := α)
     (s := modalStrip e) (ds := selectedDirections e)
     (frame := fun r => selectedFrame e r) (t := selectedTangent e x j ())
     (source := selectedSource e x j ()) (j := j)
     (g := selectedGeometry e ()) (len := selectedLength e ())
     (envelope := selectedPulseEnvelope e ()) (C := fun r => selectedPatch e () r)
-    (selectedBackground e x j ())
-    (fun r => ScaledActualParticularControl.length_pos (selectedConstruction e) (selectedClock e) () r)
-    hr hi 0 k hz.2.1.1 hcell hN
-  exact result
+    (selectedBackground e x j ()) hL hr hi 0 k (z := z) hz' hcell hN
+  rw [selected_normal_eq e x j 0, selected_amplitude_eq e x j 0 k hL] at hSolve
+  exact hSolve
 
 theorem native_rawJets {x : CycleState (Label B N0)} (Hc : PreservesCarriers x)
     {α : ℝ} (j : ℤ) (hj : j ≠ 0)

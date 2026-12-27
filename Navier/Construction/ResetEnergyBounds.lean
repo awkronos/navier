@@ -143,13 +143,24 @@ theorem resetDensity_hasDerivAt (d : TailData) {c : ℝ → Coeff}
 theorem resetDensityEta_joint_continuous (d : TailData) {c : ℝ → Coeff}
     (hc : ContDiff ℝ ∞ c) : Continuous (Function.uncurry (resetDensityEta d c)) := by
   have hdc : ContDiff ℝ ∞ (deriv c) := (contDiff_infty_iff_deriv.mp hc).2
-  exact ((Real.continuous_exp.comp continuous_snd).mul
-    (((baseE_contDiff _ _).continuous.comp continuous_snd).pow 2)).mul
-    ((continuous_const.mul (continuous_const.add
-      (relative_joint_contDiff.continuous.comp
-        ((hc.continuous.comp continuous_fst).prodMk (continuous_snd.sub continuous_const))))).mul
-      (relative_joint_contDiff.continuous.comp
-        ((hdc.continuous.comp continuous_fst).prodMk (continuous_snd.sub continuous_const))))
+  have hshift : Continuous (fun z : ℝ × ℝ => z.2 - correctionCenter d) :=
+    continuous_snd.sub continuous_const
+  have hbase : Continuous (fun z : ℝ × ℝ => baseE d.core.lam (referenceAmplitude d) z.2) :=
+    (baseE_contDiff d.core.lam (referenceAmplitude d)).continuous.comp continuous_snd
+  have hfst : Continuous (Prod.fst : ℝ × ℝ → ℝ) := continuous_fst
+  have hrel := relative_joint_contDiff.continuous.comp
+    ((hc.continuous.comp hfst).prodMk hshift)
+  have hderiv := relative_joint_contDiff.continuous.comp
+    ((hdc.continuous.comp hfst).prodMk hshift)
+  have hexp := Real.continuous_exp.comp (continuous_snd : Continuous (Prod.snd : ℝ × ℝ → ℝ))
+  have hone : Continuous (fun _ : ℝ × ℝ => (1 : ℝ)) := continuous_const
+  have htwo : Continuous (fun _ : ℝ × ℝ => (2 : ℝ)) := continuous_const
+  have hprod := (hexp.mul (hbase.pow 2)).mul ((htwo.mul (hone.add hrel)).mul hderiv)
+  change Continuous (fun z : ℝ × ℝ =>
+    Real.exp z.2 * (baseE d.core.lam (referenceAmplitude d) z.2) ^ 2 *
+      (2 * (1 + relative (c z.1) (z.2 - correctionCenter d)) *
+        relative (deriv c z.1) (z.2 - correctionCenter d)))
+  exact hprod
 
 theorem resetEnergy_hasDerivAt (d : TailData) {c : ℝ → Coeff}
     (hc : ContDiff ℝ ∞ c) (eta : ℝ) :

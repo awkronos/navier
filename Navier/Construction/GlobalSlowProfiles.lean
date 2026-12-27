@@ -1189,7 +1189,8 @@ theorem xProfile_partialX {S : Set ℝ} (hS : IsOpen S) (f : EvenProfile S)
 theorem xProfile_partialX_germ {S : Set ℝ} (hS : IsOpen S) (f : EvenProfile S)
     {w : ℝ × ℝ} (hX : 0 < w.1) (heta : w.2 ∈ S) :
     SimilarityProfile.partialX (xProfile f) =ᶠ[𝓝 w] xProfile (xDerivative hS f) := by
-  filter_upwards [(isOpen_Ioi.prod hS).mem_nhds ⟨hX, heta⟩] with p hp
+  have hproduct : IsOpen (Ioi (0 : ℝ) ×ˢ S) := isOpen_Ioi.prod hS
+  filter_upwards [hproduct.mem_nhds ⟨hX, heta⟩] with p hp
   exact xProfile_partialX hS f hp.1 hp.2
 
 theorem xProfile_partialXX {S : Set ℝ} (hS : IsOpen S) (f : EvenProfile S)
@@ -1242,7 +1243,8 @@ theorem xProfile_axialOp {S : Set ℝ} {h : ℝ} (d : Domain S h) (b : ℝ) (f :
 theorem xProfile_axialOp_germ {S : Set ℝ} {h : ℝ} (d : Domain S h) (b : ℝ) (f : EvenProfile S)
     {w : ℝ × ℝ} (hX : 0 < w.1) (heta : w.2 ∈ S) :
     xProfile (axialOp d b f) =ᶠ[𝓝 w] SimilarityProfile.Z h b (xProfile f) := by
-  filter_upwards [(isOpen_Ioi.prod d.isOpen).mem_nhds ⟨hX, heta⟩] with p hp
+  have hproduct : IsOpen (Ioi (0 : ℝ) ×ˢ S) := isOpen_Ioi.prod d.isOpen
+  filter_upwards [hproduct.mem_nhds ⟨hX, heta⟩] with p hp
   exact xProfile_axialOp d b f hp.1 hp.2
 
 theorem xProfile_axialOp2 {S : Set ℝ} {h : ℝ} (d : Domain S h) (b : ℝ) (f : EvenProfile S)

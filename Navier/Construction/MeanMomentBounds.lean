@@ -313,9 +313,10 @@ theorem GlobalBandJets.liftedTorusAverage {ε S : ℕ → ℝ} {α : ℝ}
     (hjets : GlobalBandJets ε S α f) (hf : ∀ n, ContDiff ℝ ∞ (f n)) :
     GlobalBandJets ε S α (fun n => liftedTorusAverage (f n)) := by
   have hinner := hjets.affineAverage hf eraseAuxX norm_eraseAuxX_le auxX zero_le_one
-  have houter := hinner.affineAverage
-    (fun n => affineAverage_contDiff eraseAuxX auxX 0 1 (hf n))
-    eraseAuxY norm_eraseAuxY_le auxY zero_le_one
+  -- rc2: elaborate the inner smoothness family on its own; checking the lambda
+  -- against the expected `∀ n, ContDiff ℝ ∞ (?f n)` times out in `whnf`.
+  have hc := fun n => affineAverage_contDiff eraseAuxX auxX 0 1 (hf n)
+  have houter := hinner.affineAverage hc eraseAuxY norm_eraseAuxY_le auxY zero_le_one
   simpa only [liftedTorusAverage_eq_affine] using houter
 
 end Torus

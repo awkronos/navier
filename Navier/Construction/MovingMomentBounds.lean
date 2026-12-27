@@ -67,12 +67,18 @@ theorem pressureMass_mem {α : ℝ} {f : ℕ → Point → ℝ}
     fun x hx hn => ⟨(hleft _ hx).trans (hs n x hx hn).1,
       (hs n x hx hn).2.trans (hright _ hx)⟩
   have hm := fun n => PhysicalMeanDomain.liftedPressureMass_contDiffOn U.isOpen (hf n) (hfixed n)
+  have hinsert : ContDiffOn ℝ ∞ (MeanMomentBounds.insertSlow (P := PressureStream.Plane)) U.carrier :=
+    (MeanMomentBounds.insertSlow (P := PressureStream.Plane)).contDiff.contDiffOn
+  have hmap : MapsTo (MeanMomentBounds.insertSlow (P := PressureStream.Plane))
+      U.carrier (PhysicalMeanDomain.slowDomain U.carrier) :=
+    fun _ hp => hp
   have hsource := meanClass_moving_localBandJets U ha hcL hcR ε L hε hεone hL hf hs hclass
   have hb := hsource.liftedPressureMass hab₀.le U.isOpen hf hfixed
   refine ⟨fun _ _ _ => zero_le_one, ?_, ?_⟩
   · intro n
-    exact (hm n).comp (MeanMomentBounds.insertSlow (P := PressureStream.Plane)).contDiff.contDiffOn
-      (fun _ hp => hp)
+    have hcomp := (hm n).comp hinsert hmap
+    change ContDiffOn ℝ ∞ (PressureStream.pressureMass (f n)) U.carrier
+    exact hcomp
   · intro m
     obtain ⟨C, hC, k, hbound⟩ := hb m
     refine ⟨C, hC, k, ?_⟩

@@ -28,6 +28,10 @@ variable {D E : Type} [NormedAddCommGroup D] [NormedSpace ℝ D]
 
 noncomputable def cylinder (U : Set D) : Set (D × ℝ) := U ×ˢ univ
 
+omit [NormedAddCommGroup D] [NormedSpace ℝ D] in
+private theorem cylinder_fst_mapsTo (U : Set D) :
+    MapsTo (Prod.fst : D × ℝ → D) (cylinder U) U := fun _ hp => hp.1
+
 omit [NormedSpace ℝ D] in
 theorem cylinder_open {U : Set D} (hU : IsOpen U) : IsOpen (cylinder U) :=
   hU.prod isOpen_univ
@@ -134,11 +138,11 @@ noncomputable def liftScalar (f : D → ℝ) (p : D × ℝ) : ℝ := f p.1
 
 theorem liftDirection_smooth {U : Set D} {V : D → D} (hV : ContDiffOn ℝ ∞ V U) :
     ContDiffOn ℝ ∞ (liftDirection V) (cylinder U) :=
-  (hV.comp contDiffOn_fst (fun _ h => h.1)).prodMk contDiffOn_const
+  (hV.comp contDiffOn_fst (cylinder_fst_mapsTo U)).prodMk contDiffOn_const
 
 theorem liftScalar_smooth {U : Set D} {f : D → ℝ} (hf : ContDiffOn ℝ ∞ f U) :
     ContDiffOn ℝ ∞ (liftScalar f) (cylinder U) :=
-  hf.comp contDiffOn_fst (fun _ h => h.1)
+  hf.comp contDiffOn_fst (cylinder_fst_mapsTo U)
 
 theorem avg_smooth {U : Set D} (hU : IsOpen U) {f : D × ℝ → ℝ}
     (hf : ContDiffOn ℝ ∞ f (cylinder U)) : ContDiffOn ℝ ∞ (avg f) U :=
@@ -987,7 +991,10 @@ theorem MeanHypotheses.avg_quadraticFlux {U : Set D} {c : CorrectionState.Contex
 theorem MeanHypotheses.covariance_smooth {U : Set D} {c : CorrectionState.Context D} {u : CorrectionState.State D}
     (H : MeanHypotheses U c u) (i j : Fin 3) : MeanIncrementBounds.SmoothOn U (u.covariance i j) := by
   intro n
-  exact avg_smooth H.isOpen ((H.oscillation_smooth n i).mul (H.oscillation_smooth n j))
+  have hp : ContDiffOn ℝ ∞ (fun p : D × ℝ => u.oscillation n p i * u.oscillation n p j)
+      (cylinder U) := (H.oscillation_smooth n i).mul (H.oscillation_smooth n j)
+  change ContDiffOn ℝ ∞ (avg (fun p : D × ℝ => u.oscillation n p i * u.oscillation n p j)) U
+  exact avg_smooth H.isOpen hp
 
 theorem MeanHypotheses.stateFlux_smooth {U : Set D} {c : CorrectionState.Context D} {u : CorrectionState.State D}
     (H : MeanHypotheses U c u) (i j : Fin 3) : MeanIncrementBounds.SmoothOn U (stateFlux c u i j) := by

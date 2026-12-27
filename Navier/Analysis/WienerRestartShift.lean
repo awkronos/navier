@@ -164,23 +164,34 @@ theorem shiftPath_fixed (hν : 0 < ν) (hT : 0 < T) (a₀ : V1) (y : C(Icc (0 : 
     (h1T : t₁ < T) :
     shiftPath hT.le y t₁ = heatPath hν (y ⟨t₁, ⟨h1, h1T.le⟩⟩) +
       duhamelPath hν (sub_pos.mpr h1T).le (shiftPath hT.le y t₁) (shiftPath hT.le y t₁) := by
-  set hT' : 0 ≤ T - t₁ := (sub_pos.mpr h1T).le
+  let hT' : 0 ≤ T - t₁ := (sub_pos.mpr h1T).le
+  let z : C(Icc (0 : ℝ) (T - t₁), V1) := shiftPath hT.le y t₁
+  let b : V1 := y ⟨t₁, ⟨h1, h1T.le⟩⟩
   ext1 s
-  have hs0 : 0 ≤ (s : ℝ) := s.2.1
-  have hsT : t₁ + s ≤ T := by linarith [s.2.2]
-  rw [shiftPath_apply, extend_eq hT.le y ⟨by linarith, hsT⟩,
-    mild_shift hν hT a₀ y hyeq h1 hs0 hsT]
-  simp only [ContinuousMap.add_apply, duhamelPath_apply]
-  rw [duhamel_eq_causal hT' _ _ s.2.2]
-  congr 1
-  refine setIntegral_congr_fun measurableSet_Ioc fun σ hσ => ?_
-  show kernelOp ν σ (nl hT.le y (t₁ + s - σ)) =
-    kernelOp ν σ (tensorConv (extend hT' (shiftPath hT.le y t₁) (s - σ))
-      (extend hT' (shiftPath hT.le y t₁) (s - σ)))
-  have hm : s - σ ∈ Icc (0 : ℝ) (T - t₁) := ⟨by linarith [hσ.2], by linarith [hσ.1, s.2.2]⟩
-  rw [extend_eq hT' _ hm, shiftPath_apply]
-  unfold nl
-  rw [show t₁ + (s : ℝ) - σ = t₁ + ((s : ℝ) - σ) by ring]
+  let r : ℝ := s
+  have hr0 : 0 ≤ r := s.2.1
+  have hrT : r ≤ T - t₁ := s.2.2
+  have hts : t₁ + r ≤ T := by linarith
+  have htr : t₁ + r ∈ Icc (0 : ℝ) T := ⟨add_nonneg h1 hr0, hts⟩
+  let F (σ : ℝ) : V1 := kernelOp ν σ (nl hT.le y (t₁ + r - σ))
+  let G (σ : ℝ) : V1 :=
+    kernelOp ν σ (tensorConv (extend hT' z (r - σ)) (extend hT' z (r - σ)))
+  have hshift : z s = heatOp ν r b + ∫ σ in Ioc (0 : ℝ) r, F σ :=
+    (extend_eq hT.le y htr).trans (mild_shift hν hT a₀ y hyeq h1 hr0 hts)
+  have hcausal : duhamelPath hν hT' z z s = ∫ σ in Ioc (0 : ℝ) r, G σ :=
+    (duhamelPath_apply hν hT' z z s).trans (duhamel_eq_causal hT' z z hrT)
+  have hInt : (∫ σ in Ioc (0 : ℝ) r, F σ) = ∫ σ in Ioc (0 : ℝ) r, G σ := by
+    refine setIntegral_congr_fun measurableSet_Ioc fun σ hσ => ?_
+    have hm : r - σ ∈ Icc (0 : ℝ) (T - t₁) :=
+      ⟨sub_nonneg.mpr hσ.2, (sub_le_self _ hσ.1.le).trans hrT⟩
+    have he : extend hT' z (r - σ) = extend hT.le y (t₁ + (r - σ)) :=
+      (extend_eq hT' z hm).trans (shiftPath_apply hT.le y t₁ ⟨r - σ, hm⟩)
+    change kernelOp ν σ (nl hT.le y (t₁ + r - σ)) =
+      kernelOp ν σ (tensorConv (extend hT' z (r - σ)) (extend hT' z (r - σ)))
+    unfold nl
+    rw [he, add_sub_assoc]
+  change z s = heatOp ν r b + duhamelPath hν hT' z z s
+  exact hshift.trans (congrArg (fun v : V1 => heatOp ν r b + v) (hInt.trans hcausal.symm))
 
 /-! ## Every moment on the restarted path -/
 

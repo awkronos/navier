@@ -52,26 +52,25 @@ theorem continuous_criticalMildImage_positive
     {R : ℝ} (hR : 0 ≤ R) (huR : ∀ s, ‖u s‖ ≤ R) :
     Continuous fun τ : {t : ℝ // 0 < t} =>
       criticalMildImage ν hν u₀ u hu τ.1 τ.2.le := by
-  have htime : Continuous fun τ : {t : ℝ // 0 < t} =>
-      (⟨τ.1, τ.2.le⟩ : NNReal) :=
-    continuous_subtype_val.subtype_mk fun τ => τ.2.le
   rw [continuous_iff_continuousAt]
   intro τ
-  have hlinear : ContinuousAt (fun σ : {t : ℝ // 0 < t} =>
-      weightedHeatFlow ν σ.1 hν.le σ.2.le u₀) τ := by
-    have h := (continuous_weightedHeatFlow_nnreal ν hν.le u₀).comp htime
-    convert h.continuousAt using 1
-    funext σ
-    congr
-  have hduhamel : ContinuousAt (fun σ : {t : ℝ // 0 < t} =>
-      criticalMildDuhamel ν hν u hu σ.1) τ := by
-    have h := tendsto_criticalMildDuhamel_observation
-      ν hν u huc hu hR τ.2 huR
-    exact (h.comp continuous_subtype_val.continuousAt)
-  change ContinuousAt
-    ((fun σ : {t : ℝ // 0 < t} => weightedHeatFlow ν σ.1 hν.le σ.2.le u₀) +
-      fun σ => criticalMildDuhamel ν hν u hu σ.1) τ
-  exact hlinear.add hduhamel
+  unfold criticalMildImage
+  apply ContinuousAt.add
+  · let time (σ : {t : ℝ // 0 < t}) : NNReal := ⟨σ.1, σ.2.le⟩
+    have htime : Continuous time :=
+      continuous_subtype_val.subtype_mk fun σ => σ.2.le
+    have hheat := (continuous_weightedHeatFlow_nnreal ν hν.le u₀).continuousAt
+      (x := time τ)
+    have hcomp := Filter.Tendsto.comp hheat htime.continuousAt
+    change Filter.Tendsto
+      (fun σ : {t : ℝ // 0 < t} => weightedHeatFlow ν σ.1 hν.le σ.2.le u₀)
+      (𝓝 τ) (𝓝 (weightedHeatFlow ν τ.1 hν.le τ.2.le u₀))
+    exact hcomp
+  · have h := tendsto_criticalMildDuhamel_observation
+      ν hν u huc hu (R := R) (t := τ.1) hR τ.2 huR
+    have hval : ContinuousAt (fun σ : {t : ℝ // 0 < t} => σ.1) τ :=
+      continuous_subtype_val.continuousAt
+    exact h.comp hval
 
 /-- In ordinary `ContinuousOn` form, the full mild image is continuous on
 `Ioi 0`; the extension agrees with `criticalMildImage` there. -/
@@ -82,7 +81,7 @@ theorem continuousOn_criticalMildImage_positiveExtension
     (hu : ∀ s, LatticeDivergenceFree (u s))
     {R : ℝ} (hR : 0 ≤ R) (huR : ∀ s, ‖u s‖ ≤ R) :
     ContinuousOn (criticalMildImagePositiveExtension ν hν u₀ u hu) (Ioi 0) := by
-  rw [continuousOn_iff_continuous_restrict]
+  rw [continuousOn_iff_continuous_domRestrict]
   change Continuous fun τ : {t : ℝ // 0 < t} =>
     criticalMildImagePositiveExtension ν hν u₀ u hu τ.1
   convert continuous_criticalMildImage_positive ν hν u₀ u huc hu hR huR using 1

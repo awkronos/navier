@@ -390,11 +390,15 @@ theorem energyHistory_eq_logS (F : Profile) {XR : ℝ} (hXR : 0 < XR)
     energyHistory F XR c η (XR*Real.exp y) = XR*HeatSwitchCone.logS F XR c (y,η) := by
   unfold energyHistory
   rw [integral_log_radius _ hXR, (HeatSwitchCone.logS_eq_past_integral F hXR c hη y).2]
-  congr 1
-  apply setIntegral_congr_fun measurableSet_Iic
-  intro t ht
-  simp only [HeatedOutgoing.energyDensity,HeatSwitchCone.logE,HeatedOutgoing.U,
-    OutgoingDilation.U,OutgoingProfile.Profile.U,mul_div_cancel_left₀ _ hXR.ne',Real.log_exp]
+  have hIntegral :
+      (∫ t in Iic y, Real.exp t * HeatedOutgoing.energyDensity F XR c η (XR*Real.exp t)) =
+        ∫ t in Iic y, Real.exp t *
+          (F.logU (t,η) ^ 2 - HeatSwitchCone.logE F XR c (t,η) ^ 2 / 2) := by
+    apply setIntegral_congr_fun measurableSet_Iic
+    intro t ht
+    simp only [HeatedOutgoing.energyDensity,HeatSwitchCone.logE,HeatedOutgoing.U,
+      OutgoingDilation.U,OutgoingProfile.Profile.U,mul_div_cancel_left₀ _ hXR.ne',Real.log_exp]
+  exact congrArg (fun value : ℝ => XR * value) hIntegral
 
 open HeatSwitchCone (logE logI logS logPi)
 open ProfileHistories (radialPartial parameterPartial)
@@ -1348,8 +1352,11 @@ theorem scalar_fields_continuousOn (F : Profile) {XR C : ℝ} (w : CompensationW
     ContinuousOn (HeatSwitchCone.Ns F XR w.coefficients) closedLogDomain ∧
     ContinuousOn (HeatSwitchCone.radialA F XR w.coefficients) closedLogDomain := by
   let G : (ℝ × ℝ) → HeatSwitchCone.Control × (ℝ × ℝ) := fun p => (HeatSwitchCone.controls F w p.2,p)
+  have hsnd : MapsTo Prod.snd closedLogDomain HeatedOutgoing.parameterDomain := by
+    intro p hp
+    exact hp.2
   have hc : ContinuousOn G closedLogDomain :=
-    ((controls_continuousOn F w).comp continuousOn_snd (fun _ hp => hp.2)).prodMk continuousOn_id
+    ((controls_continuousOn F w).comp continuousOn_snd hsnd).prodMk continuousOn_id
   have he : ContinuousOn (fun p => HeatSwitchCone.value (HeatSwitchCone.freeE F) (G p)) closedLogDomain :=
     (HeatSwitchCone.value_contDiff (HeatSwitchCone.freeE_contDiff F)).continuous.comp_continuousOn hc
   have heq (p : ℝ × ℝ) (hp : p ∈ closedLogDomain) :

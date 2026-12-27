@@ -354,16 +354,44 @@ theorem projectedOperator_continuousOn {X H : Type*} [TopologicalSpace X]
     (hn : ContinuousOn n S) (hnd : ContinuousOn nd S) (hA : ContinuousOn A S)
     (hδ : ContinuousOn δ S) (hne : ∀ z ∈ S, n z ≠ 0) :
     ContinuousOn (fun z => TangentODE.projectedOperator (n z) (nd z) (A z) (δ z)) S := by
+  have hin : ContinuousOn (fun z => innerSL ℝ (n z)) S :=
+    (innerSL ℝ).continuous.comp_continuousOn hn
+  have hind : ContinuousOn (fun z => innerSL ℝ (nd z)) S :=
+    (innerSL ℝ).continuous.comp_continuousOn hnd
+  have hcomp : ContinuousOn (fun z => (innerSL ℝ (n z)).comp (A z)) S :=
+    ContinuousOn.clm_comp (g := fun z => innerSL ℝ (n z)) (f := A) hin hA
   have hlin : ContinuousOn (fun z => (innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z)) S :=
-    (((innerSL ℝ).continuous.comp_continuousOn hn).clm_comp hA).sub
-      ((innerSL ℝ).continuous.comp_continuousOn hnd)
+    ContinuousOn.sub (f := fun z => (innerSL ℝ (n z)).comp (A z))
+      (g := fun z => innerSL ℝ (nd z)) hcomp hind
+  have hnn : ContinuousOn (fun z => ⟪n z, n z⟫_ℝ) S := hn.inner hn
+  have hinv : ContinuousOn (fun z => (⟪n z, n z⟫_ℝ)⁻¹) S :=
+    ContinuousOn.inv₀ (f := fun z => ⟪n z, n z⟫_ℝ) hnn
+      (fun z hz => inner_self_ne_zero.mpr (hne z hz))
   have hv : ContinuousOn (fun z => (⟪n z, n z⟫_ℝ)⁻¹ • n z) S :=
-    ((hn.inner hn).inv₀ (fun z hz => inner_self_ne_zero.mpr (hne z hz))).smul hn
+    ContinuousOn.smul (f := fun z => (⟪n z, n z⟫_ℝ)⁻¹) (g := n) hinv hn
+  have hpair : ContinuousOn (fun z => ((innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z),
+      (⟪n z, n z⟫_ℝ)⁻¹ • n z)) S := hlin.prodMk hv
   have ho : ContinuousOn (fun z =>
       ((innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z)).smulRight
         ((⟪n z, n z⟫_ℝ)⁻¹ • n z)) S :=
-    isBoundedBilinearMap_smulRight.continuous.comp_continuousOn (hlin.prodMk hv)
-  exact (hA.neg.add ho).sub (hδ.smul continuousOn_const)
+    Continuous.comp_continuousOn
+      (g := fun p : (H →L[ℝ] ℝ) × H => p.1.smulRight p.2)
+      (f := fun z => ((innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z),
+        (⟪n z, n z⟫_ℝ)⁻¹ • n z))
+      (isBoundedBilinearMap_smulRight (𝕜 := ℝ) (E := H) (F := H)).continuous hpair
+  have hneg : ContinuousOn (fun z => -A z) S := hA.neg
+  have hadd : ContinuousOn (fun z => -A z +
+      ((innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z)).smulRight
+        ((⟪n z, n z⟫_ℝ)⁻¹ • n z)) S :=
+    ContinuousOn.add (f := fun z => -A z) (g := fun z =>
+      ((innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z)).smulRight
+        ((⟪n z, n z⟫_ℝ)⁻¹ • n z)) hneg ho
+  have hds : ContinuousOn (fun z => δ z • (ContinuousLinearMap.id ℝ H)) S :=
+    ContinuousOn.smul (f := δ) (g := fun _ => ContinuousLinearMap.id ℝ H) hδ continuousOn_const
+  unfold TangentODE.projectedOperator
+  exact (ContinuousOn.sub (f := fun z => -A z +
+      ((innerSL ℝ (n z)).comp (A z) - innerSL ℝ (nd z)).smulRight
+        ((⟪n z, n z⟫_ℝ)⁻¹ • n z)) (g := fun z => δ z • (ContinuousLinearMap.id ℝ H)) hadd hds)
 
 theorem projectedForcing_continuousOn {X : Type*} [TopologicalSpace X]
     {S : Set X} {n f : X → Space} (hn : ContinuousOn n S) (hf : ContinuousOn f S)

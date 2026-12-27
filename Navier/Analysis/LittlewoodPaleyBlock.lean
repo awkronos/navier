@@ -84,8 +84,8 @@ theorem integrable_profile_integrand {a : ES → ComplexSpace} (hd : WDatum a) {
     refine .mul ?_ ?_
     · exact (continuous_norm.pow n).aestronglyMeasurable
     · refine Measurable.aestronglyMeasurable ?_
-      exact Finset.measurable_sum _ fun i _ =>
-        (((measurable_pi_apply i).comp hd.meas).norm).pow_const 2
+      exact Finset.measurable_sum (Finset.univ : Finset (Fin 3)) fun i _ =>
+        (((measurable_pi_apply i).comp hd.meas).norm).pow_const (2 : ℕ)
   refine ⟨hmeas, ?_⟩
   unfold HasFiniteIntegral
   have hrew : (fun ξ : ES => ‖‖ξ‖ ^ n * ∑ i : Fin 3, ‖a ξ i‖ ^ 2‖ₑ) =ᵐ[volume]

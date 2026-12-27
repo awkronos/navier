@@ -316,22 +316,28 @@ theorem spinorFieldLam_differentiableAt_zero (lam : ℝ) :
       funext y
       simp [spinorFieldLam, div_eq_mul_inv]
     rw [hf]
-    apply DifferentiableAt.mul
-    · exact (((ContinuousLinearMap.proj (i := (1 : Fin 3))) : Space →L[ℝ] ℝ).differentiableAt).const_mul (-lam)
-    · apply DifferentiableAt.inv
-      · exact (denom_contDiff lam).differentiable (by norm_num) |>.differentiableAt
-      · simp [denom]
+    have hinv : DifferentiableAt ℝ (fun y : Space => (denom lam y)⁻¹) 0 :=
+      DifferentiableAt.inv (h := fun y : Space => denom lam y)
+        ((denom_contDiff lam).differentiable (by norm_num) |>.differentiableAt)
+        (by simp [denom])
+    exact DifferentiableAt.mul (a := fun y : Space => -lam * y 1)
+      (b := fun y : Space => (denom lam y)⁻¹)
+      ((((ContinuousLinearMap.proj (i := (1 : Fin 3))) : Space →L[ℝ] ℝ).differentiableAt).const_mul (-lam))
+      hinv
   · show DifferentiableAt ℝ (fun y : Space => spinorFieldLam lam y 1) 0
     have hf : (fun y : Space => spinorFieldLam lam y 1)
         = (fun y : Space => (lam * y 0) * (denom lam y)⁻¹) := by
       funext y
       simp [spinorFieldLam, div_eq_mul_inv]
     rw [hf]
-    apply DifferentiableAt.mul
-    · exact (((ContinuousLinearMap.proj (i := (0 : Fin 3))) : Space →L[ℝ] ℝ).differentiableAt).const_mul lam
-    · apply DifferentiableAt.inv
-      · exact (denom_contDiff lam).differentiable (by norm_num) |>.differentiableAt
-      · simp [denom]
+    have hinv : DifferentiableAt ℝ (fun y : Space => (denom lam y)⁻¹) 0 :=
+      DifferentiableAt.inv (h := fun y : Space => denom lam y)
+        ((denom_contDiff lam).differentiable (by norm_num) |>.differentiableAt)
+        (by simp [denom])
+    exact DifferentiableAt.mul (a := fun y : Space => lam * y 0)
+      (b := fun y : Space => (denom lam y)⁻¹)
+      ((((ContinuousLinearMap.proj (i := (0 : Fin 3))) : Space →L[ℝ] ℝ).differentiableAt).const_mul lam)
+      hinv
   · show DifferentiableAt ℝ (fun y : Space => spinorFieldLam lam y 2) 0
     have hf : (fun y : Space => spinorFieldLam lam y 2) = (fun _ : Space => (0 : ℝ)) := rfl
     rw [hf]

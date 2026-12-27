@@ -915,7 +915,7 @@ def extendedAngularMoment (d : TailData) (amp : ℝ → ℝ) (eta y : ℝ) : ℝ
 theorem extendedAngularMoment_eq (d : TailData) (amp : ℝ → ℝ) (eta y : ℝ) :
     extendedAngularMoment d amp eta y = angularMoment d.core amp eta y := by
   unfold extendedAngularMoment angularMoment
-  congr 1
+  refine congrArg (fun z : ℝ => (5 / 2) * Real.sqrt 2 * d.core.P * eta * shape eta + z) ?_
   apply intervalIntegral.integral_congr
   intro t _
   dsimp only
@@ -956,9 +956,21 @@ theorem finalAngular_hasDerivAt_on_release (d : TailData) (eta : ℝ) {y : ℝ}
     HasDerivAt (fun t => finalAngular d (t, eta))
       (finalAngular d (y, eta) * (profileSlope d y - 1 / 2)) y := by
   have hflat : d.flattenEnd < y := (releaseStart_gt_flattenEnd d).trans_le hy
-  have hshape := ((tailShape_hasDerivAt d (y - tailStart d)).comp y
-    ((hasDerivAt_id y).sub_const (tailStart d))).div_const (1 - d.rho)
-  have hprod := (carrier_hasDerivAt d hy).mul hshape
+  have hinner : HasDerivAt (fun t : ℝ => t - tailStart d) 1 y := by
+    simpa using (hasDerivAt_id y).sub_const (tailStart d)
+  have hcomp : HasDerivAt (fun t : ℝ => tailShape d (t - tailStart d))
+      (tailShapeDeriv d (y - tailStart d) * 1) y :=
+    HasDerivAt.comp (h₂ := tailShape d) (h := fun t : ℝ => t - tailStart d) y
+      (tailShape_hasDerivAt d (y - tailStart d)) hinner
+  have hshape : HasDerivAt (fun t : ℝ => tailShape d (t - tailStart d) / (1 - d.rho))
+      (tailShapeDeriv d (y - tailStart d) * 1 / (1 - d.rho)) y :=
+    HasDerivAt.div_const (c := fun t : ℝ => tailShape d (t - tailStart d)) hcomp (1 - d.rho)
+  have hprod : HasDerivAt (fun t : ℝ => carrier d t * (tailShape d (t - tailStart d) / (1 - d.rho)))
+      (carrier d y * (releaseSlope d (y - d.releaseStart) - 1 / 2) *
+          (tailShape d (y - tailStart d) / (1 - d.rho)) +
+        carrier d y * (tailShapeDeriv d (y - tailStart d) * 1 / (1 - d.rho))) y :=
+    HasDerivAt.mul (c := carrier d) (d := fun t : ℝ => tailShape d (t - tailStart d) / (1 - d.rho))
+      (carrier_hasDerivAt d hy) hshape
   have heq : (fun t => finalAngular d (t, eta)) =ᶠ[𝓝 y]
       (fun t => carrier d t * (tailShape d (t - tailStart d) / (1 - d.rho))) := by
     filter_upwards [lt_mem_nhds hflat] with t ht

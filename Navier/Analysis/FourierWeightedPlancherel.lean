@@ -110,40 +110,35 @@ theorem sum_integral_normSq_lineDeriv_eq (f : 𝓢(ES, ℂ)) :
     refine this.congr ?_
     filter_upwards with ξ
     exact norm_fourier_lineDerivOp_sq f (EuclideanSpace.single j (1:ℝ)) ξ
-  calc ∑ j : Fin 3, ∫ x : ES, ‖(∂_{EuclideanSpace.single j (1:ℝ)} f) x‖ ^ 2
+  have e1 : ∑ j : Fin 3, ∫ x : ES, ‖(∂_{EuclideanSpace.single j (1:ℝ)} f) x‖ ^ 2
       = ∑ j : Fin 3, ∫ ξ : ES, (2 * Real.pi) ^ 2 *
           (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2 :=
-        Finset.sum_congr rfl fun j _ => hstep j
-    _ = ∫ ξ : ES, ∑ j : Fin 3, (2 * Real.pi) ^ 2 *
+    Finset.sum_congr rfl fun j _ => hstep j
+  have e2 : ∑ j : Fin 3, ∫ ξ : ES, (2 * Real.pi) ^ 2 *
+          (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2
+      = ∫ ξ : ES, ∑ j : Fin 3, (2 * Real.pi) ^ 2 *
           (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2 :=
-        (integral_finsetSum _ fun j _ => hint j).symm
-    _ = ∫ ξ : ES, (2 * Real.pi) ^ 2 * (‖ξ‖ ^ 2 * ‖(𝓕 f) ξ‖ ^ 2) := by
-        apply integral_congr_ae
-        filter_upwards with ξ
-        have hsum : ∑ j : Fin 3, (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2
-            = ‖ξ‖ ^ 2 := by
-          have hin : ∀ j : Fin 3,
-              (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) = ξ j := by
-            intro j
-            rw [EuclideanSpace.inner_single_right]
-            simp
-          rw [Finset.sum_congr rfl fun j _ => by rw [hin j]]
-          rw [EuclideanSpace.norm_eq]
-          rw [Real.sq_sqrt (Finset.sum_nonneg fun j _ => sq_nonneg _)]
-          exact Finset.sum_congr rfl fun j _ => by
-            rw [Real.norm_eq_abs, sq_abs]
-        calc ∑ j : Fin 3, (2 * Real.pi) ^ 2 *
-              (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2
-            = ∑ j : Fin 3,
-                (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2 *
-                  ((2 * Real.pi) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2) :=
-              Finset.sum_congr rfl fun j _ => by ring
-            _ = ‖ξ‖ ^ 2 * ((2 * Real.pi) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2) := by
-              rw [← Finset.sum_mul, hsum]
-            _ = (2 * Real.pi) ^ 2 * (‖ξ‖ ^ 2 * ‖(𝓕 f) ξ‖ ^ 2) := by
-              ring
-    _ = (2 * Real.pi) ^ 2 * ∫ ξ : ES, ‖ξ‖ ^ 2 * ‖(𝓕 f) ξ‖ ^ 2 :=
-        integral_const_mul _ _
+    (integral_finsetSum _ fun j _ => hint j).symm
+  have e3 : ∫ ξ : ES, ∑ j : Fin 3, (2 * Real.pi) ^ 2 *
+          (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2 * ‖(𝓕 f) ξ‖ ^ 2
+      = ∫ ξ : ES, (2 * Real.pi) ^ 2 * (‖ξ‖ ^ 2 * ‖(𝓕 f) ξ‖ ^ 2) := by
+    apply integral_congr_ae
+    filter_upwards with ξ
+    have hsum : ∑ j : Fin 3, (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) ^ 2
+        = ‖ξ‖ ^ 2 := by
+      have hin : ∀ j : Fin 3,
+          (inner ℝ ξ (EuclideanSpace.single j (1:ℝ))) = ξ j := by
+        intro j
+        rw [EuclideanSpace.inner_single_right]
+        simp
+      rw [Finset.sum_congr rfl fun j _ => by rw [hin j]]
+      rw [EuclideanSpace.norm_eq]
+      rw [Real.sq_sqrt (Finset.sum_nonneg fun j _ => sq_nonneg _)]
+      exact Finset.sum_congr rfl fun j _ => by
+        rw [Real.norm_eq_abs, sq_abs]
+    rw [← hsum, Finset.sum_mul, Finset.mul_sum]
+    exact Finset.sum_congr rfl fun j _ => by ring
+  rw [e1, e2, e3, integral_const_mul]
 
 /-- Weighted square-integrability of a Schwartz map: `‖x‖ᵏ‖g x‖²` is
 integrable (decay bound times `integrable_pow_mul`). -/

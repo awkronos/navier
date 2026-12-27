@@ -608,7 +608,8 @@ theorem energy_continuousOn {a b : ℝ} {u v : VelocityField}
     ContinuousOn (energy u v) (Icc a b) := by
   have hF : ContDiffOn ℝ ∞ (fun z : SpaceTime => ‖(u - v) z‖ ^ 2)
       (Icc a b ×ˢ univ) := (hu.sub hv).norm_sq ℝ
-  exact cubeIntegral_continuousOn_Icc hF.continuousOn
+  exact cubeIntegral_continuousOn_Icc (F := fun z : SpaceTime => ‖(u - v) z‖ ^ 2)
+    hF.continuousOn
 
 /-- Differentiation under the genuine spatial integral is justified by
 joint smoothness and compactness of the cube. -/

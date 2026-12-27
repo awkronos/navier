@@ -538,14 +538,21 @@ theorem physicalPhase_affine (D : AssemblyData Parameter) (h Qr : ℝ) (I : ℕ)
   rw [nativeMap_add_angle]
   exact actualCarrier_affine D.background D.carrierBlock j D.reference.band (nativeMap h Qr I z) s
 
+private theorem scaled_angleLift_native_invariant {E : Type} [SMul ℝ E]
+    (f : Parameter × Plane → E) (h Qr : ℝ) (I : ℕ) (a : ℝ) :
+    Invariant ((0 : ℝ), coordinateVector 1)
+      (fun z => a • angleLift f (nativeMap h Qr I z)) := by
+  intro z s
+  dsimp only
+  rw [nativeMap_add_angle]
+  exact congrArg (fun value : E => a • value)
+    (angleLift_invariant f (nativeMap h Qr I z) s)
+
 theorem physicalRaw_invariant (D : AssemblyData Parameter) (h Qr : ℝ) (I : ℕ) (j : ℤ) :
     Invariant ((0 : ℝ), coordinateVector 1) (physicalRaw D h Qr I j) := by
-  intro z s
-  unfold physicalRaw
-  rw [nativeMap_add_angle]
-  congr 1
-  exact angleLift_invariant (referenceVelocity D.reference D.context D.state D.carrierBlock
-    D.gaussianInput D.aliasInput j) (nativeMap h Qr I z) s
+  exact scaled_angleLift_native_invariant
+    (referenceVelocity D.reference D.context D.state D.carrierBlock
+      D.gaussianInput D.aliasInput j) h Qr I (Qr ^ (-CoordinateAlgebra.A h))
 
 theorem angle_translate_pack (t r theta z s : ℝ) :
     (t, AxisymmetricResidual.pack r theta z) + s • ((0 : ℝ), coordinateVector 1) =
@@ -746,9 +753,9 @@ theorem reference_physical_velocity (hQr : 0 < Qr) {z : SpaceTime} (hz : 0 < z.2
       (y.1, CylindricalResidual.chart y.2)) =ᶠ[𝓝 z]
       (fun y => CylindricalResidual.frame (y.2 1)
         (PhysicalCurlCovariance.ScaledGraph.realPotential G (Qr ^ (-h)) B y)) := by
-    filter_upwards [hvalue,
-      (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hz,
-      hm (D.strip.isOpen_domain.mem_nhds hx)] with y hv hyr hy
+    have hr : {y : SpaceTime | 0 < y.2 0} ∈ 𝓝 z :=
+      (isOpen_lt continuous_const (PhysicalGraphBounds.coordinateProjection 0).continuous).mem_nhds hz
+    filter_upwards [hvalue, hr, hm (D.strip.isOpen_domain.mem_nhds hx)] with y hv hyr hy
     unfold physicalPotential
     rw [hv, referencePotential_eq_common D H C hQr hyr hy]
     rfl
@@ -885,8 +892,10 @@ noncomputable def bandDomain (D : AssemblyData Parameter) (h Q Qr : ℝ) (gap : 
     parameterChange h Q Qr (waveEquiv x).1.1 ∈ U}
 
 theorem bandDomain_open (D : AssemblyData Parameter) (h Q Qr : ℝ) (gap : ℕ)
-    {U : Set Parameter} (hU : IsOpen U) : IsOpen (bandDomain D h Q Qr gap U) :=
-  (isOpen_lt continuous_const continuous_fst.fst).inter
+    {U : Set Parameter} (hU : IsOpen U) : IsOpen (bandDomain D h Q Qr gap U) := by
+  have hzero : Continuous (fun _ : Cylinder => (0 : ℝ)) := continuous_const
+  have htime : Continuous (fun x : Cylinder => x.1.1) := continuous_fst.fst
+  exact (isOpen_lt hzero htime).inter
     (((referenceDomain_open D).preimage (cylinderChange h Q Qr gap).continuous).inter
       (hU.preimage ((parameterChange_smooth h Q Qr).continuous.comp waveEquiv.continuous.fst.fst)))
 
@@ -1028,13 +1037,10 @@ theorem complexPhysicalPressure_periodic (D : AssemblyData Parameter) (h Qr : �
     Periodic (fun theta => complexPhysicalPressure D h Qr I j
       (t, AxisymmetricResidual.pack r theta z)) (2 * Real.pi) := by
   intro theta
-  have hp : Invariant ((0 : ℝ), coordinateVector 1) (physicalPressureCoefficient D h Qr I j) := by
-    intro x s
-    unfold physicalPressureCoefficient
-    rw [nativeMap_add_angle]
-    congr 1
-    exact angleLift_invariant (ParticularWaveAssembly.referencePressure D.reference D.context D.state
-      D.carrierBlock D.gaussianInput D.aliasInput j) (nativeMap h Qr I x) s
+  have hp : Invariant ((0 : ℝ), coordinateVector 1) (physicalPressureCoefficient D h Qr I j) :=
+    scaled_angleLift_native_invariant
+      (ParticularWaveAssembly.referencePressure D.reference D.context D.state D.carrierBlock
+        D.gaussianInput D.aliasInput j) h Qr I (Qr ^ (-(2 * CoordinateAlgebra.A h)))
   have hf : referenceFrequency D j *
       ((D.carrierBlock.angularFrequency D.reference.band : ℝ) / D.carrierBlock.frequency D.reference.band) =
       ((j * D.carrierBlock.angularFrequency D.reference.band : ℤ) : ℝ) := by

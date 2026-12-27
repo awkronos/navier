@@ -91,7 +91,7 @@ def sample (c : ℂ) {ρ σ : ℝ} (hgap : ρ < σ) (θ : ℝ) :
 def weight (δ θ : ℝ) : ℂ := I / circleMap 0 δ θ
 
 theorem continuous_weight {δ : ℝ} (hδ : 0 < δ) : Continuous (weight δ) :=
-  continuous_const.div (continuous_circleMap 0 δ) (offset_ne_zero hδ)
+  Continuous.div (f := fun _ : ℝ => I) (g := fun θ => circleMap 0 δ θ) continuous_const (continuous_circleMap 0 δ) (offset_ne_zero hδ)
 
 theorem norm_weight {δ : ℝ} (hδ : 0 < δ) (θ : ℝ) : ‖weight δ θ‖ = δ⁻¹ := by
   simp [weight, norm_circleMap_zero, abs_of_pos hδ, one_div]

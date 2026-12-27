@@ -230,9 +230,11 @@ theorem zerothPotential_smooth (B N0 : ℕ) :
   exact ActualPhysicalStageBounds.initialPotential_smooth certificate modulation upper B _ _ _ le_rfl le_rfl
 
 theorem zerothPressure_smooth (B N0 : ℕ) :
-    ContDiffOn ℝ ∞ (zerothPressure B N0) (ActualCandidateConstruction.physicalDomain B N0) :=
-  ((FinalSlowBase.pressure_smooth certificate modulation upper B).mono
-    (fun _ hw => ⟨hw.1, mem_univ _⟩)).add (initialPressure_smooth B N0)
+    ContDiffOn ℝ ∞ (zerothPressure B N0) (ActualCandidateConstruction.physicalDomain B N0) := by
+  have hsub : ActualCandidateConstruction.physicalDomain B N0 ⊆ BaseResidual.past :=
+    fun _ hw => ⟨hw.1, mem_univ _⟩
+  exact ((FinalSlowBase.pressure_smooth certificate modulation upper B).mono hsub).add
+    (initialPressure_smooth B N0)
 
 /-! ## The particular fields come from the same current state
 
@@ -776,6 +778,35 @@ theorem particularPressure_on_chart (B N0 : ℕ)
 
 /-! ## The quantitative component record uses these exact sequences -/
 
+private theorem pressureRepresentation_succ (B N0 : ℕ)
+    (hN : ActualCarrierGeometry.geometricThreshold ≤ N0)
+    {D : Type} [NormedAddCommGroup D] [NormedSpace ℝ D] {I K : Type*}
+    (W : GluedStageEstimates.SignedInputs D I K) (j : ℕ)
+    (hP : EqOn (W.pressure j).pressure (signedPressure B N0 hN j)
+      (ActualCandidateConstruction.physicalDomain B N0)) :
+    EqOn (GluedStageEstimates.pressure (runData B N0 hN) (meanCycleInput B N0 hN)
+      (ActualCandidateConstruction.firstBand_four B N0) W
+      (GluedStageEstimates.currentPressure B N0 (ActualCandidateConstruction.firstBand B N0)) j)
+      (pressureStages B N0 hN (j + 1)) (ActualCandidateConstruction.physicalDomain B N0) := by
+  intro w hw
+  unfold GluedStageEstimates.pressure
+  have hparticular :
+      GluedStageEstimates.currentPressure B N0 (ActualCandidateConstruction.firstBand B N0) j w =
+        particularPressure B N0 j w := rfl
+  have hmean :
+      (ActualStageEstimates.pressureInput (runData B N0 hN) (meanCycleInput B N0 hN)
+        (ActualCandidateConstruction.firstBand_four B N0) j).family.field w =
+      ((ActualMeanPhysicalData.initialCycleData (meanCycleInput B N0 hN)).pressureIncrementFamily j).field w :=
+    rfl
+  calc
+    _ = particularPressure B N0 j w + signedPressure B N0 hN j w +
+        ((ActualMeanPhysicalData.initialCycleData (meanCycleInput B N0 hN)).pressureIncrementFamily j).field w :=
+      congrArg₂ (· + ·) (congrArg₂ (· + ·) hparticular (hP hw)) hmean
+    _ = positivePressure B N0 hN j w := by
+      simp only [positivePressure, Pi.add_apply,
+        ActualCandidateConstruction.pressureMeanStages_succ (meanCycleInput B N0 hN)]
+    _ = _ := congrFun (pressureStages_succ B N0 hN j).symm w
+
 theorem representations_of_signed_eqOn (B N0 : ℕ)
     (hN : ActualCarrierGeometry.geometricThreshold ≤ N0)
     {D : Type} [NormedAddCommGroup D] [NormedSpace ℝ D] {I K : Type*}
@@ -808,13 +839,8 @@ theorem representations_of_signed_eqOn (B N0 : ℕ)
   · intro j w _
     rw [directStages_eq, ActualCandidateConstruction.angularMeanStages_succ (meanCycleInput B N0 hN)]
     rfl
-  · intro j w hw
-    rw [pressureStages_succ]
-    change particularPressure B N0 j w + (W.pressure j).pressure w +
-        ((ActualMeanPhysicalData.initialCycleData (meanCycleInput B N0 hN)).pressureIncrementFamily j).field w = _
-    rw [hP j hw, positivePressure,
-      ActualCandidateConstruction.pressureMeanStages_succ (meanCycleInput B N0 hN)]
-    rfl
+  · intro j
+    exact pressureRepresentation_succ B N0 hN W j (hP j)
 
 theorem stages_smooth_of_signed_eqOn (B N0 : ℕ)
     (hN : ActualCarrierGeometry.geometricThreshold ≤ N0)

@@ -91,11 +91,9 @@ theorem scaledCoordinates_band (n m k : ℕ) {x : Point} (hT : 0 < x.2.1.1) :
     SlowBorelBase.scaleMap (ChartScales.Q m)
         (BaseChartJets.normalizedCoordinates CorrectionInitialization.ActualPrimary.h (BaseContextAssembly.slowCoordinates (GaugeStateCoherence.bandChartEquiv CorrectionInitialization.ActualPrimary.h n m k x))) =
       SlowBorelBase.scaleMap (ChartScales.Q n) (BaseChartJets.normalizedCoordinates CorrectionInitialization.ActualPrimary.h (BaseContextAssembly.slowCoordinates x)) := by
-  rw [normalizedCoordinates_band n m k hT]
-  apply Prod.ext
-  · change ChartScales.Q m * ((ChartScales.Q n / ChartScales.Q m) * _) = ChartScales.Q n * _
-    field_simp [(ChartScales.Q_pos m).ne']
-  · rfl
+  simp only [normalizedCoordinates_band n m k hT, SlowBorelBase.scaleMap_apply, ← mul_assoc,
+    mul_comm (ChartScales.Q m) (ChartScales.Q n / ChartScales.Q m),
+    div_mul_cancel₀ _ (ChartScales.Q_pos m).ne']
 
 theorem axialFactor_band (n m k : ℕ) {x : Point} (hT : 0 < x.2.1.1) :
     GaugeStateCoherence.bandVelocityScale CorrectionInitialization.ActualPrimary.h n m *

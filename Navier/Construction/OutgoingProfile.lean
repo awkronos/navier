@@ -153,7 +153,8 @@ def domain : Set (ℝ × ℝ) := Ioi 0 ×ˢ univ
 
 theorem logarithmic_coordinates_contDiffOn :
     ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => (Real.log p.1, p.2)) domain := by
-  exact (contDiffOn_fst.log (fun p hp => ne_of_gt hp.1)).prodMk contDiffOn_snd
+  have hfst : ContDiffOn ℝ ∞ (Prod.fst : ℝ × ℝ → ℝ) domain := contDiffOn_fst
+  exact (hfst.log (fun _ hp => ne_of_gt hp.1)).prodMk contDiffOn_snd
 
 namespace Profile
 
@@ -164,8 +165,9 @@ theorem U_contDiffOn (F : Profile) : ContDiffOn ℝ ∞ F.U domain :=
   F.logU_contDiff.comp_contDiffOn logarithmic_coordinates_contDiffOn
 
 theorem H_contDiffOn (F : Profile) : ContDiffOn ℝ ∞ F.H domain := by
-  exact ((contDiffOn_const.mul contDiffOn_fst).sqrt
-    (fun p hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul F.E_contDiffOn
+  have harg : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => 2 * p.1) domain :=
+    contDiffOn_const.mul contDiffOn_fst
+  exact (harg.sqrt (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul F.E_contDiffOn
 
 theorem pressureChange_zero (F : Profile) (eta : ℝ) {y : ℝ}
     (hy : y ∉ Ioo (F.data.releaseStart - 4) F.data.releaseStart) :
@@ -520,7 +522,7 @@ theorem image_exp_Ioi (y : ℝ) : Real.exp '' Ioi y = Ioi (Real.exp y) := by
   · intro hX
     have hp : 0 < X := (Real.exp_pos y).trans hX
     refine ⟨Real.log X, ?_, Real.exp_log hp⟩
-    exact Real.exp_lt_exp.mp (by rw [Real.exp_log hp]; exact hX)
+    exact (Real.log_exp y).symm.trans_lt (Real.log_lt_log (Real.exp_pos y) hX)
 
 namespace Profile
 

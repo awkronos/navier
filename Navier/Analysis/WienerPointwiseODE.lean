@@ -329,7 +329,7 @@ theorem good_bil {T : ℝ} {U V : ℝ → ES → ComplexSpace} (hU : Good T U) (
       have hr : ContinuousOn (fun t => rawNavierConvection (U t) (V t) ξ) (Icc (0 : ℝ) T) := by
         refine continuousOn_pi.mpr fun i => ?_
         unfold rawNavierConvection
-        exact continuousOn_finset_sum _ fun j _ => continuousOn_const.mul (hc j i)
+        exact continuousOn_finsetSum _ fun j _ => continuousOn_const.mul (hc j i)
       exact hr.const_smul Complex.I
     exact (continuous_leray_const ξ).comp_continuousOn hraw
 
@@ -438,8 +438,8 @@ theorem W_succ (ν : ℝ) (w : ℝ → ES → ComplexSpace) (k : ℕ) (t : ℝ) 
       ∑ i ∈ Finset.range (k + 1),
         k.choose i • continuousNavierBilinear (W ν w i t) (W ν w (k - i) t) ξ := by
   show Wv ν w (k + 1) (k + 1) t ξ = _
-  simp only [Wv, show ¬ (k + 1 ≤ k) by omega, if_false]
-  congr 1
+  simp only [Wv, ite_eq_right (Nat.not_succ_le_self k)]
+  refine congrArg (fun z : ComplexSpace => heatSym2 ν ξ • W ν w k t ξ + z) ?_
   refine Finset.sum_congr rfl fun i hi => ?_
   have hi' : i ≤ k := by have := Finset.mem_range.mp hi; omega
   rw [Wv_eq ν w hi', Wv_eq ν w (Nat.sub_le k i)]

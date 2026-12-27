@@ -137,10 +137,11 @@ theorem initializedPotential_smooth (upper : ℝ) (B : ℕ)
     (MA : MeanData F.data.h (CoordinateAlgebra.A F.data.h - 1 / 2))
     {qbig : ℝ} (hq : qbig ≤ ChartScales.Q MA.firstBand) :
     ContDiffOn ℝ ∞ (initializedPotential H v upper B WA MA)
-      (CutStageEstimates.physicalSublevel F.data.h qbig) :=
-  ((TailGaugePotential.finalPotential_smooth H v upper B).mono
-    (fun _ hw => ⟨hw.1, mem_univ _⟩)).add
-      (potentialIncrement_smooth WA MA F.data.h_pos F.data.h_lt_half hq)
+      (CutStageEstimates.physicalSublevel F.data.h qbig) := by
+  have hsub : CutStageEstimates.physicalSublevel F.data.h qbig ⊆ BaseResidual.past :=
+    fun _ hw => ⟨hw.1, mem_univ _⟩
+  exact ((TailGaugePotential.finalPotential_smooth H v upper B).mono hsub).add
+    (potentialIncrement_smooth WA MA F.data.h_pos F.data.h_lt_half hq)
 
 /-- The only use of the anchored gauge is its proved equality of curls. -/
 theorem initializedVelocity_decomposition (upper : ℝ) (B : ℕ)

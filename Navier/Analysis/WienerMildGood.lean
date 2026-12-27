@@ -155,20 +155,27 @@ theorem lintegral_weight_source_le {v : ℝ → ES → ComplexSpace}
       9 * (2 ^ (n + 1) * ((∫⁻ η, ENNReal.ofReal (‖η‖ ^ (n + 1)) * ‖v s η‖ₑ) *
         (∫⁻ η, ‖v s η‖ₑ)) + 2 ^ (n + 1) * ((∫⁻ η, ‖v s η‖ₑ) *
         ∫⁻ η, ENNReal.ofReal (‖η‖ ^ (n + 1)) * ‖v s η‖ₑ)) := by
-  have hA : Measurable fun η => ‖v s η‖ₑ := (measurable_slice hvm s).enorm
-  have h := lintegral_weight_convE_le (n + 1) (fun η => ‖v s η‖ₑ) (fun η => ‖v s η‖ₑ) hA hA
-  refine le_trans ?_ (mul_le_mul' le_rfl h)
-  have hm : Measurable fun ξ : ES =>
-      ENNReal.ofReal (‖ξ‖ ^ (n + 1)) * ∫⁻ η, ‖v s η‖ₑ * ‖v s (ξ - η)‖ₑ :=
+  let A : ES → ℝ≥0∞ := fun η => ‖v s η‖ₑ
+  let W : ES → ℝ≥0∞ := fun ξ =>
+    ENNReal.ofReal (‖ξ‖ ^ (n + 1)) * ∫⁻ η, A η * A (ξ - η)
+  let S : ES → ℝ≥0∞ := fun ξ =>
+    ENNReal.ofReal (‖ξ‖ ^ n) * ‖continuousNavierBilinear (v s) (v s) ξ‖ₑ
+  have hA : Measurable A := (measurable_slice hvm s).enorm
+  have hW : Measurable W :=
     (ENNReal.measurable_ofReal.comp (continuous_norm.pow (n + 1)).measurable).mul
       (measurable_convMaj hA hA)
-  rw [← lintegral_const_mul _ hm]
-  refine lintegral_mono fun ξ => ?_
-  calc ENNReal.ofReal (‖ξ‖ ^ n) * ‖continuousNavierBilinear (v s) (v s) ξ‖ₑ
-      ≤ ENNReal.ofReal (‖ξ‖ ^ n) * (9 * ‖ξ‖ₑ * convE (v s) (v s) ξ) :=
-        mul_le_mul' le_rfl (enorm_bilinear_le _ _ ξ)
-    _ = 9 * (ENNReal.ofReal (‖ξ‖ ^ (n + 1)) * ∫⁻ η, ‖v s η‖ₑ * ‖v s (ξ - η)‖ₑ) := by
-        rw [← ofReal_pow_mul_enorm]; unfold convE; ring
+  have hpt (ξ : ES) : S ξ ≤ (9 : ℝ≥0∞) * W ξ := by
+    calc S ξ ≤ ENNReal.ofReal (‖ξ‖ ^ n) * (9 * ‖ξ‖ₑ * convE (v s) (v s) ξ) :=
+        mul_le_mul' le_rfl (enorm_bilinear_le (v s) (v s) ξ)
+      _ = (9 : ℝ≥0∞) * W ξ := by
+        dsimp only [W, A, convE]
+        rw [← ofReal_pow_mul_enorm]
+        ac_rfl
+  have hmoment : (∫⁻ ξ, W ξ) ≤ _ := lintegral_weight_convE_le (n + 1) A A hA hA
+  calc
+    (∫⁻ ξ, S ξ) ≤ ∫⁻ ξ, (9 : ℝ≥0∞) * W ξ := lintegral_mono hpt
+    _ = 9 * (∫⁻ ξ, W ξ) := lintegral_const_mul _ hW
+    _ ≤ _ := mul_le_mul' le_rfl hmoment
 
 open Navier.Analysis.ContinuousLeiLinFrequencyODE in
 /-- **The mild image of a jointly measurable, moment-bounded trajectory is a

@@ -56,8 +56,11 @@ theorem extendEven_pullback {S : Set ℝ} (w : ParametricRadialExtension.Paramet
 theorem extendEven_germ {S : Set ℝ} (w : ParametricRadialExtension.ParameterWindow S)
     (f : EvenProfile S) {p : ℝ × ℝ} (hX : 0 < p.1) (heta : |p.2| < w.inner) :
     extendEven w f =ᶠ[𝓝 p] xProfile f := by
-  filter_upwards [(isOpen_Ioi.prod isOpen_Ioo).mem_nhds ⟨hX, abs_lt.mp heta⟩] with q hq
-  exact extendEven_eq w f hq.1.le (abs_lt.mpr hq.2).le
+  have hp : p ∈ Ioi (0 : ℝ) ×ˢ Ioo (-w.inner) w.inner := ⟨hX, abs_lt.mp heta⟩
+  have hwindow : Ioi (0 : ℝ) ×ˢ Ioo (-w.inner) w.inner ∈ 𝓝 p :=
+    (isOpen_Ioi.prod isOpen_Ioo).mem_nhds hp
+  filter_upwards [hwindow] with q hq
+  exact extendEven_eq w f (show 0 < q.1 from hq.1).le (abs_lt.mpr hq.2).le
 
 theorem extendEven_right_jets {S : Set ℝ} (w : ParametricRadialExtension.ParameterWindow S)
     (f : EvenProfile S) (m : ℕ) {X eta : ℝ} (hX : 0 ≤ X) (heta : |eta| ≤ w.inner) :

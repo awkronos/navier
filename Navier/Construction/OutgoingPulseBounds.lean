@@ -1134,7 +1134,7 @@ theorem correctionJet_eq (c : Parameters) (amp : ℝ → ℝ) (k : ℕ) (eta y :
     correctionJet c amp k eta y =
       iteratedDeriv k (affineProfile c (parameterPolynomial eta) (amp eta)) y := by
   unfold correctionJet
-  congr 2
+  refine congrArg (fun F : ℝ → ℝ => iteratedDeriv k F y) ?_
   funext t
   exact correction_log_eq_affineProfile c amp eta t
 

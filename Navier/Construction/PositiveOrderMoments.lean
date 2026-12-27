@@ -639,9 +639,10 @@ theorem pressure_weighted_identity {q : JointProfile} (hq : ContDiff ℝ ∞ q) 
     (a := (0 : ℝ)) (b := B)
     (u := fun R : ℝ => R ^ 2 / 2) (u' := fun R => R)
     (v := fun R => ProfileHistories.primitive q (R, eta)) (v' := fun R => q (R, eta))
-    ((continuous_id.pow 2).div_const 2).continuousOn hPc.continuousOn
+    (show Continuous (fun R : ℝ => R ^ 2 / 2) by fun_prop).continuousOn hPc.continuousOn
     (fun R _ => hpow R) (fun R _ => primitive_hasDerivAt hq (R, eta))
-    (continuous_id.intervalIntegrable 0 B) (hqc.intervalIntegrable 0 B)
+    (show IntervalIntegrable (fun R : ℝ => R) volume 0 B from
+      continuous_id.intervalIntegrable 0 B) (hqc.intervalIntegrable 0 B)
   have he : (fun R => R ^ 2 / 2 * q (R, eta)) =
       (fun R => (1 / 2 : ℝ) * (R ^ 2 * q (R, eta))) := by funext R; ring
   rw [he, intervalIntegral.integral_const_mul] at hi

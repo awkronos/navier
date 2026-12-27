@@ -412,7 +412,15 @@ theorem cutoffEnstrophy_hasDerivAt
     exact (hasDerivAt_officialNormSq_comp
       (vorticity_hasDerivAt_time u hsol.velocity_smooth (hpos t htK) x)
       ).const_mul (χ x)
-  exact (hasDerivAt_integral_of_dominated_loc_of_deriv_le hs_nhds hF_meas
+  show HasDerivAt
+    (fun t => ∫ x : Space, χ x * officialEuclideanNorm (vorticity u t x) ^ 2)
+    (∫ x : Space, χ x * (2 * officialInner (vorticity u t₀ x)
+      (timeDerivative (fun s => vorticity u s) t₀ x))) t₀
+  exact (hasDerivAt_integral_of_dominated_loc_of_deriv_le
+    (F := fun t x => χ x * officialEuclideanNorm (vorticity u t x) ^ 2)
+    (F' := fun t x => χ x * (2 * officialInner (vorticity u t x)
+      (timeDerivative (fun s => vorticity u s) t x)))
+    (bound := fun x => C * g x) hs_nhds hF_meas
     hF_int hF'_meas h_bound (hgInt.const_mul C) h_diff).2
 
 /-- **Cutoff enstrophy rate in balance form** (ladder rung 6, integral layer,
@@ -475,8 +483,8 @@ theorem cutoffEnstrophy_hasDerivAt_balance
                   (basisVector i)) x (basisVector i))
           - 2 * ν * (∑ i : Fin 3,
               officialEuclideanNorm
-                (fderiv ℝ (vorticity u t₀) x (basisVector i)) ^ 2)) :=
-    congrArg (fun f => ∫ x : Space, f x) hfun
+                (fderiv ℝ (vorticity u t₀) x (basisVector i)) ^ 2)) := by
+    rw [hfun]
   rw [hint] at h
   exact h
 

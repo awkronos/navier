@@ -94,43 +94,33 @@ theorem physicalVelocityCurlErrorSq_eq_fourierWeighted
       ∫ ξ : EuclSpace,
         (1 + 4 * Real.pi ^ 2 * ‖ξ‖ ^ 2) *
           ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2 := by
-  have hdiv := divergenceFreeInitial_sub v u hv hu
-  have hcurlSub :
-      curlSchwartzCLM (v - u) = curlSchwartzCLM v - curlSchwartzCLM u :=
-    map_sub curlSchwartzCLM v u
-  rw [physicalVelocityCurlErrorSq, ← toL2_sub v u,
-    ← toL2_sub (curlSchwartzCLM v) (curlSchwartzCLM u), ← hcurlSub,
-    norm_toL2_sq_eq_fourier_normSq,
-    norm_toL2_curl_sq_eq_fourierWeight (v - u) hdiv,
-    fourier_euclModel_sub v u]
-  have h0raw := integrable_fourierDifference_weighted v u 0
-  have h0 : Integrable (fun ξ : EuclSpace =>
-      ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2) := by
-    simpa using h0raw
-  have h2 := integrable_fourierDifference_weighted v u 2
+  let density (ξ : EuclSpace) : ℝ := ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2
+  let weight : ℝ := 4 * Real.pi ^ 2
+  have h0 : Integrable density := by
+    simpa only [pow_zero, one_mul] using integrable_fourierDifference_weighted v u 0
+  have h2 : Integrable (fun ξ : EuclSpace => ‖ξ‖ ^ 2 * density ξ) :=
+    integrable_fourierDifference_weighted v u 2
+  have hVel : ‖toL2 (v - u)‖ ^ 2 = ∫ ξ : EuclSpace, density ξ := by
+    simpa only [fourier_euclModel_sub, sub_apply, density, weight] using norm_toL2_sq_eq_fourier_normSq (v - u)
+  have hCurl : ‖toL2 (curlSchwartzCLM (v - u))‖ ^ 2 =
+      weight * ∫ ξ : EuclSpace, ‖ξ‖ ^ 2 * density ξ := by
+    simpa only [fourier_euclModel_sub, sub_apply, density, weight] using
+      norm_toL2_curl_sq_eq_fourierWeight (v - u) (divergenceFreeInitial_sub v u hv hu)
+  change physicalVelocityCurlErrorSq v u =
+    ∫ ξ : EuclSpace, (1 + weight * ‖ξ‖ ^ 2) * density ξ
   calc
-    (∫ ξ : EuclSpace,
-          ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2) +
-        4 * Real.pi ^ 2 * ∫ ξ : EuclSpace,
-          ‖ξ‖ ^ 2 *
-            ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2 =
-        (∫ ξ : EuclSpace,
-          ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2) +
-          ∫ ξ : EuclSpace, 4 * Real.pi ^ 2 *
-            (‖ξ‖ ^ 2 *
-              ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2) := by
-          rw [integral_const_mul]
-    _ = ∫ ξ : EuclSpace,
-        (‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2 +
-          4 * Real.pi ^ 2 * (‖ξ‖ ^ 2 *
-            ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2)) :=
-      (integral_add h0 (h2.const_mul (4 * Real.pi ^ 2))).symm
-    _ = ∫ ξ : EuclSpace,
-        (1 + 4 * Real.pi ^ 2 * ‖ξ‖ ^ 2) *
-          ‖(𝓕 (euclModel v)) ξ - (𝓕 (euclModel u)) ξ‖ ^ 2 := by
-      apply integral_congr_ae
-      filter_upwards [] with ξ
-      ring
+    physicalVelocityCurlErrorSq v u =
+        ‖toL2 (v - u)‖ ^ 2 + ‖toL2 (curlSchwartzCLM (v - u))‖ ^ 2 := by
+      rw [physicalVelocityCurlErrorSq, ← toL2_sub v u,
+        ← toL2_sub (curlSchwartzCLM v) (curlSchwartzCLM u), ← map_sub curlSchwartzCLM]
+    _ = (∫ ξ : EuclSpace, density ξ) + weight * ∫ ξ : EuclSpace, ‖ξ‖ ^ 2 * density ξ :=
+      congrArg₂ (· + ·) hVel hCurl
+    _ = (∫ ξ : EuclSpace, density ξ) + ∫ ξ : EuclSpace, weight * (‖ξ‖ ^ 2 * density ξ) := by
+      rw [integral_const_mul]
+    _ = ∫ ξ : EuclSpace, density ξ + weight * (‖ξ‖ ^ 2 * density ξ) :=
+      (integral_add h0 (h2.const_mul weight)).symm
+    _ = ∫ ξ : EuclSpace, (1 + weight * ‖ξ‖ ^ 2) * density ξ :=
+      integral_congr_ae (Eventually.of_forall fun ξ => by ring)
 
 private theorem physicalVelocityCurlErrorSq_le_fourierWeighted
     (v u : SchwartzVelocity)

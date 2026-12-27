@@ -224,29 +224,34 @@ theorem spectralMajorant_add_le {F G : Space → ℝ}
     (hG : MemLp (fun ξ => G ξ * Real.sqrt (sobWeight ξ)⁻¹) 2 volume) :
     spectralMajorant (fun ξ => F ξ + G ξ)
       ≤ 2 * (spectralMajorant F + spectralMajorant G) := by
-  have hFi := integrable_spectralMajorant_integrand hF
-  have hGi := integrable_spectralMajorant_integrand hG
+  let density (H : Space → ℝ) (ξ : Space) : ℝ := H ξ ^ 2 * (sobWeight ξ)⁻¹
+  have hFi : Integrable (density F) := integrable_spectralMajorant_integrand hF
+  have hGi : Integrable (density G) := integrable_spectralMajorant_integrand hG
   have hsum : MemLp (fun ξ => (F ξ + G ξ) * Real.sqrt (sobWeight ξ)⁻¹) 2 volume := by
     refine MemLp.ae_eq ?_ (hF.add hG)
     filter_upwards with ξ
-    simp only [Pi.add_apply]
-    ring
-  have hSi := integrable_spectralMajorant_integrand hsum
-  have hle : (fun ξ : Space => (F ξ + G ξ) ^ 2 * (sobWeight ξ)⁻¹)
-      ≤ fun ξ : Space =>
-          2 * ((F ξ) ^ 2 * (sobWeight ξ)⁻¹) + 2 * ((G ξ) ^ 2 * (sobWeight ξ)⁻¹) := by
+    rw [Pi.add_apply, add_mul]
+  have hSi : Integrable (density (F + G)) := integrable_spectralMajorant_integrand hsum
+  let bound : Space → ℝ := fun ξ => 2 * (density F ξ + density G ξ)
+  have hBi : Integrable bound := (hFi.add hGi).const_mul 2
+  have hle : density (F + G) ≤ bound := by
     intro ξ
+    change (F ξ + G ξ) ^ 2 * (sobWeight ξ)⁻¹ ≤
+      2 * (F ξ ^ 2 * (sobWeight ξ)⁻¹ + G ξ ^ 2 * (sobWeight ξ)⁻¹)
     have hw : (0 : ℝ) ≤ (sobWeight ξ)⁻¹ := inv_nonneg.mpr (sobWeight_nonneg ξ)
-    nlinarith [mul_nonneg hw (sq_nonneg (F ξ - G ξ))]
-  calc spectralMajorant (fun ξ => F ξ + G ξ)
-      ≤ ∫ ξ : Space, (2 * ((F ξ) ^ 2 * (sobWeight ξ)⁻¹)
-            + 2 * ((G ξ) ^ 2 * (sobWeight ξ)⁻¹)) :=
-        integral_mono hSi ((hFi.const_mul 2).add (hGi.const_mul 2)) hle
-    _ = 2 * (spectralMajorant F + spectralMajorant G) := by
-        rw [integral_add (hFi.const_mul 2) (hGi.const_mul 2), integral_const_mul,
-            integral_const_mul]
-        simp only [spectralMajorant]
-        ring
+    have hsq : (F ξ + G ξ) ^ 2 ≤ 2 * (F ξ ^ 2 + G ξ ^ 2) := by
+      nlinarith [sq_nonneg (F ξ - G ξ)]
+    calc
+      _ ≤ (2 * (F ξ ^ 2 + G ξ ^ 2)) * (sobWeight ξ)⁻¹ :=
+        mul_le_mul_of_nonneg_right hsq hw
+      _ = _ := by ring
+  change (∫ ξ : Space, density (F + G) ξ) ≤
+    2 * ((∫ ξ : Space, density F ξ) + ∫ ξ : Space, density G ξ)
+  calc
+    _ ≤ ∫ ξ : Space, bound ξ := integral_mono hSi hBi hle
+    _ = _ := by
+      change (∫ ξ : Space, 2 * (density F ξ + density G ξ)) = _
+      rw [integral_const_mul, integral_add hFi hGi]
 
 /-- **Three-term subadditivity of the spectral majorant:**
 `Q(∑_{i<3} Fᵢ) ≤ 3·∑_{i<3} Q(Fᵢ)`.  Pointwise Cauchy–Schwarz
@@ -613,10 +618,11 @@ theorem sobWeightInv_euclid (ξ : Space) :
 
 theorem integral_componentDensity_eq (u : SchwartzVelocity) (i : Fin 3) :
     (∫ ξ : Space, componentDensity u i ξ)
-      = ∫ η : ES, ‖(𝓕 (euclidComponent u i)) η‖ :=
-  (PiLp.volume_preserving_toLp (Fin 3)).integral_comp
-    (MeasurableEquiv.toLp 2 (Fin 3 → ℝ)).measurableEmbedding
-    (fun η : ES => ‖(𝓕 (euclidComponent u i)) η‖)
+      = ∫ η : ES, ‖(𝓕 (euclidComponent u i)) η‖ := by
+  let f : ES → ℝ := fun η => ‖(𝓕 (euclidComponent u i)) η‖
+  change (∫ ξ : Space, f (WithLp.toLp 2 ξ : ES)) = ∫ η : ES, f η
+  exact (PiLp.volume_preserving_toLp (Fin 3)).integral_comp
+    (MeasurableEquiv.toLp 2 (Fin 3 → ℝ)).measurableEmbedding f
 
 theorem abs_component_le_integral_componentDensity
     (u : SchwartzVelocity) (i : Fin 3) (x : Space) :

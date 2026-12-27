@@ -814,7 +814,17 @@ theorem ResetBranch.joint_contDiffOn {lam : ℝ} (B : ResetBranch lam)
     contDiffOn_snd.sub contDiffOn_const
   have hr : ContDiffOn ℝ ∞ (fun z : P × ℝ => relative (B.coefficients (δ z.1)) (z.2 - y0))
       (S ×ˢ univ) :=
-    relative_joint_contDiff.contDiffOn.comp (hcz.prodMk hs) (mapsTo_univ _ _)
-  exact ((baseE_contDiff lam e0).comp contDiff_snd).contDiffOn.mul (contDiffOn_const.add hr)
+    ContDiffOn.comp (g := fun z : Coeff × ℝ => relative z.1 z.2)
+      (f := fun z : P × ℝ => (B.coefficients (δ z.1), z.2 - y0))
+      relative_joint_contDiff.contDiffOn (hcz.prodMk hs) (mapsTo_univ _ _)
+  have hb : ContDiff ℝ ∞ (fun z : P × ℝ => baseE lam e0 z.2) :=
+    (baseE_contDiff lam e0).comp (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : P × ℝ → ℝ))
+  have h1 : ContDiffOn ℝ ∞
+      (fun z : P × ℝ => 1 + relative (B.coefficients (δ z.1)) (z.2 - y0)) (S ×ˢ univ) :=
+    ContDiffOn.add (f := fun _ : P × ℝ => (1 : ℝ)) contDiffOn_const hr
+  show ContDiffOn ℝ ∞ (fun z : P × ℝ =>
+    baseE lam e0 z.2 * (1 + relative (B.coefficients (δ z.1)) (z.2 - y0))) (S ×ˢ univ)
+  exact ContDiffOn.mul (f := fun z : P × ℝ => baseE lam e0 z.2)
+    (g := fun z : P × ℝ => 1 + relative (B.coefficients (δ z.1)) (z.2 - y0)) hb.contDiffOn h1
 
 end Navier.Construction.AngularMomentReset

@@ -405,7 +405,7 @@ theorem fromLog_mem {p : Point}
   change (-20 < N.scale * (N.fromLog p).1 ∧ N.scale * (N.fromLog p).1 < 20) ∧ p.2 ∈ parameterInterval
   rw [N.fromLog_scaled]
   have hupper : Real.exp p.1 < 41 / 40 := by
-    simpa only [rampLimit, Real.exp_log (by norm_num : (0 : ℝ) < 41 / 40)] using Real.exp_lt_exp.mpr hp.1
+    simpa only [rampLimit, Real.exp_log (by norm_num : (0 : ℝ) < 41 / 40)] using Real.exp_lt_exp.mpr (show p.1 < rampLimit from hp.1)
   refine ⟨⟨?_, ?_⟩, hp.2⟩ <;> nlinarith [Real.exp_pos p.1]
 
 theorem fromLog_f_pos {p : Point}
@@ -415,7 +415,7 @@ theorem fromLog_f_pos {p : Point}
   · rw [N.fromLog_scaled]; positivity
   · rw [N.fromLog_scaled]
     have hupper : Real.exp p.1 < 41 / 40 := by
-      simpa only [rampLimit, Real.exp_log (by norm_num : (0 : ℝ) < 41 / 40)] using Real.exp_lt_exp.mpr hp.1
+      simpa only [rampLimit, Real.exp_log (by norm_num : (0 : ℝ) < 41 / 40)] using Real.exp_lt_exp.mpr (show p.1 < rampLimit from hp.1)
     linarith
 
 theorem logF_smooth : ContDiffOn ℝ ∞ N.logF
@@ -453,8 +453,12 @@ theorem le_logTime_iff {X t : ℝ} (hX : 0 < X) :
 /-- The radial domain of the extended profiles has no upper radial endpoint. -/
 def radialDomain : RadialDomain where
   carrier := {p | -20 < N.scale * p.1 ∧ p.2 ∈ parameterInterval}
-  isOpen := (isOpen_lt continuous_const (continuous_const.mul continuous_fst)).inter
-    (parameterInterval_open.preimage continuous_snd)
+  isOpen := by
+    have hset : {p : ℝ × ℝ | -20 < N.scale * p.1 ∧ p.2 ∈ parameterInterval} =
+        {p : ℝ × ℝ | -20 < N.scale * p.1} ∩ Prod.snd ⁻¹' parameterInterval := rfl
+    rw [hset]
+    exact (isOpen_lt (f := fun _ : ℝ × ℝ => (-20 : ℝ)) (g := fun p : ℝ × ℝ => N.scale * p.1)
+      continuous_const (by fun_prop)).inter (parameterInterval_open.preimage continuous_snd)
   scale_mem := by
     intro p hp t ht
     refine ⟨?_, hp.2⟩

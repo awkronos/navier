@@ -107,16 +107,21 @@ theorem nativeUnit_hasDerivAt (j : Fin 2) (L : Label B N0) {x : Native}
     ⟨hp, P.interval L htime⟩
   have hd' := hd.scomp x.2.2 ((hasDerivAt_id x.2.2).div_const ell)
   simp only [hv, one_div, smul_smul, inv_mul_cancel₀ hL.ne', one_smul] at hd'
-  have he (t : ℝ) : nativeUnit j L (x.1,(x.2.1,t)) =
-      PrimaryPulseBounds.normalizedPulse (P.frame L) (P.lam L) (P.u L) ell (x.1,t/ell) := by
-    simp only [nativeUnit, pulseCoordinates, ell, P, length_sign]
-  simp only [he]
-  convert! hd' using 1
-  rw [show (P.frame L).normal (x.1,x.2.2) = P.phase.normal L (phasePoint L x) from
-    frame_normal P L hz,
-    show (P.frame L).normalMotion (x.1,x.2.2) = P.phase.velocity L (phasePoint L x) from
-    frame_motion P L hz]
-  rfl
+  let pulse (t : ℝ) : Space :=
+    PrimaryPulseBounds.normalizedPulse (P.frame L) (P.lam L) (P.u L) ell (x.1, t / ell)
+  have he : (fun t => nativeUnit j L (x.1, (x.2.1, t))) = pulse := by
+    funext t
+    simp only [nativeUnit, pulseCoordinates, pulse, ell, P, length_sign]
+  have hvalue : nativeUnit j L x = pulse x.2.2 := congrFun he x.2.2
+  have hnormal : (P.frame L).normal (x.1, x.2.2) =
+      (phases B N0 j).phase.normal L (phasePoint L x) := frame_normal P L hz
+  have hmotion : (P.frame L).normalMotion (x.1, x.2.2) =
+      (phases B N0 j).phase.velocity L (phasePoint L x) := frame_motion P L hz
+  have hF : (P.frame L).F (x.1, x.2.2) = (phases B N0 j).phase.F L x.1 := rfl
+  have hshear : (P.frame L).shear (x.1, x.2.2) =
+      (phases B N0 j).phase.shear L (phasePoint L x) := rfl
+  rw [he, hvalue, PrimaryCopyBridge.baseOperator_apply, ← hnormal, ← hmotion, ← hF, ← hshear]
+  exact hd'
 
 /-- The copied unit satisfies the exact equation used by the signed principal. -/
 theorem unitPulse_ode (j : Fin 2) (L : Label B N0) (n : ℕ)
@@ -211,8 +216,8 @@ theorem normal_eq_copy_germ (j : Fin 2) (L : Label B N0) (n : ℕ)
       fun y => normalScale L n •
         (phases B N0 j).phase.normal L (phasePoint L (copyPoint j L n k y)) := by
   filter_upwards [(phase_germ j L n k hc).eventuallyEq_nhds,
-    (isOpen_lt continuous_const continuous_fst.fst).mem_nhds hR,
-    (isOpen_lt continuous_const continuous_fst.snd.fst.fst).mem_nhds hT] with y hy hyR hyT
+    ActualPrimaryCoherence.positiveRadialChart_open.mem_nhds ⟨hR, hT⟩] with y hy hpos
+  obtain ⟨hyR, hyT⟩ := hpos
   obtain ⟨hF,hG⟩ := native_base_differentiable j L n k hyR hyT
   have hp := PrimaryMaterialDefect.differentiableAt_phase
     ((phases B N0 j).phase.epsilon L) ((phases B N0 j).phase.p L)

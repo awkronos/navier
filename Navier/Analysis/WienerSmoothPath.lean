@@ -174,7 +174,7 @@ theorem hasFDerivAt_fourierInv {f : ES → ℂ} (hf : Integrable f) (g : Fin 3 �
     f v • (Complex.exp (phaseCLM v x) • phaseCLM v) with hF'
   have hmom : Integrable (fun v : ES => 2 * Real.pi * (‖v‖ * ‖f v‖)) := by
     have hsum : Integrable (fun v : ES => ∑ j : Fin 3, ‖g j v‖) :=
-      integrable_finset_sum _ fun j _ => (hgi j).norm
+      integrable_finsetSum Finset.univ fun j _ => (hgi j).norm
     refine (hsum.const_mul (2 * Real.pi)).mono' ?_ ?_
     · exact aestronglyMeasurable_const.mul (continuous_norm.aestronglyMeasurable.mul hf.norm.1)
     · filter_upwards [ae_all_iff.mpr hg] with v hv

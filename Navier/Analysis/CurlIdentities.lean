@@ -106,7 +106,7 @@ theorem ContDiffAt.hasSymmetricMixedPartialAt
     {f : PressureField} {x : Space} (hf : ContDiffAt ℝ 2 f x) :
     HasSymmetricMixedPartialAt f x := by
   have hsymm : IsSymmSndFDerivAt ℝ f x :=
-    hf.isSymmSndFDerivAt (by simp [minSmoothness])
+    hf.isSymmSndFDerivAt (by simp [minSmoothness_of_isRCLikeNormedField])
   have hdiff : DifferentiableAt ℝ (fderiv ℝ f) x := by
     have h2 : ContDiffAt ℝ 1 (fderiv ℝ f) x :=
       hf.fderiv_right le_rfl
@@ -242,7 +242,7 @@ theorem staticDivergence_staticCurl_eq_zero
     (u : VelocityField) (x : Space) (hu : ContDiffAt ℝ 2 u x) :
     staticDivergence (fun y => staticCurl u y) x = 0 := by
   have hsymm_u : IsSymmSndFDerivAt ℝ u x :=
-    hu.isSymmSndFDerivAt (by simp [minSmoothness])
+    hu.isSymmSndFDerivAt (by simp [minSmoothness_of_isRCLikeNormedField])
   have hdiff_u : DifferentiableAt ℝ (fderiv ℝ u) x := by
     have h2 : ContDiffAt ℝ 1 (fderiv ℝ u) x := hu.fderiv_right le_rfl
     exact h2.differentiableAt (by norm_num : (1 : WithTop ℕ∞) ≠ 0)

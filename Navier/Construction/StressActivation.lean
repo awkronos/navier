@@ -232,9 +232,14 @@ noncomputable def primitiveFactor (T : ℝ) (B : Field) (p : Point) : ℝ :=
 
 theorem flatCoefficient_smooth (T : ℝ) {J : Set ℝ} (hJ : IsOpen J) {B : Field}
     (hB : ContDiffOn ℝ ∞ B (logDomain J hJ).carrier) :
-    ContDiffOn ℝ ∞ (flatCoefficient T B) (J ×ˢ univ) :=
-  (hB.comp (contDiff_snd.prodMk contDiff_fst).contDiffOn (fun _ hp => ⟨hp.2, hp.1⟩)).div
-    ((stepDenominator_smooth T).comp contDiff_snd).contDiffOn
+    ContDiffOn ℝ ∞ (flatCoefficient T B) (J ×ˢ univ) := by
+  have h1 : ContDiffOn ℝ ∞ (fun q : ℝ × ℝ => B (q.2, q.1)) (J ×ˢ univ) :=
+    hB.comp (contDiff_snd.prodMk contDiff_fst).contDiffOn (fun _ hp => ⟨hp.2, hp.1⟩)
+  have h2 : ContDiffOn ℝ ∞ (fun q : ℝ × ℝ => stepDenominator T q.2) (J ×ˢ univ) :=
+    ((stepDenominator_smooth T).comp
+      (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : ℝ × ℝ → ℝ))).contDiffOn
+  exact ContDiffOn.div (f := fun q : ℝ × ℝ => B (q.2, q.1))
+    (g := fun q : ℝ × ℝ => stepDenominator T q.2) h1 h2
     (fun p _ => (stepDenominator_pos T p.2).ne')
 
 theorem primitiveFactor_smooth {T : ℝ} (hT : 0 < T) {J : Set ℝ} (hJ : IsOpen J)
@@ -414,14 +419,38 @@ theorem relativeFamily_smooth {T : ℝ} (hT : 0 < T) {J : Set ℝ} (hJ : IsOpen 
     (show (q.1.2, q.2) ∈ (logDomain J hJ).carrier from ⟨mem_univ _, hq.2⟩))).comp q hm
   have hw' := (hw.contDiffAt ((logDomain J hJ).isOpen.mem_nhds
     (show (q.1.2, q.2) ∈ (logDomain J hJ).carrier from ⟨mem_univ _, hq.2⟩))).comp q hm
+  have hp'' : ContDiffAt ℝ ∞
+      (fun z : FamilyPoint => primitiveFactor T (radialPartial L) (z.1.2, z.2)) q := hp'
+  have hw'' : ContDiffAt ℝ ∞
+      (fun z : FamilyPoint => weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2)) q := hw'
+  have hc : ContDiffAt ℝ ∞ (fun z : FamilyPoint => 1 - z.1.1) q :=
+    ContDiffAt.sub (f := fun _ : FamilyPoint => (1 : ℝ)) (g := fun z : FamilyPoint => z.1.1)
+      contDiffAt_const contDiffAt_fst.fst
+  have hin : ContDiffAt ℝ ∞ (fun z : FamilyPoint =>
+      -((1 - z.1.1) * weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2))) q :=
+    (ContDiffAt.mul (f := fun z : FamilyPoint => 1 - z.1.1)
+      (g := fun z : FamilyPoint => weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2))
+      hc hw'').neg
+  have hexp : ContDiffAt ℝ ∞ (fun z : FamilyPoint =>
+      meanExp (-((1 - z.1.1) * weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2)))) q :=
+    ContDiffAt.comp (g := meanExp) (f := fun z : FamilyPoint =>
+      -((1 - z.1.1) * weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2)))
+      q meanExp_smooth.contDiffAt hin
   have hh : ContDiffAt ℝ ∞
       (fun z : FamilyPoint => -primitiveFactor T (radialPartial L) (z.1.2, z.2) *
         meanExp (-((1 - z.1.1) * weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2)))) q :=
-    hp'.neg.mul (meanExp_smooth.contDiffAt.comp q
-      ((contDiffAt_const.sub contDiffAt_fst.fst).mul hw').neg)
-  convert! hh.contDiffWithinAt using 1
-  funext z
-  simp only [relativeFamily, relativeFactor, weightedPrimitive_scale T z.1.1]
+    ContDiffAt.mul
+      (f := fun z : FamilyPoint => -primitiveFactor T (radialPartial L) (z.1.2, z.2))
+      (g := fun z : FamilyPoint =>
+        meanExp (-((1 - z.1.1) * weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2))))
+      hp''.neg hexp
+  have heq : relativeFamily T L = fun z : FamilyPoint =>
+      -primitiveFactor T (radialPartial L) (z.1.2, z.2) *
+        meanExp (-((1 - z.1.1) * weightedPrimitive T 0 (radialPartial L) (z.1.2, z.2))) := by
+    funext z
+    simp only [relativeFamily, relativeFactor, weightedPrimitive_scale T z.1.1]
+  rw [heq]
+  exact hh.contDiffWithinAt
 
 theorem differenceFamily_smooth {T : ℝ} (hT : 0 < T) {J : Set ℝ} (hJ : IsOpen J)
     {F : Field} (hF : ContDiffOn ℝ ∞ F (logDomain J hJ).carrier) :
@@ -518,11 +547,18 @@ theorem familyPrimitiveFactor_smooth {T : ℝ} (hT : 0 < T) {J : Set ℝ} (hJ : 
     {B : FamilyPoint → ℝ}
     (hB : ContDiffOn ℝ ∞ B ((univ : Set (ℝ × ℝ)) ×ˢ J)) :
     ContDiffOn ℝ ∞ (familyPrimitiveFactor T B) ((univ : Set (ℝ × ℝ)) ×ˢ J) := by
+  have hb1 : ContDiffOn ℝ ∞ (fun q : (ℝ × ℝ) × ℝ => B ((q.1.1, q.2), q.1.2))
+      ((univ ×ˢ J) ×ˢ (univ : Set ℝ)) :=
+    hB.comp ((contDiff_fst.fst.prodMk contDiff_snd).prodMk contDiff_fst.snd).contDiffOn
+      (fun _ hp => ⟨mem_univ _, hp.1.2⟩)
+  have hb2 : ContDiffOn ℝ ∞ (fun q : (ℝ × ℝ) × ℝ => stepDenominator T q.2)
+      ((univ ×ˢ J) ×ˢ (univ : Set ℝ)) :=
+    ((stepDenominator_smooth T).comp
+      (contDiff_snd : ContDiff ℝ ∞ (Prod.snd : (ℝ × ℝ) × ℝ → ℝ))).contDiffOn
   have hb : ContDiffOn ℝ ∞ (familyFlatCoefficient T B) ((univ ×ˢ J) ×ˢ (univ : Set ℝ)) :=
-    (hB.comp ((contDiff_fst.fst.prodMk contDiff_snd).prodMk contDiff_fst.snd).contDiffOn
-      (fun _ hp => ⟨mem_univ _, hp.1.2⟩)).div
-        ((stepDenominator_smooth T).comp contDiff_snd).contDiffOn
-        (fun q _ => (stepDenominator_pos T q.2).ne')
+    ContDiffOn.div (f := fun q : (ℝ × ℝ) × ℝ => B ((q.1.1, q.2), q.1.2))
+      (g := fun q : (ℝ × ℝ) × ℝ => stepDenominator T q.2) hb1 hb2
+      (fun q _ => (stepDenominator_pos T q.2).ne')
   have hf := flatFactor_local (sq_pos_of_pos hT) 0 (isOpen_univ.prod hJ) hb
   exact ((contDiff_fst.snd.pow 2).mul
     ((stepDenominator_smooth T).comp contDiff_fst.snd)).contDiffOn.mul
@@ -584,8 +620,11 @@ theorem logHistory_smooth (X0 : ℝ) (initial : HistoryRow → ℝ → ℝ)
     (hf : ContDiffOn ℝ ∞ f (logDomain J hJ).carrier)
     (hU : ContDiffOn ℝ ∞ U (logDomain J hJ).carrier) (r : HistoryRow)
     (hi : ContDiffOn ℝ ∞ (initial r) J) :
-    ContDiffOn ℝ ∞ (logHistory X0 initial f U r) (logDomain J hJ).carrier :=
-  (hi.comp contDiffOn_snd (fun _ hp => hp.2)).add
+    ContDiffOn ℝ ∞ (logHistory X0 initial f U r) (logDomain J hJ).carrier := by
+  have h1 : ContDiffOn ℝ ∞ (fun p : Point => initial r p.2) (logDomain J hJ).carrier :=
+    hi.comp contDiffOn_snd (fun _ hp => hp.2)
+  exact ContDiffOn.add (f := fun p : Point => initial r p.2)
+    (g := primitive (logDensity X0 f U r)) h1
     (primitive_smooth (logDomain J hJ) (logDensity_smooth X0 hJ hf hU r))
 
 @[simp] theorem logHistory_initial (X0 : ℝ) (initial : HistoryRow → ℝ → ℝ)
@@ -1039,7 +1078,7 @@ theorem histories_initial {T δ : ℝ} (hT : 0 < T) (hδ : 0 < δ)
     profileHistory (histories N hT hδ hδT κ P0 hP0) r (N.endpoint, η) =
       profileHistory (N.histories hδ hδT P0 hP0) r (N.endpoint, η) := by
   apply profileHistory_congr_up_to _ _ r N.endpoint_pos.le
-  · cases r <;> rfl
+  · cases r <;> simp only [profileInitial, histories, ReferencePath.Input.histories]
   · intro x hx
     exact f_eq_reference N T κ δ hx.2
   · intro x hx

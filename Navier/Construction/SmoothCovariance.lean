@@ -268,9 +268,13 @@ theorem compact_uniform_positive (hK : IsCompact K)
   have hw := continuousOn_weights hH hT (fun x hx => (hcone x hx).det_ne_zero)
   let margin : X → ℝ := fun x => min |(H x).det|
     (min (weights (H x) (T x) 0) (weights (H x) (T x) 1))
-  have hm : ContinuousOn margin K :=
-    continuous_min.comp_continuousOn ((continuousOn_determinant hH).abs.prodMk
-      (continuous_min.comp_continuousOn ((hw 0).prodMk (hw 1))))
+  have hw01 : ContinuousOn
+      (fun x => min (weights (H x) (T x) 0) (weights (H x) (T x) 1)) K :=
+    (hw 0).inf (hw 1)
+  have hm : ContinuousOn margin K := by
+    show ContinuousOn (fun x => min |(H x).det|
+      (min (weights (H x) (T x) 0) (weights (H x) (T x) 1))) K
+    exact (continuousOn_determinant hH).abs.inf hw01
   have hmp : ∀ x ∈ K, 0 < margin x := by
     intro x hx
     exact lt_min (abs_pos.mpr ((hcone x hx).det_ne_zero))
@@ -318,6 +322,11 @@ theorem isOpen_strictConeRegion : IsOpen strictConeRegion := by
     intro i
     exact continuousOn_univ.mp (continuousOn_numerator
       (fun i j => (hH i j).continuousOn) (fun i => (hT i).continuousOn) i)
+  have he : strictConeRegion =
+      {z : Datum | 0 < cramerNumerator z.1 z.2 0 * z.1.det} ∩
+        {z : Datum | 0 < cramerNumerator z.1 z.2 1 * z.1.det} := by
+    ext z; exact Iff.rfl
+  rw [he]
   exact (isOpen_lt continuous_const ((hn 0).fun_mul hd)).inter
     (isOpen_lt continuous_const ((hn 1).fun_mul hd))
 

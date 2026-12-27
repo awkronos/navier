@@ -153,7 +153,8 @@ theorem smoothExteriorCutoff_fderiv_basis (ε : ℝ)
     have hs0 : DifferentiableAt ℝ Real.smoothTransition
         (radiusSq (x + (0 : ℝ) • basisVector i) / ε ^ 2 - 1) := by
       simpa only [zero_smul, add_zero] using hs
-    have hc := hs0.hasDerivAt.comp 0 hinner
+    have hc := HasDerivAt.comp (h := fun t : ℝ => radiusSq (x + t • basisVector i) / ε ^ 2 - 1)
+      0 hs0.hasDerivAt hinner
     have hc' : HasDerivAt
         (Real.smoothTransition ∘ fun t : ℝ =>
           radiusSq (x + t • basisVector i) / ε ^ 2 - 1)

@@ -136,8 +136,11 @@ theorem jets_bound_global_of_support {f : D → E} {U : Set D} {B : ℝ}
     ∀ x, ‖iteratedFDeriv ℝ m f x‖ ≤ B := by
   intro x
   by_cases hx : x ∈ closure U
-  · exact (closure_minimal hb (isClosed_le
-      (hf.continuous_iteratedFDeriv (nat_le_infty m)).norm continuous_const)) hx
+  · have hclosed : IsClosed {y : D | ‖iteratedFDeriv ℝ m f y‖ ≤ B} :=
+      isClosed_le (hf.continuous_iteratedFDeriv (nat_le_infty m)).norm
+        (continuous_const : Continuous (fun _ : D => B))
+    have hsub : U ⊆ {y : D | ‖iteratedFDeriv ℝ m f y‖ ≤ B} := fun y hy => hb y hy
+    exact closure_minimal hsub hclosed hx
   · rw [PhysicalWaveSum.jet_zero_off_tsupport f m (fun ht => hx (hs ht)), norm_zero]
     exact hB
 

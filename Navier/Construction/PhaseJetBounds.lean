@@ -832,7 +832,8 @@ theorem PolynomialJets.radius {s : ι → E → ℝ} (hs : PolynomialJets D s)
     (contDiffOn_const.add (contDiffOn_id.pow 2)).sqrt (fun x _ => by positivity)
   have hgi := hg.inv (fun x _ => (Real.sqrt_pos.mpr (by positivity)).ne')
   have hgd : ContDiffOn ℝ ∞ (fun x : ℝ => (1 + x ^ 2)⁻¹) univ :=
-    (contDiffOn_const.add (contDiffOn_id.pow 2)).inv (fun x _ => by positivity)
+    ContDiffOn.inv (f := fun x : ℝ => 1 + x ^ 2)
+      (contDiffOn_const.add (contDiffOn_id.pow 2)) (fun x _ => by positivity)
   have hmap : ∀ i, MapsTo (s i) (D.carrier i) (Metric.closedBall 0 M) := by
     intro i z hz
     simpa only [Metric.mem_closedBall, dist_zero_right, Real.norm_eq_abs] using hbound i z hz

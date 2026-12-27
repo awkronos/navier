@@ -218,11 +218,10 @@ theorem heatKernel_Lr_scaling {ν : ℝ} (hν : 0 < ν) {r : ℝ} (hr : 1 < r) :
 /-- The heat kernel is continuous in the space variable. -/
 theorem heatKernel_continuous (ν t : ℝ) :
     Continuous (fun x : Space => heatKernel ν t x) := by
-  unfold heatKernel
-  apply Continuous.mul continuous_const
-  apply Real.continuous_exp.comp
-  apply Continuous.mul continuous_const
-  exact continuous_finsetSum _ (fun i _ => (continuous_apply i).pow 2)
+  have hsum : Continuous (fun x : Space => ∑ i : Fin 3, x i ^ 2) :=
+    continuous_finsetSum (f := fun i (x : Space) => x i ^ 2) _
+      (fun i _ => (continuous_apply i).pow 2)
+  exact continuous_const.mul (Real.continuous_exp.comp (continuous_const.mul hsum))
 
 /-- The heat kernel is even: it depends on `x − y` only through `|x−y|²`. -/
 theorem heatKernel_comm (ν t : ℝ) (x y : Space) :
@@ -252,6 +251,7 @@ theorem integrable_heatKernel_rpow {ν t : ℝ} (hν : 0 < ν) (ht : 0 < t) {s :
           ∏ i : Fin 3, Real.exp (-(s * (4 * ν * t)⁻¹) * x i ^ 2) from funext hpt]
   apply Integrable.const_mul
   exact Integrable.fintype_prod
+    (f := fun (_ : Fin 3) (y : ℝ) => Real.exp (-(s * (4 * ν * t)⁻¹) * y ^ 2))
     (fun _ => integrable_exp_neg_mul_sq hb)
 
 /-- A Gaussian translate times an `L^r` scalar is integrable for `r > 1`.

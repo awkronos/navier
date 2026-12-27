@@ -90,8 +90,8 @@ references:
   authors:
   - name: leanprover-community
   repository-code: https://github.com/leanprover-community/mathlib4
-  commit: 56a005855ea17e0b0958f73ec801ae140b0a1679
-  notes: lake-manifest.json pin (inputRev v4.35.0); lean-toolchain pins leanprover/lean4:v4.35.0
+  commit: 1b1ccf4b088b32fa3f23f2de1127433254a81e1e
+  notes: lake-manifest.json pin (inputRev v4.36.0-rc2); lean-toolchain pins leanprover/lean4:v4.36.0-rc2
 - type: article
   title: Finite time blowup for Navier–Stokes
   authors:

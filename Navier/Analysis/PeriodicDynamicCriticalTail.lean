@@ -261,10 +261,10 @@ theorem norm_constrainedHeatRegularizedFiber_le_exactDecay
         ‖complexFrequency (latticeFrequency k)‖ *
           frozenOutputFiberMass u v k := by
   have hp := (summable_frozenOutputPairMass u v).subtype
-    (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
+    (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))
   let C := complexHeatDecay ν τ (latticeFrequency k) *
     ‖complexFrequency (latticeFrequency k)‖
-  let g : Subtype (latticeOutputMode ⁻¹' ({k} : Set LatticeMode)) → ℝ :=
+  let g : (latticeOutputMode ⁻¹' ({k} : Set LatticeMode)) → ℝ :=
     fun ij => C * (frozenOutputPairMass u v ∘ Subtype.val) ij
   have hc : Summable g := hp.mul_left C
   calc

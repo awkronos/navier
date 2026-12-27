@@ -242,9 +242,11 @@ theorem graph_q_eq {h : ℝ} (hh : 0 < h) (hh1 : h < 1 / 2) (n d : ℕ)
   have hp : ChartScales.Q n ^ (-CoordinateAlgebra.D h) =
       (ChartScales.Q n)⁻¹ ^ CoordinateAlgebra.D h := by
     rw [Real.rpow_neg (ChartScales.Q_pos n).le, Real.inv_rpow (ChartScales.Q_pos n).le]
-  have he := SimilarityHomogeneity.coordinateQ_scale_h (z := w.2 2) hh hh1
-    (inv_pos.mpr (ChartScales.Q_pos n)) (sub_pos.mpr hw)
-  simpa only [hp, div_eq_mul_inv, mul_comm] using he
+  have hτ : 0 < (1 : ℝ) - w.1 := sub_pos.mpr hw
+  have hD : SimilarityHomogeneity.D h = CoordinateAlgebra.D h := rfl
+  have he := SimilarityHomogeneity.coordinateQ_scale_h (τ := (1 : ℝ) - w.1) (z := w.2 2)
+    hh hh1 (inv_pos.mpr (ChartScales.Q_pos n)) hτ
+  simpa only [hD, hp, div_eq_mul_inv, mul_comm] using he
 
 theorem graph_slow_normalized {h : ℝ} (hh : 0 < h) (hh1 : h < 1 / 2)
     (n d : ℕ) {w : SpaceTime} (hw : w ∈ preterminal)

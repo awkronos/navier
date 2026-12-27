@@ -96,12 +96,6 @@ open Navier.Analysis.ContinuousLeiLinSelfMap
 private theorem norm_smul_fourierChar (t : ℝ) (z : ℂ) : ‖𝐞 t • z‖ = ‖z‖ := by
   simp
 
-/-- The Fourier kernel, coerced to `ℂ`, has norm one. -/
-private theorem norm_fourierChar (t : ℝ) : ‖(𝐞 t : ℂ)‖ = 1 := by
-  have h : (𝐞 t : ℂ) = 𝐞 t • (1 : ℂ) := by simp [Circle.smul_def, smul_eq_mul]
-  rw [h, norm_smul_fourierChar]
-  simp
-
 /-! ## 1. The transport: dominated differentiation through `𝓕⁻` -/
 
 /-- **Fourier-inverted dominated time derivative.**  If a frequency
@@ -126,47 +120,26 @@ theorem hasDerivAt_physicalCoord_of_dominated
     HasDerivAt (fun s : ℝ => physicalCoord (w s) i x)
       (physicalCoord (dv t₀) i x) t₀ := by
   obtain ⟨g, hg_int, hg_bound⟩ := hdv_bound
-  have hker_aesm : AEStronglyMeasurable (fun ξ : ES => (𝐞 ⟪ξ, x⟫ : ℂ)) := by
-    fun_prop
-  -- measurability and integrability of the inverted integrands
-  have hF_meas : ∀ᶠ s in 𝓝 t₀,
-      AEStronglyMeasurable (fun ξ : ES => 𝐞 ⟪ξ, x⟫ • w s ξ i) := by
-    filter_upwards [hw_meas] with s hs
-    have : (fun ξ : ES => 𝐞 ⟪ξ, x⟫ • w s ξ i) =
-        fun ξ : ES => (𝐞 ⟪ξ, x⟫ : ℂ) * w s ξ i := by
-      funext ξ; rw [Circle.smul_def, smul_eq_mul]
-    rw [this]; exact hker_aesm.mul hs
-  have hF_int : Integrable (fun ξ : ES => 𝐞 ⟪ξ, x⟫ • w t₀ ξ i) := by
-    have : (fun ξ : ES => 𝐞 ⟪ξ, x⟫ • w t₀ ξ i) =
-        fun ξ : ES => w t₀ ξ i * (𝐞 ⟪ξ, x⟫ : ℂ) := by
-      funext ξ
-      rw [Circle.smul_def, smul_eq_mul, mul_comm]
-    rw [this]
-    refine hw_int.mul_bdd (c := 1) hker_aesm ?_
-    exact MeasureTheory.ae_of_all volume fun ξ => (norm_fourierChar _).le
-  have hG_meas : AEStronglyMeasurable (fun ξ : ES => 𝐞 ⟪ξ, x⟫ • dv t₀ ξ i) := by
-    have : (fun ξ : ES => 𝐞 ⟪ξ, x⟫ • dv t₀ ξ i) =
-        fun ξ : ES => dv t₀ ξ i * (𝐞 ⟪ξ, x⟫ : ℂ) := by
-      funext ξ
-      rw [Circle.smul_def, smul_eq_mul, mul_comm]
-    rw [this]; exact hdv_meas.mul hker_aesm
-  -- the envelope transfers across the unitary kernel
-  have hG_bound : ∀ᵐ ξ ∂volume, ∀ s ∈ u,
-      ‖𝐞 ⟪ξ, x⟫ • dv s ξ i‖ ≤ g ξ := by
+  let F (s : ℝ) (ξ : ES) : ℂ := 𝐞 ⟪ξ, x⟫ • w s ξ i
+  let F' (s : ℝ) (ξ : ES) : ℂ := 𝐞 ⟪ξ, x⟫ • dv s ξ i
+  have hker : AEStronglyMeasurable (fun ξ : ES => 𝐞 ⟪ξ, x⟫) volume :=
+    (Real.continuous_fourierChar.comp (continuous_id.inner continuous_const)).aestronglyMeasurable
+  have hF_meas : ∀ᶠ s in 𝓝 t₀, AEStronglyMeasurable (F s) volume :=
+    hw_meas.mono fun _ hs => hker.smul hs
+  have hF_int : Integrable (F t₀) volume :=
+    hw_int.norm.mono' (hker.smul hw_int.aestronglyMeasurable)
+      (Eventually.of_forall fun ξ => le_of_eq (norm_smul_fourierChar _ (w t₀ ξ i)))
+  have hG_meas : AEStronglyMeasurable (F' t₀) volume := hker.smul hdv_meas
+  have hG_bound : ∀ᵐ ξ ∂volume, ∀ s ∈ u, ‖F' s ξ‖ ≤ g ξ := by
     filter_upwards [hg_bound] with ξ hξ s hs
-    rw [norm_smul_fourierChar]; exact hξ s hs
-  -- differentiability transfers across the unitary kernel
-  have hG_diff : ∀ᵐ ξ ∂volume, ∀ s ∈ u,
-      HasDerivAt (fun r : ℝ => 𝐞 ⟪ξ, x⟫ • w r ξ i) (𝐞 ⟪ξ, x⟫ • dv s ξ i) s := by
+    exact (norm_smul_fourierChar _ _).le.trans (hξ s hs)
+  have hG_diff : ∀ᵐ ξ ∂volume, ∀ s ∈ u, HasDerivAt (fun r => F r ξ) (F' s ξ) s := by
     filter_upwards [hdv_diff] with ξ hξ s hs
-    have key : HasDerivAt (fun r : ℝ => (𝐞 ⟪ξ, x⟫ : ℂ) * w r ξ i)
-        ((𝐞 ⟪ξ, x⟫ : ℂ) * dv s ξ i) s :=
+    simpa only [F, F', Circle.smul_def, smul_eq_mul] using
       (hξ s hs).const_mul (𝐞 ⟪ξ, x⟫ : ℂ)
-    convert key using 1
-    · funext r; simp [Circle.smul_def, smul_eq_mul]
-    · simp [Circle.smul_def, smul_eq_mul]
   have hD := hasDerivAt_integral_of_dominated_loc_of_deriv_le
-    (μ := (volume : Measure ES)) hu hF_meas hF_int hG_meas hG_bound hg_int hG_diff
+    (μ := (volume : Measure ES)) (F := F) (F' := F') (x₀ := t₀) (bound := g)
+    hu hF_meas hF_int hG_meas hG_bound hg_int hG_diff
   have hinv : ∀ s : ℝ, physicalCoord (w s) i x =
       ∫ ξ : ES, 𝐞 ⟪ξ, x⟫ • w s ξ i ∂volume := by
     intro s

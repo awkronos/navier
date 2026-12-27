@@ -155,8 +155,11 @@ theorem shape_pos (eta : ℝ) : 0 < shape eta := by
   unfold shape
   positivity
 
-theorem shape_contDiff : ContDiff ℝ ∞ shape :=
-  (contDiff_const.add (contDiff_id.pow 2)).inv (fun eta => by positivity)
+theorem shape_contDiff : ContDiff ℝ ∞ shape := by
+  show ContDiff ℝ ∞ (fun eta : ℝ => (1 + eta ^ 2)⁻¹)
+  exact ContDiff.inv (f := fun eta : ℝ => 1 + eta ^ 2)
+    (by fun_prop : ContDiff ℝ ∞ fun eta : ℝ => 1 + eta ^ 2)
+    (fun eta => by positivity)
 
 theorem angular_contDiff (P dropLength lam : ℝ) :
     ContDiff ℝ ∞ (angular P dropLength lam) :=

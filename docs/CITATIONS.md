@@ -1278,7 +1278,7 @@ citations:
   cited_by: []
 - id: navier.artifact.mathlib-pin
   title: >-
-    Mathlib pin consumed by the build: v4.35.0 at rev 56a005855ea17e0b0958f73ec801ae140b0a1679
+    Mathlib pin consumed by the build: v4.36.0-rc2 at rev 1b1ccf4b088b32fa3f23f2de1127433254a81e1e
   kind: artifact
   authors:
   - name: leanprover-community
@@ -1288,9 +1288,9 @@ citations:
     org-only author: this repository's register names the organization leanprover-community and records
     no person list for mathlib, so naming individuals would be an invention; org-only is stated per the
     carrier, not assumed. Pinned dependency, measured from the tracked blobs at the pin: The mathlib row
-    records lake-manifest.json:10, span verbatim — "56a005855ea17e0b0958f73ec801ae140b0a1679". and its
-    inputRev lake-manifest.json:13, span verbatim — "v4.35.0". lean-toolchain:1 lean-toolchain:1-1
-    — "leanprover/lean4:v4.35.0" Cite the pin, never a moving branch. This repository does not claim
+    records lake-manifest.json:10, span verbatim — "1b1ccf4b088b32fa3f23f2de1127433254a81e1e". and its
+    inputRev lake-manifest.json:13, span verbatim — "v4.36.0-rc2". lean-toolchain:1 lean-toolchain:1-1
+    — "leanprover/lean4:v4.36.0-rc2" Cite the pin, never a moving branch. This repository does not claim
     mathlib's own proofs. An empty cites array is a claim of independence under the carrier, and it is
     TRUE here in the narrow sense: the pin is a measured build input, not a result standing on this document's
     other entries.

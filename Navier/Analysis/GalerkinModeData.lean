@@ -81,54 +81,51 @@ private theorem testPairing_hasDerivAt
   obtain ⟨C, _hC, hCbound⟩ :=
     phi.exists_uniform_timeDeriv_bound (T := 2 * t) hK
   let s : Set ℝ := Set.Icc (t / 2) (3 * t / 2)
-  let bound : Space → ℝ := fun x => (3 * C) * ‖w x‖
+  let F (r : ℝ) (x : Space) : ℝ := officialInner (phi.field r x) (w x)
+  let F' (r : ℝ) (x : Space) : ℝ := officialInner (phi.timeDerivSchwartz r x) (w x)
+  let bound (x : Space) : ℝ := (3 * C) * ‖w x‖
   have ht2 : 0 < t / 2 := by linarith
   have htop : 3 * t / 2 ≤ 2 * t := by linarith
-  have hs : s ∈ nhds t := by
-    exact Icc_mem_nhds (by linarith) (by linarith)
-  have hF_meas : ∀ᶠ r in nhds t,
-      AEStronglyMeasurable (fun x => officialInner (phi.field r x) (w x)) volume :=
+  have hs : s ∈ nhds t := Icc_mem_nhds (by linarith) (by linarith)
+  have hF_meas : ∀ᶠ r in nhds t, AEStronglyMeasurable (F r) volume :=
     Filter.Eventually.of_forall fun r =>
       (schwartzPairing_integrable (phi.field r) w).aestronglyMeasurable
-  have hF_int : Integrable (fun x => officialInner (phi.field t x) (w x)) volume :=
-    schwartzPairing_integrable (phi.field t) w
-  have hF'_meas : AEStronglyMeasurable
-      (fun x => officialInner (phi.timeDerivSchwartz t x) (w x)) volume :=
+  have hF_int : Integrable (F t) volume := schwartzPairing_integrable (phi.field t) w
+  have hF'_meas : AEStronglyMeasurable (F' t) volume :=
     (schwartzPairing_integrable (phi.timeDerivSchwartz t) w).aestronglyMeasurable
-  have hbound_int : Integrable bound volume := by
-    exact (SchwartzMap.integrable w).norm.const_mul (3 * C)
-  have hbound : ∀ᵐ x ∂(volume : Measure Space), ∀ r ∈ s,
-      ‖officialInner (phi.timeDerivSchwartz r x) (w x)‖ ≤ bound x := by
+  have hbound_int : Integrable bound volume :=
+    (SchwartzMap.integrable w).norm.const_mul (3 * C)
+  have hbound : ∀ᵐ x ∂(volume : Measure Space), ∀ r ∈ s, ‖F' r x‖ ≤ bound x := by
     filter_upwards with x
     intro r hr
+    change ‖officialInner (phi.timeDerivSchwartz r x) (w x)‖ ≤ bound x
     by_cases hx : x ∈ K
-    · have hrange : r ∈ Set.Icc (0 : ℝ) (2 * t) := by
-        dsimp [s] at hr
-        exact ⟨(le_of_lt ht2).trans hr.1, hr.2.trans htop⟩
+    · have hrange : r ∈ Set.Icc (0 : ℝ) (2 * t) :=
+        ⟨ht2.le.trans hr.1, hr.2.trans htop⟩
       have htd := hCbound r hrange x hx
       rw [Real.norm_eq_abs]
       calc
         |officialInner (phi.timeDerivSchwartz r x) (w x)|
             ≤ 3 * (‖phi.timeDerivSchwartz r x‖ * ‖w x‖) :=
           abs_officialInner_le_three _ _
-        _ ≤ 3 * (C * ‖w x‖) := by gcongr
-        _ = bound x := by simp only [bound]; ring
+        _ ≤ 3 * (C * ‖w x‖) := mul_le_mul_of_nonneg_left
+          (mul_le_mul_of_nonneg_right htd (norm_nonneg _)) (by norm_num)
+        _ = bound x := by simp only [bound, mul_assoc]
     · rw [hspace r x hx, officialInner_zero_left, norm_zero]
       dsimp [bound]
       positivity
   have hdiff : ∀ᵐ x ∂(volume : Measure Space), ∀ r ∈ s,
       @HasDerivAt ℝ _ ℝ Real.normedAddCommGroup.toAddCommGroup
-        RCLike.toInnerProductSpaceReal.toModule _ _
-        (fun q => officialInner (phi.field q x) (w x))
-        (officialInner (phi.timeDerivSchwartz r x) (w x)) r := by
+        RCLike.toInnerProductSpaceReal.toModule _ _ (fun q => F q x) (F' r x) r := by
     filter_upwards with x
     intro r hr
-    apply officialInner_hasDerivAt_left
-    apply testField_eval_hasDerivAt phi
-    dsimp [s] at hr
-    exact lt_of_lt_of_le ht2 hr.1
+    exact officialInner_hasDerivAt_left
+      (testField_eval_hasDerivAt phi (ht2.trans_le hr.1) x) (w x)
+  change @HasDerivAt ℝ _ ℝ Real.normedAddCommGroup.toAddCommGroup
+    RCLike.toInnerProductSpaceReal.toModule _ _
+    (fun r => ∫ x, F r x) (∫ x, F' t x) t
   exact (hasDerivAt_integral_of_dominated_loc_of_deriv_le
-    hs hF_meas hF_int hF'_meas hbound hbound_int hdiff).2
+    (F := F) (F' := F') hs hF_meas hF_int hF'_meas hbound hbound_int hdiff).2
 
 private theorem timeDeriv_joint_continuousOn
     (phi : DivergenceFreeTestFunction) :

@@ -335,18 +335,8 @@ private theorem sliceSchwartz_divFree {u : EVelocityField}
 
 /-- The static curl of a `C^∞` field is continuous. -/
 private theorem continuous_staticCurl {w : Navier.Space → Navier.Space}
-    (hw : ContDiff ℝ ∞ w) : Continuous fun y : Navier.Space => staticCurl w y := by
-  have hkey : (fun y : Navier.Space => staticCurl w y) =
-      fun y => ∑ i : Fin 3, basisVector i ⨯₃ fderiv ℝ w y (basisVector i) := rfl
-  rw [hkey]
-  refine continuous_finsetSum (f := fun i : Fin 3 => fun y =>
-      basisVector i ⨯₃ fderiv ℝ w y (basisVector i)) Finset.univ fun i _ => ?_
-  have hD : Continuous (fun y : Navier.Space => fderiv ℝ w y (basisVector i)) :=
-    (hw.continuous_fderiv_apply (by simp)).comp
-      (continuous_id.prodMk continuous_const)
-  have hcross : Continuous (fun v : Navier.Space => basisVector i ⨯₃ v) :=
-    (LinearMap.toContinuousLinearMap (crossProduct (basisVector i))).continuous
-  exact hcross.comp hD
+    (hw : ContDiff ℝ ∞ w) : Continuous fun y : Navier.Space => staticCurl w y :=
+  (Navier.Analysis.LocalEnstrophyBalance.staticCurl_contDiff w hw).continuous
 
 /-- The curl-cross-kernel recovery integrand is measurable. -/
 private theorem measurable_curl_cross_kernel {w : Navier.Space → Navier.Space}

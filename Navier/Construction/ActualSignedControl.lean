@@ -217,6 +217,11 @@ variable {F₀ : OutgoingProfile.Profile} {W₀ : NominalProfile.Witness F₀}
   (v₀ : ModulatedProfileAssembly.Witness ld)
   {upper : ℝ} {B : ℕ} {r0 : ℝ} {N0 : ℕ}
 
+section
+
+-- The structure uses the label type abstractly. Keep its analytic predicates folded.
+attribute [local irreducible] BaseChartJets.CellIndex
+
 /-- Primitive local chart geometry for a selected prepared family.
 The target, matrix, mask and pulse jets are not fields of this record. -/
 structure PreparedChart (a : PrimaryGeometryAssembly.Prepared H₀ v₀ upper B r0 N0)
@@ -242,6 +247,8 @@ structure PreparedChart (a : PrimaryGeometryAssembly.Prepared H₀ v₀ upper B 
     (NominalConeAssembly.activeLeft W₀) (NominalConeAssembly.activeRight W₀)
   inverse_edge : ∀ L p, p ∈ slow.carrier L →
     (FinalSlowBase.edgeDistance W₀ (BaseChartJets.normalizedCoordinates F₀.data.h p).2)⁻¹ ≤ slow.growth L p
+
+end
 
 namespace PreparedChart
 

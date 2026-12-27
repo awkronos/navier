@@ -301,9 +301,10 @@ theorem prefixProfile_germ_of_coefficients {h : ℝ} (hh : 0 < h) (hh1 : h < 1 /
     {p : Chart} (ht : p.1 < 1) (hs : 0 < p.2.1) :
     SlowBorelBase.physicalUncutPrefix h b f J =ᶠ[𝓝 p]
       SlowExpansionResidual.finiteProfile J h b g := by
+  have hpositive : IsOpen {y : Chart | (0 : ℝ) < y.2.1} :=
+    isOpen_lt continuous_const (continuous_fst.comp continuous_snd)
   filter_upwards [(isOpen_lt continuous_fst continuous_const).mem_nhds ht,
-    (isOpen_lt continuous_const (continuous_fst.comp continuous_snd)).mem_nhds hs]
-    with y hyt hys
+    hpositive.mem_nhds hs] with y hyt hys
   rw [SlowBorelBase.physicalUncutPrefix_eq_finiteProfile hh hh1 b f J hyt]
   exact finiteProfile_eq_of_values J h b (fun n _ => he n (inner_mem_profileWindow hh hh1 hyt hys))
 

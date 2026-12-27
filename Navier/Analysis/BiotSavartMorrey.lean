@@ -104,10 +104,9 @@ S. Agmon, *Lectures on Elliptic Boundary Value Problems*, Van Nostrand 1965.
 /-- The reciprocal Bessel weight `ξ ↦ (1 + ‖ξ‖²)⁻¹` is continuous (the
 denominator is bounded below by `1`). -/
 theorem continuous_inv_one_add_normSq :
-    Continuous (fun ξ : Space => ((1 : ℝ) + ‖ξ‖ ^ 2)⁻¹) := by
-  apply Continuous.inv₀
-  · fun_prop
-  · intro ξ; positivity
+    Continuous (fun ξ : Space => ((1 : ℝ) + ‖ξ‖ ^ 2)⁻¹) :=
+  Continuous.inv₀ (f := fun ξ : Space => (1 : ℝ) + ‖ξ‖ ^ 2) (by fun_prop)
+    (fun ξ => by positivity)
 
 /-- **Bessel-weight integrability in three dimensions (certified, no sorry).**
 `ξ ↦ (1 + ‖ξ‖²)⁻²` is `volume`-integrable on `Space = ℝ³`, because the decay
@@ -867,7 +866,7 @@ theorem exists_besselFourierMajorant :
     have hint : Integrable (fun ξ : Space =>
         (((1 : ℝ) + ‖euclCoords.symm ξ‖ ^ 2) * ‖𝓕 v (euclCoords.symm ξ)‖) ^ 2) := by
       rw [euclCoords_symm_coe]
-      exact hmpT.integrable_comp_of_integrable hintE
+      simpa only [Function.comp_def] using hmpT.integrable_comp_of_integrable hintE
     have hstep1 : (∫ ξ : Space, (((1 : ℝ) + ‖ξ‖ ^ 2) * ‖𝓕 v (euclCoords.symm ξ)‖) ^ 2)
         ≤ ∫ ξ : Space,
             (((1 : ℝ) + ‖euclCoords.symm ξ‖ ^ 2) * ‖𝓕 v (euclCoords.symm ξ)‖) ^ 2 := by
@@ -888,7 +887,7 @@ theorem exists_besselFourierMajorant :
         = ∫ y : EuclSpace, (((1 : ℝ) + ‖y‖ ^ 2) * ‖𝓕 v y‖) ^ 2 := by
       rw [integral_space_eq_euclSpace (fun ξ : Space =>
         (((1 : ℝ) + ‖euclCoords.symm ξ‖ ^ 2) * ‖𝓕 v (euclCoords.symm ξ)‖) ^ 2)]
-      simp
+      simp only [ContinuousLinearEquiv.symm_apply_apply]
     have hS : (0:ℝ) ≤ sobolevH2NormSq u := sobolevH2NormSq_nonneg u
     calc (∫ ξ : Space, (((1 : ℝ) + ‖ξ‖ ^ 2) * ‖𝓕 v (euclCoords.symm ξ)‖) ^ 2)
         ≤ ∫ y : EuclSpace, (((1 : ℝ) + ‖y‖ ^ 2) * ‖𝓕 v y‖) ^ 2 := hstep1.trans_eq hstep2
@@ -1104,9 +1103,8 @@ private theorem integrable_sqrt_norm_mul_bessel_sq_inv :
   have hcont : Continuous fun ξ : EuclSpace =>
       Real.sqrt ‖ξ‖ * (((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹ := by
     refine (Real.continuous_sqrt.comp continuous_norm).mul ?_
-    apply Continuous.inv₀
-    · fun_prop
-    · intro ξ; positivity
+    exact Continuous.inv₀ (f := fun ξ : EuclSpace => ((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2) (by fun_prop)
+      (fun ξ => by positivity)
   refine h.mono' hcont.aestronglyMeasurable (Filter.Eventually.of_forall fun ξ => ?_)
   show ‖Real.sqrt ‖ξ‖ * (((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹‖
     ≤ (1 + ‖ξ‖ ^ 2) ^ (-(7 / 2 : ℝ) / 2)
@@ -1137,7 +1135,8 @@ private theorem integrable_bessel_mul_sq {φ : EuclSpace → ℝ} (hφcont : Con
     Integrable (fun ξ : EuclSpace => (((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹ * (φ ξ) ^ 2)
       volume := by
   have hcont : Continuous fun ξ : EuclSpace => (((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹ * (φ ξ) ^ 2 := by
-    refine (Continuous.inv₀ (by fun_prop) (fun ξ => by positivity)).mul (hφcont.pow 2)
+    refine (Continuous.inv₀ (f := fun ξ : EuclSpace => ((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2) (by fun_prop)
+      (fun ξ => by positivity)).mul (hφcont.pow 2)
   refine (integrable_bessel_sq_inv_eucl.const_mul 4).mono' hcont.aestronglyMeasurable
     (Filter.Eventually.of_forall fun ξ => ?_)
   show ‖(((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹ * (φ ξ) ^ 2‖ ≤ 4 * (((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹
@@ -1169,8 +1168,8 @@ private theorem integral_phase_mul_le_sqrt_weighted
   have hpq : Real.HolderConjugate 2 2 := by rw [Real.holderConjugate_iff]; norm_num
   have hfmem : MemLp (fun ξ : EuclSpace => ((1 : ℝ) + ‖ξ‖ ^ 2)⁻¹ * φ ξ) 2 volume := by
     refine (memLp_two_iff_integrable_sq ?_).mpr ?_
-    · exact ((Continuous.inv₀ (by fun_prop) (fun ξ => by positivity)).mul
-        hφcont).aestronglyMeasurable
+    · exact ((Continuous.inv₀ (f := fun ξ : EuclSpace => (1 : ℝ) + ‖ξ‖ ^ 2) (by fun_prop)
+        (fun ξ => by positivity)).mul hφcont).aestronglyMeasurable
     · refine (integrable_bessel_mul_sq hφcont hφnn hφ2).congr
         (Filter.Eventually.of_forall fun ξ => ?_)
       show (((1 : ℝ) + ‖ξ‖ ^ 2) ^ 2)⁻¹ * (φ ξ) ^ 2

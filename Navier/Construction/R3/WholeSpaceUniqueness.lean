@@ -59,7 +59,7 @@ theorem classical_uniqueness_on_Icc {T : ℝ} (hT : 0 < T)
       AEStronglyMeasurable (fun x => v (t, x)) volume :=
     fun t ht => (spatial_smooth hv ht).continuous.aestronglyMeasurable
   have hew := uniformFiniteEnergy_sub hum hvm heu hev
-  obtain ⟨M, hM0, hM⟩ := uniformFiniteEnergy_lpNorm_two_bound
+  obtain ⟨M, hM0, hM⟩ := uniformFiniteEnergy_lpNorm_two_bound (u := u - v)
     (fun t ht => (hum t ht).sub (hvm t ht)) hew
   obtain ⟨U, hU0, hU⟩ := CompactComparisonBounds.exists_lpNorm_three_bound
     hu.continuousOn hK hsupp
@@ -68,9 +68,9 @@ theorem classical_uniqueness_on_Icc {T : ℝ} (hT : 0 < T)
     H M U G₀ hM0 hU0 hG₀ hM hU hTensor
   obtain ⟨G, hG0, hG⟩ := CompactComparisonBounds.exists_gradient_bound hT hu hK hsupp
   obtain ⟨R₀, _hR₀, hvanish⟩ := CompactComparisonBounds.exists_radius_weight_derivative_zero hK hsupp
-  apply WholeSpaceComparisonClosure.eq_of_pressure_flux_bound
+  refine WholeSpaceComparisonClosure.eq_of_pressure_flux_bound (R₀ := R₀)
     hT.le hM0 hG0 hCP hu hv hp hq
-    (fun t ht => (hM t ht).1) (fun t ht => (hM t ht).2) hG hdu hdv hNS hzero hvanish
+    (fun t ht => (hM t ht).1) (fun t ht => (hM t ht).2) hG hdu hdv hNS hzero hvanish ?_
   intro R hR t ht
   simpa only [WholeSpaceComparisonClosure.pressureEnvelope, neg_div] using hpressure R hR t ht
 

@@ -197,6 +197,14 @@ theorem parabolicScaledPressure_comp (lambda mu : ℝ) (p : PressureEvolution) :
 
 /-! ## Zoom behaviour of the two consumed control quantities -/
 
+private theorem ofReal_vorticityNorm_parabolicScaled
+    {lambda : ℝ} (hl2 : 0 < lambda ^ 2) (u : VelocityEvolution) (t : ℝ) (x : Space) :
+    ENNReal.ofReal (officialEuclideanNorm (vorticity (parabolicScaledVelocity lambda u) t x)) =
+      ENNReal.ofReal (lambda ^ 2) *
+        ENNReal.ofReal (officialEuclideanNorm (vorticity u (lambda ^ 2 * t) (lambda • x))) := by
+  rw [vorticity_scaled lambda u t x, officialEuclideanNorm_smul,
+    abs_of_pos hl2, ENNReal.ofReal_mul hl2.le]
+
 /-- The spatial vorticity supremum has parabolic weight `λ²` and time
 argument `λ²t`; the spatial dilation is absorbed by the supremum. -/
 theorem vorticityRate_parabolicScaled
@@ -204,18 +212,20 @@ theorem vorticityRate_parabolicScaled
     vorticityRate (parabolicScaledVelocity lambda u) t =
       vorticityRate (viscosityScaledVelocity (lambda ^ 2) u) t := by
   have hl2 : 0 < lambda ^ 2 := by positivity
-  rw [vorticityRate_viscosityScaled _ hl2]
-  unfold vorticityRate
-  simp_rw [vorticity_scaled, officialEuclideanNorm_smul, abs_of_pos hl2,
-    ENNReal.ofReal_mul hl2.le]
-  rw [← ENNReal.mul_iSup]
-  congr 1
+  let f : Space → ℝ≥0∞ := fun x =>
+    ENNReal.ofReal (officialEuclideanNorm (vorticity u (lambda ^ 2 * t) x))
   have hsurj : Function.Surjective (fun x : Space => lambda • x) := by
     intro y
-    exact ⟨lambda⁻¹ • y, by simp [smul_smul, mul_inv_cancel₀ hl.ne']⟩
-  exact hsurj.iSup_comp
-    (fun y : Space => ENNReal.ofReal
-      (officialEuclideanNorm (vorticity u (lambda ^ 2 * t) y)))
+    exact ⟨lambda⁻¹ • y, by simp only [smul_smul, mul_inv_cancel₀ hl.ne', one_smul]⟩
+  calc
+    vorticityRate (parabolicScaledVelocity lambda u) t =
+        ⨆ x : Space, ENNReal.ofReal (lambda ^ 2) * f (lambda • x) :=
+      iSup_congr (ofReal_vorticityNorm_parabolicScaled hl2 u t)
+    _ = ENNReal.ofReal (lambda ^ 2) * (⨆ x : Space, f (lambda • x)) :=
+      (ENNReal.mul_iSup _ _).symm
+    _ = ENNReal.ofReal (lambda ^ 2) * vorticityRate u (lambda ^ 2 * t) :=
+      congrArg (fun r : ℝ≥0∞ => ENNReal.ofReal (lambda ^ 2) * r) (hsurj.iSup_comp f)
+    _ = _ := (vorticityRate_viscosityScaled (lambda ^ 2) hl2 u t).symm
 
 /-- **The BKM quantity is exactly invariant under parabolic zoom.** -/
 theorem bkmVorticityControl_parabolicScaled

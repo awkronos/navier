@@ -30,6 +30,9 @@ abbrev Coeff := TerminalCompensation.Coeff
 def parameterDomain : Set ℝ := Ioo (-(3 / 2 : ℝ)) (3 / 2)
 def domain : Set (ℝ × ℝ) := Ioi 0 ×ˢ parameterDomain
 
+private theorem domain_subset_outgoing : domain ⊆ OutgoingProfile.domain :=
+  fun _ hp => ⟨hp.1, mem_univ _⟩
+
 theorem parameterDomain_open : IsOpen parameterDomain := isOpen_Ioo
 
 theorem parameterDomain_subset : parameterDomain ⊆ ExtendedHeatDebts.enlargedBand :=
@@ -145,10 +148,19 @@ theorem derivative_bound_open {eta : ℝ} (heta : eta ∈ parameterDomain) :
 theorem parameter_correction_contDiffOn (x : ℝ) :
     ContDiffOn ℝ ∞ (fun eta => shapedPatchAmplitude F eta *
       TerminalCompensation.correction compensationPatch (w.coefficients eta) x)
-      ExtendedHeatDebts.enlargedBand :=
-  (OutgoingDilation.shapedPatchAmplitude_contDiff F).contDiffOn.mul
-    ((TerminalCompensation.correction_family_contDiffOn compensationPatch w.smooth).comp
-      (contDiffOn_id.prodMk contDiffOn_const) (fun _ heta => ⟨heta, mem_univ _⟩))
+      ExtendedHeatDebts.enlargedBand := by
+  let slice := fun eta : ℝ => (eta, x)
+  have hmap : MapsTo slice ExtendedHeatDebts.enlargedBand
+      (ExtendedHeatDebts.enlargedBand ×ˢ (univ : Set ℝ)) :=
+    fun _ hu => ⟨hu, mem_univ _⟩
+  have hs : ContDiffOn ℝ ∞ slice ExtendedHeatDebts.enlargedBand :=
+    contDiffOn_id.prodMk contDiffOn_const
+  have hcorrection :=
+    (TerminalCompensation.correction_family_contDiffOn compensationPatch w.smooth).comp hs hmap
+  have hamp : ContDiffOn ℝ ∞ (shapedPatchAmplitude F) ExtendedHeatDebts.enlargedBand :=
+    (OutgoingDilation.shapedPatchAmplitude_contDiff F).contDiffOn
+  have hprod := hamp.mul hcorrection
+  exact hprod
 
 /-- Restriction of the constructed branch, rather than a new existential solve. -/
 noncomputable def physical : HeatedOutgoing.CompensationWitness F XR C where
@@ -192,16 +204,18 @@ theorem E_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) {c : ℝ → Coeff}
   have hr := (TerminalCompensation.correction_family_contDiffOn compensationPatch hc).comp
     (contDiffOn_snd.prodMk (contDiffOn_fst.div_const (patchRadius F XR)))
     (fun p (hp : p ∈ domain) => ⟨hp.2, mem_univ _⟩)
-  exact ((heatE_contDiffOn F XR hXR).mono (fun _ hp => ⟨hp.1, mem_univ _⟩)).add
+  exact ((heatE_contDiffOn F XR hXR).mono domain_subset_outgoing).add
     (((OutgoingDilation.shapedPatchAmplitude_contDiff F).comp_contDiffOn contDiffOn_snd).mul hr)
 
 theorem U_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ ∞ (U F XR) domain :=
-  (OutgoingDilation.U_contDiffOn F XR hXR).mono (fun _ hp => ⟨hp.1, mem_univ _⟩)
+  (OutgoingDilation.U_contDiffOn F XR hXR).mono domain_subset_outgoing
 
 theorem H_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) {c : ℝ → Coeff}
-    (hc : ContDiffOn ℝ ∞ c parameterDomain) : ContDiffOn ℝ ∞ (H F XR c) domain :=
-  ((contDiffOn_const.mul contDiffOn_fst).sqrt
-    (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul (E_contDiffOn F XR hXR hc)
+    (hc : ContDiffOn ℝ ∞ c parameterDomain) : ContDiffOn ℝ ∞ (H F XR c) domain := by
+  have harg : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => 2 * p.1) domain :=
+    contDiffOn_const.mul contDiffOn_fst
+  exact (harg.sqrt (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul
+    (E_contDiffOn F XR hXR hc)
 
 theorem E_eq_physical (F : Profile) (XR : ℝ) (c : ℝ → Coeff) (eta X : ℝ)
     (heta : eta ∈ HeatedOutgoing.parameterDomain) (hX : 0 < X) :
@@ -576,9 +590,11 @@ theorem Pi_log_contDiffOn : ContDiffOn ℝ ∞
     (fun p : ℝ × ℝ => Pi F XR w.coefficients (Real.exp p.1, p.2)) (univ ×ˢ parameterDomain) := by
   have hf := (HeatedOutgoing.freeLogE_contDiff F XR w.radius_pos).pow 2
   have hi := HeatedOutgoing.anchoredPrimitive_contDiff _ hf (Real.log (patchRadius F XR))
+  have hproj : MapsTo Prod.snd ((univ : Set ℝ) ×ˢ parameterDomain) parameterDomain :=
+    fun _ hp => hp.2
   have hc : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => ((w.coefficients p.2, p.2), p.1))
       (univ ×ˢ parameterDomain) :=
-    ((w.coefficients_contDiffOn.comp contDiffOn_snd (fun _ hp => hp.2)).prodMk contDiffOn_snd).prodMk contDiffOn_fst
+    ((w.coefficients_contDiffOn.comp contDiffOn_snd hproj).prodMk contDiffOn_snd).prodMk contDiffOn_fst
   have hb : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => OutgoingDilation.Pi F XR (patchRadius F XR, p.2))
       (univ ×ˢ parameterDomain) :=
     (OutgoingDilation.Pi_contDiffOn F XR w.radius_pos).comp
@@ -589,8 +605,9 @@ theorem Pi_log_contDiffOn : ContDiffOn ℝ ∞
   exact w.Pi_exp_primitive p.2 p.1 hp.2
 
 theorem Pi_contDiffOn : ContDiffOn ℝ ∞ (Pi F XR w.coefficients) domain := by
+  have hfst : ContDiffOn ℝ ∞ (Prod.fst : ℝ × ℝ → ℝ) domain := contDiffOn_fst
   have hl : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => (Real.log p.1, p.2)) domain :=
-    (contDiffOn_fst.log (fun _ hp => ne_of_gt hp.1)).prodMk contDiffOn_snd
+    (hfst.log (fun _ hp => ne_of_gt hp.1)).prodMk contDiffOn_snd
   apply (w.Pi_log_contDiffOn.comp hl (fun _ hp => ⟨mem_univ _, hp.2⟩)).congr
   intro p hp
   dsimp only [Function.comp_def]
@@ -649,7 +666,7 @@ theorem ScheduleBounds.physicalBand_subset {F : Profile} (b : ScheduleBounds F) 
     HeatedOutgoing.parameterDomain ⊆ energyDomain F := by
   intro eta heta
   exact ⟨Navier.Construction.ExtendedHeatedOutgoing.physicalBand_subset heta,
-    lt_of_le_of_lt (b.constantTerm_bound heta) (by norm_num)⟩
+    lt_of_le_of_lt (b.constantTerm_bound heta) (by norm_num : -(23 / 100 : ℝ) < -(1 / 5))⟩
 
 noncomputable def amplitudeBound (F : Profile) : ℝ :=
   128 * CorrectedPulseAmplitude.combinedConstant F.data.core.P F.data.core.m F.coefficientBound

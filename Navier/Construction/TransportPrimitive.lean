@@ -220,7 +220,8 @@ theorem totalIntegral_eventually_eq_interval {a b M : ℝ} {v : E} {f : ℝ × E
       (fun y => ∫ u in (a - z.1 - 1)..(b - z.1 + 1), f (shift M v y u)) := by
   have hn : {y : ℝ × E | z.1 - 1 < y.1 ∧ y.1 < z.1 + 1} ∈ 𝓝 z :=
     ((isOpen_lt continuous_const continuous_fst).inter
-      (isOpen_lt continuous_fst continuous_const)).mem_nhds (by constructor <;> dsimp <;> linarith)
+      (isOpen_lt continuous_fst continuous_const)).mem_nhds
+        (show z.1 - 1 < z.1 ∧ z.1 < z.1 + 1 from ⟨by linarith, by linarith⟩)
   filter_upwards [hn] with y hy
   change z.1 - 1 < y.1 ∧ y.1 < z.1 + 1 at hy
   exact totalIntegral_eq_interval hs y (by linarith [hy.2]) (by linarith [hy.1])

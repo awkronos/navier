@@ -605,9 +605,13 @@ theorem etaDebt_joint_contDiffOn (d : TailData) (square : Bool) {q : ℝ}
     (hq : tailDecay d square + q < 0) :
     ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => etaDebt d p.1 square q p.2)
       (Ioi 0 ×ˢ (univ : Set ℝ)) := by
-  exact (nuDebt_joint_contDiffOn d square hq).comp
-    (contDiffOn_fst.prodMk (diffusion_contDiff.comp_contDiffOn contDiffOn_snd))
-    (fun p hp => ⟨hp.1, mem_univ _⟩)
+  let map := fun p : ℝ × ℝ => (p.1, diffusion p.2)
+  have hmap : MapsTo map (Ioi 0 ×ˢ (univ : Set ℝ)) (Ioi 0 ×ˢ (univ : Set ℝ)) :=
+    fun _ hp => ⟨hp.1, mem_univ _⟩
+  have hdiff : ContDiffOn ℝ ∞ map (Ioi 0 ×ˢ (univ : Set ℝ)) :=
+    contDiffOn_fst.prodMk (diffusion_contDiff.comp_contDiffOn contDiffOn_snd)
+  have hcomp := (nuDebt_joint_contDiffOn d square hq).comp hdiff hmap
+  exact hcomp
 
 theorem physicalPressure_joint_contDiffOn (d : TailData) :
     ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => physicalPressure d p.1 p.2)
@@ -902,6 +906,10 @@ theorem actualIntegrand_joint_contDiffOn (d : TailData) {K : ℝ} (hK : 1 ≤ K)
       weightedJet (tailWeight d K square) square d.h K q 0 (diffusion p.1) p.2)
       ((univ : Set ℝ) ×ˢ Ioi K) := by
   have hKp : 0 < K := lt_of_lt_of_le zero_lt_one hK
+  have hsnd : ContDiffOn ℝ ∞ (Prod.snd : ℝ × ℝ → ℝ) ((univ : Set ℝ) ×ˢ Ioi K) :=
+    contDiffOn_snd
+  have hpositive : MapsTo Prod.snd ((univ : Set ℝ) ×ˢ Ioi K) (Ioi (0 : ℝ)) :=
+    fun _ hp => hKp.trans hp.2
   have hW : ContDiffOn ℝ ∞ (tailWeight d K square) (Ioi 0) := by
     have hw := powerTail_contDiffOn hKp d.h (outgoingAmplitude d) (outgoingShape_contDiff d)
     cases square
@@ -909,7 +917,7 @@ theorem actualIntegrand_joint_contDiffOn (d : TailData) {K : ℝ} (hK : 1 ≤ K)
     · exact hw.pow 2
   have hs : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => switch K p.2)
       ((univ : Set ℝ) ×ˢ Ioi K) :=
-    (switch_contDiffOn hKp).comp contDiffOn_snd (fun p hp => hKp.trans hp.2)
+    (switch_contDiffOn hKp).comp hsnd hpositive
   have hh : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ =>
       HeatProfileExtension.scaledProfile (1 + d.h) p.2 p.1)
       ((univ : Set ℝ) ×ˢ Ioi K) :=
@@ -922,13 +930,20 @@ theorem actualIntegrand_joint_contDiffOn (d : TailData) {K : ℝ} (hK : 1 ≤ K)
     cases square
     · exact hc
     · exact (contDiffOn_const.mul hc).add (hc.mul hc)
+  have hpow : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => p.2 ^ q) ((univ : Set ℝ) ×ˢ Ioi K) :=
+    hsnd.rpow_const_of_ne (fun _ hp => (hpositive hp).ne')
+  have hweight := hW.comp hsnd hpositive
   have hn : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ =>
       weightedJet (tailWeight d K square) square d.h K q 0 p.1 p.2)
       ((univ : Set ℝ) ×ˢ Ioi K) :=
-    ((contDiffOn_snd.rpow_const_of_ne (fun p hp => (hKp.trans hp.2).ne')).mul
-      (hW.comp contDiffOn_snd (fun p hp => hKp.trans hp.2))).mul he
-  exact hn.comp ((diffusion_contDiff.comp_contDiffOn contDiffOn_fst).prodMk contDiffOn_snd)
-    (fun p hp => ⟨mem_univ _, hp.2⟩)
+    (hpow.mul hweight).mul he
+  let map := fun p : ℝ × ℝ => (diffusion p.1, p.2)
+  have hmap : MapsTo map ((univ : Set ℝ) ×ˢ Ioi K) ((univ : Set ℝ) ×ˢ Ioi K) :=
+    fun _ hp => ⟨mem_univ _, hp.2⟩
+  have hdiff : ContDiffOn ℝ ∞ map ((univ : Set ℝ) ×ˢ Ioi K) :=
+    (diffusion_contDiff.comp_contDiffOn contDiffOn_fst).prodMk hsnd
+  have hcomp := hn.comp hdiff hmap
+  exact hcomp
 
 noncomputable def etaIntegrandJet (d : TailData) (K : ℝ) (square : Bool) (q : ℝ)
     (n : ℕ) (η X : ℝ) : ℝ :=

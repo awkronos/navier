@@ -45,18 +45,20 @@ theorem logClock_hasDerivAt (d : TailData) (y : ℝ) :
   have hp := primitive_hasDerivAt
     (g := fun t => OutgoingSchedule.slope d.core.dropLength d.core.lam t - 1 / 2)
     ((slope_contDiff d.core.dropLength d.core.lam).continuous.sub continuous_const) y
-  have hs := ((sigma_contDiff.differentiable (by simp)
-    ((y - d.core.endpoint) / flattenLength)).hasDerivAt).comp y
-      (((hasDerivAt_id y).sub_const d.core.endpoint).div_const flattenLength)
+  have hinner : HasDerivAt (fun t : ℝ => (t - d.core.endpoint) / flattenLength)
+      (1 / flattenLength) y :=
+    ((hasDerivAt_id y).sub_const d.core.endpoint).div_const flattenLength
+  have hsig := (sigma_contDiff.differentiable (by simp)
+    ((y - d.core.endpoint) / flattenLength)).hasDerivAt
+  have hs := HasDerivAt.comp (h := fun t : ℝ => (t - d.core.endpoint) / flattenLength)
+    y hsig hinner
   have hr := (primitive_hasDerivAt
     (g := fun t => releaseSlope d t + d.core.lam)
     ((releaseSlope_contDiff d).continuous.add continuous_const)
       (y - d.releaseStart)).comp y ((hasDerivAt_id y).sub_const d.releaseStart)
   have ht0 : HasDerivAt (fun t => tailShape d (t - tailStart d))
       (tailShapeDeriv d (y - tailStart d)) y := by
-    convert! (tailShape_hasDerivAt d (y - tailStart d)).comp y
-      ((hasDerivAt_id y).sub_const (tailStart d)) using 1
-    simp
+    exact HasDerivAt.comp_sub_const y (tailStart d) (tailShape_hasDerivAt d (y - tailStart d))
   have ht := ht0.log (tailShape_pos d (y - tailStart d)).ne'
   convert! ((hp.sub (hs.mul_const (Real.log 2))).add hr).add ht using 1
   dsimp [logClock, clockSlope, logAmplitude, releaseAdjustment]

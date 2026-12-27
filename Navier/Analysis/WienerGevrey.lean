@@ -403,19 +403,7 @@ theorem integrableOn_gevMajorant (ν G : ℝ) (hT0 : 0 ≤ T) (t : ℝ) :
     IntegrableOn (gevMajorant ν G t) (Ioc 0 T) := by
   have hbase : IntegrableOn (fun σ => 4 * singWeight ν σ * G ^ 2) (Ioc 0 T) :=
     ((integrableOn_singWeight ν hT0).const_mul 4).mul_const _
-  refine hbase.mono' ?_ ?_
-  · unfold gevMajorant singWeight
-    refine (Measurable.indicator ?_ measurableSet_Ioc).aestronglyMeasurable
-    exact (measurable_const.mul (measurable_const.mul (measurable_id.pow_const _))).mul
-      measurable_const
-  · filter_upwards [ae_restrict_mem measurableSet_Ioc] with σ hσ
-    rw [Real.norm_eq_abs, abs_of_nonneg (gevMajorant_nonneg ν G t σ)]
-    unfold gevMajorant
-    by_cases hs : σ ∈ Ioc 0 t
-    · rw [Set.indicator_of_mem hs]
-    · rw [Set.indicator_of_notMem hs]
-      have := singWeight_nonneg ν σ hσ.1.le
-      positivity
+  exact Integrable.indicator hbase measurableSet_Ioc
 
 /-- **Gevrey bound for one coordinate of the Duhamel term.** -/
 theorem gev_duhamel_coord_le (hν : 0 < ν) (hT0 : 0 ≤ T) (y : C(Icc (0 : ℝ) T, V1))

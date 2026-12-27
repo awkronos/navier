@@ -278,10 +278,11 @@ theorem phase_contDiff (g : Geometry) (w : ClockWindow) {A B : P → ℝ}
 
 theorem phase_contDiffOn (g : Geometry) (w : ClockWindow) {A B : P → ℝ} {U : Set P}
     (hA : ContDiffOn ℝ ∞ A U) (hB : ContDiffOn ℝ ∞ B U) :
-    ContDiffOn ℝ ∞ (phase g w.cutoff A B) (U ×ˢ univ) :=
-  (hA.comp contDiffOn_fst (fun _ hx => hx.1)).sub
+    ContDiffOn ℝ ∞ (phase g w.cutoff A B) (U ×ˢ univ) := by
+  have hfst : MapsTo (Prod.fst : P × Plane → P) (U ×ˢ univ) U := fun _ hx => hx.1
+  exact (hA.comp contDiffOn_fst hfst).sub
     (((periodicClock_contDiff g w).comp_contDiffOn contDiffOn_snd).mul
-      (hB.comp contDiffOn_fst (fun _ hx => hx.1)))
+      (hB.comp contDiffOn_fst hfst))
 
 omit [NormedAddCommGroup P] [NormedSpace ℝ P] in
 theorem phase_periodic (g : Geometry) (χ : Plane → ℝ) (A B : P → ℝ)
@@ -728,11 +729,13 @@ variable {P Q : Type} [NormedAddCommGroup P] [NormedSpace ℝ P]
 theorem transportPhase_contDiffOn {Φ : P × Plane → ℝ} {φ : Q → P} {U : Set P} {V : Set Q}
     (hΦ : ContDiffOn ℝ ∞ Φ (U ×ˢ univ)) (hφ : ContDiffOn ℝ ∞ φ V)
     (hmap : MapsTo φ V U) (gap : ℕ) (K Kr : ℝ) :
-    ContDiffOn ℝ ∞ (transportPhase Φ φ gap K Kr) (V ×ˢ univ) :=
-  contDiffOn_const.mul (hΦ.comp
-    ((hφ.comp contDiffOn_fst (fun _ hx => hx.1)).prodMk
-      ((coverPower gap).contDiff.comp_contDiffOn contDiffOn_snd))
-    (fun _ hx => ⟨hmap hx.1, mem_univ _⟩))
+    ContDiffOn ℝ ∞ (transportPhase Φ φ gap K Kr) (V ×ˢ univ) := by
+  have hfst : MapsTo (Prod.fst : Q × Plane → Q) (V ×ˢ univ) V := fun _ hx => hx.1
+  have hmapProd : MapsTo (fun z : Q × Plane => (φ z.1, coverPower gap z.2))
+      (V ×ˢ univ) (U ×ˢ univ) := fun _ hx => ⟨hmap hx.1, mem_univ _⟩
+  exact contDiffOn_const.mul (hΦ.comp
+    ((hφ.comp contDiffOn_fst hfst).prodMk
+      ((coverPower gap).contDiff.comp_contDiffOn contDiffOn_snd)) hmapProd)
 
 omit [NormedSpace ℝ P] [NormedSpace ℝ Q] in
 /-- Exact values on the entire transformed sampling interval, with the

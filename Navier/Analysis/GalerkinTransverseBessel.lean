@@ -28,9 +28,23 @@ theorem continuous_frequencyVector : Continuous frequencyVector := by
 theorem measurable_transverseProjection (f : ES → CS) (hf : Measurable f) :
     Measurable (fun ξ => transverseProjection ξ (f ξ)) := by
   simp_rw [transverseProjection_eq]
-  have hξ := continuous_frequencyVector.measurable
-  exact hf.sub (((hξ.inner hf).div
-    (Complex.measurable_ofReal.comp (hξ.norm.pow_const 2))).smul hξ)
+  have hξ : Measurable frequencyVector := continuous_frequencyVector.measurable
+  have hin : Measurable (fun ξ => inner ℂ (frequencyVector ξ) (f ξ)) := hξ.inner hf
+  have hn : Measurable (fun ξ => ((‖frequencyVector ξ‖ ^ 2 : ℝ) : ℂ)) :=
+    Complex.measurable_ofReal.comp (hξ.norm.pow_const 2)
+  have hq : Measurable (fun ξ =>
+      inner ℂ (frequencyVector ξ) (f ξ) / ((‖frequencyVector ξ‖ ^ 2 : ℝ) : ℂ)) :=
+    Measurable.div (f := fun ξ => inner ℂ (frequencyVector ξ) (f ξ))
+      (g := fun ξ => ((‖frequencyVector ξ‖ ^ 2 : ℝ) : ℂ)) hin hn
+  have hs : Measurable (fun ξ =>
+      (inner ℂ (frequencyVector ξ) (f ξ) / ((‖frequencyVector ξ‖ ^ 2 : ℝ) : ℂ)) •
+        frequencyVector ξ) :=
+    Measurable.smul (f := fun ξ =>
+        inner ℂ (frequencyVector ξ) (f ξ) / ((‖frequencyVector ξ‖ ^ 2 : ℝ) : ℂ))
+      (g := frequencyVector) hq hξ
+  exact Measurable.sub (f := f) (g := fun ξ =>
+      (inner ℂ (frequencyVector ξ) (f ξ) / ((‖frequencyVector ξ‖ ^ 2 : ℝ) : ℂ)) •
+        frequencyVector ξ) hf hs
 
 /-- The actual pointwise projection preserves square integrability. -/
 theorem memLp_transverseProjection (f : ES → CS)

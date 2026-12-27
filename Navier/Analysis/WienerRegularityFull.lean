@@ -61,6 +61,34 @@ theorem norm_two_pi_I : ‖(2 * Real.pi : ℂ) * Complex.I‖ = 2 * Real.pi := b
     show (2 * Real.pi : ℂ) = ((2 * Real.pi : ℝ) : ℂ) by push_cast; ring, Complex.norm_real,
     Real.norm_eq_abs, abs_of_pos (by positivity)]
 
+private theorem integral_sq_le_of_fourierInv {f : ES → ℂ} (hf : Integrable f)
+    (hfsq : Integrable (fun y => ‖𝓕⁻ f y‖ ^ 2)) {c : ℝ} (hc : 0 ≤ c)
+    {m : ℂ} (hm : c * ‖m‖ ≤ 1) {g : Space → ℝ}
+    (hg : g = fun x => -c * (m * 𝓕⁻ f (euclidPoint x)).re) :
+    Integrable (fun x => ‖g x‖ ^ 2) ∧
+      (∫ x, ‖g x‖ ^ 2) ≤ ∫ y, ‖𝓕⁻ f y‖ ^ 2 := by
+  have hcont : Continuous g := by
+    rw [hg]
+    exact continuous_const.mul (Complex.continuous_re.comp
+      (continuous_const.mul ((continuous_fourierInv hf).comp (PiLp.continuous_toLp 2 _))))
+  have hbound : ∀ x, ‖g x‖ ^ 2 ≤ ‖𝓕⁻ f (euclidPoint x)‖ ^ 2 := by
+    intro x
+    rw [congrFun hg x, Real.norm_eq_abs]
+    refine pow_le_pow_left₀ (abs_nonneg _) ?_ 2
+    calc
+      _ ≤ c * (‖m‖ * ‖𝓕⁻ f (euclidPoint x)‖) := abs_neg_mul_re_le c hc _ _
+      _ = (c * ‖m‖) * ‖𝓕⁻ f (euclidPoint x)‖ := (mul_assoc _ _ _).symm
+      _ ≤ ‖𝓕⁻ f (euclidPoint x)‖ := by
+        simpa only [one_mul] using mul_le_mul_of_nonneg_right hm (norm_nonneg (𝓕⁻ f (euclidPoint x)))
+  have hmajorant : Integrable (fun x : Space => ‖𝓕⁻ f (euclidPoint x)‖ ^ 2) :=
+    integrable_space_euclid hfsq
+  have hint : Integrable (fun x => ‖g x‖ ^ 2) :=
+    hmajorant.mono' (hcont.norm.pow 2).aestronglyMeasurable (Eventually.of_forall fun x => by
+      rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]
+      exact hbound x)
+  refine ⟨hint, (integral_mono hint hmajorant hbound).trans_eq ?_⟩
+  exact integral_space_euclid (fun y => ‖𝓕⁻ f y‖ ^ 2)
+
 section Full
 
 variable {T ν : ℝ} (hT : 0 < T) (hν : 0 < ν) (a : ES → ComplexSpace)
@@ -196,76 +224,25 @@ theorem presSlice_physP : ∃ K : ℝ, ∀ t ∈ Icc (0 : ℝ) T, PresSlice K (p
       _ ≤ K := Finset.single_le_sum (f := fun i' => ∑ j' : Fin 3,
             (BQ (2 * deg (ej i')) + BQ (2 * deg (ej i' + ej j'))))
             (fun i' _ => Finset.sum_nonneg fun j' _ => hnn i' j') (Finset.mem_univ i)
-  have hq := hmom_Qhat hG ht
   have hπ : 0 < Real.pi := Real.pi_pos
-  -- first derivative
-  set g1 : Space → ℝ := fun x => ‖𝓕⁻ (fun ξ => mono (ej i) ξ * Qhat w t ξ) (euclidPoint x)‖ ^ 2
-  have hg1i : Integrable g1 := integrable_space_euclid (hBQ (ej i) t ht).1
-  have hg1v : ∫ x, g1 x ≤ BQ (2 * deg (ej i)) := by
-    rw [integral_space_euclid (fun y => ‖𝓕⁻ (fun ξ => mono (ej i) ξ * Qhat w t ξ) y‖ ^ 2)]
-    exact (hBQ (ej i) t ht).2
-  have hF1 := fderiv_physP_eq hT hν hG ht i
-  have hc1 : Continuous (fun x => fderiv ℝ (physP w t) x (basisVector i)) := by
-    rw [hF1]
-    exact continuous_const.mul (Complex.continuous_re.comp (continuous_const.mul
-      ((continuous_fourierInv (hq (ej i))).comp (PiLp.continuous_toLp 2 _))))
-  have hb1 : ∀ x, ‖fderiv ℝ (physP w t) x (basisVector i)‖ ^ 2 ≤ g1 x := by
-    intro x
-    have := congrFun hF1 x
-    rw [this, Real.norm_eq_abs, ← sq_abs, sq_abs]
-    refine pow_le_pow_left₀ (abs_nonneg _) ((abs_neg_mul_re_le _ (by positivity) _ _).trans ?_) 2
-    rw [norm_two_pi_I]
-    have : 1 / (4 * Real.pi ^ 2) * (2 * Real.pi) ≤ 1 := by
-      rw [show 1 / (4 * Real.pi ^ 2) * (2 * Real.pi) = 1 / (2 * Real.pi) by field_simp; ring]
-      rw [div_le_one (by positivity)]
-      nlinarith [Real.pi_gt_three]
-    calc 1 / (4 * Real.pi ^ 2) * (2 * Real.pi * ‖_‖) =
-          (1 / (4 * Real.pi ^ 2) * (2 * Real.pi)) * ‖𝓕⁻ (fun ξ => mono (ej i) ξ * Qhat w t ξ)
-            (euclidPoint x)‖ := by ring
-      _ ≤ 1 * ‖𝓕⁻ (fun ξ => mono (ej i) ξ * Qhat w t ξ) (euclidPoint x)‖ :=
-          mul_le_mul_of_nonneg_right this (norm_nonneg _)
-      _ = _ := one_mul _
-  have hI1 : Integrable (fun x : Space => ‖fderiv ℝ (physP w t) x (basisVector i)‖ ^ 2) :=
-    hg1i.mono' ((continuous_norm.comp hc1).pow 2).aestronglyMeasurable
-      (Eventually.of_forall fun x => by
-        rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]; exact hb1 x)
-  -- second derivative
-  set g2 : Space → ℝ := fun x =>
-    ‖𝓕⁻ (fun ξ => mono (ej i + ej j) ξ * Qhat w t ξ) (euclidPoint x)‖ ^ 2
-  have hg2i : Integrable g2 := integrable_space_euclid (hBQ (ej i + ej j) t ht).1
-  have hg2v : ∫ x, g2 x ≤ BQ (2 * deg (ej i + ej j)) := by
-    rw [integral_space_euclid (fun y =>
-      ‖𝓕⁻ (fun ξ => mono (ej i + ej j) ξ * Qhat w t ξ) y‖ ^ 2)]
-    exact (hBQ (ej i + ej j) t ht).2
-  have hF2 := fderiv2_physP_eq hT hν hG ht i j
-  have hc2 : Continuous (fun x =>
-      fderiv ℝ (fun y => fderiv ℝ (physP w t) y (basisVector i)) x (basisVector j)) := by
-    rw [hF2]
-    exact continuous_const.mul (Complex.continuous_re.comp (continuous_const.mul
-      (continuous_const.mul ((continuous_fourierInv (hq (ej i + ej j))).comp
-        (PiLp.continuous_toLp 2 _)))))
-  have hb2 : ∀ x, ‖fderiv ℝ (fun y => fderiv ℝ (physP w t) y (basisVector i)) x
-      (basisVector j)‖ ^ 2 ≤ g2 x := by
-    intro x
-    have := congrFun hF2 x
-    rw [this, Real.norm_eq_abs, ← sq_abs, sq_abs]
-    refine pow_le_pow_left₀ (abs_nonneg _) ((abs_neg_mul_re_le _ (by positivity) _ _).trans ?_) 2
-    rw [norm_two_pi_I, norm_mul ((2 * Real.pi : ℂ) * Complex.I), norm_two_pi_I]
-    have : 1 / (4 * Real.pi ^ 2) * (2 * Real.pi * (2 * Real.pi)) = 1 := by field_simp; ring
-    refine le_of_eq ?_
-    calc 1 / (4 * Real.pi ^ 2) * (2 * Real.pi * (2 * Real.pi * ‖_‖)) =
-          (1 / (4 * Real.pi ^ 2) * (2 * Real.pi * (2 * Real.pi))) *
-            ‖𝓕⁻ (fun ξ => mono (ej i + ej j) ξ * Qhat w t ξ) (euclidPoint x)‖ := by ring
-      _ = _ := by rw [this, one_mul]
-  have hI2 : Integrable (fun x : Space =>
-      ‖fderiv ℝ (fun y => fderiv ℝ (physP w t) y (basisVector i)) x (basisVector j)‖ ^ 2) :=
-    hg2i.mono' ((continuous_norm.comp hc2).pow 2).aestronglyMeasurable
-      (Eventually.of_forall fun x => by
-        rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]; exact hb2 x)
-  have e1 := hBQ0 (2 * deg (ej i)); have e2 := hBQ0 (2 * deg (ej i + ej j))
-  refine ⟨hI1, ?_, hI2, ?_⟩
-  · exact (integral_mono hI1 hg1i hb1).trans (hg1v.trans (by linarith))
-  · exact (integral_mono hI2 hg2i hb2).trans (hg2v.trans (by linarith))
+  have hc1 : 1 / (4 * Real.pi ^ 2) * ‖(2 * Real.pi : ℂ) * Complex.I‖ ≤ 1 := by
+    rw [norm_two_pi_I,
+      show 1 / (4 * Real.pi ^ 2) * (2 * Real.pi) = 1 / (2 * Real.pi) by field_simp; ring,
+      div_le_one (by positivity)]
+    nlinarith [Real.pi_gt_three]
+  have hc2 : 1 / (4 * Real.pi ^ 2) *
+      ‖((2 * Real.pi : ℂ) * Complex.I) * ((2 * Real.pi : ℂ) * Complex.I)‖ ≤ 1 := by
+    rw [norm_mul, norm_two_pi_I]
+    exact le_of_eq (by field_simp; ring)
+  have h1 := integral_sq_le_of_fourierInv (hmom_Qhat hG ht (ej i)) (hBQ (ej i) t ht).1
+    (by positivity) hc1 (fderiv_physP_eq hT hν hG ht i)
+  have h2 := integral_sq_le_of_fourierInv (hmom_Qhat hG ht (ej i + ej j))
+    (hBQ (ej i + ej j) t ht).1 (by positivity) hc2
+    (by simpa only [mul_assoc] using fderiv2_physP_eq hT hν hG ht i j)
+  refine ⟨h1.1, h1.2.trans ((hBQ (ej i) t ht).2.trans ?_),
+    h2.1, h2.2.trans ((hBQ (ej i + ej j) t ht).2.trans ?_)⟩
+  · linarith only [hle, hBQ0 (2 * deg (ej i + ej j))]
+  · linarith only [hle, hBQ0 (2 * deg (ej i))]
 
 include hT hν hfix hG in
 /-- The time derivative of the rescaled velocity is the inverse transform of `W 1`. -/
@@ -466,42 +443,25 @@ theorem supSlice_physU : ∃ K : ℝ, ∀ t ∈ Icc (0 : ℝ) T, SupSlice K (phy
 include hT hν hG hR0 hRb in
 /-- **The pressure is square-integrable** (constant `0`). -/
 theorem presL2_physP : ∃ K : ℝ, ∀ t ∈ Icc (0 : ℝ) T, PresL2 K (physP w t) := by
-  obtain ⟨BQ, hBQ0, hBQ⟩ := l2_bound_Q hT hν hG hR0 hRb
-  refine ⟨BQ (2 * deg 0), fun t ht => ⟨0, ?_, ?_⟩⟩
-  all_goals
-    have hfun : (fun ξ => mono 0 ξ * Qhat w t ξ) = Qhat w t := by
-      funext ξ; rw [mono_zero, one_mul]
-    have h1 := hBQ 0 t ht
-    rw [hfun] at h1
-    have hq := hmom_Qhat hG ht
-    have hπ : 0 < Real.pi := Real.pi_pos
-    have hb : ∀ x, (physP w t x - 0) ^ 2 ≤ ‖𝓕⁻ (Qhat w t) (euclidPoint x)‖ ^ 2 := by
-      intro x
-      rw [sub_zero, ← sq_abs]
-      refine pow_le_pow_left₀ (abs_nonneg _) ?_ 2
-      show |-(1 / (4 * Real.pi ^ 2)) * (𝓕⁻ (Qhat w t) (euclidPoint x)).re| ≤ _
-      rw [abs_mul, abs_neg, abs_of_pos (by positivity)]
-      have : 1 / (4 * Real.pi ^ 2) ≤ 1 := by
-        rw [div_le_one (by positivity)]; nlinarith [Real.pi_gt_three]
-      calc 1 / (4 * Real.pi ^ 2) * |(𝓕⁻ (Qhat w t) (euclidPoint x)).re|
-          ≤ 1 * ‖𝓕⁻ (Qhat w t) (euclidPoint x)‖ :=
-            mul_le_mul this (Complex.abs_re_le_norm _) (abs_nonneg _) zero_le_one
-        _ = _ := one_mul _
-    have hgi : Integrable (fun x : Space => ‖𝓕⁻ (Qhat w t) (euclidPoint x)‖ ^ 2) :=
-      integrable_space_euclid h1.1
-    have hc : Continuous (fun x : Space => (physP w t x - 0) ^ 2) := by
-      show Continuous (fun x : Space =>
-        (-(1 / (4 * Real.pi ^ 2)) * (𝓕⁻ (Qhat w t) (euclidPoint x)).re - 0) ^ 2)
-      exact ((continuous_const.mul (Complex.continuous_re.comp
-        ((continuous_fourierInv (integrable_of_hmom hq)).comp (PiLp.continuous_toLp 2 _)))).sub
-        continuous_const).pow 2
-    have hI : Integrable (fun x : Space => (physP w t x - 0) ^ 2) :=
-      hgi.mono' hc.aestronglyMeasurable (Eventually.of_forall fun x => by
-        rw [Real.norm_eq_abs, abs_of_nonneg (sq_nonneg _)]; exact hb x)
-  · exact hI
-  · refine (integral_mono hI hgi hb).trans ?_
-    rw [integral_space_euclid (fun y => ‖𝓕⁻ (Qhat w t) y‖ ^ 2)]
-    exact h1.2
+  obtain ⟨BQ, _, hBQ⟩ := l2_bound_Q hT hν hG hR0 hRb
+  refine ⟨BQ (2 * deg 0), fun t ht => ?_⟩
+  have hfun : (fun ξ => mono 0 ξ * Qhat w t ξ) = Qhat w t := by
+    funext ξ
+    rw [mono_zero, one_mul]
+  have hQ := hBQ 0 t ht
+  rw [hfun] at hQ
+  have hc : 1 / (4 * Real.pi ^ 2) * ‖(1 : ℂ)‖ ≤ 1 := by
+    rw [norm_one, mul_one, div_le_one (by positivity)]
+    nlinarith [Real.pi_gt_three]
+  have hp : physP w t = fun x : Space =>
+      -(1 / (4 * Real.pi ^ 2)) * ((1 : ℂ) * 𝓕⁻ (Qhat w t) (euclidPoint x)).re := by
+    simp only [one_mul]
+    rfl
+  have h := integral_sq_le_of_fourierInv (integrable_of_hmom (hmom_Qhat hG ht)) hQ.1
+    (by positivity) hc hp
+  refine ⟨0, ?_, ?_⟩
+  · simpa only [sub_zero, Real.norm_eq_abs, sq_abs] using h.1
+  · simpa only [sub_zero, Real.norm_eq_abs, sq_abs] using h.2.trans hQ.2
 
 include hT hν hfix hG hR0 hRb in
 /-- **The Wiener pair is in `R`.** -/

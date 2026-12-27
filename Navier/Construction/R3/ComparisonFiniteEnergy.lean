@@ -62,9 +62,14 @@ theorem squareIntegrableAtTime_sub {u v : VelocityField} {t : ℝ}
     (hv_meas : AEStronglyMeasurable (fun x : Space => v (t, x)) volume)
     (hu : SquareIntegrableAtTime u t) (hv : SquareIntegrableAtTime v t) :
     SquareIntegrableAtTime (fun z => u z - v z) t := by
-  exact (squareIntegrableAtTime_iff_memLp (hu_meas.sub hv_meas)).2
-    (((squareIntegrableAtTime_iff_memLp hu_meas).1 hu).sub
-      ((squareIntegrableAtTime_iff_memLp hv_meas).1 hv))
+  have hm : AEStronglyMeasurable (fun x : Space => u (t, x) - v (t, x)) volume :=
+    AEStronglyMeasurable.sub (f := fun x : Space => u (t, x))
+      (g := fun x : Space => v (t, x)) hu_meas hv_meas
+  have hl : MemLp (fun x : Space => u (t, x) - v (t, x)) 2 volume :=
+    MemLp.sub (f := fun x : Space => u (t, x)) (g := fun x : Space => v (t, x))
+      ((squareIntegrableAtTime_iff_memLp hu_meas).1 hu)
+      ((squareIntegrableAtTime_iff_memLp hv_meas).1 hv)
+  exact (squareIntegrableAtTime_iff_memLp (u := fun z => u z - v z) hm).2 hl
 
 /-- The squared `L²` norm of a difference is bounded by the two original
 energies. -/
@@ -73,15 +78,20 @@ theorem l2Sq_sub_le {E : Type*} [NormedAddCommGroup E] {f g : Space → E}
     l2Sq (fun x => f x - g x) ≤ 2 * (l2Sq f + l2Sq g) := by
   have hf_sq := (memLp_two_iff_integrable_sq_norm hf.aestronglyMeasurable).1 hf
   have hg_sq := (memLp_two_iff_integrable_sq_norm hg.aestronglyMeasurable).1 hg
-  have hfg_sq := (memLp_two_iff_integrable_sq_norm (hf.sub hg).aestronglyMeasurable).1 (hf.sub hg)
+  have hfg : MemLp (fun x => f x - g x) 2 volume :=
+    MemLp.sub (f := f) (g := g) hf hg
+  have hfg_sq : Integrable (fun x => ‖f x - g x‖ ^ 2) volume :=
+    (memLp_two_iff_integrable_sq_norm hfg.aestronglyMeasurable).1 hfg
+  have hsum : Integrable (fun x => 2 * (‖f x‖ ^ 2 + ‖g x‖ ^ 2)) volume :=
+    Integrable.const_mul (f := fun x => ‖f x‖ ^ 2 + ‖g x‖ ^ 2)
+      (Integrable.add (f := fun x => ‖f x‖ ^ 2) (g := fun x => ‖g x‖ ^ 2) hf_sq hg_sq) 2
+  simp only [l2Sq]
   calc
-    l2Sq (fun x => f x - g x) ≤
+    (∫ x : Space, ‖f x - g x‖ ^ 2) ≤
         ∫ x : Space, 2 * (‖f x‖ ^ 2 + ‖g x‖ ^ 2) :=
-      integral_mono hfg_sq ((hf_sq.add hg_sq).const_mul 2)
-        (fun x => norm_sub_sq_le_twice (f x) (g x))
-    _ = 2 * (l2Sq f + l2Sq g) := by
+      integral_mono hfg_sq hsum (fun x => norm_sub_sq_le_twice (f x) (g x))
+    _ = 2 * ((∫ x : Space, ‖f x‖ ^ 2) + ∫ x : Space, ‖g x‖ ^ 2) := by
       rw [integral_const_mul, integral_add hf_sq hg_sq]
-      rfl
 
 /-- Uniform finite energy is stable under taking the velocity difference. -/
 theorem uniformFiniteEnergy_sub {times : Set ℝ} {u v : VelocityField}
@@ -171,12 +181,19 @@ theorem tensorDiff_norm_integral_le {u v : VelocityField} {t : ℝ}
       l2Sq (fun x => u (t, x)) + l2Sq (fun x => v (t, x)) := by
   have hu_sq := (memLp_two_iff_integrable_sq_norm hu.aestronglyMeasurable).1 hu
   have hv_sq := (memLp_two_iff_integrable_sq_norm hv.aestronglyMeasurable).1 hv
-  calc
-    (∫ x : Space, ‖tensorDiff u v t i j x‖) ≤
-        ∫ x : Space, ‖u (t, x)‖ ^ 2 + ‖v (t, x)‖ ^ 2 :=
-      integral_mono (tensorDiff_integrable hu hv i j).norm (hu_sq.add hv_sq)
-        (tensorDiff_norm_le u v t i j)
-    _ = _ := integral_add hu_sq hv_sq
+  have hI : Integrable (fun x : Space => ‖tensorDiff u v t i j x‖) volume :=
+    (tensorDiff_integrable hu hv i j).norm
+  have hS : Integrable (fun x : Space => ‖u (t, x)‖ ^ 2 + ‖v (t, x)‖ ^ 2) volume :=
+    Integrable.add (f := fun x : Space => ‖u (t, x)‖ ^ 2)
+      (g := fun x : Space => ‖v (t, x)‖ ^ 2) hu_sq hv_sq
+  have hM : (∫ x : Space, ‖tensorDiff u v t i j x‖) ≤
+      ∫ x : Space, ‖u (t, x)‖ ^ 2 + ‖v (t, x)‖ ^ 2 :=
+    integral_mono hI hS (tensorDiff_norm_le u v t i j)
+  have hE : (∫ x : Space, ‖u (t, x)‖ ^ 2 + ‖v (t, x)‖ ^ 2) =
+      l2Sq (fun x => u (t, x)) + l2Sq (fun x => v (t, x)) := by
+    rw [integral_add hu_sq hv_sq]
+    simp only [l2Sq]
+  exact hM.trans_eq hE
 
 /-- A single `L¹` bound works for all times and all tensor components. -/
 theorem uniformFiniteEnergy_tensorDiff_bound {times : Set ℝ} {u v : VelocityField}

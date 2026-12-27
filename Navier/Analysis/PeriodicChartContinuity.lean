@@ -124,7 +124,9 @@ theorem abs_cubeIntegral_chartFlux_le {w : Space → ℝ} {J : Fin 3 → Space �
     |cubeIntegral (chartFlux w J)| ≤ cubeIntegral (fun x => d * ∑ i, |J i x|) := by
   have hf := continuous_chartFlux hw hJ
   have hg : Continuous (fun x => d * ∑ i, |J i x|) :=
-    continuous_const.mul (continuous_finsetSum _ (fun i _ => (hJ i).continuous.abs))
+    have hsum : Continuous (fun x => ∑ i, |J i x|) :=
+      continuous_finsetSum (f := fun i x => |J i x|) _ (fun i _ => (hJ i).continuous.abs)
+    continuous_const.mul hsum
   have hup := cubeIntegral_mono hf hg (fun x => (abs_le.mp (abs_chartFlux_le (hsize x))).2)
   have hneg : Continuous (fun x => -(d * ∑ i, |J i x|)) := hg.neg
   have hlo := cubeIntegral_mono hneg hf (fun x => (abs_le.mp (abs_chartFlux_le (hsize x))).1)

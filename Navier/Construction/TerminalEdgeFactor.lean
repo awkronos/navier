@@ -198,16 +198,8 @@ theorem physical_logX (d : TailData) (y0 : ℝ) (p : EdgeParam) {r : ℝ} (hr : 
 /-- Continuous positive-radius functions with a zero tail are genuinely integrable. -/
 theorem integrableOn_Ioi_of_eventually_zero {f : ℝ → ℝ} {r : ℝ} (hr : 0 < r)
     (hf : ContinuousOn f (Ioi 0)) (hz : f =ᶠ[atTop] fun _ => 0) :
-    IntegrableOn f (Ioi r) := by
-  obtain ⟨b, hb⟩ := Filter.eventually_atTop.1 hz
-  have hi : IntegrableOn f (Icc r (max r b)) :=
-    (hf.mono (fun u hu => hr.trans_le hu.1)).integrableOn_Icc
-  apply (hi.integrable_indicator measurableSet_Icc).integrableOn.congr
-  filter_upwards [ae_restrict_mem measurableSet_Ioi] with u hu
-  by_cases hmax : u ≤ max r b
-  · simp only [indicator_of_mem (show u ∈ Icc r (max r b) from ⟨hu.le, hmax⟩)]
-  · have hbu : b ≤ u := (le_max_right r b).trans (le_of_not_ge hmax)
-    rw [indicator_of_notMem (show u ∉ Icc r (max r b) from fun h => hmax h.2), hb u hbu]
+    IntegrableOn f (Ioi r) :=
+  TerminalPressure.integrableOn_Ioi_of_eventually_zero hr hf hz
 
 noncomputable def radialFlatDensity (c : ℝ) (j : ℕ) (a : ℝ → ℝ) (R u : ℝ) : ℝ :=
   (2 / u) * FlatPrimitive.integrand c j a (edgeCoordinate R u)
@@ -1013,17 +1005,17 @@ theorem pressureGradient_eq_primitive (C : ℝ) (d : TailData) (y0 : ℝ)
     physicalHeat C (1 + d.h) (timeOf y.1, (s, y.1.2)) ^ 2 *
       tailShape d (Real.log (s / chartQ d y.1) - y0) *
       tailShapeDeriv d (Real.log (s / chartQ d y.1) - y0) / s) = _
+  have hS : 0 < radius d y0 y ^ 2 / 2 :=
+    div_pos (sq_pos_of_pos (radius_pos d y0 y)) zero_lt_two
   calc
     _ = ∫ s in Ioi (radius d y0 y ^ 2 / 2), scalarFlatDensity 4 3
         (fun v => pressureCoefficient C d y0 (y.1, v)) (outerS d y0 y.1) s := by
       apply integral_congr_ae
       filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
-      exact pressure_density_eq C d y0 y.1
-        ((div_pos (sq_pos_of_pos (radius_pos d y0 y)) (by norm_num)).trans hs)
+      exact pressure_density_eq C d y0 y.1 (hS.trans hs)
     _ = FlatPrimitive.primitive 4 3 (fun v => pressureCoefficient C d y0 (y.1, v))
         (logCoordinate (outerS d y0 y.1) (radius d y0 y ^ 2 / 2)) :=
-      scalarFlatDensity_integral (by norm_num) (outerS_pos d y0 y.1)
-        (div_pos (sq_pos_of_pos (radius_pos d y0 y)) (by norm_num)) 3
+      scalarFlatDensity_integral (by norm_num) (outerS_pos d y0 y.1) hS 3
         ((ParametricFlatFactor.coefficient_slice_contDiff
           (pressureCoefficient_contDiff C d y0) y.1).continuous)
     _ = ParametricFlatFactor.primitive 4 3 (pressureCoefficient C d y0) y := by
@@ -1066,17 +1058,17 @@ theorem axialStress_eq_primitive (C : ℝ) (d : TailData) (y0 : ℝ)
       ParametricFlatFactor.primitive 4 0 (axialCoefficient C d y0) y / radius d y0 y := by
   unfold axialStress
   congr 1
+  have hS : 0 < radius d y0 y ^ 2 / 2 :=
+    div_pos (sq_pos_of_pos (radius_pos d y0 y)) zero_lt_two
   calc
     _ = ∫ s in Ioi (radius d y0 y ^ 2 / 2), scalarFlatDensity 4 0
         (fun v => axialCoefficient C d y0 (y.1, v)) (outerS d y0 y.1) s := by
       apply integral_congr_ae
       filter_upwards [ae_restrict_mem measurableSet_Ioi] with s hs
-      exact axial_density_eq C d y0 y.1
-        ((div_pos (sq_pos_of_pos (radius_pos d y0 y)) (by norm_num)).trans hs)
+      exact axial_density_eq C d y0 y.1 (hS.trans hs)
     _ = FlatPrimitive.primitive 4 0 (fun v => axialCoefficient C d y0 (y.1, v))
         (logCoordinate (outerS d y0 y.1) (radius d y0 y ^ 2 / 2)) :=
-      scalarFlatDensity_integral (by norm_num) (outerS_pos d y0 y.1)
-        (div_pos (sq_pos_of_pos (radius_pos d y0 y)) (by norm_num)) 0
+      scalarFlatDensity_integral (by norm_num) (outerS_pos d y0 y.1) hS 0
         ((ParametricFlatFactor.coefficient_slice_contDiff
           (axialCoefficient_contDiff C d y0) y.1).continuous)
     _ = ParametricFlatFactor.primitive 4 0 (axialCoefficient C d y0) y := by

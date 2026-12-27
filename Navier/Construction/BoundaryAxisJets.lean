@@ -93,8 +93,8 @@ theorem axisJet_eq_iteratedDeriv_pos {F : ℝ × P → E} {z : P}
   | succ k ih =>
     have hEq : (fun Y => axisJet F k (Y, z)) =ᶠ[𝓝 X]
         iteratedDeriv k (fun Y => F (Real.sqrt Y, z)) := by
-      filter_upwards [isOpen_Ioi.mem_nhds hX] with Y hY
-      exact ih hY
+      filter_upwards [(isOpen_Ioi (a := (0 : ℝ))).mem_nhds (Set.mem_Ioi.mpr hX)] with Y hY
+      exact ih (Set.mem_Ioi.mp hY)
     rw [iteratedDeriv_succ, ← hEq.deriv_eq]
     exact (axisJet_hasDerivAt_pos hf he k hX).deriv.symm
 

@@ -428,21 +428,35 @@ theorem heatPressure_formula (C h : ℝ) {p : PhysicalPoint} (hs : 0 < p.2.1) :
   rw [he, hd, Real.rpow_sub hs, Real.rpow_one]
   field_simp
 
+private theorem spatialHeat_contDiffOn_closed {h : ℝ} (hh : 0 < h) :
+    ContDiffOn ℝ ∞ (fun p : PhysicalPoint =>
+      RadialHeatProfile.spatialProfile (1 + h) (1 - p.1) p.2.1) closedHeatDomain := by
+  have hradial : ContDiffOn ℝ ∞ (fun p : PhysicalPoint =>
+      p.2.1 ^ RadialHeatProfile.spatialExponent (1 + h)) closedHeatDomain :=
+    contDiffOn_snd.fst.rpow_const_of_ne (fun _ hp => hp.2.ne')
+  let heatTime (p : PhysicalPoint) : ℝ := 2 * (1 - p.1) / p.2.1
+  have htime : ContDiffOn ℝ ∞ heatTime closedHeatDomain :=
+    (contDiffOn_const.mul (contDiffOn_const.sub contDiffOn_fst)).div contDiffOn_snd.fst
+      (fun _ hp => hp.2.ne')
+  have hmaps : MapsTo heatTime closedHeatDomain (Ici 0) := by
+    intro p hp
+    exact div_nonneg (mul_nonneg (by norm_num) (sub_nonneg.mpr hp.1)) hp.2.le
+  have ha : 1 < 1 + h := by linarith
+  exact hradial.mul ((RadialHeatProfile.profile_contDiffOn ha).comp htime hmaps)
+
 /-- Joint one-sided smoothness at `t=1` at every positive physical radius. -/
 theorem heatCoefficient_contDiffOn_closed (C : ℝ) {h : ℝ} (hh : 0 < h) :
     ContDiffOn ℝ ∞ (heatCoefficient C h) closedHeatDomain := by
-  have hheat : ContDiffOn ℝ ∞ (fun p : PhysicalPoint =>
-      RadialHeatProfile.spatialProfile (1 + h) (1 - p.1) p.2.1) closedHeatDomain :=
-    (RadialHeatProfile.spatialProfile_joint_contDiffOn (by linarith)).comp
-      (contDiffOn_snd.fst.prodMk (contDiffOn_const.sub contDiffOn_fst))
-      (fun _ hp => ⟨hp.2, sub_nonneg.mpr hp.1⟩)
+  have hpositive (p : PhysicalPoint) (hp : p ∈ closedHeatDomain) : 0 < 2 * p.2.1 :=
+    mul_pos (by norm_num) hp.2
+  have hradial : ContDiffOn ℝ ∞ (fun p : PhysicalPoint => 2 * p.2.1) closedHeatDomain :=
+    contDiffOn_const.mul contDiffOn_snd.fst
   have hr : ContDiffOn ℝ ∞ (fun p : PhysicalPoint => Real.sqrt (2 * p.2.1)) closedHeatDomain :=
-    (contDiffOn_const.mul contDiffOn_snd.fst).sqrt (fun _ hp => by have := hp.2; positivity)
-  have hdiv := ((contDiffOn_const (c := C)).mul hheat).div hr
-    (fun _ hp => (Real.sqrt_pos.mpr (by have := hp.2; positivity)).ne')
+    hradial.sqrt (fun p hp => (hpositive p hp).ne')
   rw [show heatCoefficient C h = (fun p => TerminalStress.physicalHeat C (1 + h) p /
     Real.sqrt (2 * p.2.1)) from funext (heatCoefficient_eq C h)]
-  exact hdiv
+  exact ((contDiffOn_const (c := C)).mul (spatialHeat_contDiffOn_closed hh)).div hr
+    (fun p hp => (Real.sqrt_pos.mpr (hpositive p hp)).ne')
 
 theorem heatPressure_contDiffOn_closed (C : ℝ) {h : ℝ} (hh : 0 < h) :
     ContDiffOn ℝ ∞ (heatPressure C h) closedHeatDomain := by

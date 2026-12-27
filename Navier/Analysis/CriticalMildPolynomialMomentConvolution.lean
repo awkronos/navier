@@ -199,7 +199,7 @@ theorem summable_polynomialProjectedFiberTerm
     (hu : LatticePolynomialMoment s u) (hv : LatticePolynomialMoment s v) :
     Summable (polynomialProjectedFiberTerm s k u v) := by
   exact ((summable_polynomialMomentPairMajorant s u v hu hv).subtype
-    (latticeOutputMode ⁻¹' ({k} : Set LatticeMode))).of_norm_bounded
+    (· ∈ latticeOutputMode ⁻¹' ({k} : Set LatticeMode))).of_norm_bounded
       (norm_polynomialProjectedFiberTerm_le s hs k u v)
 
 /-- The projected coefficient of the repository's literal countable transport

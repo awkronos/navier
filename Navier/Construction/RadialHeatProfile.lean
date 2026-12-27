@@ -167,8 +167,8 @@ theorem moment_hasDerivAt {a z : ℝ} (ha : 1 < a) (n : ℕ) (hz : 0 < z) :
       (Real.exp (-v) * v ^ (a + ((n + 1 : ℕ) : ℝ) - 1)))
     (μ := volume.restrict (Ioi 0)) (Metric.ball_mem_nhds _ (show 0 < z / 2 by linarith))
     (by
-      filter_upwards [isOpen_Ioi.mem_nhds hz] with y hy
-      exact (kernel_continuousOn_v a n (show 0 < y from hy).le).aestronglyMeasurable
+      filter_upwards [isOpen_Ioi.mem_nhds (Set.mem_Ioi.mpr hz)] with y hy
+      exact (kernel_continuousOn_v a n (Set.mem_Ioi.mp hy).le).aestronglyMeasurable
         measurableSet_Ioi)
     (kernel_integrable ha n hz.le)
     ((kernel_integrable ha (n + 1) hz.le).aestronglyMeasurable.const_mul _)
@@ -273,21 +273,13 @@ theorem boundaryTerm_hasDerivAt (a : ℝ) {z v : ℝ} (hz : 0 ≤ z) (hv : 0 < v
   have hb := (((hasDerivAt_id v).const_mul z).const_add 1).rpow_const
     (p := -a) (Or.inl (base_pos hz hv.le).ne')
   have hv1 : v ^ a = v ^ (a - 1) * v := by
-    convert! Real.rpow_add_one hv.ne' (a - 1) using 1
-    congr 1
-    ring
+    rw [← Real.rpow_add_one hv.ne' (a - 1), sub_add_cancel]
   have hv2 : v ^ (a + 2 - 1) = v ^ (a - 1) * v ^ 2 := by
-    convert! rpow_add_two hv (a - 1) using 1
-    congr 1
-    ring
+    rw [← rpow_add_two hv (a - 1), show a - 1 + 2 = a + 2 - 1 by ring]
   have hb1 : (1 + z * v) ^ (-a) = (1 + z * v) ^ (-a - 1) * (1 + z * v) := by
-    convert! Real.rpow_add_one (base_pos hz hv.le).ne' (-a - 1) using 1
-    congr 1
-    ring
+    rw [← Real.rpow_add_one (base_pos hz hv.le).ne' (-a - 1), sub_add_cancel]
   have hb2 : (1 + z * v) ^ (1 - a) = (1 + z * v) ^ (-a - 1) * (1 + z * v) ^ 2 := by
-    convert! rpow_add_two (base_pos hz hv.le) (-a - 1) using 1
-    congr 1
-    ring
+    rw [← rpow_add_two (base_pos hz hv.le) (-a - 1), show -a - 1 + 2 = 1 - a by ring]
   convert! (he.fun_mul hp).fun_mul hb using 1
   dsimp only [kernel, id]
   norm_num only [Nat.cast_ofNat, Nat.cast_one, Nat.cast_zero, add_zero, sub_zero]
@@ -302,9 +294,9 @@ theorem boundaryTerm_continuous_zero {a : ℝ} (ha : 1 < a) (z : ℝ) :
     ContinuousWithinAt (boundaryTerm a z) (Ici 0) 0 := by
   have hp : ContinuousAt (fun v : ℝ => v ^ a) 0 :=
     continuousAt_id.rpow_const (Or.inr (zero_lt_one.trans ha).le)
+  have hlin : ContinuousAt (fun v : ℝ => 1 + z * v) 0 := by fun_prop
   have hb : ContinuousAt (fun v : ℝ => (1 + z * v) ^ (-a)) 0 :=
-    (continuousAt_const.add (continuousAt_const.mul continuousAt_id)).rpow_const
-      (Or.inl (by simp))
+    hlin.rpow_const (Or.inl (by norm_num))
   have he : ContinuousAt (fun v : ℝ => Real.exp (-v)) 0 :=
     (Real.continuous_exp.comp continuous_neg).continuousAt
   exact ((he.fun_mul hp).fun_mul hb).continuousWithinAt
@@ -615,8 +607,8 @@ theorem radialProfile_first_derivative {a τ r : ℝ} (ha : 1 < a) (hτ : 0 < τ
 theorem radialProfile_second_derivative {a τ r : ℝ} (ha : 1 < a) (hτ : 0 < τ) (hr : 0 < r) :
     iteratedDeriv 2 (radialProfile a τ) r = radialSecond a τ r := by
   have he : deriv (radialProfile a τ) =ᶠ[𝓝 r] radialFirst a τ := by
-    filter_upwards [isOpen_Ioi.mem_nhds hr] with y hy
-    exact radialProfile_first_derivative ha hτ hy
+    filter_upwards [isOpen_Ioi.mem_nhds (Set.mem_Ioi.mpr hr)] with y hy
+    exact radialProfile_first_derivative ha hτ (Set.mem_Ioi.mp hy)
   have hd := (radialFirst_hasDerivAt_radius ha hτ hr).congr_of_eventuallyEq he
   rw [iteratedDeriv_succ, iteratedDeriv_one]
   exact hd.deriv

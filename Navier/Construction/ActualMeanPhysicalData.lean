@@ -344,10 +344,16 @@ theorem temporalPotential_moving {coord : ℝ} (U : LocalSignedRequest.SlowRegio
       (VariableGaugeMean.temporalPotential g h index c u) := by
   have Hz := MeanStageRegularity.MovingField.temporalAtIndex
     (HP.axial_reconstructed ha hd hell hfixed) h index
-  convert! MeanStageRegularity.MovingField.streamPotential Hz ha g.radial.inner_lt_outer
-    hd g.radial.frequency g.radial.radialDirection using 1
-  funext n x
-  simp only [VariableGaugeMean.temporalPotential, hell]
+  have hpotential : VariableGaugeMean.temporalPotential g h index c u =
+      fun n => VariableGaugeMean.streamPotential g.radial.exponent g.radial.inner
+        g.radial.outer (g.radial.frequency n) (VariableGaugeMean.qLength coord)
+        g.radial.radialDirection
+        (MeanChartCompatibility.temporalAtIndex h n (index n) (u.axialResidual c n)) := by
+    funext n x
+    simp only [VariableGaugeMean.temporalPotential, hell]
+  rw [hpotential]
+  exact MeanStageRegularity.MovingField.streamPotential Hz ha g.radial.inner_lt_outer
+    hd g.radial.frequency g.radial.radialDirection
 
 theorem Atlas.temporal_overlap {h : ℝ} {N Δ : ℕ} (A : Atlas h N Δ)
     (U : LocalSignedRequest.SlowRegion (2 * h))
@@ -384,10 +390,16 @@ theorem rankPotential_moving {coord : ℝ} (U : LocalSignedRequest.SlowRegion co
     GaugeMomentBalances.MovingField U g.radial.inner g.radial.outer
       (VariableGaugeMean.rankPotential g r c u) := by
   have HD := MeanStageRegularity.rankDesired_moving HG hell
-  convert! MeanStageRegularity.MovingField.streamPotential HD HG.primitive_inner_pos
-    g.radial.inner_lt_outer HG.exponent_pos g.radial.frequency g.radial.radialDirection using 1
-  funext n x
-  simp only [VariableGaugeMean.rankPotential, hell]
+  have hpotential : VariableGaugeMean.rankPotential g r c u =
+      fun n => VariableGaugeMean.streamPotential g.radial.exponent g.radial.inner
+        g.radial.outer (g.radial.frequency n) (VariableGaugeMean.qLength coord)
+        g.radial.radialDirection
+        (MeanRankUpdate.slowLift (CorrectionState.rankDesiredAxial r c u n)) := by
+    funext n x
+    simp only [VariableGaugeMean.rankPotential, hell]
+  rw [hpotential]
+  exact MeanStageRegularity.MovingField.streamPotential HD HG.primitive_inner_pos
+    g.radial.inner_lt_outer HG.exponent_pos g.radial.frequency g.radial.radialDirection
 
 def Atlas.RankOverlap {h : ℝ} {N Δ : ℕ} (_A : Atlas h N Δ)
     (U : Set Plane) (r : CorrectionState.RankData Plane) : Prop :=
@@ -420,14 +432,18 @@ theorem Atlas.rank_overlap {h : ℝ} {N Δ : ℕ} (A : Atlas h N Δ)
 theorem initial_context_overlap (B N : ℕ) :
     (initialAtlas N).ContextOverlap standardRegion.carrier (commonContext B) := by
   intro n hn m hm k hk
-  exact ActualInitialCoherence.context_band B
-    (fun s hs => standardRegion.time_pos s hs.1) n m k hk
+  have htime : ∀ s ∈ overlap h standardRegion.carrier n m, 0 < s.1 := by
+    intro s hs
+    exact standardRegion.time_pos s hs.1
+  exact ActualInitialCoherence.context_band B htime n m k hk
 
 theorem initial_gauge_overlap (N : ℕ) :
     (initialAtlas N).GaugeOverlap standardRegion.carrier commonGauge := by
   intro n hn m hm k hk
-  exact ActualInitialCoherence.commonGauge_on
-    (fun s hs => standardRegion.time_pos s hs.1) n m k hk
+  have htime : ∀ s ∈ overlap h standardRegion.carrier n m, 0 < s.1 := by
+    intro s hs
+    exact standardRegion.time_pos s hs.1
+  exact ActualInitialCoherence.commonGauge_on htime n m k hk
 
 theorem initial_rank_overlap (N : ℕ) :
     (initialAtlas N).RankOverlap standardRegion.carrier rankData := by

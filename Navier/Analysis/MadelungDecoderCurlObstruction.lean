@@ -384,7 +384,8 @@ theorem madelung_decoder_mixed_partial_comm
       ((Complex.reCLM : ℂ →L[ℝ] ℝ).contDiff.contDiffAt (x := φ 0)).inv (ne_of_gt hre0)
     have hratio : ContDiffAt ℝ ∞ (fun z : ℂ => z.im / z.re) (φ 0) := hi.mul hinv
     have hcomp : ContDiffAt ℝ ∞ (fun x : Space => (φ x).im / (φ x).re) (0 : Space) :=
-      ContDiffAt.comp (0 : Space) hratio hφc.contDiffAt
+      ContDiffAt.comp (g := fun z : ℂ => z.im / z.re) (f := φ) (0 : Space) hratio
+        hφc.contDiffAt
     have hmain :
         ContDiffAt ℝ ∞
           ((fun y : ℝ => Real.arctan y) ∘ fun x : Space => (φ x).im / (φ x).re) (0 : Space) :=

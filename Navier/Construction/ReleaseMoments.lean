@@ -238,7 +238,9 @@ theorem history_hold (eta : ℝ) {y : ℝ}
     have hp : profileSlope d t = -d.h := by
       rw [profileSlope_before_tail d (ht.2.trans hy')]
       exact releaseSlope_late d (by linarith [ht.1])
-    have hh := (holdLag_hasDerivAt d (t - (d.releaseStart + d.rampEnd))).comp t
+    have hh := HasDerivAt.comp (h₂ := holdLag d)
+      (h := fun t : ℝ => t - (d.releaseStart + d.rampEnd)) t
+      (holdLag_hasDerivAt d (t - (d.releaseStart + d.rampEnd)))
       ((hasDerivAt_id t).sub_const (d.releaseStart + d.rampEnd))
     convert! hh using 1
     rw [hp]
@@ -246,17 +248,16 @@ theorem history_hold (eta : ℝ) {y : ℝ}
   · rw [history_release w eta (by linarith [d.rampEnd_pos]) le_rfl]
     unfold momentCandidate
     dsimp only
-    rw [sub_self, (holdLag_matches d).1]
-    congr 2
-    congr 1
-    ring_nf
+    rw [sub_self, (holdLag_matches d).1,
+      show d.releaseStart + d.rampEnd - d.releaseStart = d.rampEnd by ring]
 
 theorem history_tail (eta : ℝ) {y : ℝ} (hy : tailStart d ≤ y) :
     history d w.coefficients eta y =
       momentCandidate d (fun t => tailLag d (t - tailStart d)) y := by
   apply history_eq_candidate w eta _ (tailStart_gt_release d).le hy
   · intro t ht
-    have hh := (tailLag_hasDerivAt d (t - tailStart d)).comp t
+    have hh := HasDerivAt.comp (h₂ := tailLag d) (h := fun t : ℝ => t - tailStart d) t
+      (tailLag_hasDerivAt d (t - tailStart d))
       ((hasDerivAt_id t).sub_const (tailStart d))
     convert! hh using 1
     rw [profileSlope_tail d ht.1]

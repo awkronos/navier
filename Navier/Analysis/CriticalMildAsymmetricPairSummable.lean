@@ -41,10 +41,17 @@ theorem summable_latticeOneDerivativeInputMajorant
   have hp : Summable (fun ij : LatticeMode × LatticeMode =>
       (latticeModeWeight ij.1 * complexEuclideanNorm (v ij.1)) *
         (latticeModeWeight ij.2 ^ 2 * complexEuclideanNorm (w ij.2))) :=
-    hv.mul_of_nonneg hw hv0 hw0
-  convert hp using 1
-  ext ij
-  simp only [latticeOneDerivativeInputMajorant]
-  ring
+    Summable.mul_of_nonneg
+      (f := fun m => latticeModeWeight m * complexEuclideanNorm (v m))
+      (g := fun m => latticeModeWeight m ^ 2 * complexEuclideanNorm (w m))
+      hv hw hv0 hw0
+  have heq : latticeOneDerivativeInputMajorant v w = fun ij : LatticeMode × LatticeMode =>
+      (latticeModeWeight ij.1 * complexEuclideanNorm (v ij.1)) *
+        (latticeModeWeight ij.2 ^ 2 * complexEuclideanNorm (w ij.2)) := by
+    funext ij
+    simp only [latticeOneDerivativeInputMajorant]
+    ring
+  rw [heq]
+  exact hp
 
 end Navier.Analysis.CriticalMildAsymmetricPairSummable

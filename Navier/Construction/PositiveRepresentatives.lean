@@ -355,8 +355,12 @@ noncomputable def stableX (h : ℝ) (p : Slow) : ℝ := p.1 ^ 2 / (2 * stableQ h
 
 noncomputable def stableInner (h : ℝ) (p : Slow) : ℝ × ℝ := (stableX h p, stableEta h p)
 
-theorem stableDomain_open (h : ℝ) : IsOpen (stableDomain h) :=
-  (isOpen_lt continuous_const continuous_fst).inter
+theorem stableDomain_open (h : ℝ) : IsOpen (stableDomain h) := by
+  have hset : stableDomain h = {p : Slow | 0 < p.1} ∩
+      (fun x : Slow => (x.2.2, x.2.1)) ⁻¹' stableTarget (2 * h) := by
+    ext p; exact Iff.rfl
+  rw [hset]
+  exact (isOpen_lt continuous_const continuous_fst).inter
     ((stableTarget_open (2 * h)).preimage (continuous_snd.snd.prodMk continuous_snd.fst))
 
 theorem stableQ_spec {h : ℝ} {p : Slow} (hp : p ∈ stableDomain h) :

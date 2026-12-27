@@ -124,10 +124,10 @@ theorem heatTrace24D_selfDual_time {ν L : ℝ} (hν : 0 < ν) (hL : 0 < L) :
             field_simp [hL.ne']
       _ = L ^ 24 * periodicHeatSpatial24D ν tStar L := by rw [hdual]
   · rw [h24_eq]
-    congr 1
+    refine congrArg (· ^ 24) ?_
     refine tsum_congr fun m => ?_
-    congr 1
-    dsimp [tStar]
+    refine congrArg Real.exp ?_
+    simp only [tStar]
     field_simp [Real.pi_ne_zero, hν.ne', hL.ne']
 
 /-! ### §3. Unconditional Two-Sided Sharp Bounds for `heatTrace1D` and `heatTrace24D` -/

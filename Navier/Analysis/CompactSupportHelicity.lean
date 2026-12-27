@@ -460,7 +460,7 @@ theorem staticCurl_staticCurl_eq {w : VelocityField} {x : Space}
     staticCurl (fun y => staticCurl w y) x =
       staticGradient (staticDivergence w) x - staticLaplacian w x := by
   have hsymm : IsSymmSndFDerivAt ℝ w x :=
-    hw.isSymmSndFDerivAt (by simp [minSmoothness])
+    hw.isSymmSndFDerivAt (by simp only [minSmoothness_of_isRCLikeNormedField, le_refl])
   have hdiff : DifferentiableAt ℝ (fderiv ℝ w) x := by
     have h2 : ContDiffAt ℝ 1 (fderiv ℝ w) x := hw.fderiv_right le_rfl
     exact h2.differentiableAt (by norm_num : (1 : WithTop ℕ∞) ≠ 0)

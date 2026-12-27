@@ -448,10 +448,17 @@ noncomputable def finiteSum {ι : Type*} (s : Finset ι) (f : ι → Lift → �
 on the continued neighborhood. -/
 theorem pressureMass_smooth {f : Lift → ℝ} (e : SupportedContinuation W f) :
     ContDiffOn ℝ ∞ (PressureStream.pressureMass e.value) W.carrier := by
-  have hm := PhysicalMeanDomain.liftedPressureMass_contDiffOn W.isOpen e.smooth (W.fixed_support e.supported)
-  have hmap : ContDiffOn ℝ ∞ (fun s : Slow => ((0 : ℝ), (s, (0 : Slow)))) W.carrier :=
+  let embed : Slow → Lift := fun s => ((0 : ℝ), (s, (0 : Slow)))
+  have hi : ContDiffOn ℝ ∞ embed W.carrier :=
     contDiffOn_const.prodMk (contDiffOn_id.prodMk contDiffOn_const)
-  exact hm.comp hmap (fun _ hp => hp)
+  have hmap : MapsTo embed W.carrier (PhysicalMeanDomain.slowDomain W.carrier) := fun _ hp => hp
+  have hsupport : PhysicalMeanDomain.SupportedOn W.lower W.upper W.carrier e.value :=
+    W.fixed_support e.supported
+  have hm : ContDiffOn ℝ ∞ (MeanMomentBounds.liftedPressureMass e.value)
+      (PhysicalMeanDomain.slowDomain W.carrier) :=
+    PhysicalMeanDomain.liftedPressureMass_contDiffOn W.isOpen e.smooth hsupport
+  change ContDiffOn ℝ ∞ (MeanMomentBounds.liftedPressureMass e.value ∘ embed) W.carrier
+  exact hm.comp hi hmap
 
 theorem pressureMass_agreement {f : Lift → ℝ} (e : SupportedContinuation W f) :
     EqOn (PressureStream.pressureMass e.value) (PressureStream.pressureMass f)
@@ -559,10 +566,17 @@ theorem continuedReferenceSolve_smooth {coord : ℝ} (hc : 0 < coord) (hc1 : coo
     (hsκ : tsupport κ ⊆ univ ×ˢ Ioo a b) :
     ContDiffOn ℝ ∞ (continuedReferenceSolve coord d g hab κ)
       (PhysicalMeanDomain.slowDomain (PositiveRepresentatives.stableTarget coord)) := by
-  have hsolve := d.commonSolve_contDiffOn g hab PhysicalCoordinateBounds.positiveTime_isOpen
-    hA hB hf hκ hcκ hsκ
-  exact hsolve.comp (stableModel_contDiffOn hc hc1)
-    (fun _ hp => ⟨stableQ_pos hp, mem_univ _⟩)
+  have hsolve : ContDiffOn ℝ ∞ (d.commonSolve g hab κ)
+      (PhysicalCoordinateBounds.positiveTime ×ˢ (univ : Set Slow)) :=
+    d.commonSolve_contDiffOn g hab PhysicalCoordinateBounds.positiveTime_isOpen
+      hA hB hf hκ hcκ hsκ
+  have hmap : MapsTo (stableModel coord)
+      (PhysicalMeanDomain.slowDomain (PositiveRepresentatives.stableTarget coord))
+      (PhysicalCoordinateBounds.positiveTime ×ˢ (univ : Set Slow)) :=
+    fun p hp => ⟨stableQ_pos (show p.2.1 ∈ PositiveRepresentatives.stableTarget coord from hp),
+      mem_univ _⟩
+  rw [continuedReferenceSolve_eq]
+  exact hsolve.comp (stableModel_contDiffOn hc hc1) hmap
 
 theorem referenceSolve_agreement {coord : ℝ} (hc : 0 < coord) (hc1 : coord < 1)
     (d : CommonCoverSolve.LinearData MeanRankUpdate.ModelPoint V E)

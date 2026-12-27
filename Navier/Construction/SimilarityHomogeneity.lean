@@ -308,8 +308,11 @@ theorem chartTransition_inverse {h Q Q' : ℝ} (hQ : 0 < Q) (hQ' : 0 < Q')
 be added using `chartX_mem_transition`. -/
 noncomputable def chartDomain : Set ChartPoint := {p | 0 < p.1 ∧ 0 < p.2.2}
 
-theorem isOpen_chartDomain : IsOpen chartDomain :=
-  (isOpen_lt continuous_const continuous_fst).inter
+theorem isOpen_chartDomain : IsOpen chartDomain := by
+  have he : chartDomain = {p : ChartPoint | 0 < p.1} ∩ {p : ChartPoint | 0 < p.2.2} := by
+    ext p; exact Iff.rfl
+  rw [he]
+  exact (isOpen_lt continuous_const continuous_fst).inter
     (isOpen_lt continuous_const continuous_snd.snd)
 
 theorem chartTransition_mem_iff {h Q Q' : ℝ} (hQ : 0 < Q) (hQ' : 0 < Q')

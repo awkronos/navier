@@ -172,7 +172,11 @@ theorem localized_amplitude_ratio (request : ℕ → FullPoint → Vec2) (L : La
   simp only [ActualSignedStageControls.cutoff, ActualSignedStageControls.fundamental,
     ActualSignedStageControls.nativePoint, cutVelocity, rawVelocity, PartitionedCovariance.amplitude,
     map_smul, smul_smul]
-  congr 1
+  let pulse := CurlClassBounds.complexify
+    (PrimaryPulseBounds.normalizedPulse ((phases B N0 j).frame L) ((phases B N0 j).lam L)
+      ((phases B N0 j).u L) ((phases B N0 j).L L)
+      (pulseCoordinates L (nativePoint n x L, (geometry j L).coordinates k (toAbsolute n x).2)))
+  apply congrArg (fun a : ℝ => a • pulse)
   simp only [commonMatrix, nativePoint]
   rw [show referenceTarget L n x = (fun i => PrimaryTargetBounds.actualTarget modulation
     (nativeSlow L (toAbsolute n x)) i) from rfl]

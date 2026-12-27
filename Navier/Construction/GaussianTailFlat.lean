@@ -167,8 +167,8 @@ theorem reference_envelope_off_plateau {lam u L v : ℝ}
       (v - L / 2) ^ 2 / L =
       -(u * GaussianEnvelope.referenceMinSlope lam u) * (v - L / 2) ^ 2 / (2 * L) := by ring
   rw [he] at hg
-  convert! h.trans hg using 1
-  congr 1
+  refine (h.trans hg).trans_eq ?_
+  refine congrArg (fun y : ℝ => Real.exp (y * L)) ?_
   ring
 
 /-- The square root of the actual flat edge is another member of that family. -/

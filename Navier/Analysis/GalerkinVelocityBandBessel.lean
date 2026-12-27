@@ -64,6 +64,19 @@ theorem fourierL2Velocity_orthonormal {ι : Type*}
   rw [fourierL2Velocity_inner]
   exact hw i j
 
+private theorem schwartz_toLp_eq_schwartzL2 (f : 𝓢(EuclSpace, CS))
+    (hf : MemLp f 2 (volume : Measure EuclSpace)) :
+    hf.toLp f = schwartzL2 f := by
+  rw [schwartzL2, SchwartzMap.toLpCLM_apply]
+  rfl
+
+private theorem fourierVelocity_inner_frequency_zero (u : SchwartzVelocity)
+    (hu : DivergenceFreeInitial u) :
+    ∀ᵐ ξ : EuclSpace, inner ℂ (frequencyVector ξ) ((𝓕 (euclModel u)) ξ) = 0 := by
+  filter_upwards [] with ξ
+  simpa [EuclideanSpace.inner_eq_star_dotProduct, dotProduct, frequencyVector, mul_comm] using
+    fourier_dot_eq_zero_of_divFree u hu ξ
+
 set_option maxHeartbeats 800000 in
 /-- Annulus localization for the coefficients used by the original Galerkin
 projection. Only the basis fields are divergence-free; the input velocity is
@@ -79,28 +92,21 @@ theorem velocityBand_coefficient_curlSymbol_bound
     (hsupport : ∀ i ξ, ξ ∉ B → (𝓕 (euclModel (w i))) ξ = 0) :
     a ^ 2 * (∑ i, ‖inner ℝ (toL2 (w i)) (toL2 u)‖ ^ 2) ≤
       ∫ ξ in B, curlSymbolEnergy ξ ((𝓕 (euclModel u)) ξ) := by
-  have hwmem (i : ι) : MemLp (fun ξ => (𝓕 (euclModel (w i))) ξ) 2
-      (volume : Measure EuclSpace) := (𝓕 (euclModel (w i))).memLp 2 volume
-  have humem : MemLp (fun ξ => (𝓕 (euclModel u)) ξ) 2
-      (volume : Measure EuclSpace) := (𝓕 (euclModel u)).memLp 2 volume
-  have hworth : Orthonormal ℝ (fun i => (hwmem i).toLp
-      (fun ξ => (𝓕 (euclModel (w i))) ξ)) :=
-    fourierL2Velocity_orthonormal w hw
-  have ht (i : ι) : ∀ᵐ ξ : EuclSpace,
-      inner ℂ (frequencyVector ξ) ((𝓕 (euclModel (w i))) ξ) = 0 := by
-    filter_upwards [] with ξ
-    simpa [EuclideanSpace.inner_eq_star_dotProduct, dotProduct,
-      frequencyVector, mul_comm] using
-      fourier_dot_eq_zero_of_divFree (w i) (hdiv i) ξ
-  have hpre := lowerRadius_sq_mul_sum_inner_sq_le_curlSymbolIntegral
-    (ι := ι) (B := B) (a := a) (b := b)
-    (fun i ξ => (𝓕 (euclModel (w i))) ξ) hwmem
-  have hpre2 := hpre hworth
-  have h := hpre2
-    (fun ξ => (𝓕 (euclModel u)) ξ) humem hB ha hb hband
-    (fun i => Filter.Eventually.of_forall (hsupport i)) ht
-  change a ^ 2 * (∑ i, ‖inner ℝ (fourierL2Velocity (w i))
-      (fourierL2Velocity u)‖ ^ 2) ≤ _ at h
-  simpa only [fourierL2Velocity_inner] using h
+  let f (v : SchwartzVelocity) : 𝓢(EuclSpace, CS) := 𝓕 (euclModel v)
+  have hf (v : SchwartzVelocity) : schwartzL2 (f v) = fourierL2Velocity v := rfl
+  have hmem (v : SchwartzVelocity) : MemLp (f v) 2 (volume : Measure EuclSpace) :=
+    (f v).memLp 2 volume
+  have hlp (v : SchwartzVelocity) : (hmem v).toLp (f v) = fourierL2Velocity v :=
+    (schwartz_toLp_eq_schwartzL2 (f v) (hmem v)).trans (hf v)
+  have hworth : Orthonormal ℝ (fun i => (hmem (w i)).toLp (f (w i))) := by
+    simpa only [hlp] using fourierL2Velocity_orthonormal w hw
+  have hs (i : ι) : ∀ᵐ ξ : EuclSpace, ξ ∉ B → f (w i) ξ = 0 :=
+    Filter.Eventually.of_forall (hsupport i)
+  have ht (i : ι) : ∀ᵐ ξ : EuclSpace, inner ℂ (frequencyVector ξ) (f (w i) ξ) = 0 :=
+    fourierVelocity_inner_frequency_zero (w i) (hdiv i)
+  have h := lowerRadius_sq_mul_sum_inner_sq_le_curlSymbolIntegral
+    (fun i => ⇑(f (w i))) (fun i => hmem (w i)) hworth (f u) (hmem u)
+    hB ha hb hband hs ht
+  simpa only [hlp, fourierL2Velocity_inner, f] using h
 
 end Navier.Analysis.GalerkinVelocityBandBessel

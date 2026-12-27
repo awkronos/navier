@@ -115,13 +115,15 @@ theorem sobWeight_integrable :
   -- (the Fubini/product-measure assembly).
   have hprod : Integrable (fun ξ : Space => ∏ i : Fin 3, (1 + ξ i ^ 2)⁻¹)
       (Measure.pi (fun _ : Fin 3 => (volume : Measure ℝ))) :=
-    Integrable.fintype_prod hg
+    Integrable.fintype_prod (f := fun (_ : Fin 3) (t : ℝ) => (1 + t ^ 2)⁻¹) hg
   -- `volume` on `Fin 3 → ℝ` is the product Lebesgue measure.
   rw [volume_pi]
   -- `sobWeight` is continuous (denominator ≥ 1 > 0), hence a.e.-strongly-measurable.
   have hcont : Continuous sobWeight := by
     have hd : Continuous (fun ξ : Space => 1 + ξ 0 ^ 2 + ξ 1 ^ 2 + ξ 2 ^ 2) := by fun_prop
-    exact (hd.inv₀ (fun ξ => by positivity)).pow 3
+    show Continuous (fun ξ : Space => (1 + ξ 0 ^ 2 + ξ 1 ^ 2 + ξ 2 ^ 2)⁻¹ ^ 3)
+    exact Continuous.pow (f := fun ξ : Space => (1 + ξ 0 ^ 2 + ξ 1 ^ 2 + ξ 2 ^ 2)⁻¹)
+      (hd.inv₀ (fun ξ => by positivity)) 3
   -- Dominate `sobWeight` by the integrable product via the pointwise AM-GM bound.
   refine hprod.mono' hcont.aestronglyMeasurable ?_
   filter_upwards with ξ

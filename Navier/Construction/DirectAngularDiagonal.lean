@@ -55,7 +55,8 @@ theorem physicalDomain_open {U : Set Slow} (hU : IsOpen U) : IsOpen (physicalDom
 
 theorem positiveDomain_open {U : Set Slow} (hU : IsOpen U) : IsOpen (positiveDomain U) :=
   (hU.preimage (continuous_fst.prodMk continuous_snd.snd)).inter
-    (isOpen_lt continuous_const continuous_snd.fst)
+    (isOpen_lt (continuous_const : Continuous (fun _ : CylPoint => (0 : ℝ)))
+      continuous_snd.fst)
 
 theorem radius_nonneg (w : SpaceTime) : 0 ≤ radius w := PolarCharts.radius_nonneg _
 

@@ -42,8 +42,8 @@ theorem iteratedDeriv_rpow (p : ℝ) (n : ℕ) {t : ℝ} (ht : 0 < t) :
   | succ n ih =>
       have he : iteratedDeriv n (fun t : ℝ => t ^ p) =ᶠ[𝓝 t]
           (fun t => rpowCoeff p n * t ^ (p - (n : ℝ))) := by
-        filter_upwards [isOpen_Ioi.mem_nhds ht] with x hx
-        exact ih hx
+        filter_upwards [isOpen_Ioi.mem_nhds (Set.mem_Ioi.mpr ht)] with x hx
+        exact ih (Set.mem_Ioi.mp hx)
       have hd := (Real.hasDerivAt_rpow_const (p := p - (n : ℝ))
         (Or.inl ht.ne')).const_mul (rpowCoeff p n)
       rw [iteratedDeriv_succ, (hd.congr_of_eventuallyEq he).deriv]

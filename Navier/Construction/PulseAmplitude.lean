@@ -246,20 +246,19 @@ def scaledPulseEnergy (c : Parameters) (A eta : ℝ) : ℝ :=
 theorem normalized_main_energy (c : Parameters) :
     c.lam * (∫ y in (0 : ℝ)..c.pulseLength, pulseWeight c y * mainPulse (c.lam * y) ^ 2) =
       pulseConstant := by
-  convert! pulse_rescale_integral c (fun z => Real.exp (-2 * z) * mainPulse z ^ 2) using 1
-  congr 1
-  apply intervalIntegral.integral_congr
-  intro y _
+  have h := pulse_rescale_integral c (fun z => Real.exp (-2 * z) * mainPulse z ^ 2)
+  unfold pulseConstant
+  refine Eq.trans ?_ h
+  refine congrArg (fun I : ℝ => c.lam * I) (intervalIntegral.integral_congr fun y _ => ?_)
   simp only [pulseWeight, mul_assoc]
 
 theorem normalized_negative_energy (c : Parameters) :
     c.lam * (∫ y in (0 : ℝ)..c.pulseLength, (1 / 2 : ℝ) * pulseWeight c y) =
       RadialSchedule.pulseEnergyDebt := by
   rw [RadialSchedule.pulseEnergyDebt, ← RadialSchedule.pulse_negative_energy_integral]
-  convert! pulse_rescale_integral c (fun z => (1 / 2 : ℝ) * Real.exp (-2 * z)) using 1
-  congr 1
-  apply intervalIntegral.integral_congr
-  intro y _
+  have h := pulse_rescale_integral c (fun z => (1 / 2 : ℝ) * Real.exp (-2 * z))
+  refine Eq.trans ?_ h
+  refine congrArg (fun I : ℝ => c.lam * I) (intervalIntegral.integral_congr fun y _ => ?_)
   simp only [pulseWeight, mul_assoc]
 
 theorem quadraticCoefficient_eq (c : Parameters) :
@@ -1079,10 +1078,7 @@ theorem correctionEnergy_bounds (c : Parameters) (hsmall : c.lam ≤ 1 / 120) :
       ∫ y in (0 : ℝ)..c.pulseLength, pulseWeight c y * amplitudeRepair c y * prefixRepair c y) := by
     unfold linearCoefficient
     rw [mul_assoc]
-    congr 2
-    apply intervalIntegral.integral_congr
-    intro y _
-    dsimp only
+    refine congrArg (fun I : ℝ => 2 * (c.lam * I)) (intervalIntegral.integral_congr fun y _ => ?_)
     calc
       _ = pulseWeight c y * (mainPulse (c.lam * y) * prefixRepair c y) +
           pulseWeight c y * amplitudeRepair c y * prefixRepair c y := by unfold amplitudeShape; ring

@@ -408,7 +408,7 @@ theorem postPulseEnergy_split_flattenEnd (d : TailData) (eta : ℝ) :
       (∫ y in d.core.endpoint..d.flattenEnd, energyDensity d eta y) +
         ∫ y in Ioi d.flattenEnd, energyDensity d 0 y := by
   rw [postPulseEnergy_split d eta (flattenEnd_gt_core d).le]
-  congr 1
+  refine congrArg₂ (· + ·) rfl ?_
   apply setIntegral_congr_fun measurableSet_Ioi
   intro y hy
   unfold energyDensity

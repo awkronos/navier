@@ -149,9 +149,10 @@ theorem exists_of_ae {α : Type*} [MeasurableSpace α] {p : α → Prop}
     {μ : Measure α} (h : ∀ᵐ x ∂μ, p x) (hμ : μ ≠ 0) : ∃ x, p x := by
   by_contra hne
   push_neg at hne
+  have hset : {x : α | ¬ p x} = Set.univ := Set.eq_univ_of_forall hne
   have h0 : μ Set.univ = 0 := by
     have hm2 := MeasureTheory.ae_iff.mp h
-    rwa [Set.eq_univ_of_forall hne] at hm2
+    rwa [hset] at hm2
   exact hμ (Measure.measure_univ_eq_zero.mp h0)
 
 /-- The point evaluation of an `Lp` class with a constant representative is

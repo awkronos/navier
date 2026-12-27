@@ -357,12 +357,15 @@ private theorem fderiv_norm_le_sum_lineDeriv (f : SchwartzVelocity) (z : Space) 
 squared coordinate line-derivative norms. -/
 theorem fderiv_norm_sq_le_three_sum_lineDeriv (f : SchwartzVelocity) (z : Space) :
     ‖fderiv ℝ f z‖ ^ 2 ≤ 3 * ∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ ^ 2 := by
-  have h1 := fderiv_norm_le_sum_lineDeriv f z
-  have hcs : (∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖) ^ 2
-      ≤ (∑ j : Fin 3, ‖(∂_{basisVector j} f) z‖ ^ 2) * 3 := by
-    simpa using Finset.sum_mul_sq_le_sq_mul_sq (Finset.univ : Finset (Fin 3))
-      (fun j => ‖(∂_{basisVector j} f) z‖) (fun _ => (1 : ℝ))
-  exact (pow_le_pow_left₀ (norm_nonneg _) h1 2).trans (hcs.trans (le_of_eq (mul_comm _ _)))
+  let a (j : Fin 3) : ℝ := ‖(∂_{basisVector j} f) z‖
+  have h1 : ‖fderiv ℝ f z‖ ≤ ∑ j, a j := fderiv_norm_le_sum_lineDeriv f z
+  have hcs : (∑ j, a j) ^ 2 ≤ (∑ j, a j ^ 2) * 3 := by
+    simpa only [mul_one, one_pow, Finset.sum_const, Finset.card_univ,
+      Fintype.card_fin, nsmul_eq_mul, Nat.cast_ofNat] using
+      Finset.sum_mul_sq_le_sq_mul_sq Finset.univ a (fun _ => (1 : ℝ))
+  change ‖fderiv ℝ f z‖ ^ 2 ≤ 3 * ∑ j, a j ^ 2
+  rw [mul_comm (3 : ℝ)]
+  exact (pow_le_pow_left₀ (norm_nonneg _) h1 2).trans hcs
 
 /-- The segment derivative bound in product form: the squared Fréchet norm at
 `x + s • y` is dominated by a product envelope built from the per-direction
@@ -729,13 +732,16 @@ private theorem abs_fderiv_modalField_norm_sq_le
 
 private theorem integrable_lineDerivNormSum_sq (f : SchwartzVelocity) :
     Integrable (fun x : Space => (lineDerivNormSum f x) ^ 2) := by
-  have h := integrable_sq_sum
-    (g := fun j : Fin 3 => fun x : Space => ‖(∂_{basisVector j} f) x‖)
-    (fun j => schwartz_integrable_norm_sq (∂_{basisVector j} f))
-    (fun j => ((∂_{basisVector j} f).continuous.norm).aestronglyMeasurable)
-    (fun _ _ => norm_nonneg _) (fun _ => (1 : ℝ))
-  refine h.congr (Filter.Eventually.of_forall fun x => ?_)
-  simp only [one_mul, lineDerivNormSum]
+  let d (j : Fin 3) : SchwartzVelocity := ∂_{basisVector j} f
+  let g (j : Fin 3) (x : Space) : ℝ := ‖d j x‖
+  have hint (j : Fin 3) : Integrable (fun x => g j x ^ 2) volume :=
+    schwartz_integrable_norm_sq (d j)
+  have hmeas (j : Fin 3) : AEStronglyMeasurable (g j) volume :=
+    (d j).continuous.norm.aestronglyMeasurable
+  have hnonneg (j : Fin 3) (x : Space) : 0 ≤ g j x := norm_nonneg _
+  have h := integrable_sq_sum hint hmeas hnonneg (fun _ => (1 : ℝ))
+  change Integrable (fun x : Space => (∑ j, g j x) ^ 2)
+  simpa only [one_mul] using h
 
 private theorem aestronglyMeasurable_lineDerivNormSum (f : SchwartzVelocity) :
     AEStronglyMeasurable (fun x : Space => lineDerivNormSum f x) volume :=

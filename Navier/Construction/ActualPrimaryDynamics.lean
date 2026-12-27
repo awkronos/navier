@@ -663,21 +663,20 @@ theorem frequency_germ (j : Fin 2) (L : Label B N0) (n : ℕ)
     (k : TorusInverse.Frequency) {x : FullPoint} (hR : 0 < x.1.1) (hT : 0 < x.1.2.1.1) :
     (chartCoefficients j L).frequencyBase n =ᶠ[𝓝 x]
       fun y => clockScale L n * (phases B N0 j).phase.F L (copyPoint j L n k y).1 := by
-  filter_upwards [(isOpen_lt continuous_const continuous_fst.fst).mem_nhds hR,
-    (isOpen_lt continuous_const continuous_fst.snd.fst.fst).mem_nhds hT] with y hyR hyT
+  filter_upwards [ActualPrimaryCoherence.positiveRadialChart_open.mem_nhds ⟨hR, hT⟩] with y hy
   change BaseContextAssembly.frequencySlow certificate modulation upper B n
     (BaseContextAssembly.slowCoordinates y.1) = _
   rw [phase_frequency, clockScale_eq]
   change _ = _ * BaseContextAssembly.frequencySlow certificate modulation upper B _
     (nativeSlow L (toAbsolute n y.1))
   rw [nativeSlow_toAbsolute_eq_slowChange]
-  exact ActualPhaseDefect.frequencySlow_change certificate modulation upper B n _ hyT hyR
+  exact ActualPhaseDefect.frequencySlow_change certificate modulation upper B n _ hy.2 hy.1
 
 theorem axial_germ (j : Fin 2) (L : Label B N0) (n : ℕ)
     (k : TorusInverse.Frequency) {x : FullPoint} (hT : 0 < x.1.2.1.1) :
     (chartCoefficients j L).axialBase n =ᶠ[𝓝 x]
       fun y => velocityScale L n * (phases B N0 j).phase.G L (copyPoint j L n k y).1 := by
-  filter_upwards [(isOpen_lt continuous_const continuous_fst.snd.fst.fst).mem_nhds hT] with y hyT
+  filter_upwards [ActualPrimaryCoherence.positiveChart_open.mem_nhds hT] with y hyT
   change BaseContextAssembly.axialSlow certificate modulation upper B n
     (BaseContextAssembly.slowCoordinates y.1) = _
   rw [phase_axial]

@@ -246,13 +246,29 @@ theorem continuousOn_projectedOperator {s : Set ℝ}
       (fun t => (innerSL ℝ (n t)).comp (K t) - innerSL ℝ (n' t)) s :=
     (((innerSL ℝ).continuous.comp_continuousOn hn).clm_comp hK).sub
       ((innerSL ℝ).continuous.comp_continuousOn hn')
+  have hin : ContinuousOn (fun t => ⟪n t, n t⟫_ℝ) s := hn.inner hn
+  have hinv : ContinuousOn (fun t => (⟪n t, n t⟫_ℝ)⁻¹) s :=
+    ContinuousOn.inv₀ (f := fun t => ⟪n t, n t⟫_ℝ) hin
+      (fun t ht => inner_self_ne_zero.mpr (hn0 t ht))
   have hnorm : ContinuousOn (fun t => (⟪n t, n t⟫_ℝ)⁻¹ • n t) s :=
-    ((hn.inner hn).inv₀ (fun t ht => inner_self_ne_zero.mpr (hn0 t ht))).smul hn
+    ContinuousOn.smul (f := fun t => (⟪n t, n t⟫_ℝ)⁻¹) (g := n) hinv hn
   have houter : ContinuousOn (fun t =>
       ((innerSL ℝ (n t)).comp (K t) - innerSL ℝ (n' t)).smulRight
-        ((⟪n t, n t⟫_ℝ)⁻¹ • n t)) s :=
-    isBoundedBilinearMap_smulRight.continuous.comp_continuousOn (hlin.prodMk hnorm)
-  exact (hK.neg.add houter).sub (hδ.smul continuousOn_const)
+        ((⟪n t, n t⟫_ℝ)⁻¹ • n t)) s := by
+    have hc : Continuous (fun p : (H →L[ℝ] ℝ) × H => p.1.smulRight p.2) :=
+      isBoundedBilinearMap_smulRight.continuous
+    exact hc.comp_continuousOn
+      (f := fun t => ((innerSL ℝ (n t)).comp (K t) - innerSL ℝ (n' t), (⟪n t, n t⟫_ℝ)⁻¹ • n t))
+      (hlin.prodMk hnorm)
+  unfold projectedOperator
+  exact ContinuousOn.sub
+    (f := fun t => -K t + ((innerSL ℝ (n t)).comp (K t) - innerSL ℝ (n' t)).smulRight
+      ((⟪n t, n t⟫_ℝ)⁻¹ • n t))
+    (g := fun t => δ t • ContinuousLinearMap.id ℝ H)
+    (ContinuousOn.add (f := fun t => -K t)
+      (g := fun t => ((innerSL ℝ (n t)).comp (K t) - innerSL ℝ (n' t)).smulRight
+        ((⟪n t, n t⟫_ℝ)⁻¹ • n t)) hK.neg houter)
+    (hδ.smul continuousOn_const)
 
 theorem continuousOn_projectedForcing {s : Set ℝ}
     (n f : ℝ → H) (hn : ContinuousOn n s) (hf : ContinuousOn f s)

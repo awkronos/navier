@@ -31,6 +31,9 @@ abbrev Coeff := TerminalCompensation.Coeff
 def parameterDomain : Set ℝ := Icc (-1) 1
 def domain : Set (ℝ × ℝ) := Ioi 0 ×ˢ parameterDomain
 
+private theorem domain_subset_outgoing : domain ⊆ OutgoingProfile.domain :=
+  fun _ hp => ⟨hp.1, mem_univ _⟩
+
 noncomputable def heatE (F : Profile) (XR : ℝ) (p : ℝ × ℝ) : ℝ :=
   OutgoingDilation.E F XR p * HeatTailEdit.multiplier F.data.h
     (ParametricHeatTail.diffusion p.2) (switchRadius F XR) p.1
@@ -81,7 +84,7 @@ theorem extendedHeatE_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) :
 
 theorem heatE_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) :
     ContDiffOn ℝ ∞ (heatE F XR) domain := by
-  apply ((extendedHeatE_contDiffOn F XR hXR).mono (fun _ hp => ⟨hp.1, mem_univ _⟩)).congr
+  apply ((extendedHeatE_contDiffOn F XR hXR).mono domain_subset_outgoing).congr
   intro p hp
   exact heatE_eq_extended F XR hp
 
@@ -98,12 +101,14 @@ theorem E_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) {c : ℝ → Coeff}
   (heatE_contDiffOn F XR hXR).add (patchIncrement_contDiffOn F XR hc)
 
 theorem U_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) : ContDiffOn ℝ ∞ (U F XR) domain :=
-  (OutgoingDilation.U_contDiffOn F XR hXR).mono (fun _ hp => ⟨hp.1, mem_univ _⟩)
+  (OutgoingDilation.U_contDiffOn F XR hXR).mono domain_subset_outgoing
 
 theorem H_contDiffOn (F : Profile) (XR : ℝ) (hXR : 0 < XR) {c : ℝ → Coeff}
-    (hc : ContDiffOn ℝ ∞ c parameterDomain) : ContDiffOn ℝ ∞ (H F XR c) domain :=
-  ((contDiffOn_const.mul contDiffOn_fst).sqrt
-    (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul (E_contDiffOn F XR hXR hc)
+    (hc : ContDiffOn ℝ ∞ c parameterDomain) : ContDiffOn ℝ ∞ (H F XR c) domain := by
+  have harg : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => 2 * p.1) domain :=
+    contDiffOn_const.mul contDiffOn_fst
+  exact (harg.sqrt (fun _ hp => ne_of_gt (mul_pos (by norm_num) hp.1))).mul
+    (E_contDiffOn F XR hXR hc)
 
 theorem heatE_before (F : Profile) (XR eta X : ℝ) (hXR : 0 < XR) (hX : 0 < X)
     (hXK : X ≤ switchRadius F XR) : heatE F XR (X, eta) = OutgoingDilation.E F XR (X, eta) :=
@@ -687,9 +692,11 @@ theorem Pi_log_contDiffOn : ContDiffOn ℝ ∞
     (fun p : ℝ × ℝ => Pi F XR w.coefficients (Real.exp p.1, p.2)) (univ ×ˢ parameterDomain) := by
   have hf := (freeLogE_contDiff F XR w.radius_pos).pow 2
   have hi := anchoredPrimitive_contDiff _ hf (Real.log (patchRadius F XR))
+  have hproj : MapsTo Prod.snd ((univ : Set ℝ) ×ˢ parameterDomain) parameterDomain :=
+    fun _ hp => hp.2
   have hc : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => ((w.coefficients p.2, p.2), p.1))
       (univ ×ˢ parameterDomain) :=
-    ((w.smooth.comp contDiffOn_snd (fun _ hp => hp.2)).prodMk contDiffOn_snd).prodMk contDiffOn_fst
+    ((w.smooth.comp contDiffOn_snd hproj).prodMk contDiffOn_snd).prodMk contDiffOn_fst
   have hb : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => OutgoingDilation.Pi F XR (patchRadius F XR, p.2))
       (univ ×ˢ parameterDomain) :=
     (OutgoingDilation.Pi_contDiffOn F XR w.radius_pos).comp
@@ -700,8 +707,9 @@ theorem Pi_log_contDiffOn : ContDiffOn ℝ ∞
   exact w.Pi_exp_primitive p.2 p.1 hp.2
 
 theorem Pi_contDiffOn : ContDiffOn ℝ ∞ (Pi F XR w.coefficients) domain := by
+  have hfst : ContDiffOn ℝ ∞ (Prod.fst : ℝ × ℝ → ℝ) domain := contDiffOn_fst
   have hl : ContDiffOn ℝ ∞ (fun p : ℝ × ℝ => (Real.log p.1, p.2)) domain :=
-    (contDiffOn_fst.log (fun p hp => ne_of_gt hp.1)).prodMk contDiffOn_snd
+    (hfst.log (fun _ hp => ne_of_gt hp.1)).prodMk contDiffOn_snd
   apply (w.Pi_log_contDiffOn.comp hl (fun _ hp => ⟨mem_univ _, hp.2⟩)).congr
   intro p hp
   dsimp only [Function.comp_def]

@@ -1086,7 +1086,9 @@ theorem baseRegularF_smooth
     ContDiffOn ℝ ∞ c.baseRegularF c.preparedDomain.carrier := by
   apply splice_smoothOn c.preparedDomain.isOpen matchFraction_pos
     (Real.exp_lt_exp.mpr (by norm_num : (-5 : ℝ) < -4)) c.preparedProfiles.f_smooth
-  · exact (F.E_contDiffOn.mono (fun _ hp => ⟨hp.2, mem_univ _⟩)).div
+  · have hsub : c.preparedDomain.carrier ∩ {p : Point | 0 < p.1} ⊆
+        OutgoingProfile.domain := fun _ hp => ⟨hp.2, mem_univ _⟩
+    exact (F.E_contDiffOn.mono hsub).div
       ((contDiffOn_const.mul contDiffOn_fst).sqrt
         (fun p hp => (mul_pos (by norm_num : (0 : ℝ) < 2) hp.2).ne'))
       (fun p hp => (Real.sqrt_pos.2 (mul_pos (by norm_num : (0 : ℝ) < 2) hp.2)).ne')
@@ -1288,9 +1290,10 @@ theorem outgoing_H_integrable_prefix (F : Profile) (eta r : ℝ) :
     simp only [Profile.H, F.E_ideal eta hx.1 (hx.2.trans hs), idealAmplitude]
   by_cases hr : r ≤ 1
   · exact hsmall r hr
-  · have hc : ContinuousOn (fun x => F.H (x, eta)) (Icc (1 : ℝ) r) :=
-      F.H_contDiffOn.continuousOn.comp (continuous_id.prodMk continuous_const).continuousOn
-        (fun x hx => ⟨lt_of_lt_of_le (by norm_num) hx.1, mem_univ _⟩)
+  · have hmap : MapsTo (fun x : ℝ => (x, eta)) (Icc 1 r) OutgoingProfile.domain :=
+      fun _ hx => ⟨(show (0 : ℝ) < 1 from zero_lt_one).trans_le hx.1, mem_univ _⟩
+    have hc : ContinuousOn (fun x => F.H (x, eta)) (Icc (1 : ℝ) r) :=
+      F.H_contDiffOn.continuousOn.comp (continuous_id.prodMk continuous_const).continuousOn hmap
     rw [← Ioc_union_Ioc_eq_Ioc zero_le_one (le_of_not_ge hr)]
     exact (hsmall 1 le_rfl).union (hc.integrableOn_Icc.mono_set Ioc_subset_Icc_self)
 
@@ -1298,17 +1301,17 @@ theorem outgoing_density_integrable (F : Profile) (eta r : ℝ) (i : Fin 5) :
     IntegrableOn (fun x => density (fun t => F.U (t, eta)) (fun t => F.E (t, eta)) x i)
       (Ioc 0 r) := by
   fin_cases i
-  · exact (F.mass_integrable eta).mono_set (fun _ hx => hx.1)
+  · exact (F.mass_integrable eta).mono_set Ioc_subset_Ioi_self
   · exact outgoing_H_integrable_prefix F eta r
-  · apply IntegrableOn.congr_fun ((F.angular_integrable eta).mono_set (fun _ hx => hx.1))
+  · apply IntegrableOn.congr_fun ((F.angular_integrable eta).mono_set Ioc_subset_Ioi_self)
       _ measurableSet_Ioc
     intro x _
     change (Real.sqrt (2 * x) * F.E (x, eta)) * F.U (x, eta) =
       F.U (x, eta) * Real.sqrt (2 * x) * F.E (x, eta)
     ring
-  · exact (F.energy_integrable eta).mono_set (fun _ hx => hx.1)
+  · exact (F.energy_integrable eta).mono_set Ioc_subset_Ioi_self
   · apply IntegrableOn.congr_fun
-      (((F.canonicalKernel_integrable eta).mono_set (fun _ hx => hx.1)).div_const 2) _ measurableSet_Ioc
+      (((F.canonicalKernel_integrable eta).mono_set Ioc_subset_Ioi_self).div_const 2) _ measurableSet_Ioc
     intro x _
     change (F.E (x, eta) ^ 2 / x) / 2 = F.E (x, eta) ^ 2 / (2 * x)
     rw [div_div, mul_comm x 2]
@@ -1394,9 +1397,9 @@ theorem moment_difference_split (U E V G : Field) (eta : ℝ) {r b : ℝ} (hr : 
         density (fun t => V (t, eta)) (fun t => G (t, eta)) x i := by
   ext i
   dsimp only [moments, Pi.sub_apply, Pi.add_apply]
+  have hsub : Ioc r b ⊆ Ioc 0 b := Ioc_subset_Ioc_left hr
   rw [prefix_integral_split hr hrb (hU i), prefix_integral_split hr hrb (hV i),
-    integral_sub ((hU i).mono_set (fun _ hx => ⟨hr.trans_lt hx.1, hx.2⟩))
-      ((hV i).mono_set (fun _ hx => ⟨hr.trans_lt hx.1, hx.2⟩))]
+    integral_sub ((hU i).mono_set hsub) ((hV i).mono_set hsub)]
   ring
 
 noncomputable def manuscriptIdealRows (F : Profile) (r eta : ℝ) : Debt :=
@@ -1883,6 +1886,10 @@ theorem heated_natural_prefix (coef : ℝ → HeatedOutgoing.Coeff)
   rw [heatedf, if_pos (hp.trans hb)]
   exact c.natural_prefix hsep hscale hp
 
+private theorem heatedDebtDomain_subset :
+    {p : Point | p ∈ HeatedOutgoing.domain ∧ SmallDebt F c.debt p.2} ⊆ HeatedOutgoing.domain :=
+  fun _ hp => hp.1
+
 theorem heatedE_smooth {B : ℝ} (w : HeatedOutgoing.CompensationWitness F c.radius B)
     (hsep : c.separation ≤ Real.exp (-8)) :
     ContDiffOn ℝ ∞ (c.heatedE w.coefficients)
@@ -1891,7 +1898,8 @@ theorem heatedE_smooth {B : ℝ} (w : HeatedOutgoing.CompensationWitness F c.rad
     intro p hp
     exact (c.E_smoothAt hsep hp.1.1 (physical_band_in_parameterInterval hp.1.2) hp.2).contDiffWithinAt
   exact hc.add (((c.heatBlend_smooth.comp contDiff_fst).contDiffOn).mul
-    ((HeatedOutgoing.E_contDiffOn F c.radius c.radius_pos w.smooth).mono (fun _ hp => hp.1) |>.sub hc))
+    ((HeatedOutgoing.E_contDiffOn F c.radius c.radius_pos w.smooth).mono
+      c.heatedDebtDomain_subset |>.sub hc))
 
 end Controls
 
@@ -1915,26 +1923,26 @@ theorem heated_outgoing_density_integrable {F : Profile} {R B : ℝ}
     IntegrableOn (fun x => density (fun t => HeatedOutgoing.U F R (t, eta))
       (fun t => HeatedOutgoing.E F R w.coefficients (t, eta)) x i) (Ioc 0 r) := by
   fin_cases i
-  · exact (w.mass_integrable eta).mono_set (fun _ hx => hx.1)
+  · exact (w.mass_integrable eta).mono_set Ioc_subset_Ioi_self
   · have hb := density_dilate_integrable R w.radius_pos F.U F.E r eta 1
       (outgoing_density_integrable F eta (r / R) 1)
     apply IntegrableOn.congr_fun
-      (hb.add ((w.changeRow_integrable eta 2 hη).mono_set (fun _ hx => hx.1))) _ measurableSet_Ioc
+      (hb.add ((w.changeRow_integrable eta 2 hη).mono_set Ioc_subset_Ioi_self)) _ measurableSet_Ioc
     intro x _
     change Real.sqrt (2 * x) * OutgoingDilation.E F R (x, eta) +
         Real.sqrt (2 * x) * (HeatedOutgoing.E F R w.coefficients (x, eta) - OutgoingDilation.E F R (x, eta)) =
       Real.sqrt (2 * x) * HeatedOutgoing.E F R w.coefficients (x, eta)
     ring
-  · apply IntegrableOn.congr_fun ((w.angular_integrable eta).mono_set (fun _ hx => hx.1))
+  · apply IntegrableOn.congr_fun ((w.angular_integrable eta).mono_set Ioc_subset_Ioi_self)
       _ measurableSet_Ioc
     intro x _
     change (Real.sqrt (2 * x) * HeatedOutgoing.E F R w.coefficients (x, eta)) *
         HeatedOutgoing.U F R (x, eta) =
       HeatedOutgoing.U F R (x, eta) * Real.sqrt (2 * x) * HeatedOutgoing.E F R w.coefficients (x, eta)
     ring
-  · exact (w.energy_integrable eta hη).mono_set (fun _ hx => hx.1)
+  · exact (w.energy_integrable eta hη).mono_set Ioc_subset_Ioi_self
   · apply IntegrableOn.congr_fun
-      (((w.canonicalKernel_integrable eta hη).mono_set (fun _ hx => hx.1)).div_const 2)
+      (((w.canonicalKernel_integrable eta hη).mono_set Ioc_subset_Ioi_self).div_const 2)
       _ measurableSet_Ioc
     intro x _
     change (HeatedOutgoing.E F R w.coefficients (x, eta) ^ 2 / x) / 2 =
@@ -1945,8 +1953,7 @@ theorem prefix_integrable_replace {f g : ℝ → ℝ} {a r : ℝ} (ha : 0 ≤ a)
     (hf : IntegrableOn f (Ioc 0 a)) (hg : IntegrableOn g (Ioc 0 r))
     (tail : ∀ x, a < x → f x = g x) : IntegrableOn f (Ioc 0 r) := by
   have ht : IntegrableOn f (Ioc a r) := by
-    apply IntegrableOn.congr_fun (hg.mono_set (fun _ hx => ⟨ha.trans_lt hx.1, hx.2⟩))
-      _ measurableSet_Ioc
+    apply IntegrableOn.congr_fun (hg.mono_set (Ioc_subset_Ioc_left ha)) _ measurableSet_Ioc
     exact fun x hx => (tail x hx.1).symm
   rw [← Ioc_union_Ioc_eq_Ioc ha har]
   exact hf.union ht
@@ -2117,22 +2124,24 @@ theorem heated_five_moments {B D : ℝ} (w : HeatedOutgoing.CompensationWitness 
     (hη : eta ∈ HeatedOutgoing.parameterDomain) (hs : SmallDebt F c.debt eta) :
     FiveMomentCertificate c.U (c.heatedE w.coefficients) (OutgoingDilation.powerH F c.radius)
       (F.axisDatum eta) eta := by
-  have h0g : IntegrableOn (fun x => density (fun t => HeatedOutgoing.U F c.radius (t, eta))
-      (fun t => HeatedOutgoing.E F c.radius w.coefficients (t, eta)) x 0 - 0) (Ioi 0) := by
+  let U (x : ℝ) : ℝ := HeatedOutgoing.U F c.radius (x, eta)
+  let E (x : ℝ) : ℝ := HeatedOutgoing.E F c.radius w.coefficients (x, eta)
+  have htransport (x : ℝ) :
+      density U E x 2 = HeatedOutgoing.H F c.radius w.coefficients (x, eta) * U x := by
+    change U x * Real.sqrt (2 * x) * E x = (Real.sqrt (2 * x) * E x) * U x
+    ring
+  have h0g : IntegrableOn (fun x => density U E x 0 - 0) (Ioi 0) := by
     simp only [sub_zero]
     exact w.mass_integrable eta
-  have h2g : IntegrableOn (fun x => density (fun t => HeatedOutgoing.U F c.radius (t, eta))
-      (fun t => HeatedOutgoing.E F c.radius w.coefficients (t, eta)) x 2 - 0) (Ioi 0) := by
-    convert! w.angular_integrable eta using 1
-    funext x
-    change HeatedOutgoing.U F c.radius (x, eta) * Real.sqrt (2 * x) *
-        HeatedOutgoing.E F c.radius w.coefficients (x, eta) - 0 = _
-    unfold HeatedOutgoing.H
-    ring
-  have h3g : IntegrableOn (fun x => density (fun t => HeatedOutgoing.U F c.radius (t, eta))
-      (fun t => HeatedOutgoing.E F c.radius w.coefficients (t, eta)) x 3 - 0) (Ioi 0) := by
+  have h2g : IntegrableOn (fun x => density U E x 2 - 0) (Ioi 0) := by
+    simp only [sub_zero, htransport]
+    exact w.angular_integrable eta
+  have h3g : IntegrableOn (fun x => density U E x 3 - 0) (Ioi 0) := by
     simp only [sub_zero]
     exact w.energy_integrable eta hη
+  have htransport_zero : (∫ x in Ioi 0, density U E x 2) = 0 := by
+    simp only [htransport]
+    exact w.angular_zero eta
   have h0 := c.heated_row_transfer w hsep hη hs 0 (fun _ => 0) h0g
   have h2 := c.heated_row_transfer w hsep hη hs 2 (fun _ => 0) h2g
   have h3 := c.heated_row_transfer w hsep hη hs 3 (fun _ => 0) h3g
@@ -2140,16 +2149,9 @@ theorem heated_five_moments {B D : ℝ} (w : HeatedOutgoing.CompensationWitness 
     (w.renormalized_integrable eta hη)
   have h4 := c.heated_pressure_data w hsep hη hs
   simp only [sub_zero] at h0 h2 h3
-  refine ⟨h0.1, h2.1, h3.1, h1.1, h4.1, h0.2.trans (w.mass_zero eta), ?_,
-    h3.2.trans (w.energy_zero hF eta hη), h1.2.trans (w.renormalized_zero eta hη), h4.2⟩
-  refine h2.2.trans ?_
-  convert! w.angular_zero eta using 1
-  apply setIntegral_congr_fun measurableSet_Ioi
-  intro x _
-  change HeatedOutgoing.U F c.radius (x, eta) * Real.sqrt (2 * x) *
-      HeatedOutgoing.E F c.radius w.coefficients (x, eta) = _
-  unfold HeatedOutgoing.H
-  ring
+  exact ⟨h0.1, h2.1, h3.1, h1.1, h4.1, h0.2.trans (w.mass_zero eta),
+    h2.2.trans htransport_zero, h3.2.trans (w.energy_zero hF eta hη),
+    h1.2.trans (w.renormalized_zero eta hη), h4.2⟩
 
 theorem heated_pressure_canonical {B : ℝ} (w : HeatedOutgoing.CompensationWitness F c.radius B)
     (hsep : c.separation ≤ Real.exp (-8)) {X eta : ℝ} (hX : 0 ≤ X)
@@ -2287,7 +2289,7 @@ theorem heatedPi_smooth {B : ℝ} (w : HeatedOutgoing.CompensationWitness F c.ra
     intro p hp
     exact (c.Pi_smoothAt hsep hp.1.1 (physical_band_in_parameterInterval hp.1.2) hp.2).contDiffWithinAt
   apply (hc.add (((c.heatBlend_smooth.comp contDiff_fst).contDiffOn).mul
-    ((w.Pi_contDiffOn.mono (fun _ hp => hp.1)).sub hc))).congr
+    ((w.Pi_contDiffOn.mono c.heatedDebtDomain_subset).sub hc))).congr
   intro p hp
   exact c.heated_pressure_blend w hsep hp.1.1 hp.1.2 hp.2
 

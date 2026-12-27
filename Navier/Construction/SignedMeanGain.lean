@@ -301,16 +301,26 @@ theorem meanBar_add_on {U : Set S} {f g : ScalarField (PressureStream.Lift S)}
     (hf : SmoothOn (slowDomain U) f) (hg : SmoothOn (slowDomain U) g)
     (n : ℕ) {x : PressureStream.Lift S} (hx : x.2.1 ∈ U) :
     meanBar (f + g) n x = meanBar f n x + meanBar g n x := by
-  exact FourierAlias.torusMean_add
-    (torus_slice_continuous (hf n) hx) (torus_slice_continuous (hg n) hx)
+  let F (Y : PressureStream.Plane) : ℝ := f n (x.1, (x.2.1, Y))
+  let G (Y : PressureStream.Plane) : ℝ := g n (x.1, (x.2.1, Y))
+  change FourierAlias.torusMean (fun Y => F Y + G Y) =
+    FourierAlias.torusMean F + FourierAlias.torusMean G
+  have hF : Continuous F := torus_slice_continuous (hf n) (x := (x.1, x.2.1)) hx
+  have hG : Continuous G := torus_slice_continuous (hg n) (x := (x.1, x.2.1)) hx
+  exact FourierAlias.torusMean_add hF hG
 
 omit [FiniteDimensional ℝ S] in
 theorem meanBar_sub_on {U : Set S} {f g : ScalarField (PressureStream.Lift S)}
     (hf : SmoothOn (slowDomain U) f) (hg : SmoothOn (slowDomain U) g)
     (n : ℕ) {x : PressureStream.Lift S} (hx : x.2.1 ∈ U) :
     meanBar (f - g) n x = meanBar f n x - meanBar g n x := by
-  exact FourierAlias.torusMean_sub
-    (torus_slice_continuous (hf n) hx) (torus_slice_continuous (hg n) hx)
+  let F (Y : PressureStream.Plane) : ℝ := f n (x.1, (x.2.1, Y))
+  let G (Y : PressureStream.Plane) : ℝ := g n (x.1, (x.2.1, Y))
+  change FourierAlias.torusMean (fun Y => F Y - G Y) =
+    FourierAlias.torusMean F - FourierAlias.torusMean G
+  have hF : Continuous F := torus_slice_continuous (hf n) (x := (x.1, x.2.1)) hx
+  have hG : Continuous G := torus_slice_continuous (hg n) (x := (x.1, x.2.1)) hx
+  exact FourierAlias.torusMean_sub hF hG
 
 theorem meanBar_radialDiv_on {U : Set S} (hU : IsOpen U)
     (o : Operators (PressureStream.Lift S)) (hradius : o.radius = Prod.fst)
@@ -713,29 +723,29 @@ theorem pressureChange_mem (G : Geometry) (c : Context Point) (u : State Point)
     {α : ℝ} (hclass : MeanClass G.strip α
       ((waveStage G.gauge c u w q gaussian).gr c - u.gr c)) :
     MeanClass G.strip α (pressureChange G.gauge c u w q gaussian) := by
-  have hpres (s : State Point) : (VariableGaugeMean.reconstructState G.gauge c s).pressure =
-      fun n x => VariableGaugeMean.meanPressure G.gauge.radial.exponent G.patch.a G.patch.b
-        (G.gauge.radial.frequency n) G.patch.a_lt_b (VariableGaugeMean.qLength G.coord)
-        G.gauge.radial.radialDirection (s.gr c n) x := by
+  let pressureFrom (s : State Point) : ScalarField Point := fun n x =>
+    VariableGaugeMean.meanPressure G.gauge.radial.exponent G.patch.a G.patch.b
+      (G.gauge.radial.frequency n) G.patch.a_lt_b (VariableGaugeMean.qLength G.coord)
+      G.gauge.radial.radialDirection (s.gr c n) x
+  have hpres (s : State Point) :
+      (VariableGaugeMean.reconstructState G.gauge c s).pressure = pressureFrom s := by
     funext n x
-    simp only [VariableGaugeMean.reconstructState, G.length_eq, G.inner_eq, G.outer_eq]
-  have hold : u.pressure = fun n x => VariableGaugeMean.meanPressure G.gauge.radial.exponent
-      G.patch.a G.patch.b (G.gauge.radial.frequency n) G.patch.a_lt_b
-      (VariableGaugeMean.qLength G.coord) G.gauge.radial.radialDirection (u.gr c n) x := by
-    rw [← hfixed]
-    exact hpres (VariableGaugeMean.reconstructState G.gauge c u)
-  have hnew := hpres (u.addIncrement zeroTriple 0 w q ⟨0, gaussian, 0⟩)
-  have hh := VariableGaugeMean.meanClass_meanPressure_change G.region G.patch.a_pos
+    simp only [VariableGaugeMean.reconstructState, G.length_eq, G.inner_eq, G.outer_eq, pressureFrom]
+  let updated := waveStage G.gauge c u w q gaussian
+  have hfixedNew : VariableGaugeMean.reconstructState G.gauge c updated = updated :=
+    GaugeMomentBalances.reconstructState_idempotent G.gauge c _
+  have hold : u.pressure = pressureFrom u :=
+    (congrArg (fun s : State Point => s.pressure) hfixed).symm.trans (hpres u)
+  have hnew : updated.pressure = pressureFrom updated :=
+    (congrArg (fun s : State Point => s.pressure) hfixedNew).symm.trans (hpres updated)
+  change MeanClass G.strip α (updated.pressure - u.pressure)
+  rw [hnew, hold]
+  change MeanClass G.strip α (fun n x => pressureFrom updated n x - pressureFrom u n x)
+  exact VariableGaugeMean.meanClass_meanPressure_change G.region G.patch.a_pos
     G.patch.a_lt_b G.exponent_pos G.left_pos G.right_pos G.epsilon G.slow
-    G.epsilon_pos G.epsilon_le_one G.slow_ge_one h1.smooth h0.smooth h1.supported h0.supported
+    G.epsilon_pos G.epsilon_le_one G.slow_ge_one
+    (f := updated.gr c) (g := u.gr c) h1.smooth h0.smooth h1.supported h0.supported
     hclass G.gauge.radial.frequency (fun _ => G.gauge.radial.radialDirection)
-  convert! hh using 1
-  funext n x
-  simp only [pressureChange, Pi.sub_apply, hold]
-  exact congrArg (fun a : ℝ => a - VariableGaugeMean.meanPressure G.gauge.radial.exponent
-    G.patch.a G.patch.b (G.gauge.radial.frequency n) G.patch.a_lt_b
-    (VariableGaugeMean.qLength G.coord) G.gauge.radial.radialDirection (u.gr c n) x)
-      (congrArg (fun a : ScalarField Point => a n x) hnew)
 
 theorem physicalSigma_smooth (G : Geometry) (e : ℕ) {f : ScalarField Point}
     (hf : SmoothOn G.domain f)

@@ -60,7 +60,7 @@ theorem integrableOn_bsKernelScalar_sq_pvFarSet :
       · intro z hz
         have hpos : (0 : ℝ) < officialEuclideanNorm z :=
           lt_of_lt_of_le one_pos hz
-        exact mul_ne_zero (mul_ne_zero (by norm_num) Real.pi_ne_zero)
+        exact mul_ne_zero (mul_ne_zero (by norm_num : (4 : ℝ) ≠ 0) Real.pi_ne_zero)
           (pow_ne_zero 3 hpos.ne')
     exact hbr.congr fun z hz => bsKernelScalar_apply_of_ne_zero (hne z hz)
   have haes : AEStronglyMeasurable (fun z : Space => bsKernelScalar z ^ 2)

@@ -146,7 +146,7 @@ theorem integral_coordinateX1Mass_continuousDuhamel_self_le_integral_product_ae
       = ∑ i : Fin 3, ∫ t in Icc (0 : ℝ) T,
           normX1 (fun ξ : ES => continuousDuhamel ν u u t ξ i) := by
     unfold coordinateX1Mass
-    exact integral_finset_sum (f := fun i (t : ℝ) => normX1 (fun ξ : ES =>
+    exact integral_finsetSum (f := fun i (t : ℝ) => normX1 (fun ξ : ES =>
       continuousDuhamel ν u u t ξ i)) Finset.univ (fun i _ => hD0 i)
   rw [hL]
   refine (Finset.sum_le_sum

@@ -265,11 +265,13 @@ noncomputable def profileMass (C : ℝ) (d : OutgoingTail.TailData) (y0 δ eta :
 
 theorem profileMass_continuous (C : ℝ) (d : OutgoingTail.TailData) (y0 δ : ℝ) :
     Continuous (profileMass C d y0 δ) := by
+  have hdenominator (eta : ℝ) : 2 * TerminalEdgeFactor.profileL d eta ≠ 0 :=
+    mul_ne_zero (two_ne_zero : (2 : ℝ) ≠ 0) (TerminalEdgeFactor.profileL_pos d eta).ne'
   apply Continuous.mul
   · exact (continuous_const.mul ((TerminalEdgeFactor.profileCarrier_contDiff C d y0).continuous.comp
       (continuous_id.prodMk continuous_const))).div
         (continuous_const.mul (TerminalEdgeFactor.profileL_contDiff d).continuous)
-        (fun eta => mul_ne_zero (by norm_num) (TerminalEdgeFactor.profileL_pos d eta).ne')
+        hdenominator
   · exact continuous_const
 
 theorem profileMass_le_stress {C : ℝ} (hC : 0 < C) (d : OutgoingTail.TailData) (y0 : ℝ)

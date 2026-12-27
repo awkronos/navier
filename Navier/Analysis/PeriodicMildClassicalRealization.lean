@@ -798,10 +798,10 @@ theorem spatiallyPeriodicPressure_physicalMildPressure
     (A : ℝ → WeightedLatticeBanach) :
     SpatiallyPeriodicPressure (physicalMildPressure A) := by
   intro t _ht x i
-  unfold physicalMildPressure physicalSpacetimePressureModeTerm
-  congr 1
-  apply tsum_congr
-  intro m
-  rw [latticeCharacter_add_basisVector]
+  have hterm (m : LatticeMode) :
+      physicalSpacetimePressureModeTerm A m (t, x + basisVector i) =
+        physicalSpacetimePressureModeTerm A m (t, x) := by
+    simp only [physicalSpacetimePressureModeTerm, latticeCharacter_add_basisVector]
+  exact congrArg Complex.re (tsum_congr hterm)
 
 end Navier.Analysis.PeriodicMildClassicalRealization

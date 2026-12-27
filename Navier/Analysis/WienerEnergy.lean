@@ -423,7 +423,7 @@ theorem energy_antitone {t : ℝ} (ht : t ∈ Icc (0 : ℝ) T) : EW w t ≤ EW w
       (fun r _ => (measurable_eW hG r).aestronglyMeasurable) hb1 hBd ?_
     filter_upwards [hG.2.choose_spec.2.2.2] with ξ h
     unfold eW
-    refine continuousOn_finset_sum _ fun i _ => ?_
+    refine continuousOn_finsetSum _ fun i _ => ?_
     have hci : ContinuousOn (fun x => w x ξ i) (Icc (0 : ℝ) T) :=
       (continuous_apply i).comp_continuousOn h
     exact hci.norm.pow 2

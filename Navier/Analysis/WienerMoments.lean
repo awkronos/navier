@@ -505,12 +505,14 @@ theorem integrableOn_momMajorant (ν : ℝ) (n : ℕ) {K M γ : ℝ} (hK : 0 ≤
       (fun σ => singWeight ν σ * (2 ^ n * (K * (6 * (M * Real.exp (γ * t)))))) (Ioc 0 T) :=
     (integrableOn_singWeight ν hT0).mul_const _
   refine hbase.mono' ?_ ?_
-  · unfold momMajorant singWeight
+  · unfold momMajorant
     refine (Measurable.indicator ?_ measurableSet_Ioc).aestronglyMeasurable
-    exact (measurable_const.mul (measurable_id.pow_const _)).mul
-      (measurable_const.mul (measurable_const.mul (measurable_const.mul
-        (measurable_const.mul (Real.continuous_exp.measurable.comp
-          (measurable_const.mul (measurable_const.sub measurable_id)))))))
+    have hw : Measurable (singWeight ν) :=
+      (measurable_id.pow_const (-(1 / 2 : ℝ))).const_mul (Real.sqrt ν)⁻¹
+    have htime : Measurable (fun σ : ℝ => t - σ) := measurable_const.sub measurable_id
+    have he : Measurable (fun σ : ℝ => Real.exp (γ * (t - σ))) :=
+      Real.continuous_exp.measurable.comp (htime.const_mul γ)
+    exact hw.mul ((((he.const_mul M).const_mul 6).const_mul K).const_mul (2 ^ n : ℝ))
   · filter_upwards [ae_restrict_mem measurableSet_Ioc] with σ hσ
     rw [Real.norm_eq_abs, abs_of_nonneg (momMajorant_nonneg ν n hK hM γ t σ)]
     unfold momMajorant

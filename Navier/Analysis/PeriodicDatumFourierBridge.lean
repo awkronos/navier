@@ -348,7 +348,10 @@ theorem latticeModeWeight_le_productWeight (k : LatticeMode) :
 theorem summable_productWeightTail : Summable (fun k : LatticeMode =>
     ((1 + |(k.1 : ℝ)|) ^ 2)⁻¹ *
       (TorusInverse.weight k.2 ^ 4)⁻¹) := by
-  exact SmoothFourierData.summable_integer_weight_inv_two.mul_of_nonneg
+  exact Summable.mul_of_nonneg
+    (f := fun n : ℤ => ((1 + |(n : ℝ)|) ^ 2)⁻¹)
+    (g := fun m => (TorusInverse.weight m ^ 4)⁻¹)
+    SmoothFourierData.summable_integer_weight_inv_two
     SmoothFourierData.summable_weight_inv_four
     (fun _ => inv_nonneg.mpr (pow_nonneg (by positivity) 2))
     (fun _ => inv_nonneg.mpr (pow_nonneg (TorusInverse.weight_pos _).le 4))

@@ -730,12 +730,14 @@ theorem Fint_section {ν T K r : ℝ} (hν : 0 ≤ ν) {u v : VelocityEvolution}
   have hdu : Continuous (fun x => timeDerivative u r x) := by
     have : (fun x => timeDerivative u r x) = fun x => tD u r x := funext htdu
     rw [this]
-    exact ((continuousOn_tD hsu).comp_continuous (continuous_const.prodMk continuous_id)
+    exact ((continuousOn_tD hsu).comp_continuous
+      (f := fun x : Space => ((r, x) : ℝ × Space)) (continuous_const.prodMk continuous_id)
       (fun x => ⟨hr, mem_univ _⟩))
   have hdv : Continuous (fun x => timeDerivative v r x) := by
     have : (fun x => timeDerivative v r x) = fun x => tD v r x := funext htdv
     rw [this]
-    exact ((continuousOn_tD hsv).comp_continuous (continuous_const.prodMk continuous_id)
+    exact ((continuousOn_tD hsv).comp_continuous
+      (f := fun x : Space => ((r, x) : ℝ × Space)) (continuous_const.prodMk continuous_id)
       (fun x => ⟨hr, mem_univ _⟩))
   set G : Space → ℝ := fun x => 2 * (∑ i : Fin 3, u r x i ^ 2 + ∑ i : Fin 3, v r x i ^ 2) +
     6 * (‖timeDerivative u r x‖ ^ 2 + ‖timeDerivative v r x‖ ^ 2) with hG

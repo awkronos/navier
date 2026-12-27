@@ -179,15 +179,27 @@ theorem uniform_tilt_cone_margin {X : Type*} [TopologicalSpace X]
   let Q : Set (X × (ℝ × ℝ)) := K ×ˢ (Icc 0 R ×ˢ Icc 0 (2 * Real.pi))
   have hQ : IsCompact Q := hK.prod (isCompact_Icc.prod isCompact_Icc)
   let t : X × (ℝ × ℝ) → ℝ := fun z => solvedTilt (m z.1) d (p₂ z.1) z.2.1 z.2.2
-  have ht : Continuous t := solvedTilt_continuous_family _ _ _ _ d (ne_of_gt hd)
+  have ht : Continuous t := solvedTilt_continuous_family
+    (fun z : X × (ℝ × ℝ) => m z.1) (fun z => p₂ z.1) (fun z => z.2.1) (fun z => z.2.2)
+    d (ne_of_gt hd)
     (hm.comp continuous_fst) (hp₂.comp continuous_fst) continuous_snd.fst continuous_snd.snd
   let P : X × (ℝ × ℝ) → ℝ := fun z => p₁ z.1 + p₂ z.1 * t z
   let J : X × (ℝ × ℝ) → ℝ := fun z => p₂ z.1 - p₁ z.1 * t z
-  have hP : Continuous P := (hp₁.comp continuous_fst).add ((hp₂.comp continuous_fst).mul ht)
-  have hJ : Continuous J := (hp₂.comp continuous_fst).sub ((hp₁.comp continuous_fst).mul ht)
+  have hP : Continuous P :=
+    Continuous.add (f := fun z : X × (ℝ × ℝ) => p₁ z.1) (g := fun z => p₂ z.1 * t z)
+      (hp₁.comp continuous_fst)
+      (Continuous.mul (f := fun z : X × (ℝ × ℝ) => p₂ z.1) (g := t)
+        (hp₂.comp continuous_fst) ht)
+  have hJ : Continuous J :=
+    Continuous.sub (f := fun z : X × (ℝ × ℝ) => p₂ z.1) (g := fun z => p₁ z.1 * t z)
+      (hp₂.comp continuous_fst)
+      (Continuous.mul (f := fun z : X × (ℝ × ℝ) => p₁ z.1) (g := t)
+        (hp₁.comp continuous_fst) ht)
   have hU : Continuous (fun z => coneBound (P z) (J z)) :=
-    UniformCone.continuous_coneBound.comp (hP.prodMk
-      (hJ.prodMk (continuous_const : Continuous (fun _ : X × (ℝ × ℝ) => (0 : ℝ)))))
+    Continuous.comp (g := fun w : ℝ × ℝ × ℝ => coneBound w.1 w.2.1)
+      (f := fun z : X × (ℝ × ℝ) => (P z, J z, (0 : ℝ)))
+      UniformCone.continuous_coneBound (hP.prodMk
+        (hJ.prodMk (continuous_const : Continuous (fun _ : X × (ℝ × ℝ) => (0 : ℝ)))))
   obtain ⟨ε, hε, hb⟩ := UniformCone.positive_uniform_margin hQ
     (hU.sub continuous_const).continuousOn (fun z hz => by
       apply sub_pos.mpr
