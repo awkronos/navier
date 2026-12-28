@@ -1559,6 +1559,60 @@ theorem criticalMild_extends_past_of_subcritical_quarter_power
     exists_criticalMild_extension_past_of_small_product ν hν a hk.1 u_t hu_t hsmall
   exact ⟨T', ⟨le_trans hk.1 htT', R', w, hw⟩, hT'gt⟩
 
+private theorem criticalMild_square_liminf_le_of_horizon_upper_bound
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (C : CriticalMildCoherentChain ν hν a) {T : ℝ}
+    (hcover : Ico 0 T ⊆ C.domain)
+    (hupper : ∀ s ∈ reachableHorizons ν hν a, s ≤ T) :
+    ENNReal.ofReal (ν / 64) ≤
+      liminf (fun t => ENNReal.ofReal ((T - t) * ‖C.totalExtension t‖ ^ (2 : ℕ)))
+        (𝓝[Ico 0 T] T) := by
+  have hbounded : BddAbove (reachableHorizons ν hν a) := ⟨T, hupper⟩
+  have hnonempty : (reachableHorizons ν hν a).Nonempty :=
+    ⟨C.horizon 0, C.horizon_nonneg 0, C.radius 0, C.path 0, C.mild 0⟩
+  have hmax : criticalMildMaximalTime ν hν a ≤ T := csSup_le hnonempty hupper
+  refine le_liminf_of_le ⟨⊤, fun _ _ => le_top⟩ ?_
+  filter_upwards [self_mem_nhdsWithin] with t ht
+  obtain ⟨htmax, hsquare, _⟩ :=
+    criticalMild_coherentChain_blowup_square_lower_bound ν hν a hbounded C (hcover ht)
+  have hpos : 0 < 64 * (criticalMildMaximalTime ν hν a - t) :=
+    mul_pos (by norm_num) (sub_pos.mpr htmax)
+  have hscale := (div_le_iff₀ hpos).mp hsquare
+  have hgap : (criticalMildMaximalTime ν hν a - t) * ‖C.totalExtension t‖ ^ (2 : ℕ)
+      ≤ (T - t) * ‖C.totalExtension t‖ ^ (2 : ℕ) :=
+    mul_le_mul_of_nonneg_right (sub_le_sub_right hmax t) (sq_nonneg _)
+  exact ENNReal.ofReal_le_ofReal (by nlinarith only [hscale, hgap])
+
+/-- At a finite maximal reachable horizon, the scaled squared weighted-lattice
+norm has left liminf at least `ν / 64` on a coherent chain covering the
+half-open interval. The extended nonnegative reals allow an infinite liminf. -/
+theorem criticalMild_coherentChain_scaled_square_liminf_lower_bound
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (hbounded : BddAbove (reachableHorizons ν hν a))
+    (C : CriticalMildCoherentChain ν hν a)
+    (hcover : Ico 0 (criticalMildMaximalTime ν hν a) ⊆ C.domain) :
+    let T := criticalMildMaximalTime ν hν a
+    ENNReal.ofReal (ν / 64) ≤
+      liminf (fun t => ENNReal.ofReal ((T - t) * ‖C.totalExtension t‖ ^ (2 : ℕ)))
+        (𝓝[Ico 0 T] T) := by
+  exact criticalMild_square_liminf_le_of_horizon_upper_bound ν hν a C hcover
+    (fun _ hs => le_csSup hbounded hs)
+
+/-- If the scaled squared weighted-lattice norm has left liminf below
+`ν / 64` along the interval covered by the coherent chain, an original-data
+mild chart reaches past the tested endpoint. -/
+theorem criticalMild_extends_past_of_scaled_square_liminf_lt
+    (ν : ℝ) (hν : 0 < ν) (a : WeightedLatticeBanach)
+    (C : CriticalMildCoherentChain ν hν a) {T : ℝ}
+    (hcover : Ico 0 T ⊆ C.domain)
+    (hsmall :
+      liminf (fun t => ENNReal.ofReal ((T - t) * ‖C.totalExtension t‖ ^ (2 : ℕ)))
+        (𝓝[Ico 0 T] T) < ENNReal.ofReal (ν / 64)) :
+    ∃ s ∈ reachableHorizons ν hν a, T < s := by
+  by_contra! hnever
+  exact (not_le_of_gt hsmall)
+    (criticalMild_square_liminf_le_of_horizon_upper_bound ν hν a C hcover hnever)
+
 end Navier.Analysis.OsgoodBlowupRates
 
 #print axioms Navier.Analysis.OsgoodBlowupRates.osgood_superlinear_monotone
@@ -1601,3 +1655,5 @@ end Navier.Analysis.OsgoodBlowupRates
 #print axioms Navier.Analysis.OsgoodBlowupRates.exists_criticalMild_extension_past_of_small_product
 #print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_extends_past_of_liminf_sequence
 #print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_extends_past_of_subcritical_quarter_power
+#print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_coherentChain_scaled_square_liminf_lower_bound
+#print axioms Navier.Analysis.OsgoodBlowupRates.criticalMild_extends_past_of_scaled_square_liminf_lt
