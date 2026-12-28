@@ -137,10 +137,10 @@ def crossMatrix (a b : List P3) : List (List ℤ) :=
 in the height-zero plane. -/
 def hopfA : List P3 := [pt 2 0 0, pt (-1) 2 0, pt (-1) (-2) 0]
 
-/-- The second Hopf component: a triangle that threads the disk bounded by `hopfA` — one vertex
-above the plane inside the loop, two vertices below it and outside — so its projection crosses
+/-- The second Hopf component: a triangle that threads the disk bounded by `hopfA`. Its edges meet the height-zero plane
+at `(0,-1,0)` inside the disk and `(5/2,0,0)` outside it. Its projection crosses
 `hopfA` with signed sum `+2`. With `hopfA` (each an unknot) this is the Hopf link. -/
-def hopfB : List P3 := [pt (-2) 0 1, pt 2 2 1, pt 2 (-2) (-1)]
+def hopfB : List P3 := [pt (-2) 0 1, pt 3 2 1, pt 2 (-2) (-1)]
 
 /-- An unlinked partner to `hopfA`: a triangle far away in the projection, so the loops have
 disjoint projections and never cross. -/
@@ -242,5 +242,119 @@ definition of a proposition, carrying no proof obligation and no closure claim. 
 def lk_isRegularProjectionInvariant : Prop :=
   ∀ a₁ b₁ a₂ b₂ : List P3,
     lk a₁ b₁ = lk a₂ b₂
+
+
+/-! ## Orientation reversal in the fixed projection -/
+
+/-- Reflection through the projection plane. It keeps the projected vertices
+and reverses their height order. -/
+def reflectHeight (p : P3) : P3 := pt p.x p.y (-p.z)
+
+@[simp] theorem reflectHeight_involutive (p : P3) :
+    reflectHeight (reflectHeight p) = p := by
+  cases p
+  simp [reflectHeight, pt]
+
+private theorem sgnZ_neg (x : ℤ) : sgnZ (-x) = -sgnZ x := by
+  rcases lt_trichotomy x 0 with h | rfl | h
+  · simp [sgnZ, h, not_lt.mpr h.le]
+  · simp [sgnZ]
+  · simp [sgnZ, h, h.le]
+
+/-- Every recorded crossing reverses sign under reflection, including the
+zero outcomes for non-crossings and height ties. -/
+theorem crossVal_reflectHeight (p₁ p₂ q₁ q₂ : P3) :
+    crossVal (reflectHeight p₁) (reflectHeight p₂)
+        (reflectHeight q₁) (reflectHeight q₂) =
+      -crossVal p₁ p₂ q₁ q₂ := by
+  let ua := sv (xy p₂) (xy p₁)
+  let ub := sv (xy q₂) (xy q₁)
+  let w := sv (xy q₁) (xy p₁)
+  let det := cr ua ub
+  let dA := sgnZ (cr ua w) * sgnZ (cr ua (sv (xy q₂) (xy p₁)))
+  let dB := sgnZ (cr ub (sv (xy p₁) (xy q₁))) * sgnZ (cr ub (sv (xy p₂) (xy q₁)))
+  let outside : Bool := det = 0 || dA ≥ 0 || dB ≥ 0
+  let gap := (p₁.z - q₁.z) * det + cr w ub * (p₂.z - p₁.z) - cr w ua * (q₂.z - q₁.z)
+  let mirrorGap :=
+    (-p₁.z - -q₁.z) * det + cr w ub * (-p₂.z - -p₁.z) - cr w ua * (-q₂.z - -q₁.z)
+  change (if outside then 0 else sgnZ mirrorGap) = -(if outside then 0 else sgnZ gap)
+  have hgap : mirrorGap = -gap := by
+    dsimp only [mirrorGap, gap]
+    ring
+  rw [hgap]
+  cases outside <;> simp [sgnZ_neg]
+
+private theorem edges_reflectHeight (vertices : List P3) :
+    edges (vertices.map reflectHeight) =
+      (edges vertices).map (Prod.map reflectHeight reflectHeight) := by
+  rcases vertices with _ | ⟨a, _ | ⟨b, rest⟩⟩
+  · rfl
+  · rfl
+  · simp [edges]
+    simpa only [List.map_cons, List.map_append, List.map_nil] using
+      (List.zip_map (f := reflectHeight) (g := reflectHeight)
+        (l₁ := b :: rest) (l₂ := rest ++ [a]))
+
+private theorem foldl_neg_crossings (crossings : List ℤ) (initial : ℤ) :
+    (crossings.map Neg.neg).foldl (· + ·) (-initial) =
+      -(crossings.foldl (· + ·) initial) := by
+  induction crossings generalizing initial with
+  | nil => rfl
+  | cons crossing crossings ih =>
+    simp only [List.map_cons, List.foldl_cons]
+    rw [← neg_add, ih]
+
+/-- Reflection negates the original integer crossing sum without making a
+genericity or nonzero-linking assumption. -/
+theorem lkSum_reflectHeight (a b : List P3) :
+    lkSum (a.map reflectHeight) (b.map reflectHeight) = -lkSum a b := by
+  have fold := foldl_neg_crossings
+    ((edges a).flatMap fun e => (edges b).map fun f => crossVal e.1 e.2 f.1 f.2) 0
+  simpa only [lkSum, edges_reflectHeight, List.flatMap_map, List.map_flatMap,
+    List.map_map, Function.comp_def, Prod.map_fst, Prod.map_snd,
+    crossVal_reflectHeight, neg_zero] using fold
+
+/-- Reflection reverses signed PL linking in the fixed projection convention. -/
+theorem lk_reflectHeight (a b : List P3) :
+    lk (a.map reflectHeight) (b.map reflectHeight) = -lk a b := by
+  rw [lk, lkSum_reflectHeight, Int.cast_neg, neg_div, lk]
+
+/-- Apply the orientation law to the existing reconnection pair. The mirror
+links with number −1 before the exchange and 0 afterwards. With the input
+strengths kept fixed, the signed drop reverses and its square and total
+circulation are preserved. -/
+theorem reconnection_exchange_reflectHeight :
+    let before := lk (beforePair.1.map reflectHeight) (beforePair.2.map reflectHeight)
+    let after := lk (afterPair.1.map reflectHeight) (afterPair.2.map reflectHeight)
+    before = -1 ∧ after = 0 ∧ before - after = -1 ∧
+      (before - after)^2 = (lk beforePair.1 beforePair.2 - lk afterPair.1 afterPair.2)^2 ∧
+      beforeStrengths.1 + beforeStrengths.2 = afterStrengths.1 + afterStrengths.2 := by
+  dsimp only
+  rw [lk_reflectHeight, lk_reflectHeight, exchange_lk_before, exchange_lk_after]
+  exact ⟨by norm_num, by norm_num, by norm_num, by norm_num,
+    exchange_circulation_preserved⟩
+
+
+/-- Affine parametrization of an edge, interpreted in real three-space. -/
+def edgePoint (e : P3 × P3) (t : ℝ) : ℝ × ℝ × ℝ :=
+  ((1 - t) * e.1.x + t * e.2.x,
+    (1 - t) * e.1.y + t * e.2.y,
+    (1 - t) * e.1.z + t * e.2.z)
+
+/-- The two exhibited Hopf components have disjoint closed real edges. This
+checks the spatial geometry in addition to the projected crossing count. -/
+theorem hopf_edges_disjoint (a : P3 × P3) (ha : a ∈ edges hopfA)
+    (b : P3 × P3) (hb : b ∈ edges hopfB) (s t : ℝ)
+    (hs : s ∈ Set.Icc 0 1) (ht : t ∈ Set.Icc 0 1) :
+    edgePoint a s ≠ edgePoint b t := by
+  intro h
+  have hx := congrArg (fun p : ℝ × ℝ × ℝ => p.1) h
+  have hy := congrArg (fun p : ℝ × ℝ × ℝ => p.2.1) h
+  have hz := congrArg (fun p : ℝ × ℝ × ℝ => p.2.2) h
+  obtain ⟨hs0, hs1⟩ := hs
+  obtain ⟨ht0, ht1⟩ := ht
+  simp [edges, hopfA, hopfB] at ha hb
+  rcases ha with rfl | rfl | rfl <;> rcases hb with rfl | rfl | rfl <;>
+    norm_num [edgePoint, pt] at hx hy hz <;> linarith
 
 end Navier.Vortex.Reconnection
