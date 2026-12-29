@@ -118,6 +118,7 @@ import Navier.Analysis.ESSInputs
 import Navier.Analysis.EnergyConvectionCancellation
 import Navier.Analysis.EnergyConvectionIntegral
 import Navier.Analysis.CarnotEnergyBridge
+import Navier.Analysis.RadialWorkDebitBridge
 import Navier.Analysis.RegularityConductor
 import Navier.Analysis.EnergyDerivativeUnderIntegral
 import Navier.Analysis.EnergyDissipation
