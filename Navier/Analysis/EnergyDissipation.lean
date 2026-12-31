@@ -2,6 +2,7 @@ import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.Analysis.InnerProductSpace.Calculus
 import Mathlib.Analysis.Calculus.Deriv.Inv
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 
 /-!
 # Integrated energy-dissipation identity for the projected (Galerkin) system
@@ -316,5 +317,254 @@ theorem energy_enstrophy_restart {E b d : ℝ → ℝ} {ν L T : ℝ}
   have hi := hh.trans (sub_le_self _ (mul_nonneg hL he))
   rw [le_div_iff₀ (sub_pos.mpr hs), mul_comm]
   exact (le_div_iff₀ (hb T (right_mem_Icc.mpr hT))).mp hi
+
+/-!
+## Sharp Two-Sided Spectral Energy & Dissipation Envelopes and Exact Eigenmode Attainment
+
+Upgrades `dissipation_integral_le_forward` (`∫_{(0,T]} ⟨A u, u⟩ ≤ ‖u 0‖² / (2ν)`) to
+exact two-sided Poincaré / Galerkin-cutoff sandwiches (`L ≤ X ≤ U`) with explicit
+eigenmode attainment on both finite horizons `[0, T]` and the `T → ∞` limit, plus the
+sharp global maximum of `cubic_tangent`.
+-/
+
+/-- Helper: right-derivative weighted-energy integral identity for `t ↦ ‖u t‖² exp(2 ν c t)`. -/
+private lemma weighted_energy_integral_identity
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    (ν c : ℝ) (A B : E → E) (u u' : ℝ → E)
+    (hu : ∀ t : ℝ, 0 ≤ t → HasDerivWithinAt u (u' t) (Set.Ici (0 : ℝ)) t)
+    (hode : ∀ t : ℝ, 0 ≤ t → u' t = -(ν • A (u t)) + B (u t))
+    (hB : ∀ t : ℝ, 0 ≤ t → inner ℝ (B (u t)) (u t) = 0)
+    (hcont : ContinuousOn (fun t : ℝ => (inner ℝ (A (u t)) (u t) : ℝ)) (Set.Ici (0 : ℝ)))
+    {T : ℝ} (hT : 0 ≤ T) :
+    ‖u T‖ ^ 2 * Real.exp (2 * ν * c * T) - ‖u 0‖ ^ 2 =
+      ∫ t in (0 : ℝ)..T,
+        2 * ν * (c * ‖u t‖ ^ 2 - (inner ℝ (A (u t)) (u t) : ℝ)) *
+          Real.exp (2 * ν * c * t) := by
+  have hderiv : ∀ x ∈ Set.Ioo (0 : ℝ) T,
+      HasDerivWithinAt (fun s => ‖u s‖ ^ 2 * Real.exp (2 * ν * c * s))
+        (2 * ν * (c * ‖u x‖ ^ 2 - (inner ℝ (A (u x)) (u x) : ℝ)) *
+          Real.exp (2 * ν * c * x)) (Set.Ioi x) x := by
+    intro x hx
+    have hd : HasDerivWithinAt u (u' x) (Set.Ioi x) x :=
+      (hu x hx.1.le).mono (fun y hy => le_trans hx.1.le (le_of_lt hy))
+    have hnorm : HasDerivWithinAt (fun s => ‖u s‖ ^ 2)
+        (-(2 * ν) * (inner ℝ (A (u x)) (u x) : ℝ)) (Set.Ioi x) x := by
+      have h := hd.inner ℝ hd
+      have hrw : (fun s => ‖u s‖ ^ 2) = (fun s => (inner ℝ (u s) (u s) : ℝ)) := by
+        funext s; rw [real_inner_self_eq_norm_sq]
+      have heq : (inner ℝ (u x) (u' x) : ℝ) + inner ℝ (u' x) (u x) =
+          -(2 * ν) * inner ℝ (A (u x)) (u x) := by
+        rw [real_inner_comm (u' x) (u x), hode x hx.1.le, inner_add_left, inner_neg_left,
+          inner_smul_left, hB x hx.1.le]
+        simp only [conj_trivial, add_zero]
+        ring
+      rw [hrw, ← heq]
+      exact h
+    have hexp : HasDerivWithinAt (fun s => Real.exp (2 * ν * c * s))
+        (Real.exp (2 * ν * c * x) * (2 * ν * c)) (Set.Ioi x) x := by
+      have hlin : HasDerivAt (fun s : ℝ => 2 * ν * c * s) (2 * ν * c) x := by
+        simpa using (hasDerivAt_id x).const_mul (2 * ν * c)
+      exact (hlin.exp).hasDerivWithinAt
+    convert hnorm.mul hexp using 1
+    ring
+  have hcont_norm : ContinuousOn (fun s => ‖u s‖ ^ 2) (Set.Icc (0 : ℝ) T) := fun s hs =>
+    ((((hu s hs.1).continuousWithinAt).mono Set.Icc_subset_Ici_self).norm).pow 2
+  have hcont_exp : ContinuousOn (fun s => Real.exp (2 * ν * c * s)) (Set.Icc (0 : ℝ) T) :=
+    (continuous_const.mul continuous_id).exp.continuousOn
+  have hcontOn : ContinuousOn (fun s => ‖u s‖ ^ 2 * Real.exp (2 * ν * c * s))
+      (Set.Icc (0 : ℝ) T) := hcont_norm.mul hcont_exp
+  have hint : IntervalIntegrable
+      (fun t => 2 * ν * (c * ‖u t‖ ^ 2 - (inner ℝ (A (u t)) (u t) : ℝ)) *
+        Real.exp (2 * ν * c * t)) volume 0 T := by
+    apply ContinuousOn.intervalIntegrable
+    rw [Set.uIcc_of_le hT]
+    exact ((continuousOn_const.mul ((continuousOn_const.mul hcont_norm).sub
+      (hcont.mono Set.Icc_subset_Ici_self)))).mul hcont_exp
+  have hftc := intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le hT hcontOn hderiv hint
+  simp only [mul_zero, Real.exp_zero, mul_one] at hftc
+  exact hftc.symm
+
+/-- **Sharp two-sided Poincaré / spectral-ceiling energy decay envelope**:
+if `lam * ‖u t‖² ≤ ⟨A (u t), u t⟩ ≤ Lam * ‖u t‖²` along a forward solution (`ν > 0`), then
+for every `T ≥ 0`,
+`‖u 0‖² exp(-2 ν Lam T) ≤ ‖u T‖² ≤ ‖u 0‖² exp(-2 ν lam T)`. -/
+theorem energy_two_sided_of_spectral_bounds
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    {ν lam Lam : ℝ} (hν : 0 < ν) (A B : E → E) (u u' : ℝ → E)
+    (hu : ∀ t : ℝ, 0 ≤ t → HasDerivWithinAt u (u' t) (Set.Ici (0 : ℝ)) t)
+    (hode : ∀ t : ℝ, 0 ≤ t → u' t = -(ν • A (u t)) + B (u t))
+    (hB : ∀ t : ℝ, 0 ≤ t → inner ℝ (B (u t)) (u t) = 0)
+    (hcont : ContinuousOn (fun t : ℝ => (inner ℝ (A (u t)) (u t) : ℝ)) (Set.Ici (0 : ℝ)))
+    (hspec : ∀ t : ℝ, 0 ≤ t →
+      lam * ‖u t‖ ^ 2 ≤ (inner ℝ (A (u t)) (u t) : ℝ) ∧
+        (inner ℝ (A (u t)) (u t) : ℝ) ≤ Lam * ‖u t‖ ^ 2)
+    {T : ℝ} (hT : 0 ≤ T) :
+    ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * Lam * T)) ≤ ‖u T‖ ^ 2 ∧
+      ‖u T‖ ^ 2 ≤ ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * lam * T)) := by
+  constructor
+  · have hid := weighted_energy_integral_identity ν Lam A B u u' hu hode hB hcont hT
+    have hnn : 0 ≤ ∫ t in (0 : ℝ)..T,
+        2 * ν * (Lam * ‖u t‖ ^ 2 - (inner ℝ (A (u t)) (u t) : ℝ)) *
+          Real.exp (2 * ν * Lam * t) := by
+      refine intervalIntegral.integral_nonneg hT fun t ht => ?_
+      have hhi := (hspec t ht.1).2
+      have hdiff : 0 ≤ Lam * ‖u t‖ ^ 2 - (inner ℝ (A (u t)) (u t) : ℝ) := by linarith
+      exact mul_nonneg (mul_nonneg (by positivity) hdiff) (Real.exp_pos _).le
+    have hle : ‖u 0‖ ^ 2 ≤ ‖u T‖ ^ 2 * Real.exp (2 * ν * Lam * T) := by linarith
+    calc ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * Lam * T))
+        ≤ (‖u T‖ ^ 2 * Real.exp (2 * ν * Lam * T)) * Real.exp (-(2 * ν * Lam * T)) :=
+          mul_le_mul_of_nonneg_right hle (Real.exp_pos _).le
+      _ = ‖u T‖ ^ 2 := by rw [mul_assoc, ← Real.exp_add]; simp
+  · have hid := weighted_energy_integral_identity ν lam A B u u' hu hode hB hcont hT
+    have hnp : ∫ t in (0 : ℝ)..T,
+        2 * ν * (lam * ‖u t‖ ^ 2 - (inner ℝ (A (u t)) (u t) : ℝ)) *
+          Real.exp (2 * ν * lam * t) ≤ 0 := by
+      have hpos : 0 ≤ ∫ t in (0 : ℝ)..T,
+          -(2 * ν * (lam * ‖u t‖ ^ 2 - (inner ℝ (A (u t)) (u t) : ℝ)) *
+            Real.exp (2 * ν * lam * t)) := by
+        refine intervalIntegral.integral_nonneg hT fun t ht => ?_
+        have hlo := (hspec t ht.1).1
+        have hdiff : 0 ≤ (inner ℝ (A (u t)) (u t) : ℝ) - lam * ‖u t‖ ^ 2 := by linarith
+        have hmul : 0 ≤ 2 * ν * ((inner ℝ (A (u t)) (u t) : ℝ) - lam * ‖u t‖ ^ 2) *
+            Real.exp (2 * ν * lam * t) :=
+          mul_nonneg (mul_nonneg (by positivity) hdiff) (Real.exp_pos _).le
+        linarith
+      rw [intervalIntegral.integral_neg] at hpos
+      linarith
+    have hle : ‖u T‖ ^ 2 * Real.exp (2 * ν * lam * T) ≤ ‖u 0‖ ^ 2 := by linarith
+    calc ‖u T‖ ^ 2
+        = (‖u T‖ ^ 2 * Real.exp (2 * ν * lam * T)) * Real.exp (-(2 * ν * lam * T)) := by
+          rw [mul_assoc, ← Real.exp_add]; simp
+      _ ≤ ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * lam * T)) :=
+          mul_le_mul_of_nonneg_right hle (Real.exp_pos _).le
+
+/-- **Sharp two-sided dissipation-integral sandwich**:
+strictly upgrades `dissipation_integral_le_forward` (`≤ ‖u 0‖² / (2ν)`) to both a sharp
+lower bound and a strictly sharper finite-time upper bound under two-sided spectral bounds
+`lam * ‖u t‖² ≤ ⟨A (u t), u t⟩ ≤ Lam * ‖u t‖²`:
+`(‖u 0‖² / (2ν)) (1 - exp(-2 ν lam T)) ≤ ∫_{(0,T]} ⟨A u, u⟩ ≤ (‖u 0‖² / (2ν)) (1 - exp(-2 ν Lam T))`. -/
+theorem dissipation_integral_two_sided_of_spectral_bounds
+    {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E]
+    {ν lam Lam : ℝ} (hν : 0 < ν) (A B : E → E) (u u' : ℝ → E)
+    (hu : ∀ t : ℝ, 0 ≤ t → HasDerivWithinAt u (u' t) (Set.Ici (0 : ℝ)) t)
+    (hode : ∀ t : ℝ, 0 ≤ t → u' t = -(ν • A (u t)) + B (u t))
+    (hB : ∀ t : ℝ, 0 ≤ t → inner ℝ (B (u t)) (u t) = 0)
+    (hcont : ContinuousOn (fun t : ℝ => (inner ℝ (A (u t)) (u t) : ℝ)) (Set.Ici (0 : ℝ)))
+    (hspec : ∀ t : ℝ, 0 ≤ t →
+      lam * ‖u t‖ ^ 2 ≤ (inner ℝ (A (u t)) (u t) : ℝ) ∧
+        (inner ℝ (A (u t)) (u t) : ℝ) ≤ Lam * ‖u t‖ ^ 2)
+    {T : ℝ} (hT : 0 ≤ T) :
+    ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * lam * T))) ≤
+        (∫ t in Set.Ioc (0 : ℝ) T, (inner ℝ (A (u t)) (u t) : ℝ)) ∧
+      (∫ t in Set.Ioc (0 : ℝ) T, (inner ℝ (A (u t)) (u t) : ℝ)) ≤
+        ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * Lam * T))) := by
+  have hid := energy_dissipation_identity_forward ν A B u u' hu hode hB hcont hT
+  rw [intervalIntegral.integral_of_le hT] at hid
+  obtain ⟨hElo, hEhi⟩ := energy_two_sided_of_spectral_bounds hν A B u u' hu hode hB hcont hspec hT
+  have h2ν : (0 : ℝ) < 2 * ν := by positivity
+  constructor
+  · rw [show ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * lam * T))) =
+        (‖u 0‖ ^ 2 - ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * lam * T))) / (2 * ν) by ring]
+    rw [div_le_iff₀ h2ν]
+    nlinarith
+  · rw [show ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * Lam * T))) =
+        (‖u 0‖ ^ 2 - ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * Lam * T))) / (2 * ν) by ring]
+    rw [le_div_iff₀ h2ν]
+    nlinarith
+
+/-- **Exact eigenmode attainment witness for energy decay, dissipation integral, and the
+`T → ∞` supremum `‖u 0‖² / (2ν)`**:
+on `E = ℝ` with `A x = lam * x`, `B x = 0`, and `u t = u₀ * exp(-ν lam t)` (`ν > 0, lam > 0`),
+BOTH endpoints of `energy_two_sided_of_spectral_bounds` and
+`dissipation_integral_two_sided_of_spectral_bounds` are attained with exact equality for every
+`T ≥ 0`, and `∫_{(0,T]} ⟨A u, u⟩ → ‖u 0‖² / (2ν)` as `T → ∞`. -/
+theorem eigenmode_attains_energy_and_dissipation {ν lam : ℝ} (hν : 0 < ν) (hlam : 0 < lam)
+    (u₀ : ℝ) :
+    let A : ℝ → ℝ := fun x => lam * x
+    let u : ℝ → ℝ := fun t => u₀ * Real.exp (-(ν * lam * t))
+    (∀ T : ℝ, 0 ≤ T →
+      ‖u T‖ ^ 2 = ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * lam * T)) ∧
+      (∫ t in Set.Ioc (0 : ℝ) T, (inner ℝ (A (u t)) (u t) : ℝ)) =
+        ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * lam * T)))) ∧
+    Filter.Tendsto (fun T : ℝ => ∫ t in Set.Ioc (0 : ℝ) T, (inner ℝ (A (u t)) (u t) : ℝ))
+      Filter.atTop (nhds (‖u 0‖ ^ 2 / (2 * ν))) := by
+  intro A u
+  let B : ℝ → ℝ := fun _ => 0
+  let u' : ℝ → ℝ := fun t => -(ν * lam) * u t
+  have hu : ∀ t : ℝ, 0 ≤ t → HasDerivWithinAt u (u' t) (Set.Ici (0 : ℝ)) t := by
+    intro t _
+    have hlin : HasDerivAt (fun s : ℝ => -(ν * lam * s)) (-(ν * lam)) t := by
+      have := (hasDerivAt_id t).const_mul (-(ν * lam))
+      convert this using 1
+      · funext s; simp only [id]; ring
+      · ring
+    have hexp := (hlin.exp).const_mul u₀
+    convert hexp.hasDerivWithinAt using 1
+    dsimp [u', u]; ring
+  have hode : ∀ t : ℝ, 0 ≤ t → u' t = -(ν • A (u t)) + B (u t) := by
+    intro t _; simp [u', A, B]; ring
+  have hB : ∀ t : ℝ, 0 ≤ t → inner ℝ (B (u t)) (u t) = 0 := by intro t _; simp [B]
+  have hcont : ContinuousOn (fun t : ℝ => (inner ℝ (A (u t)) (u t) : ℝ)) (Set.Ici (0 : ℝ)) := by
+    have hcu : Continuous u := continuous_const.mul ((continuous_const.mul continuous_id).neg.exp)
+    have hprod : Continuous (fun t : ℝ => lam * u t * u t) :=
+      ((continuous_const (y := lam)).mul hcu).mul hcu
+    exact hprod.continuousOn.congr fun t _ => by simp [A, mul_comm]
+  have hspec : ∀ t : ℝ, 0 ≤ t →
+      lam * ‖u t‖ ^ 2 ≤ (inner ℝ (A (u t)) (u t) : ℝ) ∧
+        (inner ℝ (A (u t)) (u t) : ℝ) ≤ lam * ‖u t‖ ^ 2 := by
+    intro t _
+    have heq : (inner ℝ (A (u t)) (u t) : ℝ) = lam * ‖u t‖ ^ 2 := by
+      simp [A, Real.norm_eq_abs, sq_abs]
+      ring
+    exact ⟨heq.ge, heq.le⟩
+  have hpoint : ∀ T : ℝ, 0 ≤ T →
+      ‖u T‖ ^ 2 = ‖u 0‖ ^ 2 * Real.exp (-(2 * ν * lam * T)) ∧
+      (∫ t in Set.Ioc (0 : ℝ) T, (inner ℝ (A (u t)) (u t) : ℝ)) =
+        ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * lam * T))) := by
+    intro T hT
+    obtain ⟨hElo, hEhi⟩ := energy_two_sided_of_spectral_bounds hν A B u u' hu hode hB hcont hspec hT
+    obtain ⟨hDlo, hDhi⟩ :=
+      dissipation_integral_two_sided_of_spectral_bounds hν A B u u' hu hode hB hcont hspec hT
+    exact ⟨le_antisymm hEhi hElo, le_antisymm hDhi hDlo⟩
+  refine ⟨hpoint, ?_⟩
+  have hexp0 : Filter.Tendsto (fun T : ℝ => Real.exp (-(2 * ν * lam * T)))
+      Filter.atTop (nhds 0) := by
+    have hmul : Filter.Tendsto (fun T : ℝ => (2 * ν * lam) * T) Filter.atTop Filter.atTop :=
+      Filter.Tendsto.const_mul_atTop (by positivity) Filter.tendsto_id
+    exact Real.tendsto_exp_atBot.comp (Filter.tendsto_neg_atTop_atBot.comp hmul)
+  have hlim : Filter.Tendsto
+      (fun T : ℝ => ‖u 0‖ ^ 2 / (2 * ν) * (1 - Real.exp (-(2 * ν * lam * T))))
+      Filter.atTop (nhds (‖u 0‖ ^ 2 / (2 * ν))) := by
+    have h1 := tendsto_const_nhds.mul ((tendsto_const_nhds (x := (1 : ℝ))).sub hexp0)
+    simpa using h1
+  refine hlim.congr' ?_
+  filter_upwards [Filter.eventually_ge_atTop (0 : ℝ)] with T hT
+  exact (hpoint T hT).2.symm
+
+/-- **Sharp two-sided global envelope for `cubic_tangent`'s kernel `z³ (q - z)` on `[0, q]`**:
+`0 ≤ z³ (q - z) ≤ (27 / 256) q⁴`, with lower attainment at `z = 0, q` and unique global
+maximum attainment at `z = (3 / 4) q`. -/
+theorem cubic_tangent_sharp_maximum {q : ℝ} (hq : 0 ≤ q) :
+    (∀ z : ℝ, 0 ≤ z → z ≤ q → 0 ≤ z ^ 3 * (q - z) ∧ z ^ 3 * (q - z) ≤ (27 / 256 : ℝ) * q ^ 4) ∧
+    ((3 / 4 * q) ^ 3 * (q - 3 / 4 * q) = (27 / 256 : ℝ) * q ^ 4) ∧
+    (∀ z : ℝ, 0 ≤ z → z ≤ q → z ^ 3 * (q - z) = (27 / 256 : ℝ) * q ^ 4 → z = 3 / 4 * q) := by
+  have hid : ∀ z : ℝ, (27 / 256 : ℝ) * q ^ 4 - z ^ 3 * (q - z) =
+      (z - 3 / 4 * q) ^ 2 * ((z + 1 / 4 * q) ^ 2 + 1 / 8 * q ^ 2) := by
+    intro z; ring
+  refine ⟨?_, by ring, ?_⟩
+  · intro z hz0 hzq
+    refine ⟨mul_nonneg (pow_nonneg hz0 3) (by linarith), ?_⟩
+    have hnn : 0 ≤ (z - 3 / 4 * q) ^ 2 * ((z + 1 / 4 * q) ^ 2 + 1 / 8 * q ^ 2) := by positivity
+    linarith [hid z]
+  · intro z hz0 hzq heq
+    have hprod0 : (z - 3 / 4 * q) ^ 2 * ((z + 1 / 4 * q) ^ 2 + 1 / 8 * q ^ 2) = 0 := by
+      linarith [hid z]
+    rcases mul_eq_zero.mp hprod0 with h1 | h2
+    · have : z - 3 / 4 * q = 0 := sq_eq_zero_iff.mp h1
+      linarith
+    · have hq0 : q = 0 := by
+        have hsq : q ^ 2 = 0 := by nlinarith [sq_nonneg (z + 1 / 4 * q)]
+        exact sq_eq_zero_iff.mp hsq
+      subst hq0; linarith
 
 end Navier.Analysis.EnergyDissipation
