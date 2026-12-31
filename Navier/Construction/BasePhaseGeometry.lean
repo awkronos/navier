@@ -52,6 +52,40 @@ theorem dampingDenominator_one_le (u : ℝ) : 1 ≤ dampingDenominator u := by
   unfold dampingDenominator
   nlinarith [sq_nonneg u, Real.sqrt_nonneg (1 + u ^ 2)]
 
+theorem dampingDenominator_zero : dampingDenominator 0 = 1 := by
+  simp [dampingDenominator]
+
+theorem dampingDenominator_eq_one_iff (u : ℝ) : dampingDenominator u = 1 ↔ u = 0 := by
+  constructor
+  · intro h
+    have hs : 1 ≤ Real.sqrt (1 + u ^ 2) := (PhaseJetBounds.radius_bounds u).1
+    unfold dampingDenominator at h
+    have hu2 : u ^ 2 = 0 := by nlinarith [sq_nonneg u]
+    exact sq_eq_zero_iff.mp hu2
+  · rintro rfl
+    exact dampingDenominator_zero
+
+/-- Two-sided polynomial envelope for `dampingDenominator`, attained with exact
+equality on both sides at `u = 0`. -/
+theorem dampingDenominator_two_sided (u : ℝ) :
+    1 ≤ dampingDenominator u ∧ dampingDenominator u ≤ (1 + u ^ 2) ^ 2 := by
+  refine ⟨dampingDenominator_one_le u, ?_⟩
+  have h1 : 1 ≤ 1 + u ^ 2 := by nlinarith [sq_nonneg u]
+  have hs : Real.sqrt (1 + u ^ 2) ≤ 1 + u ^ 2 := by
+    calc
+      Real.sqrt (1 + u ^ 2) ≤ Real.sqrt ((1 + u ^ 2) ^ 2) :=
+        Real.sqrt_le_sqrt (by nlinarith)
+      _ = 1 + u ^ 2 := Real.sqrt_sq (by positivity)
+  unfold dampingDenominator
+  nlinarith [sq_nonneg u]
+
+/-- Asymptotically exact cubic upper envelope `dampingDenominator u ≤ (1 + |u|)^3`,
+attained with exact equality at `u = 0`. -/
+theorem dampingDenominator_le_abs_cube (u : ℝ) :
+    dampingDenominator u ≤ (1 + |u|) ^ 3 := by
+  rw [dampingDenominator, PulseGrowth.dampingDenominator_eq_radius_cube]
+  exact pow_le_pow_left₀ (Real.sqrt_nonneg _) (PhaseJetBounds.radius_bounds u).2 3
+
 theorem referenceScale_pos {lam viscosity u : ℝ} (hlam : 0 < lam) (hv : 0 < viscosity) :
     0 < referenceScale lam viscosity u :=
   Real.sqrt_pos.mpr (div_pos hlam (mul_pos hv (dampingDenominator_pos u)))
@@ -432,6 +466,65 @@ theorem frequencyBound_bounds {M : ℝ} (hM : 1 ≤ M) :
   · nlinarith [sq_nonneg M]
   constructor <;> nlinarith [sq_nonneg M]
 
+theorem frequencyBound_eq_poly (M : ℝ) :
+    frequencyBound M = M ^ 5 + M ^ 4 + 2 * M ^ 2 + 2 * M + 4 := by
+  unfold frequencyBound
+  ring
+
+theorem frequencyBound_one : frequencyBound 1 = 10 := by
+  rw [frequencyBound_eq_poly]
+  norm_num
+
+theorem frequencyBound_strictMonoOn : StrictMonoOn frequencyBound (Ici (0 : ℝ)) := by
+  intro M₁ hM₁ M₂ _ hlt
+  rw [frequencyBound_eq_poly, frequencyBound_eq_poly]
+  have h2 : M₁ ^ 2 < M₂ ^ 2 := pow_lt_pow_left₀ hlt hM₁ (by norm_num)
+  have h4 : M₁ ^ 4 < M₂ ^ 4 := pow_lt_pow_left₀ hlt hM₁ (by norm_num)
+  have h5 : M₁ ^ 5 < M₂ ^ 5 := pow_lt_pow_left₀ hlt hM₁ (by norm_num)
+  linarith
+
+/-- Exact two-sided quintic envelope for `frequencyBound` on `[1, ∞)`, with
+both sides attained at `M = 1`. -/
+theorem frequencyBound_two_sided {M : ℝ} (hM : 1 ≤ M) :
+    M ^ 5 + 9 ≤ frequencyBound M ∧ frequencyBound M ≤ 10 * M ^ 5 := by
+  rw [frequencyBound_eq_poly]
+  have hM0 : 0 ≤ M := by linarith
+  have hlo : M ^ 5 + M ^ 4 + 2 * M ^ 2 + 2 * M + 4 - (M ^ 5 + 9) =
+      (M - 1) * (M ^ 3 + M ^ 2 + 3 * M + 5) := by ring
+  have hhi : 10 * M ^ 5 - (M ^ 5 + M ^ 4 + 2 * M ^ 2 + 2 * M + 4) =
+      (M - 1) * (9 * M ^ 4 + 8 * M ^ 3 + 8 * M ^ 2 + 6 * M + 4) := by ring
+  have hlo_nonneg : 0 ≤ (M - 1) * (M ^ 3 + M ^ 2 + 3 * M + 5) :=
+    mul_nonneg (by linarith) (by positivity)
+  have hhi_nonneg : 0 ≤ (M - 1) * (9 * M ^ 4 + 8 * M ^ 3 + 8 * M ^ 2 + 6 * M + 4) :=
+    mul_nonneg (by linarith) (by positivity)
+  exact ⟨by linarith, by linarith⟩
+
+/-- On `[1, ∞)`, equality holds in either side of `frequencyBound_two_sided`
+if and only if `M = 1`. -/
+theorem frequencyBound_two_sided_eq_iff {M : ℝ} (hM : 1 ≤ M) :
+    (frequencyBound M = M ^ 5 + 9 ↔ M = 1) ∧
+    (frequencyBound M = 10 * M ^ 5 ↔ M = 1) := by
+  have hM0 : 0 ≤ M := by linarith
+  constructor
+  · constructor
+    · intro h
+      rw [frequencyBound_eq_poly] at h
+      have hfac : (M - 1) * (M ^ 3 + M ^ 2 + 3 * M + 5) = 0 := by linarith
+      have hpos : 0 < M ^ 3 + M ^ 2 + 3 * M + 5 := by positivity
+      linarith [(mul_eq_zero.mp hfac).resolve_right hpos.ne']
+    · rintro rfl
+      rw [frequencyBound_one]
+      norm_num
+  · constructor
+    · intro h
+      rw [frequencyBound_eq_poly] at h
+      have hfac : (M - 1) * (9 * M ^ 4 + 8 * M ^ 3 + 8 * M ^ 2 + 6 * M + 4) = 0 := by linarith
+      have hpos : 0 < 9 * M ^ 4 + 8 * M ^ 3 + 8 * M ^ 2 + 6 * M + 4 := by positivity
+      linarith [(mul_eq_zero.mp hfac).resolve_right hpos.ne']
+    · rintro rfl
+      rw [frequencyBound_one]
+      norm_num
+
 noncomputable def normalLower (M u : ℝ) : ℝ :=
   Real.sqrt ((1 / M) / (4 * dampingDenominator u))
 
@@ -440,16 +533,180 @@ theorem normalLower_pos {M u : ℝ} (hM : 1 ≤ M) : 0 < normalLower M u := by
   exact div_pos (one_div_pos.mpr (zero_lt_one.trans_le hM))
     (mul_pos (by norm_num) (dampingDenominator_pos u))
 
+theorem normalLower_eq {M : ℝ} (hM : 0 < M) (u : ℝ) :
+    normalLower M u = 1 / (2 * Real.sqrt M * Real.sqrt (dampingDenominator u)) := by
+  have hD := dampingDenominator_pos u
+  have h4 : Real.sqrt (4 : ℝ) = 2 := by
+    rw [show (4 : ℝ) = 2 ^ 2 by norm_num, Real.sqrt_sq (by norm_num)]
+  unfold normalLower
+  rw [Real.sqrt_div (one_div_nonneg.mpr hM.le), Real.sqrt_div (by norm_num : (0 : ℝ) ≤ 1),
+    Real.sqrt_one, Real.sqrt_mul (by norm_num : (0 : ℝ) ≤ 4), h4]
+  ring
+
+theorem normalLower_zero {M : ℝ} (hM : 0 < M) :
+    normalLower M 0 = 1 / (2 * Real.sqrt M) := by
+  rw [normalLower_eq hM, dampingDenominator_zero, Real.sqrt_one, mul_one]
+
+theorem normalLower_le {M : ℝ} (hM : 0 < M) (u : ℝ) :
+    normalLower M u ≤ 1 / (2 * Real.sqrt M) := by
+  rw [normalLower_eq hM]
+  have hsq : 1 ≤ Real.sqrt (dampingDenominator u) := by
+    simpa using Real.sqrt_le_sqrt (dampingDenominator_one_le u)
+  have hpos : 0 < 2 * Real.sqrt M := by positivity
+  exact one_div_le_one_div_of_le hpos (le_mul_of_one_le_right hpos.le hsq)
+
+theorem normalLower_eq_max_iff {M : ℝ} (hM : 0 < M) (u : ℝ) :
+    normalLower M u = 1 / (2 * Real.sqrt M) ↔ u = 0 := by
+  constructor
+  · intro h
+    rw [normalLower_eq hM] at h
+    have hMpos : 0 < 2 * Real.sqrt M := by positivity
+    have hDpos : 0 < Real.sqrt (dampingDenominator u) :=
+      Real.sqrt_pos.mpr (dampingDenominator_pos u)
+    have hden : 2 * Real.sqrt M * Real.sqrt (dampingDenominator u) = 2 * Real.sqrt M := by
+      have h1 := congrArg (fun x => x⁻¹) h
+      simpa [one_div] using h1
+    have hs1 : Real.sqrt (dampingDenominator u) = 1 := by nlinarith
+    have hd1 : dampingDenominator u = 1 := by
+      have hsq := congrArg (fun x => x ^ 2) hs1
+      simpa [Real.sq_sqrt (dampingDenominator_pos u).le] using hsq
+    exact (dampingDenominator_eq_one_iff u).mp hd1
+  · rintro rfl
+    exact normalLower_zero hM
+
+/-- The global maximum of `normalLower M` over `u : ℝ` is `1 / (2 * √M)`,
+uniquely attained at `u = 0`. -/
+theorem normalLower_isGreatest {M : ℝ} (hM : 0 < M) :
+    IsGreatest (Set.range (normalLower M)) (1 / (2 * Real.sqrt M)) :=
+  ⟨⟨0, normalLower_zero hM⟩, by rintro _ ⟨u, rfl⟩; exact normalLower_le hM u⟩
+
+theorem iSup_normalLower {M : ℝ} (hM : 0 < M) :
+    ⨆ u, normalLower M u = 1 / (2 * Real.sqrt M) :=
+  (normalLower_isGreatest hM).csSup_eq
+
+/-- Two-sided quantitative pin on `normalLower M u` with a rational-in-`u`
+positive lower envelope and exact attainment on both sides at `u = 0`. -/
+theorem normalLower_two_sided {M : ℝ} (hM : 0 < M) (u : ℝ) :
+    1 / (2 * Real.sqrt M * (1 + u ^ 2)) ≤ normalLower M u ∧
+      normalLower M u ≤ 1 / (2 * Real.sqrt M) := by
+  refine ⟨?_, normalLower_le hM u⟩
+  rw [normalLower_eq hM]
+  have hDpos : 0 < Real.sqrt (dampingDenominator u) :=
+    Real.sqrt_pos.mpr (dampingDenominator_pos u)
+  have hDle : Real.sqrt (dampingDenominator u) ≤ 1 + u ^ 2 := by
+    calc
+      Real.sqrt (dampingDenominator u) ≤ Real.sqrt ((1 + u ^ 2) ^ 2) :=
+        Real.sqrt_le_sqrt (dampingDenominator_two_sided u).2
+      _ = 1 + u ^ 2 := Real.sqrt_sq (by positivity)
+  have hMpos : 0 < 2 * Real.sqrt M := by positivity
+  exact one_div_le_one_div_of_le (mul_pos hMpos hDpos)
+    (mul_le_mul_of_nonneg_left hDle hMpos.le)
+
+/-- Asymptotically sharp `|u|^{-3/2}` two-sided pin on `normalLower M u`,
+attained on both sides at `u = 0`. -/
+theorem normalLower_two_sided_abs {M : ℝ} (hM : 0 < M) (u : ℝ) :
+    1 / (2 * Real.sqrt M * ((1 + |u|) * Real.sqrt (1 + |u|))) ≤ normalLower M u ∧
+      normalLower M u ≤ 1 / (2 * Real.sqrt M) := by
+  refine ⟨?_, normalLower_le hM u⟩
+  rw [normalLower_eq hM]
+  have hDpos : 0 < Real.sqrt (dampingDenominator u) :=
+    Real.sqrt_pos.mpr (dampingDenominator_pos u)
+  have ha : 0 ≤ 1 + |u| := by positivity
+  have hDle : Real.sqrt (dampingDenominator u) ≤ (1 + |u|) * Real.sqrt (1 + |u|) := by
+    calc
+      Real.sqrt (dampingDenominator u) ≤ Real.sqrt ((1 + |u|) ^ 3) :=
+        Real.sqrt_le_sqrt (dampingDenominator_le_abs_cube u)
+      _ = Real.sqrt ((1 + |u|) ^ 2 * (1 + |u|)) := by ring_nf
+      _ = Real.sqrt ((1 + |u|) ^ 2) * Real.sqrt (1 + |u|) :=
+        Real.sqrt_mul (sq_nonneg _) _
+      _ = (1 + |u|) * Real.sqrt (1 + |u|) := by rw [Real.sqrt_sq ha]
+  have hMpos : 0 < 2 * Real.sqrt M := by positivity
+  exact one_div_le_one_div_of_le (mul_pos hMpos hDpos)
+    (mul_le_mul_of_nonneg_left hDle hMpos.le)
+
 noncomputable def phaseConstant (M : ℝ) : ℝ := normalConstant (frequencyBound M)
 
 theorem phaseConstant_pos {M : ℝ} (hM : 1 ≤ M) : 0 < phaseConstant M :=
   normalConstant_pos (hM.trans (frequencyBound_bounds hM).1)
+
+theorem phaseConstant_eq (M : ℝ) :
+    phaseConstant M = 256 * frequencyBound M ^ 4 + 512 * frequencyBound M ^ 3 := by
+  unfold phaseConstant normalConstant PhaseEstimates.phaseConstant
+  ring
+
+theorem phaseConstant_one : phaseConstant 1 = 3072000 := by
+  rw [phaseConstant_eq, frequencyBound_one]
+  norm_num
+
+theorem phaseConstant_strictMonoOn : StrictMonoOn phaseConstant (Ici (0 : ℝ)) := by
+  intro M₁ hM₁ M₂ hM₂ hlt
+  rw [phaseConstant_eq, phaseConstant_eq]
+  have hf : frequencyBound M₁ < frequencyBound M₂ := frequencyBound_strictMonoOn hM₁ hM₂ hlt
+  have hf0 : 0 ≤ frequencyBound M₁ := by
+    rw [frequencyBound_eq_poly]
+    have : 0 ≤ M₁ := hM₁
+    positivity
+  have h3 : frequencyBound M₁ ^ 3 < frequencyBound M₂ ^ 3 := pow_lt_pow_left₀ hf hf0 (by norm_num)
+  have h4 : frequencyBound M₁ ^ 4 < frequencyBound M₂ ^ 4 := pow_lt_pow_left₀ hf hf0 (by norm_num)
+  linarith
+
+/-- Two-sided degree-20 polynomial envelope for `phaseConstant` on `[1, ∞)`,
+attained with exact equality `3072000` on both sides at `M = 1`. -/
+theorem phaseConstant_two_sided {M : ℝ} (hM : 1 ≤ M) :
+    256 * M ^ 20 + 3071744 ≤ phaseConstant M ∧ phaseConstant M ≤ 3072000 * M ^ 20 := by
+  have hfb := frequencyBound_two_sided hM
+  have hM0 : 0 ≤ M := by linarith
+  have hM5 : 1 ≤ M ^ 5 := one_le_pow₀ hM
+  have hM10 : 1 ≤ M ^ 10 := one_le_pow₀ hM
+  have hM15 : 1 ≤ M ^ 15 := one_le_pow₀ hM
+  have h10 : 10 ≤ frequencyBound M := by linarith [hfb.1]
+  have hfb0 : 0 ≤ frequencyBound M := by linarith
+  rw [phaseConstant_eq]
+  constructor
+  · have h4 : (M ^ 5 + 9) ^ 4 ≤ frequencyBound M ^ 4 :=
+      pow_le_pow_left₀ (by positivity) hfb.1 4
+    have h3 : (10 : ℝ) ^ 3 ≤ frequencyBound M ^ 3 :=
+      pow_le_pow_left₀ (by norm_num) h10 3
+    have hexp : (M ^ 5 + 9) ^ 4 - (M ^ 20 + 9999) =
+        36 * (M ^ 15 - 1) + 486 * (M ^ 10 - 1) + 2916 * (M ^ 5 - 1) := by ring
+    linarith
+  · have h4 : frequencyBound M ^ 4 ≤ (10 * M ^ 5) ^ 4 :=
+      pow_le_pow_left₀ hfb0 hfb.2 4
+    have h3 : frequencyBound M ^ 3 ≤ (10 * M ^ 5) ^ 3 :=
+      pow_le_pow_left₀ hfb0 hfb.2 3
+    have hpow : M ^ 15 ≤ M ^ 20 := pow_le_pow_right₀ hM (by norm_num : 15 ≤ 20)
+    have h4' : (10 * M ^ 5) ^ 4 = 10000 * M ^ 20 := by ring
+    have h3' : (10 * M ^ 5) ^ 3 = 1000 * M ^ 15 := by ring
+    linarith
 
 noncomputable def coordinateConstant (M u : ℝ) : ℝ :=
   16 * (M + 2 + 2 * (3 * M)) ^ 2 * (1 + (M + 2 + 2 * (3 * M))) *
     (16 * M ^ 2 + 8 * (1 + 3 * M) * phaseConstant M / normalLower M u)
 
 noncomputable def eigenBound (M : ℝ) : ℝ := M * (2 + 3 * M)
+
+theorem eigenBound_one : eigenBound 1 = 5 := by
+  unfold eigenBound
+  norm_num
+
+theorem eigenBound_strictMonoOn : StrictMonoOn eigenBound (Ici (0 : ℝ)) := by
+  intro M₁ hM₁ M₂ _ hlt
+  unfold eigenBound
+  have : 0 ≤ M₁ := hM₁
+  nlinarith
+
+/-- Exact two-sided pin `5 * M ≤ eigenBound M ≤ 5 * M ^ 2` on `[1, ∞)`,
+attained with equality `5` on both sides at `M = 1`. -/
+theorem eigenBound_two_sided {M : ℝ} (hM : 1 ≤ M) :
+    5 * M ≤ eigenBound M ∧ eigenBound M ≤ 5 * M ^ 2 := by
+  unfold eigenBound
+  constructor <;> nlinarith
+
+theorem eigenBound_two_sided_eq_iff {M : ℝ} (hM : 1 ≤ M) :
+    (eigenBound M = 5 * M ↔ M = 1) ∧
+    (eigenBound M = 5 * M ^ 2 ↔ M = 1) := by
+  unfold eigenBound
+  constructor <;> constructor <;> intro h <;> nlinarith
 
 noncomputable def modalConstant (M u : ℝ) : ℝ :=
   (1 + 2 * eigenBound M) * coordinateConstant M u + 3 * M ^ 3
@@ -497,6 +754,130 @@ theorem exists_large_band (h M u T : ℝ) (hh : 0 < h) (hM : 1 ≤ M) (N0 : ℕ)
     nlinarith
   obtain ⟨N, hN⟩ := eventually_atTop.1 hall
   exact ⟨max N N0, le_max_right _ _, fun n hn => hN n ((le_max_left _ _).trans hn)⟩
+
+/-- Exact equivalence turning `LargeBand.small` into the lower threshold
+`2 * phaseConstant M / normalLower M u ≤ ChartScales.S n`. -/
+theorem largeBand_small_iff {M u : ℝ} {n : ℕ} (hM : 1 ≤ M) (hS : 0 < ChartScales.S n) :
+    phaseConstant M / ChartScales.S n ≤ normalLower M u / 2 ↔
+      2 * phaseConstant M / normalLower M u ≤ ChartScales.S n := by
+  have hb := normalLower_pos (u := u) hM
+  rw [div_le_iff₀ hS, div_le_iff₀ hb]
+  constructor <;> intro h <;> linarith
+
+theorem largeBand_threshold_eq {M : ℝ} (hM : 0 < M) (u : ℝ) :
+    2 * phaseConstant M / normalLower M u =
+      4 * Real.sqrt M * Real.sqrt (dampingDenominator u) * phaseConstant M := by
+  rw [normalLower_eq hM]
+  have hMpos : 0 < Real.sqrt M := Real.sqrt_pos.mpr hM
+  have hDpos : 0 < Real.sqrt (dampingDenominator u) :=
+    Real.sqrt_pos.mpr (dampingDenominator_pos u)
+  field_simp [hMpos.ne', hDpos.ne']
+  ring
+
+theorem largeBand_threshold_zero {M : ℝ} (hM : 0 < M) :
+    2 * phaseConstant M / normalLower M 0 = 4 * Real.sqrt M * phaseConstant M := by
+  rw [largeBand_threshold_eq hM, dampingDenominator_zero, Real.sqrt_one, mul_one]
+
+/-- Two-sided quantitative pin on the `LargeBand` scale threshold
+`2 * phaseConstant M / normalLower M u`, attained on both sides at `u = 0`. -/
+theorem largeBand_threshold_two_sided {M : ℝ} (hM : 1 ≤ M) (u : ℝ) :
+    4 * Real.sqrt M * phaseConstant M ≤ 2 * phaseConstant M / normalLower M u ∧
+      2 * phaseConstant M / normalLower M u ≤
+        4 * Real.sqrt M * (1 + u ^ 2) * phaseConstant M := by
+  have hM0 : 0 < M := zero_lt_one.trans_le hM
+  have hP := phaseConstant_pos hM
+  have hnl := normalLower_two_sided hM0 u
+  have hnlpos := normalLower_pos (u := u) hM
+  have hlo_pos : 0 < 1 / (2 * Real.sqrt M * (1 + u ^ 2)) := by positivity
+  constructor
+  · calc
+      4 * Real.sqrt M * phaseConstant M =
+          2 * phaseConstant M / (1 / (2 * Real.sqrt M)) := by
+            have hs : 0 < Real.sqrt M := Real.sqrt_pos.mpr hM0
+            field_simp [hs.ne']
+            ring
+      _ ≤ 2 * phaseConstant M / normalLower M u :=
+        div_le_div_of_nonneg_left (by positivity) hnlpos hnl.2
+  · calc
+      2 * phaseConstant M / normalLower M u ≤
+          2 * phaseConstant M / (1 / (2 * Real.sqrt M * (1 + u ^ 2))) :=
+        div_le_div_of_nonneg_left (by positivity) hlo_pos hnl.1
+      _ = 4 * Real.sqrt M * (1 + u ^ 2) * phaseConstant M := by
+        have hs : 0 < Real.sqrt M := Real.sqrt_pos.mpr hM0
+        have hu : 0 < 1 + u ^ 2 := by positivity
+        field_simp [hs.ne', hu.ne']
+        ring
+
+/-- Every `LargeBand` scale `ChartScales.S n` is bounded below by the exact
+threshold `2 * phaseConstant M / normalLower M u` and its `u`-uniform floor
+`4 * √M * phaseConstant M`. -/
+theorem LargeBand.scale_threshold_le {h M u : ℝ} {n : ℕ} (hM : 1 ≤ M)
+    (hb : LargeBand h M u n) :
+    2 * phaseConstant M / normalLower M u ≤ ChartScales.S n :=
+  (largeBand_small_iff hM (by linarith [hb.two_le_scale])).mp hb.small
+
+theorem LargeBand.index_ge_ceil_threshold {h M u : ℝ} {n : ℕ} (hM : 1 ≤ M)
+    (hb : LargeBand h M u n) :
+    Nat.ceil (Real.sqrt (2 * phaseConstant M / normalLower M u)) ≤ n := by
+  have hS := hb.scale_threshold_le hM
+  rw [ChartScales.S] at hS
+  have hsq : Real.sqrt (2 * phaseConstant M / normalLower M u) ≤ (n : ℝ) := by
+    calc
+      Real.sqrt (2 * phaseConstant M / normalLower M u) ≤ Real.sqrt ((n : ℝ) ^ 2) :=
+        Real.sqrt_le_sqrt hS
+      _ = (n : ℝ) := Real.sqrt_sq (Nat.cast_nonneg n)
+  exact Nat.ceil_le.mpr hsq
+
+/-- Two-sided pin on the minimal discrete `ChartScales.S` value achieving the
+`LargeBand` threshold `θ = 2 * phaseConstant M / normalLower M u`. -/
+theorem largeBand_minIndex_scale_two_sided {M : ℝ} (hM : 1 ≤ M) (u : ℝ) :
+    let θ := 2 * phaseConstant M / normalLower M u
+    let nMin := Nat.ceil (Real.sqrt θ)
+    θ ≤ ChartScales.S nMin ∧ ChartScales.S nMin < (Real.sqrt θ + 1) ^ 2 := by
+  intro θ nMin
+  have hP := phaseConstant_pos hM
+  have hnl := normalLower_pos (u := u) hM
+  have hθ : 0 ≤ θ := by dsimp [θ]; positivity
+  rw [ChartScales.S]
+  constructor
+  · have hle : Real.sqrt θ ≤ (nMin : ℝ) := Nat.le_ceil _
+    calc
+      θ = Real.sqrt θ ^ 2 := (Real.sq_sqrt hθ).symm
+      _ ≤ (nMin : ℝ) ^ 2 := pow_le_pow_left₀ (Real.sqrt_nonneg _) hle 2
+  · have hlt : (nMin : ℝ) < Real.sqrt θ + 1 := Nat.ceil_lt_add_one (Real.sqrt_nonneg _)
+    exact pow_lt_pow_left₀ hlt (Nat.cast_nonneg _) (by norm_num)
+
+/-- Above an `(M, u)`-independent dyadic band cutoff `N_h`, membership in
+`LargeBand h M u n` is characterized exactly by
+`⌈√(2 * phaseConstant M / normalLower M u)⌉ ≤ n`. -/
+theorem exists_dyadic_band_cutoff (h : ℝ) (hh : 0 < h) :
+    ∃ N_h : ℕ, ∀ {M u : ℝ} {n : ℕ}, 1 ≤ M → N_h ≤ n →
+      (LargeBand h M u n ↔
+        Nat.ceil (Real.sqrt (2 * phaseConstant M / normalLower M u)) ≤ n) := by
+  obtain ⟨N0, hN0⟩ := eventually_atTop.1 (PhaseEstimates.eventually_band_conditions h hh)
+  refine ⟨max 4 N0, fun {M u n} hM hn => ?_⟩
+  have hn4 : 4 ≤ n := (le_max_left 4 N0).trans hn
+  have hband := hN0 n ((le_max_right 4 N0).trans hn)
+  have hS2 : 2 ≤ ChartScales.S n := by
+    rw [ChartScales.S]
+    have h4 : (4 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn4
+    nlinarith
+  constructor
+  · exact LargeBand.index_ge_ceil_threshold hM
+  · intro hceil
+    have hP := phaseConstant_pos hM
+    have hnl := normalLower_pos (u := u) hM
+    have hθ : 0 ≤ 2 * phaseConstant M / normalLower M u := by positivity
+    have hle : Real.sqrt (2 * phaseConstant M / normalLower M u) ≤ (n : ℝ) :=
+      (Nat.le_ceil _).trans (by exact_mod_cast hceil)
+    have hS : 2 * phaseConstant M / normalLower M u ≤ ChartScales.S n := by
+      rw [ChartScales.S]
+      calc
+        2 * phaseConstant M / normalLower M u =
+            Real.sqrt (2 * phaseConstant M / normalLower M u) ^ 2 := (Real.sq_sqrt hθ).symm
+        _ ≤ (n : ℝ) ^ 2 := pow_le_pow_left₀ (Real.sqrt_nonneg _) hle 2
+    exact ⟨hn4, hS2, hband.2.1, hband.2.2.1, hband.2.2.2,
+      (largeBand_small_iff hM (by linarith)).mpr hS⟩
 
 theorem base_error_on_mesh {S ε M : ℝ} (hS : 1 ≤ S) (hM : 1 ≤ M)
     (hε : S ^ 2 * ε ^ 2 ≤ 1) :
