@@ -1,5 +1,6 @@
 import Navier.ZetaForcing.TriadCancellation
 import Navier.ZetaForcing.EpsteinZeta
+import Navier.ZetaForcing.ThetaHeatShatterGlue
 
 /-!
 # Energy of the forced Fourier-Galerkin Navier-Stokes system, uniform in the
@@ -404,5 +405,49 @@ theorem stationary_energy_le_zeta {S : Finset Mode} (hS : Symmetric S)
   refine le_trans (stationary_energy_le hS h0 hν f u hu hreal hstat).1 ?_
   exact div_le_div_of_nonneg_right (forceNeg1_le_zeta h0 hs f hf)
     (by positivity)
+
+/-- **Sharpened `s = 1` zeta-forced stationary energy bound**: uses the exact shell-1
+stratification `epsteinZeta_two_sharpened_bounds` (`26 = 6 + 12 + 8`) to tighten the
+explicit upper constant by `145/9` relative to the coarse shell bound. -/
+theorem stationary_energy_le_zeta_two_sharpened {S : Finset Mode} (hS : Symmetric S)
+    (h0 : (0 : Mode) ∉ S) {ν : ℝ} (hν : 0 < ν) {A : ℝ}
+    (f u : Coeffs) (hu : DivFreeOn S u) (hreal : RealField u)
+    (hf : ∀ k ∈ S, cnormSq (f k) = A ^ 2 * ((normSqZ k : ℕ) : ℝ) ^ (-(1 : ℝ)))
+    (hstat : ∀ k ∈ S, galerkinField ν S f u k = 0) :
+    energyS S u ≤ A ^ 2 * (4 * Real.pi ^ 2 + Real.pi ^ 4 / 45 - 145 / 9) / ν ^ 2 := by
+  have h1 := stationary_energy_le_zeta hS h0 hν (s := 1) (by norm_num) f u hu hreal hf hstat
+  have h2 : epsteinZeta (1 + 1) ≤ 4 * Real.pi ^ 2 + Real.pi ^ 4 / 45 - 145 / 9 := by
+    simpa [show (1 : ℝ) + 1 = 2 by norm_num] using epsteinZeta_two_sharpened_bounds.2
+  refine le_trans h1 ?_
+  exact div_le_div_of_nonneg_right
+    (mul_le_mul_of_nonneg_left h2 (sq_nonneg A)) (by positivity)
+
+/-- **Arbitrary-modulus peeled zeta-forcing bound**: for any modulus `M ≥ 1` (no mod-8
+restriction), if the retained forcing modes `S` avoid the zero-residue sublattice
+`M · ℤ³`, then `F₋₁ ≤ A² (1 - M^{-2(s+1)}) Z(s+1)`. -/
+theorem forceNeg1_peeled_le {M : ℕ} (hM : 1 ≤ M) {S : Finset Mode}
+    (h0 : (0 : Mode) ∉ S) (hpeel : ∀ k ∈ S, modChart M k ≠ 0)
+    {s A : ℝ} (hs : 1 / 2 < s) (f : Coeffs)
+    (hf : ∀ k ∈ S, cnormSq (f k) = A ^ 2 * ((normSqZ k : ℕ) : ℝ) ^ (-s)) :
+    forceNeg1 S f ≤ A ^ 2 * ((1 - (M : ℝ) ^ (-(2 * (s + 1)))) * epsteinZeta (s + 1)) := by
+  have hσ : (3 / 2 : ℝ) < s + 1 := by linarith
+  have hsum : Summable fun k : Fin 3 → ℤ =>
+      if modChart M k ≠ 0 then epsteinTerm (s + 1) k else 0 :=
+    Summable.of_nonneg_of_le
+      (fun k => by split_ifs <;> [exact epsteinTerm_nonneg _ k; exact le_rfl])
+      (fun k => by split_ifs <;> [exact le_rfl; exact epsteinTerm_nonneg _ k])
+      ((summable_epsteinTerm_iff (s + 1)).2 hσ)
+  have hterm : ∀ k ∈ S, cnormSq (f k) / normSqR k =
+      A ^ 2 * (if modChart M k ≠ 0 then epsteinTerm (s + 1) k else 0) := by
+    intro k hk
+    have hkne : k ≠ 0 := fun h => h0 (h ▸ hk)
+    have hpos : (0 : ℝ) < (normSqZ k : ℝ) := by exact_mod_cast one_le_normSqZ hkne
+    rw [if_pos (hpeel k hk), hf k hk, normSqR_eq_normSqZ, epsteinTerm, if_neg hkne,
+      show -(s + 1) = -s + (-1 : ℝ) by ring, Real.rpow_add hpos, Real.rpow_neg_one]
+    field_simp
+  rw [forceNeg1, Finset.sum_congr rfl hterm, ← Finset.mul_sum, ← peeledEpstein_eq hM hσ]
+  exact mul_le_mul_of_nonneg_left
+    (hsum.sum_le_tsum S fun k _ => by split_ifs <;> [exact epsteinTerm_nonneg _ k; exact le_rfl])
+    (sq_nonneg A)
 
 end Navier.ZetaForcing
