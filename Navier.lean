@@ -514,6 +514,7 @@ import Navier.Vortex.LinkingGauss
 import Navier.Analysis.NoisySensorEnergy
 import Navier.Analysis.VoronoiVorticityGuard
 import Navier.Analysis.HodgeMadelungPrimeArityBoundary
+import Navier.Analysis.TorusHodgeModularBKM
 
 /-!
 # Navier
