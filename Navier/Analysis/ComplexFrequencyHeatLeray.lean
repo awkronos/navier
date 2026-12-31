@@ -160,6 +160,42 @@ theorem complexFrequencyHeatLeray_semigroup
   rw [complexHeatDecay_add]
   norm_cast
 
+/-- The exact amplitude accounting separates the projection from heat decay.
+This is a deterministic Hermitian norm identity, not a probability claim. -/
+theorem complexEuclideanNorm_complexFrequencyHeatLeray_eq
+    (ν t : ℝ) (q : Space) (z : ComplexSpace) :
+    complexEuclideanNorm (complexFrequencyHeatLeray ν t q z) =
+      complexHeatDecay ν t q * complexEuclideanNorm (complexLeray q z) := by
+  simp only [complexEuclideanNorm, complexEuclideanPoint_complexFrequencyHeatLeray,
+    complexEuclideanPoint_complexLeray, norm_smul, Complex.norm_real, Real.norm_eq_abs,
+    abs_of_nonneg (complexHeatDecay_nonneg ν t q)]
+
+/-- The squared Hermitian energy sees squared scalar decay, with the exact
+projected initial energy. No empirical rescaling is introduced. -/
+theorem complexEuclideanEnergy_complexFrequencyHeatLeray_eq
+    (ν t : ℝ) (q : Space) (z : ComplexSpace) :
+    complexEuclideanNorm (complexFrequencyHeatLeray ν t q z) ^ 2 =
+      complexHeatDecay ν t q ^ 2 * complexEuclideanNorm (complexLeray q z) ^ 2 := by
+  rw [complexEuclideanNorm_complexFrequencyHeatLeray_eq, mul_pow]
+
+/-- A nonlinear chart advances through elapsed physical/model generator time.
+It must not apply the raw chart-coordinate increment as a second clock. -/
+theorem complexFrequencyHeatLeray_clock_interval_compose
+    (ν : ℝ) (clock : ℝ → ℝ) (a b c : ℝ) (q : Space) (z : ComplexSpace) :
+    complexFrequencyHeatLeray ν (clock c - clock b) q
+      (complexFrequencyHeatLeray ν (clock b - clock a) q z) =
+        complexFrequencyHeatLeray ν (clock c - clock a) q z := by
+  rw [← complexFrequencyHeatLeray_semigroup,
+    show clock c - clock b + (clock b - clock a) = clock c - clock a by ring]
+
+/-- A monotone chart preserves forward dissipation at every frequency. -/
+theorem complexFrequencyHeatLeray_clock_interval_contracts
+    {ν : ℝ} (hν : 0 ≤ ν) (clock : ℝ → ℝ) (hclock : Monotone clock)
+    {a b : ℝ} (hab : a ≤ b) (q : Space) (z : ComplexSpace) :
+    complexEuclideanNorm (complexFrequencyHeatLeray ν (clock b - clock a) q z) ≤
+      complexEuclideanNorm z :=
+  complexEuclideanNorm_complexFrequencyHeatLeray_le hν (sub_nonneg.mpr (hclock hab)) q z
+
 /-- Real heat decay and the real-frequency Leray map commute with complex
 conjugation. -/
 theorem complexFrequencyHeatLeray_conjugate
@@ -172,3 +208,10 @@ theorem complexFrequencyHeatLeray_conjugate
   simp [complexConjugate]
 
 end Navier.Analysis.ComplexFrequencyHeatLeray
+
+#print axioms Navier.Analysis.ComplexFrequencyHeatLeray.complexEuclideanNorm_complexFrequencyHeatLeray_eq
+#print axioms Navier.Analysis.ComplexFrequencyHeatLeray.complexEuclideanEnergy_complexFrequencyHeatLeray_eq
+#print axioms Navier.Analysis.ComplexFrequencyHeatLeray.complexFrequencyHeatLeray_clock_interval_compose
+#print axioms Navier.Analysis.ComplexFrequencyHeatLeray.complexFrequencyHeatLeray_clock_interval_contracts
+#print axioms Navier.Analysis.ComplexFrequencyHeatLeray.complexFrequencyHeatLeray_semigroup
+#print axioms Navier.Analysis.ComplexFrequencyHeatLeray.complexEuclideanNorm_complexFrequencyHeatLeray_le
