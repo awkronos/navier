@@ -3,7 +3,13 @@ import Navier.Analysis.EnergyConvectionCancellation
 import Navier.Analysis.EnergyPressureCancellation
 import Navier.Analysis.EnergyViscousIntegral
 import Navier.Analysis.VorticityTransport
-import Mathlib
+import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.Data.Matrix.Basic
+import Mathlib.MeasureTheory.Measure.OpenPos
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The steady viscous obstruction for the compact-support helicity carrier

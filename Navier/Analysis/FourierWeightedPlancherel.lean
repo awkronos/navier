@@ -1,3 +1,6 @@
+import Mathlib.Analysis.Distribution.DerivNotation
+import Mathlib.Analysis.Distribution.FourierMultiplier
+import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Navier.Problem
 
 /-!
