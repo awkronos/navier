@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.Data.Real.Sqrt
+import Mathlib.Topology.Algebra.InfiniteSum.Order
+import Mathlib.Topology.Order.Basic
 import Navier.Analysis.WienerAlgebraConvolution
 import Navier.Analysis.LeiLinCriticalMechanism
 
