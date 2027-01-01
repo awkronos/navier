@@ -444,6 +444,14 @@ import Navier.ZetaForcing.FourierLeray
 import Navier.ZetaForcing.TriadCancellation
 import Navier.ZetaForcing.GalerkinEnergy
 import Navier.ZetaForcing.Enstrophy
+-- HOPFNAV-1214 (ff79917c): PL link-helicity carrier, Aref reduced ODE, the
+-- conditional reconnection statement and the pinned two-sided helicity bounds.
+-- Landed without an import leg, so `make closure` was red on main and neither
+-- axiom auditor reached these declarations (STALL-1218).
+import Navier.Hopf.Diagram
+import Navier.Hopf.Aref
+import Navier.Hopf.Bounds
+import Navier.Hopf.Reconnection
 
 /-!
 # Navier
