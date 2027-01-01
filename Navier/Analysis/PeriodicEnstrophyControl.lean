@@ -1,3 +1,5 @@
+import Mathlib.Analysis.Fourier.AddCircleMulti
+import Mathlib.Topology.UniformSpace.Dini
 import Navier.Analysis.PeriodicNativeEnergyBalance
 import Navier.Analysis.VorticityStretchingDeWitt
 import Navier.Analysis.Enstrophy

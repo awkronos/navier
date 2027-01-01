@@ -1,3 +1,4 @@
+import Mathlib.Analysis.PSeries
 import Navier.Analysis.LeiLinCoerciveTerminal
 import Navier.Analysis.CriticalMildRestart
 
