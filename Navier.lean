@@ -495,14 +495,6 @@ import Navier.Vortex.NegativeTemperature
 import Navier.Vortex.ReconnectionSeed
 import Navier.Vortex.LinkingGauss
 
--- Reconnection bookkeeping seed (lane NVX-1214-RECONN, 2026-12-14): a decidable
--- piecewise-linear linking number with the Hopf pair and unlink pair computed as
--- theorems, the model reconnection exchange (linking −1, circulation preserved),
--- and the analytic Gauss-linking / direction-map seed.  Combinatorial and
--- geometric bookkeeping only; no Navier--Stokes claim.
-import Navier.Vortex.ReconnectionSeed
-import Navier.Vortex.LinkingGauss
-
 /-!
 # Navier
 
@@ -540,3 +532,23 @@ The mathematical conclusions of this module are the imported theorem types.
 
 import Navier.Analysis.NoisySensorEnergy
 import Navier.Analysis.VoronoiVorticityGuard
+
+-- Absorb legs for the five Analysis pins landed by the archived-tip recovery
+-- batch `2874e97f` without an import leg (lane ABSORB-navier-1219, campaign
+-- ABSORB-1219, 2026-12-19).  Before this block `tools/module-closure-check.py`
+-- was red on main for exactly these five modules — the same failure class the
+-- held fork seat `STALL-1218-red-leangate-navier2` had staged a Navier.lean fix
+-- for; its Hopf legs landed through `2874e97f` and its staged blob is superseded
+-- by this block.  The five are algebraic and numeric pin surfaces: finite-graph
+-- cut/mass/field bookkeeping (`ClusterCutGap`), two-mode convection convolution
+-- identities (`ForcingPatternPin`), rectangular-grid aliasing and stencil
+-- blindness (`PeriodicGridPin`), damped-window return ceilings (`PeriodicWindowPin`)
+-- and diagonal Stokes coefficient response (`StokesHarmonicForcing`).  None is a
+-- Navier--Stokes regularity claim and no PDE theorem consumes them; the legs
+-- exist so `tools/module-closure-check.py`, `scripts/AuditAllAxioms.lean` and the
+-- Mathlib cache reach their declarations rather than leaving them unimported.
+import Navier.Analysis.ClusterCutGap
+import Navier.Analysis.ForcingPatternPin
+import Navier.Analysis.PeriodicGridPin
+import Navier.Analysis.PeriodicWindowPin
+import Navier.Analysis.StokesHarmonicForcing
