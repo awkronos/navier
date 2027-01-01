@@ -1,4 +1,8 @@
-import Mathlib
+import Mathlib.MeasureTheory.Integral.MeanInequalities
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # The interpolation inequality behind the dissipation threshold

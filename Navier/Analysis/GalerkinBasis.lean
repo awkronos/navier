@@ -1,3 +1,4 @@
+import Mathlib.MeasureTheory.Measure.SeparableMeasure
 import Navier.Analysis.GalerkinRawFamily
 import Navier.Analysis.EnergyNormBridge
 import Navier.Analysis.EnergyDissipation
