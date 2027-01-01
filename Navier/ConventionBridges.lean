@@ -1,4 +1,4 @@
-import Mathlib
+import Mathlib.Analysis.Distribution.SchwartzSpace.Basic
 import Navier.Problem
 
 /-!

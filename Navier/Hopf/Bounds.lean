@@ -1,4 +1,7 @@
-import Mathlib
+import Mathlib.Algebra.Order.Group.Abs
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
 import Navier.Hopf.Diagram
 
 /-!
