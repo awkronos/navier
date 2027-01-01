@@ -1,4 +1,7 @@
-import Mathlib
+import Mathlib.Algebra.BigOperators.Group.List.Basic
+import Mathlib.Algebra.Ring.Parity
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Ring
 
 /-!
 # PL link diagrams and flux-quantized link helicity (Navier/Hopf, part 1)

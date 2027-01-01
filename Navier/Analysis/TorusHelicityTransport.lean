@@ -2,7 +2,16 @@ import Navier.OfficialProblem
 import Navier.Analysis.PeriodicQuotientBridge
 import Navier.Analysis.Vorticity
 import Navier.Analysis.SpinorMadelungYangMillsBridge
-import Mathlib
+import Mathlib.Algebra.Group.Pointwise.Set.Basic
+import Mathlib.Data.Matrix.Basic
+import Mathlib.MeasureTheory.Group.FundamentalDomain
+import Mathlib.MeasureTheory.Group.LIntegral
+import Mathlib.MeasureTheory.Integral.Bochner.Set
+import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
+import Mathlib.Topology.Algebra.Module.FiniteDimension
+import Mathlib.Tactic.Abel
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
 
 /-!
 # Torus helicity transport: the fundamental-domain integral on the spatial torus

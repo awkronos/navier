@@ -1,3 +1,4 @@
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.ArctanDeriv
 import Navier.Problem
 import Navier.Analysis.CurlIdentities
 
