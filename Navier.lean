@@ -437,6 +437,22 @@ import Navier.Transfer.MildSelfMapTransport
 import Navier.Analysis.TorusHelicityTransport
 import Navier.Hopf.Bounds
 import Navier.Hopf.Reconnection
+
+-- Umbrella closure for pod modules under Navier/Analysis and Navier/TranscendentPrimeMultiplex.
+import Navier.Analysis.ConfinementTwistedFloorHorizonAllDims
+import Navier.Analysis.ConfinementTwistedFloorHorizonAllDimsConsumer
+import Navier.Analysis.GravitationalCompactionStressEnergy
+import Navier.Analysis.GravitationalCompactionStressEnergyConsumer
+import Navier.Analysis.MajoranaCurrentCoarseWedge
+import Navier.Analysis.MajoranaCurrentCoarseWedgeConsumer
+import Navier.Analysis.ObstructionDissolutionBypass
+import Navier.Analysis.ObstructionDissolutionBypassConsumer
+import Navier.Analysis.PrimalHodgeFreyFoamSharp
+import Navier.Analysis.ShearPinHodgeCompassWedge
+import Navier.Analysis.ShearPinHodgeCompassWedgeConsumer
+import Navier.Analysis.SuperextremalFuzzSharpBounds
+import Navier.Analysis.SuperextremalFuzzSharpBoundsConsumer
+import Navier.TranscendentPrimeMultiplex
 import Navier.Analysis.CarrierTimeContinuityObstruction
 import Navier.Hopf.DetectorDiagram
 -- Import leg for the Burgers characteristic-fold carrier
