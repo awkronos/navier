@@ -1,3 +1,4 @@
+import Mathlib.LinearAlgebra.CrossProduct
 import Navier.Problem
 
 /-!
