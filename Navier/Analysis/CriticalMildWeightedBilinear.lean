@@ -1,3 +1,4 @@
+import Mathlib.Analysis.CStarAlgebra.Module.Constructions
 import Navier.Analysis.CriticalMildWeightedBanach
 
 /-!

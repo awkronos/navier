@@ -3,7 +3,14 @@ import Navier.Analysis.VectorCalculus
 import Navier.Analysis.CutoffIntegrationByParts
 import Navier.Analysis.EnergyTimeDerivative
 import Navier.Analysis.SpinorMadelungYangMillsBridge
-import Mathlib
+import Mathlib.Analysis.Calculus.ContDiff.Operations
+import Mathlib.Analysis.Calculus.ParametricIntegral
+import Mathlib.Data.Matrix.Basic
+import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # Compact-support helicity carrier and the transport identities (steps 1–2)
