@@ -1,0 +1,8 @@
+{"arm":"core_step","work":"N=32","min_ms":13.716,"median_ms":17.301,"route":"rust_f64_rustfft"}
+{"arm":"e8_step","work":"N=32","min_ms":190.640,"median_ms":215.870,"route":"e8_ds_kernel","backend":"e8"}
+{"arm":"core_step","work":"N=64","min_ms":183.504,"median_ms":218.323,"route":"rust_f64_rustfft"}
+{"arm":"e8_step","work":"N=64","min_ms":1892.818,"median_ms":2201.596,"route":"e8_ds_kernel","backend":"e8"}
+{"arm":"fmm_tree","work":"2048src->4096tgt order=8 depth=6","min_ms":16.903,"median_ms":17.291,"near":49282,"far":8339326}
+{"arm":"fmm_direct","work":"512x512 pair-sum","min_ms":2.147,"median_ms":2.147,"route":"rust_oracle"}
+{"arm":"mesh_forcing","work":"N=32 via_fmm=true","min_ms":1.047,"median_ms":1.052,"route":"rust_fmm"}
+{"arm":"mesh_forcing","work":"N=32 via_fmm=false","min_ms":5.946,"median_ms":5.960,"route":"rust_direct"}

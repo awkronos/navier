@@ -242,7 +242,7 @@ pub mod bridge {
             "clang"
         };
         let out = std::process::Command::new(clang)
-            .args(["-shared", "-O2", "-fno-fast-math"])
+            .args(["-shared", "-O3", "-fno-fast-math"])
             .arg(&ll_path)
             .arg("-o")
             .arg(&lib_path)
@@ -349,8 +349,130 @@ pub mod bridge {
     }
 
     // ------------------------------------------------------- E8 invocation --
-    fn run_e8(
+    /// Reusable precomputed tables + scratch buffers for zero-alloc E8 steps.
+    struct E8Workspace {
+        n: usize,
+        viscosity_bits: u64,
+        dt_bits: u64,
+        twid: Vec<f32>,
+        invk2: Vec<f32>,
+        efull: Vec<f32>,
+        ehalf: Vec<f32>,
+        u: Vec<f32>,
+        out: Vec<f32>,
+        stage: Vec<f32>,
+        ra: Vec<f32>,
+        rbc: Vec<f32>,
+        rcd: Vec<f32>,
+        vel: Vec<f32>,
+        curl: Vec<f32>,
+        prod: Vec<f32>,
+        scr: Vec<f32>,
+    }
+
+    impl E8Workspace {
+        fn new() -> Self {
+            Self {
+                n: 0,
+                viscosity_bits: u64::MAX,
+                dt_bits: u64::MAX,
+                twid: Vec::new(),
+                invk2: Vec::new(),
+                efull: Vec::new(),
+                ehalf: Vec::new(),
+                u: Vec::new(),
+                out: Vec::new(),
+                stage: Vec::new(),
+                ra: Vec::new(),
+                rbc: Vec::new(),
+                rcd: Vec::new(),
+                vel: Vec::new(),
+                curl: Vec::new(),
+                prod: Vec::new(),
+                scr: Vec::new(),
+            }
+        }
+
+        fn prepare(&mut self, n: usize, viscosity: f64, dt: f64) {
+            let len = n.pow(3);
+            let m = 12 * len;
+            let v_bits = viscosity.to_bits();
+            let d_bits = dt.to_bits();
+            let grid_changed = self.n != n;
+            if grid_changed {
+                self.n = n;
+                self.twid.resize(m, 0.0);
+                self.twid.fill(0.0);
+                for p in 0..n {
+                    let a = -2.0 * std::f64::consts::PI * p as f64 / n as f64;
+                    let (rh, rl) = split_f64(a.cos());
+                    let (ih, il) = split_f64(a.sin());
+                    self.twid[p * 4] = rh;
+                    self.twid[p * 4 + 1] = rl;
+                    self.twid[p * 4 + 2] = ih;
+                    self.twid[p * 4 + 3] = il;
+                }
+                self.invk2.resize(m, 0.0);
+                self.efull.resize(m, 0.0);
+                self.ehalf.resize(m, 0.0);
+                self.u.resize(m, 0.0);
+                self.out.resize(m, 0.0);
+                self.stage.resize(m, 0.0);
+                self.ra.resize(m, 0.0);
+                self.rbc.resize(m, 0.0);
+                self.rcd.resize(m, 0.0);
+                self.vel.resize(m, 0.0);
+                self.curl.resize(m, 0.0);
+                self.prod.resize(m, 0.0);
+                self.scr.resize(m, 0.0);
+            }
+            if grid_changed || self.viscosity_bits != v_bits || self.dt_bits != d_bits {
+                self.viscosity_bits = v_bits;
+                self.dt_bits = d_bits;
+                let half = n / 2;
+                let freq = |i: usize| -> f64 {
+                    if i < half {
+                        i as f64
+                    } else {
+                        i as f64 - n as f64
+                    }
+                };
+                for i in 0..n {
+                    let kx = freq(i);
+                    let kx2 = kx * kx;
+                    for j in 0..n {
+                        let ky = freq(j);
+                        let kxy2 = kx2 + ky * ky;
+                        let row = (i * n + j) * n;
+                        for k in 0..n {
+                            let q = row + k;
+                            let kz = freq(k);
+                            let k2 = kxy2 + kz * kz;
+                            if grid_changed {
+                                let (ih, il) = if k2 == 0.0 {
+                                    (0f32, 0f32)
+                                } else {
+                                    split_f64(1.0 / k2)
+                                };
+                                self.invk2[q * 2] = ih;
+                                self.invk2[q * 2 + 1] = il;
+                            }
+                            let (fh, fl) = split_f64((-viscosity * k2 * dt).exp());
+                            self.efull[q * 2] = fh;
+                            self.efull[q * 2 + 1] = fl;
+                            let (hh, hl) = split_f64((-0.5 * viscosity * k2 * dt).exp());
+                            self.ehalf[q * 2] = hh;
+                            self.ehalf[q * 2 + 1] = hl;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn run_e8_with_workspace(
         f: SpectralStepFn,
+        ws: &mut E8Workspace,
         state: &[Complex64],
         n: usize,
         viscosity: f64,
@@ -361,89 +483,34 @@ pub mod bridge {
             return Err("state length must be 3*n^3".to_string());
         }
         let m = 12 * len;
-        // tables (DS pairs, zero-padded to m)
-        let mut twid = vec![0f32; m];
-        for p in 0..n {
-            let a = -2.0 * std::f64::consts::PI * p as f64 / n as f64;
-            let (rh, rl) = split_f64(a.cos());
-            let (ih, il) = split_f64(a.sin());
-            twid[p * 4] = rh;
-            twid[p * 4 + 1] = rl;
-            twid[p * 4 + 2] = ih;
-            twid[p * 4 + 3] = il;
-        }
-        let mut invk2 = vec![0f32; m];
-        let mut efull = vec![0f32; m];
-        let mut ehalf = vec![0f32; m];
-        let half = n / 2;
-        let freq = |i: usize| -> f64 {
-            if i < half {
-                i as f64
-            } else {
-                i as f64 - n as f64
-            }
-        };
-        for i in 0..n {
-            for j in 0..n {
-                for k in 0..n {
-                    let q = (i * n + j) * n + k;
-                    let kx = freq(i);
-                    let ky = freq(j);
-                    let kz = freq(k);
-                    let k2 = kx * kx + ky * ky + kz * kz;
-                    let (ih, il) = if k2 == 0.0 {
-                        (0f32, 0f32)
-                    } else {
-                        split_f64(1.0 / k2)
-                    };
-                    invk2[q * 2] = ih;
-                    invk2[q * 2 + 1] = il;
-                    let (fh, fl) = split_f64((-viscosity * k2 * dt).exp());
-                    efull[q * 2] = fh;
-                    efull[q * 2 + 1] = fl;
-                    let (hh, hl) = split_f64((-0.5 * viscosity * k2 * dt).exp());
-                    ehalf[q * 2] = hh;
-                    ehalf[q * 2 + 1] = hl;
-                }
-            }
-        }
-        let mut u = vec![0f32; m];
-        let mut out = vec![0f32; m];
-        let mut stage = vec![0f32; m];
-        let mut ra = vec![0f32; m];
-        let mut rbc = vec![0f32; m];
-        let mut rcd = vec![0f32; m];
-        let mut vel = vec![0f32; m];
-        let mut curl = vec![0f32; m];
-        let mut prod = vec![0f32; m];
-        let mut scr = vec![0f32; m];
+        ws.prepare(n, viscosity, dt);
         for (e, z) in state.iter().enumerate() {
             let (rh, rl) = split_f64(z.re);
             let (ih, il) = split_f64(z.im);
-            u[e * 4] = rh;
-            u[e * 4 + 1] = rl;
-            u[e * 4 + 2] = ih;
-            u[e * 4 + 3] = il;
+            ws.u[e * 4] = rh;
+            ws.u[e * 4 + 1] = rl;
+            ws.u[e * 4 + 2] = ih;
+            ws.u[e * 4 + 3] = il;
         }
         let (ndh, ndl) = split_f64(-dt);
         let (o6h, o6l) = split_f64(1.0 / 6.0);
         let (ilh, ill) = split_f64(1.0 / len as f64);
         let rc = unsafe {
             f(
-                u.as_mut_ptr(),
-                out.as_mut_ptr(),
-                stage.as_mut_ptr(),
-                ra.as_mut_ptr(),
-                rbc.as_mut_ptr(),
-                rcd.as_mut_ptr(),
-                vel.as_mut_ptr(),
-                curl.as_mut_ptr(),
-                prod.as_mut_ptr(),
-                twid.as_ptr(),
-                invk2.as_ptr(),
-                efull.as_ptr(),
-                ehalf.as_ptr(),
-                scr.as_mut_ptr(),
+                ws.u.as_mut_ptr(),
+                ws.out.as_mut_ptr(),
+                ws.stage.as_mut_ptr(),
+                ws.ra.as_mut_ptr(),
+                ws.rbc.as_mut_ptr(),
+                ws.rcd.as_mut_ptr(),
+                ws.vel.as_mut_ptr(),
+                ws.curl.as_mut_ptr(),
+                ws.prod.as_mut_ptr(),
+                ws.twid.as_ptr(),
+                ws.invk2.as_ptr(),
+                ws.efull.as_ptr(),
+                ws.ehalf.as_ptr(),
+                ws.scr.as_mut_ptr(),
                 m as u64,
                 n as u64,
                 ndh,
@@ -459,15 +526,25 @@ pub mod bridge {
         }
         let mut result = Vec::with_capacity(3 * len);
         for e in 0..3 * len {
-            result.push(Complex64::new(
-                out[e * 4] as f64 + out[e * 4 + 1] as f64,
-                out[e * 4 + 2] as f64 + out[e * 4 + 3] as f64,
-            ));
-        }
-        if result.iter().any(|z| !z.re.is_finite() || !z.im.is_finite()) {
-            return Err("e8_step_produced_non_finite".to_string());
+            let re = ws.out[e * 4] as f64 + ws.out[e * 4 + 1] as f64;
+            let im = ws.out[e * 4 + 2] as f64 + ws.out[e * 4 + 3] as f64;
+            if !re.is_finite() || !im.is_finite() {
+                return Err("e8_step_produced_non_finite".to_string());
+            }
+            result.push(Complex64::new(re, im));
         }
         Ok(result)
+    }
+
+    fn run_e8(
+        f: SpectralStepFn,
+        state: &[Complex64],
+        n: usize,
+        viscosity: f64,
+        dt: f64,
+    ) -> Result<Vec<Complex64>, String> {
+        let mut ws = E8Workspace::new();
+        run_e8_with_workspace(f, &mut ws, state, n, viscosity, dt)
     }
 
     // ------------------------------------------------- reference (f64) -----
@@ -740,6 +817,7 @@ pub mod bridge {
         f: SpectralStepFn,
         #[allow(dead_code)]
         handle: *mut std::ffi::c_void,
+        workspace: E8Workspace,
         pub gate: GateReport,
         revoked: bool,
         pub fallback_count: u64,
@@ -829,6 +907,7 @@ pub mod bridge {
             Ok(E8Bridge {
                 f,
                 handle,
+                workspace: E8Workspace::new(),
                 gate,
                 revoked: false,
                 fallback_count: 0,
@@ -869,7 +948,9 @@ pub mod bridge {
                     self.revalidate();
                 }
                 if !self.revoked {
-                    if let Ok(got) = run_e8(self.f, state, n, viscosity, dt) {
+                    if let Ok(got) =
+                        run_e8_with_workspace(self.f, &mut self.workspace, state, n, viscosity, dt)
+                    {
                         self.admitted_dispatches += 1;
                         return StepOutcome {
                             state: got,

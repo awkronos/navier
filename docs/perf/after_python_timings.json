@@ -1,0 +1,98 @@
+{
+  "phase": "after",
+  "bridge_status": {
+    "default_f32_backend": "z8_jit",
+    "default_f64_backend": "c_kernel",
+    "z8_jit_available": true,
+    "z8_jit_reason": "ok",
+    "z8_jit_key": "cddf6ff4bd9598e07793e19dd35047116db83d7fbab78d90cf7f7b1f7624390b",
+    "zke8_root": "/Users/schizodactyl/zke8",
+    "e8_source": "/Users/schizodactyl/seats/forge/D55-NAVIER-Z8-CLEANUP/scripts/z8_navier_kernels.e8",
+    "c_kernel_available": true,
+    "c_kernel_reason": "ok",
+    "c_source": "/Users/schizodactyl/seats/forge/D55-NAVIER-Z8-CLEANUP/scripts/navier_kernels.c"
+  },
+  "total_wall_ms": 4825.863,
+  "spectral_feedback": {
+    "n36_ms": 1045.528,
+    "n48_ms": 2280.712,
+    "total_ms": 3326.24,
+    "r36_stdout": "n=36 dt=0.005: gain shells=[1 2 4 5 8]; forced signed modes=24; floor=1.300000\n  off         e0=1.14782403 e3=0.31543997 bound_at_3=0.46667042 max_ratio=0.99620126 trace_gain=0.0000 initial_power_removed=0.00000000\n  threshold   e0=1.14782403 e3=0.02141744 bound_at_3=0.46667042 max_ratio=0.99455082 trace_gain=16.2000 initial_power_removed=0.43575000\n  uniform low e0=1.14782403 e3=0.01019157 bound_at_3=0.46667042 max_ratio=0.99313732 trace_gain=27.6000 initial_power_removed=0.81075000",
+    "r48_stdout": "n=48 dt=0.0025: gain shells=[1 2 4 5 8]; forced signed modes=24; floor=1.300000\n  off         e0=1.14782403 e3=0.31543996 bound_at_3=0.46667042 max_ratio=0.99809752 trace_gain=0.0000 initial_power_removed=0.00000000\n  threshold   e0=1.14782403 e3=0.02141744 bound_at_3=0.46667042 max_ratio=0.99727148 trace_gain=16.2000 initial_power_removed=0.43575000\n  uniform low e0=1.14782403 e3=0.01019157 bound_at_3=0.46667042 max_ratio=0.99656233 trace_gain=27.6000 initial_power_removed=0.81075000"
+  },
+  "curvature_fft": {
+    "controls_ms": 299.081,
+    "support_controls_ms": 39.867,
+    "solver_modes_ms": 234.177,
+    "curvature_numpy_n24_ms": 39.538,
+    "curvature_qft_n24_ms": 54.954,
+    "total_ms": 667.618,
+    "checks": {
+      "np_stretch": 0.014210734056355326,
+      "qft_stretch": 0.014210734056355376,
+      "np_rms": 0.036017613091031596,
+      "qft_rms": 0.036017613091031735,
+      "mom_np_rms": 5.414654623224236e-07,
+      "mom_qft_rms": 5.414654623132062e-07
+    }
+  },
+  "z8_navier_bridge": {
+    "dewitt_z8_40x_ms": 39.043,
+    "dewitt_c_20x_ms": 10.712,
+    "lamb_z8_40x_ms": 11.088,
+    "laplace_z8_20x_ms": 7.803,
+    "heat_trace_z8_200x_ms": 25.97,
+    "total_ms": 94.616,
+    "checks": {
+      "dewitt_z8_max_eff": 0.8151489496231079,
+      "dewitt_c_max_eff": 0.81514890282176,
+      "dewitt_z8_mean_stretch": 0.006855490617454052,
+      "lamb_z8_l2": 445.63507080078125,
+      "laplace_z8_norm": 682.5552978515625,
+      "heat_trace_z8_sum": 39.50208331163179
+    }
+  },
+  "folded_stacks": 17022,
+  "top_10_self": [
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run;experiments/spectral_feedback.py:127:rhs",
+      "us": 578243
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run;experiments/spectral_feedback.py:127:rhs;experiments/spectral_feedback.py:35:_irfft2_fast;_backend.py:19:__ua_function__;_basic_backend.py:153:irfft2;_basic_backend.py:147:irfftn;_basic_backend.py:52:_execute_nD;basic.py:186:c2rn;built-in method scipy.fft._duccfft.pyduccfft.c2r",
+      "us": 415141
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run",
+      "us": 220795
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run;experiments/spectral_feedback.py:127:rhs;experiments/spectral_feedback.py:28:_rfft2_fast;_backend.py:19:__ua_function__;_basic_backend.py:153:irfft2;_basic_backend.py:147:irfftn;_basic_backend.py:52:_execute_nD;basic.py:186:c2rn;built-in method scipy.fft._duccfft.pyduccfft.c2r",
+      "us": 209900
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;__init__.py:71:import_module;<frozen importlib._bootstrap>:1378:_gcd_import;<frozen importlib._bootstrap>:1333:_find_and_load;<frozen importlib._bootstrap>:1263:_find_and_load_unlocked;<frozen importlib._bootstrap>:899:_load_unlocked;<frozen importlib._bootstrap_external>:741:exec_module;<frozen importlib._bootstrap>:541:_call_with_frames_removed;built-in method _imp.create_dynamic",
+      "us": 205303
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run;experiments/spectral_feedback.py:127:rhs;experiments/spectral_feedback.py:35:_irfft2_fast;_backend.py:19:__ua_function__;_basic_backend.py:142:rfft2;_basic_backend.py:136:rfftn;_basic_backend.py:52:_execute_nD;basic.py:186:c2rn;built-in method scipy.fft._duccfft.pyduccfft.c2r",
+      "us": 203968
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run;experiments/spectral_feedback.py:127:rhs;experiments/spectral_feedback.py:35:_irfft2_fast;_backend.py:19:__ua_function__;_basic_backend.py:153:irfft2;_basic_backend.py:147:irfftn;_basic_backend.py:52:_execute_nD;basic.py:157:r2cn;built-in method scipy.fft._duccfft.pyduccfft.r2c",
+      "us": 124821
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:42:run;experiments/spectral_feedback.py:127:rhs;experiments/spectral_feedback.py:28:_rfft2_fast;_backend.py:19:__ua_function__;_basic_backend.py:142:rfft2;_basic_backend.py:136:rfftn;_basic_backend.py:52:_execute_nD;basic.py:186:c2rn;built-in method scipy.fft._duccfft.pyduccfft.c2r",
+      "us": 103129
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;__init__.py:71:import_module;<frozen importlib._bootstrap>:1378:_gcd_import;<frozen importlib._bootstrap>:1333:_find_and_load;<frozen importlib._bootstrap>:1263:_find_and_load_unlocked;<frozen importlib._bootstrap>:899:_load_unlocked;<frozen importlib._bootstrap_external>:1031:exec_module;<frozen importlib._bootstrap>:541:_call_with_frames_removed;built-in method _imp.create_dynamic",
+      "us": 63989
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;__init__.py:71:import_module;<frozen importlib._bootstrap>:1378:_gcd_import;<frozen importlib._bootstrap>:1333:_find_and_load;<frozen importlib._bootstrap>:1263:_find_and_load_unlocked;<frozen importlib._bootstrap>:541:_call_with_frames_removed;built-in method _imp.create_dynamic",
+      "us": 63619
+    }
+  ]
+}

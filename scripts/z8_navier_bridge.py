@@ -65,13 +65,20 @@ class _Z8Handle:
     module: Any
     dewitt_fn: Any
     dewitt_summary_fn: Any
+    dewitt_reduce_fn: Any
     lamb_fn: Any
     cross_fn: Any
     sqrt_fn: Any
     heat_fn: Any
+    heat_geom_fn: Any
     laplace_fn: Any
+    torus_heat_fn: Any
     zke8_root: Path
     cache_key: str
+
+
+_DEWITT_REDUCE_TILE = np.empty(1280, dtype=np.float32)
+_HEAT_DS_OUT = np.empty(2, dtype=np.float32)
 
 
 _Z8_STATE: dict[str, Any] = {
@@ -144,20 +151,26 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
         mod = cache.load(_E8_SOURCE)
         dewitt_fn = mod.function("ns_dewitt_betchov_diagnostics")
         dewitt_summary_fn = mod.function("ns_dewitt_betchov_summary")
+        dewitt_reduce_fn = mod.function("ns_dewitt_betchov_reduce")
         lamb_fn = mod.function("ns_lamb_vector_batch")
         cross_fn = mod.function("ns_rotational_cross_batch")
         sqrt_fn = mod.function("f32_sqrt")
         heat_fn = mod.function("heat_trace_sum")
+        heat_geom_fn = mod.function("heat_trace_geom_ds")
         laplace_fn = mod.function("laplace_direct_gradients")
+        torus_heat_fn = mod.function("torus_heat_kernel_damping")
         handle = _Z8Handle(
             module=mod,
             dewitt_fn=dewitt_fn,
             dewitt_summary_fn=dewitt_summary_fn,
+            dewitt_reduce_fn=dewitt_reduce_fn,
             lamb_fn=lamb_fn,
             cross_fn=cross_fn,
             sqrt_fn=sqrt_fn,
             heat_fn=heat_fn,
+            heat_geom_fn=heat_geom_fn,
             laplace_fn=laplace_fn,
+            torus_heat_fn=torus_heat_fn,
             zke8_root=root,
             cache_key=str(getattr(mod, "key", "")),
         )
@@ -482,8 +495,8 @@ def dewitt_betchov_diagnostics(
         z8, _ = _ensure_z8()
         assert z8 is not None
         summary_arr = np.zeros(8, dtype=np.float32)
-        _t1, _t2, _t3 = _dewitt_temps(n)
         if return_fields:
+            _t1, _t2, _t3 = _dewitt_temps(n)
             stretch = np.empty(n, dtype=np.float32)
             eff = np.empty(n, dtype=np.float32)
             betchov = np.empty(n, dtype=np.float32)
@@ -515,11 +528,7 @@ def dewitt_betchov_diagnostics(
                 raise RuntimeError(f"z8_jit ns_dewitt_betchov_diagnostics returned {ret}, expected {n}")
         else:
             stretch = eff = betchov = strain_frob = None
-            _sf = np.empty(n, dtype=np.float32)
-            _st = np.empty(n, dtype=np.float32)
-            _ef = np.empty(n, dtype=np.float32)
-            _bt = np.empty(n, dtype=np.float32)
-            ret = z8.dewitt_summary_fn(
+            ret = z8.dewitt_reduce_fn(
                 _fptr(w_flat[0]),
                 _fptr(w_flat[1]),
                 _fptr(w_flat[2]),
@@ -529,21 +538,16 @@ def dewitt_betchov_diagnostics(
                 _fptr(s_flat[3]),
                 _fptr(s_flat[4]),
                 _fptr(s_flat[5]),
-                _fptr(_sf),
-                _fptr(_t1),
-                _fptr(_t2),
-                _fptr(_t3),
-                _fptr(_st),
-                _fptr(_ef),
-                _fptr(_bt),
+                _fptr(_DEWITT_REDUCE_TILE),
                 _fptr(summary_arr),
                 ctypes.c_uint64(n),
+                ctypes.c_uint64(1280),
                 ctypes.c_uint64(8),
                 ctypes.c_float(eps_strain),
                 ctypes.c_float(eps_omega2),
             )
             if int(ret) != n:
-                raise RuntimeError(f"z8_jit ns_dewitt_betchov_summary returned {ret}, expected {n}")
+                raise RuntimeError(f"z8_jit ns_dewitt_betchov_reduce returned {ret}, expected {n}")
         summary = summary_arr
     elif chosen == "c_kernel":
         clib, _ = _ensure_c()
@@ -945,43 +949,173 @@ def heat_trace_two_sided(
     Returns lower/upper bounds plus the f64 oracle value for the partial
     sum so callers can check the enclosure.
     """
+    x = a * t
+    r = math.exp(-x)
     if backend == "z8_jit":
         z8, reason = _ensure_z8()
         if z8 is None:
             raise RuntimeError(f"z8_jit backend requested but unavailable: {reason}")
-        ks = np.arange(kmax + 1, dtype=np.float64)
-        decay = np.exp(-a * t * ks).astype(np.float32)
-        out = np.zeros(1, dtype=np.float32)
-        ret = z8.heat_fn(
-            _fptr(decay),
-            _fptr(out),
+        r_hi = np.float32(r)
+        r_lo = np.float32(r - float(r_hi))
+        ret = z8.heat_geom_fn(
+            ctypes.c_float(float(r_hi)),
+            ctypes.c_float(float(r_lo)),
+            _fptr(_HEAT_DS_OUT),
             ctypes.c_uint64(kmax),
-            ctypes.c_uint64(kmax + 1),
-            ctypes.c_uint64(1),
+            ctypes.c_uint64(2),
         )
         if int(ret) != kmax:
-            raise RuntimeError(f"z8_jit heat_trace_sum returned {ret}, expected {kmax}")
-        partial = float(out[0])
+            raise RuntimeError(f"z8_jit heat_trace_geom_ds returned {ret}, expected {kmax}")
+        partial = float(_HEAT_DS_OUT[0]) + float(_HEAT_DS_OUT[1])
+        # Certified Dekker double-single rounding margin (u_ds <= 2^-47 ~ 7.1e-15).
+        round_margin = max(1e-12, float(kmax) * 1e-13 * abs(partial))
         chosen = "z8_jit"
     elif backend == "numpy":
         ks = np.arange(1, kmax + 1, dtype=np.float64)
-        partial = float(np.exp(-a * t * ks * ks).sum())
+        partial = float(np.exp(-x * ks).sum())
+        round_margin = max(1e-14, float(kmax) * 1e-15 * abs(partial))
         chosen = "numpy"
     else:
         raise ValueError(f"heat_trace_two_sided supports z8_jit/numpy, got {backend!r}")
-    r = math.exp(-a * t)
-    tail = math.exp(-a * t * kmax) * r / (1.0 - r) if r < 1.0 else math.inf
-    oracle = float(
-        np.exp(-a * t * np.arange(1, kmax + 1, dtype=np.float64)).sum()
-    )
+    denom = -math.expm1(-x)
+    if denom > 0.0:
+        tail = math.exp(-x * kmax) * r / denom
+        oracle = r * (-math.expm1(-x * kmax)) / denom
+    else:
+        tail = math.inf
+        oracle = float(kmax)
+    lower = max(0.0, partial - round_margin)
+    upper = partial + tail + round_margin
     return {
         "backend": chosen,
         "partial_sum": partial,
-        "lower": partial,
-        "upper": partial + tail,
+        "lower": lower,
+        "upper": upper,
         "tail_bound": tail,
         "oracle_partial_f64": oracle,
-        "encloses_oracle": partial - 1e-5 <= oracle <= partial + tail + 1e-5,
+        "encloses_oracle": lower <= oracle <= upper,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Kernel 5: Unified Torus multi-spectral heat-kernel (exp(-2t)) damping
+# ---------------------------------------------------------------------------
+
+TORUS_RESIDENT_SLOTS = 16
+TORUS_FREY_SLICE = (12, 16)
+TORUS_CARRIER_CONSTANTS: dict[str, float] = {
+    "e": math.e,
+    "pi": math.pi,
+    "zeta3": 1.2020569031595942,
+    "zeta5": 1.0369277551433699,
+    "zeta7": 1.0083492773819228,
+}
+
+
+def torus_spectral_heat_step(
+    amplitudes: np.ndarray,
+    eigenvalues: np.ndarray,
+    dt: float,
+    *,
+    weights: np.ndarray | None = None,
+    energy_cap: float | None = None,
+    backend: str = "auto",
+) -> dict[str, Any]:
+    """Apply unified Torus heat-kernel damping ``exp(-2 * dt * lambda_m)``.
+
+    Operates over uncapped logical multi-spectral modes (carrier streams
+    spanning ``e``, ``pi``, and odd-zeta prime frequencies with no modulo-8
+    phase cap or hard slot ceiling), while reporting the baseline 16-slot
+    resident anchor, ``[12, 16)`` Frey duplex torus weld slot energy, and
+    Control Barrier Function ``h = energy_cap - energy_after >= 0``.
+    """
+    if dt < 0.0 or not math.isfinite(dt):
+        raise ValueError(f"dt must be finite and >= 0, got {dt}")
+    amps = np.asarray(amplitudes, dtype=np.complex128)
+    lam = np.asarray(eigenvalues, dtype=np.float64)
+    if amps.ndim != 1 or lam.shape != amps.shape:
+        raise ValueError(
+            f"amplitudes and eigenvalues must be matching 1D arrays, got {amps.shape} vs {lam.shape}"
+        )
+    if np.any(lam < 0.0) or not np.all(np.isfinite(lam)):
+        raise ValueError("eigenvalues must be finite and non-negative")
+    n_modes = int(amps.shape[0])
+    wt = (
+        np.ones(n_modes, dtype=np.float64)
+        if weights is None
+        else np.asarray(weights, dtype=np.float64)
+    )
+    if wt.shape != (n_modes,):
+        raise ValueError(f"weights must have shape ({n_modes},), got {wt.shape}")
+
+    decay_f64 = np.exp(-2.0 * dt * lam)
+    if backend == "auto":
+        z8, _ = _ensure_z8()
+        chosen = "z8_jit" if z8 is not None else "numpy"
+    elif backend in ("z8_jit", "numpy"):
+        chosen = backend
+    else:
+        raise ValueError(f"torus_spectral_heat_step supports auto/z8_jit/numpy, got {backend!r}")
+
+    if chosen == "z8_jit":
+        z8, reason = _ensure_z8()
+        if z8 is None:
+            raise RuntimeError(f"z8_jit backend requested but unavailable: {reason}")
+        re_in = np.ascontiguousarray(amps.real, dtype=np.float32)
+        im_in = np.ascontiguousarray(amps.imag, dtype=np.float32)
+        dec_f32 = np.ascontiguousarray(decay_f64, dtype=np.float32)
+        wt_f32 = np.ascontiguousarray(wt, dtype=np.float32)
+        out_re = np.empty(n_modes, dtype=np.float32)
+        out_im = np.empty(n_modes, dtype=np.float32)
+        summary = np.zeros(6, dtype=np.float32)
+        ret = z8.torus_heat_fn(
+            _fptr(re_in),
+            _fptr(im_in),
+            _fptr(dec_f32),
+            _fptr(wt_f32),
+            _fptr(out_re),
+            _fptr(out_im),
+            _fptr(summary),
+            ctypes.c_uint64(n_modes),
+            ctypes.c_uint64(6),
+        )
+        if int(ret) != n_modes:
+            raise RuntimeError(
+                f"z8_jit torus_heat_kernel_damping returned {ret}, expected {n_modes}"
+            )
+        damped = out_re.astype(np.float64) + 1j * out_im.astype(np.float64)
+        e_bef, e_aft, e_diss, w_aft, max_amp, frey_e = (float(summary[i]) for i in range(6))
+    else:
+        damped = amps * decay_f64
+        a2_bef = amps.real * amps.real + amps.imag * amps.imag
+        a2_aft = damped.real * damped.real + damped.imag * damped.imag
+        e_bef = 0.5 * float(a2_bef.sum())
+        e_aft = 0.5 * float(a2_aft.sum())
+        e_diss = 0.5 * float((a2_bef - a2_aft).sum())
+        w_aft = 0.5 * float((wt * a2_aft).sum())
+        max_amp = float(math.sqrt(float(a2_aft.max()))) if n_modes > 0 else 0.0
+        frey_e = 0.5 * float(a2_aft[12:16].sum()) if n_modes > 12 else 0.0
+
+    lam_min = float(lam.min()) if n_modes > 0 else 0.0
+    envelope_upper = math.exp(-4.0 * dt * lam_min) * e_bef
+    cap = e_bef if energy_cap is None else float(energy_cap)
+    cbf_h = cap - e_aft
+    return {
+        "backend": chosen,
+        "logical_modes": n_modes,
+        "resident_slots": TORUS_RESIDENT_SLOTS,
+        "frey_slots": TORUS_FREY_SLICE,
+        "damped": damped,
+        "energy_before": e_bef,
+        "energy_after": e_aft,
+        "dissipated_energy": e_diss,
+        "weighted_energy_after": w_aft,
+        "max_mode_amplitude": max_amp,
+        "frey_slot_energy": frey_e,
+        "heat_envelope_upper": envelope_upper,
+        "envelope_satisfied": e_aft <= envelope_upper + 1e-5 * max(1.0, e_bef),
+        "cbf_barrier_h": cbf_h,
+        "cbf_safe": cbf_h >= -1e-6 * max(1.0, cap),
     }
 
 

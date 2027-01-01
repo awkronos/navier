@@ -1,0 +1,1227 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="437" viewBox="0 0 1280 437">
+<style>text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fill: #14171f; }.title { font-size: 16px; font-weight: 700; }.sub { font-size: 11px; fill: #4a5568; }.lbl { font-size: 11px; pointer-events: none; }rect.f { stroke: #ffffff; stroke-width: 0.6; rx: 2; }rect.f:hover { stroke: #111827; stroke-width: 1.2; }</style>
+<rect width="1280" height="437" fill="#f8fafc"/>
+<text class="title" x="640.0" y="22" text-anchor="middle">Navier Python/Z8 Flame Chart (AFTER) — Wall 4825.9 ms</text>
+<text class="sub" x="640.0" y="38" text-anchor="middle">Total profiled self time: 5259.37 ms (17022 stacks)</text>
+<g><title>all (5259.37 ms, 100.00%)</title><rect class="f" x="12.00" y="391.0" width="1256.00" height="18" fill="rgb(227,177,112)"/>
+<text class="lbl" x="15.00" y="404.0">all</text>
+</g>
+<g><title>docs/perf/profile_flame.py:131:_workload_z8_bridge (101.37 ms, 1.93%)</title><rect class="f" x="12.00" y="372.0" width="24.21" height="18" fill="rgb(248,198,93)"/>
+</g>
+<g><title>docs/perf/profile_flame.py:39:_make_3d_fields (2.52 ms, 0.05%)</title><rect class="f" x="12.01" y="353.0" width="0.60" height="18" fill="rgb(242,192,87)"/>
+</g>
+<g><title>docs/perf/profile_flame.py:48:_make_laplace_problem (2.93 ms, 0.06%)</title><rect class="f" x="12.61" y="353.0" width="0.70" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:1127:laplace_direct_batch (7.86 ms, 0.15%)</title><rect class="f" x="13.32" y="353.0" width="1.88" height="18" fill="rgb(242,157,57)"/>
+</g>
+<g><title>e8_jit.py:1709:__call__ (4.84 ms, 0.09%)</title><rect class="f" x="13.39" y="334.0" width="1.16" height="18" fill="rgb(234,144,69)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:458:dewitt_betchov_diagnostics (50.78 ms, 0.97%)</title><rect class="f" x="15.20" y="353.0" width="12.13" height="18" fill="rgb(242,157,57)"/>
+</g>
+<g><title>e8_jit.py:1709:__call__ (27.73 ms, 0.53%)</title><rect class="f" x="15.30" y="334.0" width="6.62" height="18" fill="rgb(234,144,69)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:109:_ensure_z8 (3.45 ms, 0.07%)</title><rect class="f" x="21.96" y="334.0" width="0.82" height="18" fill="rgb(227,137,62)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:92:_resolve_zke8_root (3.02 ms, 0.06%)</title><rect class="f" x="22.05" y="315.0" width="0.72" height="18" fill="rgb(233,118,73)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:333:_select_backend (4.72 ms, 0.09%)</title><rect class="f" x="23.54" y="334.0" width="1.13" height="18" fill="rgb(229,139,64)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:109:_ensure_z8 (4.64 ms, 0.09%)</title><rect class="f" x="23.54" y="315.0" width="1.11" height="18" fill="rgb(227,137,62)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:92:_resolve_zke8_root (4.05 ms, 0.08%)</title><rect class="f" x="23.66" y="296.0" width="0.97" height="18" fill="rgb(233,118,73)"/>
+</g>
+<g><title>__init__.py:1131:resolve (2.78 ms, 0.05%)</title><rect class="f" x="23.71" y="277.0" width="0.66" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>&lt;frozen posixpath&gt;:389:realpath (2.57 ms, 0.05%)</title><rect class="f" x="23.71" y="258.0" width="0.61" height="18" fill="rgb(226,176,91)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:687:lamb_vector_batch (10.88 ms, 0.21%)</title><rect class="f" x="27.32" y="353.0" width="2.60" height="18" fill="rgb(237,122,47)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:109:_ensure_z8 (2.66 ms, 0.05%)</title><rect class="f" x="27.67" y="334.0" width="0.63" height="18" fill="rgb(227,137,62)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:333:_select_backend (4.33 ms, 0.08%)</title><rect class="f" x="28.70" y="334.0" width="1.03" height="18" fill="rgb(229,139,64)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:109:_ensure_z8 (4.26 ms, 0.08%)</title><rect class="f" x="28.70" y="315.0" width="1.02" height="18" fill="rgb(227,137,62)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:92:_resolve_zke8_root (3.72 ms, 0.07%)</title><rect class="f" x="28.81" y="296.0" width="0.89" height="18" fill="rgb(233,118,73)"/>
+</g>
+<g><title>__init__.py:1131:resolve (2.55 ms, 0.05%)</title><rect class="f" x="28.86" y="277.0" width="0.61" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:934:heat_trace_two_sided (25.68 ms, 0.49%)</title><rect class="f" x="29.92" y="353.0" width="6.13" height="18" fill="rgb(249,164,64)"/>
+</g>
+<g><title>e8_jit.py:1709:__call__ (5.10 ms, 0.10%)</title><rect class="f" x="29.98" y="334.0" width="1.22" height="18" fill="rgb(234,144,69)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:109:_ensure_z8 (16.82 ms, 0.32%)</title><rect class="f" x="31.20" y="334.0" width="4.02" height="18" fill="rgb(227,137,62)"/>
+</g>
+<g><title>scripts/z8_navier_bridge.py:92:_resolve_zke8_root (14.65 ms, 0.28%)</title><rect class="f" x="31.65" y="315.0" width="3.50" height="18" fill="rgb(233,118,73)"/>
+</g>
+<g><title>__init__.py:1131:resolve (9.94 ms, 0.19%)</title><rect class="f" x="31.82" y="296.0" width="2.37" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>&lt;frozen posixpath&gt;:389:realpath (9.14 ms, 0.17%)</title><rect class="f" x="31.82" y="277.0" width="2.18" height="18" fill="rgb(226,176,91)"/>
+</g>
+<g><title>built-in method posix.lstat (5.27 ms, 0.10%)</title><rect class="f" x="32.40" y="258.0" width="1.26" height="18" fill="rgb(220,140,95)"/>
+</g>
+<g><title>__init__.py:1456:home (2.68 ms, 0.05%)</title><rect class="f" x="34.20" y="296.0" width="0.64" height="18" fill="rgb(229,179,114)"/>
+</g>
+<g><title>docs/perf/profile_flame.py:63:_workload_spectral_feedback (4491.78 ms, 85.41%)</title><rect class="f" x="36.21" y="372.0" width="1072.69" height="18" fill="rgb(243,113,88)"/>
+<text class="lbl" x="39.21" y="385.0">docs/perf/profile_flame.py:63:_workload_spectral_feedback</text>
+</g>
+<g><title>__init__.py:71:import_module (1171.97 ms, 22.28%)</title><rect class="f" x="36.21" y="353.0" width="279.88" height="18" fill="rgb(229,179,114)"/>
+<text class="lbl" x="39.21" y="366.0">__init__.py:71:import_module</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1378:_gcd_import (1171.95 ms, 22.28%)</title><rect class="f" x="36.21" y="334.0" width="279.88" height="18" fill="rgb(246,196,91)"/>
+<text class="lbl" x="39.21" y="347.0">&lt;frozen importlib._bootstrap&gt;:1378:_gc..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1333:_find_and_load (1171.92 ms, 22.28%)</title><rect class="f" x="36.21" y="315.0" width="279.87" height="18" fill="rgb(221,141,76)"/>
+<text class="lbl" x="39.21" y="328.0">&lt;frozen importlib._bootstrap&gt;:1333:_fi..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1263:_find_and_load_unlocked (1149.88 ms, 21.86%)</title><rect class="f" x="36.21" y="296.0" width="274.61" height="18" fill="rgb(237,157,92)"/>
+<text class="lbl" x="39.21" y="309.0">&lt;frozen importlib._bootstrap&gt;:1263:_fi..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1198:_find_spec (62.42 ms, 1.19%)</title><rect class="f" x="36.21" y="277.0" width="14.91" height="18" fill="rgb(220,170,105)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1262:find_spec (58.72 ms, 1.12%)</title><rect class="f" x="36.62" y="258.0" width="14.02" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1233:_get_spec (58.34 ms, 1.11%)</title><rect class="f" x="36.62" y="239.0" width="13.93" height="18" fill="rgb(229,179,94)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1352:find_spec (55.12 ms, 1.05%)</title><rect class="f" x="37.14" y="220.0" width="13.16" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:131:_path_join (5.70 ms, 0.11%)</title><rect class="f" x="37.24" y="201.0" width="1.36" height="18" fill="rgb(223,173,88)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1347:_get_spec (2.55 ms, 0.05%)</title><rect class="f" x="38.60" y="201.0" width="0.61" height="18" fill="rgb(244,194,89)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1403:_fill_cache (4.56 ms, 0.09%)</title><rect class="f" x="39.21" y="201.0" width="1.09" height="18" fill="rgb(240,190,85)"/>
+</g>
+<g><title>built-in method posix.listdir (3.98 ms, 0.08%)</title><rect class="f" x="39.21" y="182.0" width="0.95" height="18" fill="rgb(223,143,78)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:145:_path_stat (10.50 ms, 0.20%)</title><rect class="f" x="40.30" y="201.0" width="2.51" height="18" fill="rgb(229,149,84)"/>
+</g>
+<g><title>built-in method posix.stat (10.33 ms, 0.20%)</title><rect class="f" x="40.30" y="182.0" width="2.47" height="18" fill="rgb(222,172,107)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:164:_path_isfile (24.58 ms, 0.47%)</title><rect class="f" x="42.80" y="201.0" width="5.87" height="18" fill="rgb(222,142,97)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:155:_path_is_mode_type (24.15 ms, 0.46%)</title><rect class="f" x="42.80" y="182.0" width="5.77" height="18" fill="rgb(227,177,112)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:145:_path_stat (23.62 ms, 0.45%)</title><rect class="f" x="42.80" y="163.0" width="5.64" height="18" fill="rgb(229,149,84)"/>
+</g>
+<g><title>built-in method posix.stat (23.22 ms, 0.44%)</title><rect class="f" x="42.80" y="144.0" width="5.55" height="18" fill="rgb(222,172,107)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (158.16 ms, 3.01%)</title><rect class="f" x="51.12" y="277.0" width="37.77" height="18" fill="rgb(245,165,100)"/>
+<text class="lbl" x="54.12" y="290.0">&lt;f..</text>
+</g>
+<g><title>built-in method _imp.create_dynamic (63.64 ms, 1.21%)</title><rect class="f" x="51.12" y="258.0" width="15.20" height="18" fill="rgb(243,193,88)"/>
+</g>
+<g><title>built-in method _imp.exec_dynamic (10.02 ms, 0.19%)</title><rect class="f" x="66.32" y="258.0" width="2.39" height="18" fill="rgb(230,150,105)"/>
+</g>
+<g><title>built-in method builtins.__import__ (2.63 ms, 0.05%)</title><rect class="f" x="68.72" y="258.0" width="0.63" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>built-in method builtins.exec (80.32 ms, 1.53%)</title><rect class="f" x="69.60" y="258.0" width="19.18" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>__init__.py:1:&lt;module&gt; (7.67 ms, 0.15%)</title><rect class="f" x="69.63" y="239.0" width="1.83" height="18" fill="rgb(225,175,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (4.56 ms, 0.09%)</title><rect class="f" x="69.95" y="220.0" width="1.09" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>built-in method builtins.hasattr (3.74 ms, 0.07%)</title><rect class="f" x="70.06" y="201.0" width="0.89" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_array_api.py:1:&lt;module&gt; (2.71 ms, 0.05%)</title><rect class="f" x="71.68" y="239.0" width="0.65" height="18" fill="rgb(220,170,105)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (2.59 ms, 0.05%)</title><rect class="f" x="71.69" y="220.0" width="0.62" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>_basic.py:1:&lt;module&gt; (6.77 ms, 0.13%)</title><rect class="f" x="72.78" y="239.0" width="1.62" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>_array_api.py:930:decorator (4.62 ms, 0.09%)</title><rect class="f" x="72.95" y="220.0" width="1.10" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (3.98 ms, 0.08%)</title><rect class="f" x="73.00" y="201.0" width="0.95" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (3.40 ms, 0.06%)</title><rect class="f" x="73.00" y="182.0" width="0.81" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_support_alternative_backends.py:1:&lt;module&gt; (19.10 ms, 0.36%)</title><rect class="f" x="77.59" y="239.0" width="4.56" height="18" fill="rgb(231,181,76)"/>
+</g>
+<g><title>_support_alternative_backends.py:99:wrapper (18.77 ms, 0.36%)</title><rect class="f" x="77.63" y="220.0" width="4.48" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_array_api.py:930:decorator (18.61 ms, 0.35%)</title><rect class="f" x="77.65" y="201.0" width="4.44" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (15.91 ms, 0.30%)</title><rect class="f" x="77.85" y="182.0" width="3.80" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (13.70 ms, 0.26%)</title><rect class="f" x="77.85" y="163.0" width="3.27" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (10.00 ms, 0.19%)</title><rect class="f" x="77.86" y="144.0" width="2.39" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_docscrape.py:212:_read_sections (4.12 ms, 0.08%)</title><rect class="f" x="77.88" y="125.0" width="0.98" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>_docscrape.py:201:_read_to_next_section (3.60 ms, 0.07%)</title><rect class="f" x="77.93" y="106.0" width="0.86" height="18" fill="rgb(224,174,89)"/>
+</g>
+<g><title>_docscrape.py:224:_parse_param_list (2.80 ms, 0.05%)</title><rect class="f" x="78.86" y="125.0" width="0.67" height="18" fill="rgb(234,154,109)"/>
+</g>
+<g><title>crackfortran.py:1:&lt;module&gt; (9.39 ms, 0.18%)</title><rect class="f" x="83.03" y="239.0" width="2.24" height="18" fill="rgb(238,158,113)"/>
+</g>
+<g><title>__init__.py:289:compile (9.28 ms, 0.18%)</title><rect class="f" x="83.04" y="220.0" width="2.22" height="18" fill="rgb(220,140,95)"/>
+</g>
+<g><title>__init__.py:332:_compile (9.23 ms, 0.18%)</title><rect class="f" x="83.04" y="201.0" width="2.21" height="18" fill="rgb(248,198,93)"/>
+</g>
+<g><title>_compiler.py:757:compile (8.78 ms, 0.17%)</title><rect class="f" x="83.04" y="182.0" width="2.10" height="18" fill="rgb(232,152,87)"/>
+</g>
+<g><title>_compiler.py:590:_code (3.98 ms, 0.08%)</title><rect class="f" x="83.05" y="163.0" width="0.95" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>_compiler.py:39:_compile (3.63 ms, 0.07%)</title><rect class="f" x="83.05" y="144.0" width="0.87" height="18" fill="rgb(223,173,88)"/>
+</g>
+<g><title>_parser.py:962:parse (4.63 ms, 0.09%)</title><rect class="f" x="84.00" y="163.0" width="1.11" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>_parser.py:452:_parse_sub (4.49 ms, 0.09%)</title><rect class="f" x="84.01" y="144.0" width="1.07" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>_parser.py:511:_parse (4.15 ms, 0.08%)</title><rect class="f" x="84.02" y="125.0" width="0.99" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:899:_load_unlocked (924.65 ms, 17.58%)</title><rect class="f" x="88.89" y="277.0" width="220.82" height="18" fill="rgb(222,142,77)"/>
+<text class="lbl" x="91.89" y="290.0">&lt;frozen importlib._bootstrap&gt;:..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:837:module_from_spec (139.50 ms, 2.65%)</title><rect class="f" x="88.90" y="258.0" width="33.31" height="18" fill="rgb(228,178,93)"/>
+<text class="lbl" x="91.90" y="271.0">&lt;f..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1023:create_module (136.73 ms, 2.60%)</title><rect class="f" x="89.36" y="239.0" width="32.65" height="18" fill="rgb(223,143,78)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (136.55 ms, 2.60%)</title><rect class="f" x="89.36" y="220.0" width="32.61" height="18" fill="rgb(245,165,100)"/>
+</g>
+<g><title>built-in method _imp.create_dynamic (59.34 ms, 1.13%)</title><rect class="f" x="89.37" y="201.0" width="14.17" height="18" fill="rgb(243,193,88)"/>
+</g>
+<g><title>built-in method _imp.exec_dynamic (9.27 ms, 0.18%)</title><rect class="f" x="103.54" y="201.0" width="2.21" height="18" fill="rgb(230,150,105)"/>
+</g>
+<g><title>built-in method builtins.exec (64.05 ms, 1.22%)</title><rect class="f" x="106.58" y="201.0" width="15.30" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>__init__.py:1:&lt;module&gt; (7.09 ms, 0.13%)</title><rect class="f" x="106.61" y="182.0" width="1.69" height="18" fill="rgb(225,175,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (4.26 ms, 0.08%)</title><rect class="f" x="106.91" y="163.0" width="1.02" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>built-in method builtins.hasattr (3.49 ms, 0.07%)</title><rect class="f" x="107.01" y="144.0" width="0.83" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_array_api.py:1:&lt;module&gt; (2.53 ms, 0.05%)</title><rect class="f" x="108.50" y="182.0" width="0.60" height="18" fill="rgb(220,170,105)"/>
+</g>
+<g><title>_basic.py:1:&lt;module&gt; (5.21 ms, 0.10%)</title><rect class="f" x="109.51" y="182.0" width="1.25" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>_array_api.py:930:decorator (3.43 ms, 0.07%)</title><rect class="f" x="109.66" y="163.0" width="0.82" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (2.86 ms, 0.05%)</title><rect class="f" x="109.71" y="144.0" width="0.68" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_support_alternative_backends.py:1:&lt;module&gt; (11.87 ms, 0.23%)</title><rect class="f" x="113.43" y="182.0" width="2.83" height="18" fill="rgb(231,181,76)"/>
+</g>
+<g><title>_support_alternative_backends.py:99:wrapper (11.56 ms, 0.22%)</title><rect class="f" x="113.47" y="163.0" width="2.76" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_array_api.py:930:decorator (11.41 ms, 0.22%)</title><rect class="f" x="113.49" y="144.0" width="2.72" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (8.90 ms, 0.17%)</title><rect class="f" x="113.68" y="125.0" width="2.12" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (6.83 ms, 0.13%)</title><rect class="f" x="113.68" y="106.0" width="1.63" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (3.39 ms, 0.06%)</title><rect class="f" x="113.68" y="87.0" width="0.81" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>crackfortran.py:1:&lt;module&gt; (7.80 ms, 0.15%)</title><rect class="f" x="117.06" y="182.0" width="1.86" height="18" fill="rgb(238,158,113)"/>
+</g>
+<g><title>__init__.py:289:compile (7.70 ms, 0.15%)</title><rect class="f" x="117.06" y="163.0" width="1.84" height="18" fill="rgb(220,140,95)"/>
+</g>
+<g><title>__init__.py:332:_compile (7.66 ms, 0.15%)</title><rect class="f" x="117.06" y="144.0" width="1.83" height="18" fill="rgb(248,198,93)"/>
+</g>
+<g><title>_compiler.py:757:compile (7.23 ms, 0.14%)</title><rect class="f" x="117.07" y="125.0" width="1.73" height="18" fill="rgb(232,152,87)"/>
+</g>
+<g><title>_compiler.py:590:_code (3.66 ms, 0.07%)</title><rect class="f" x="117.07" y="106.0" width="0.87" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>_compiler.py:39:_compile (3.34 ms, 0.06%)</title><rect class="f" x="117.07" y="87.0" width="0.80" height="18" fill="rgb(223,173,88)"/>
+</g>
+<g><title>_parser.py:962:parse (3.42 ms, 0.06%)</title><rect class="f" x="117.95" y="106.0" width="0.82" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>_parser.py:452:_parse_sub (3.28 ms, 0.06%)</title><rect class="f" x="117.95" y="87.0" width="0.78" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>_parser.py:511:_parse (2.96 ms, 0.06%)</title><rect class="f" x="117.96" y="68.0" width="0.71" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1031:exec_module (153.60 ms, 2.92%)</title><rect class="f" x="122.22" y="258.0" width="36.68" height="18" fill="rgb(225,145,80)"/>
+<text class="lbl" x="125.22" y="271.0">&lt;f..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (153.50 ms, 2.92%)</title><rect class="f" x="122.22" y="239.0" width="36.66" height="18" fill="rgb(245,165,100)"/>
+<text class="lbl" x="125.22" y="252.0">&lt;f..</text>
+</g>
+<g><title>built-in method _imp.create_dynamic (64.01 ms, 1.22%)</title><rect class="f" x="122.22" y="220.0" width="15.29" height="18" fill="rgb(243,193,88)"/>
+</g>
+<g><title>built-in method _imp.exec_dynamic (10.07 ms, 0.19%)</title><rect class="f" x="137.51" y="220.0" width="2.41" height="18" fill="rgb(230,150,105)"/>
+</g>
+<g><title>built-in method builtins.__import__ (2.65 ms, 0.05%)</title><rect class="f" x="139.93" y="220.0" width="0.63" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>built-in method builtins.exec (75.21 ms, 1.43%)</title><rect class="f" x="140.80" y="220.0" width="17.96" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>__init__.py:1:&lt;module&gt; (7.72 ms, 0.15%)</title><rect class="f" x="140.84" y="201.0" width="1.84" height="18" fill="rgb(225,175,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (4.59 ms, 0.09%)</title><rect class="f" x="141.16" y="182.0" width="1.10" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>built-in method builtins.hasattr (3.76 ms, 0.07%)</title><rect class="f" x="141.27" y="163.0" width="0.90" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_array_api.py:1:&lt;module&gt; (2.73 ms, 0.05%)</title><rect class="f" x="142.90" y="201.0" width="0.65" height="18" fill="rgb(220,170,105)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (2.61 ms, 0.05%)</title><rect class="f" x="142.91" y="182.0" width="0.62" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>_basic.py:1:&lt;module&gt; (6.43 ms, 0.12%)</title><rect class="f" x="144.00" y="201.0" width="1.54" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>_array_api.py:930:decorator (4.33 ms, 0.08%)</title><rect class="f" x="144.17" y="182.0" width="1.03" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (3.69 ms, 0.07%)</title><rect class="f" x="144.23" y="163.0" width="0.88" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (3.10 ms, 0.06%)</title><rect class="f" x="144.23" y="144.0" width="0.74" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_support_alternative_backends.py:1:&lt;module&gt; (15.53 ms, 0.30%)</title><rect class="f" x="148.70" y="201.0" width="3.71" height="18" fill="rgb(231,181,76)"/>
+</g>
+<g><title>_support_alternative_backends.py:99:wrapper (15.20 ms, 0.29%)</title><rect class="f" x="148.73" y="182.0" width="3.63" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_array_api.py:930:decorator (15.03 ms, 0.29%)</title><rect class="f" x="148.75" y="163.0" width="3.59" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (12.33 ms, 0.23%)</title><rect class="f" x="148.96" y="144.0" width="2.94" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (10.10 ms, 0.19%)</title><rect class="f" x="148.96" y="125.0" width="2.41" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (6.38 ms, 0.12%)</title><rect class="f" x="148.96" y="106.0" width="1.52" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>crackfortran.py:1:&lt;module&gt; (9.21 ms, 0.18%)</title><rect class="f" x="153.29" y="201.0" width="2.20" height="18" fill="rgb(238,158,113)"/>
+</g>
+<g><title>__init__.py:289:compile (9.10 ms, 0.17%)</title><rect class="f" x="153.29" y="182.0" width="2.17" height="18" fill="rgb(220,140,95)"/>
+</g>
+<g><title>__init__.py:332:_compile (9.05 ms, 0.17%)</title><rect class="f" x="153.29" y="163.0" width="2.16" height="18" fill="rgb(248,198,93)"/>
+</g>
+<g><title>_compiler.py:757:compile (8.60 ms, 0.16%)</title><rect class="f" x="153.30" y="144.0" width="2.05" height="18" fill="rgb(232,152,87)"/>
+</g>
+<g><title>_compiler.py:590:_code (3.98 ms, 0.08%)</title><rect class="f" x="153.30" y="125.0" width="0.95" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>_compiler.py:39:_compile (3.63 ms, 0.07%)</title><rect class="f" x="153.30" y="106.0" width="0.87" height="18" fill="rgb(223,173,88)"/>
+</g>
+<g><title>_parser.py:962:parse (4.45 ms, 0.08%)</title><rect class="f" x="154.25" y="125.0" width="1.06" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>_parser.py:452:_parse_sub (4.31 ms, 0.08%)</title><rect class="f" x="154.26" y="106.0" width="1.03" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>_parser.py:511:_parse (3.96 ms, 0.08%)</title><rect class="f" x="154.27" y="87.0" width="0.95" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:741:exec_module (630.12 ms, 11.98%)</title><rect class="f" x="158.90" y="258.0" width="150.48" height="18" fill="rgb(228,178,93)"/>
+<text class="lbl" x="161.90" y="271.0">&lt;frozen importlib._..</text>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (510.89 ms, 9.71%)</title><rect class="f" x="158.90" y="239.0" width="122.01" height="18" fill="rgb(245,165,100)"/>
+<text class="lbl" x="161.90" y="252.0">&lt;frozen importl..</text>
+</g>
+<g><title>built-in method _imp.create_dynamic (205.39 ms, 3.91%)</title><rect class="f" x="158.91" y="220.0" width="49.05" height="18" fill="rgb(243,193,88)"/>
+<text class="lbl" x="161.91" y="233.0">buil..</text>
+</g>
+<g><title>built-in method _imp.exec_dynamic (33.27 ms, 0.63%)</title><rect class="f" x="207.96" y="220.0" width="7.95" height="18" fill="rgb(230,150,105)"/>
+</g>
+<g><title>_util.py:1101:decorator (3.79 ms, 0.07%)</title><rect class="f" x="208.33" y="201.0" width="0.91" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (3.33 ms, 0.06%)</title><rect class="f" x="208.33" y="182.0" width="0.80" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (2.82 ms, 0.05%)</title><rect class="f" x="208.33" y="163.0" width="0.67" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>built-in method builtins.__import__ (8.58 ms, 0.16%)</title><rect class="f" x="215.96" y="220.0" width="2.05" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:524:_lock_unlock_module (5.69 ms, 0.11%)</title><rect class="f" x="216.51" y="201.0" width="1.36" height="18" fill="rgb(224,174,89)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:304:acquire (4.78 ms, 0.09%)</title><rect class="f" x="216.51" y="182.0" width="1.14" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>built-in method builtins.compile (3.28 ms, 0.06%)</title><rect class="f" x="218.01" y="220.0" width="0.78" height="18" fill="rgb(247,197,92)"/>
+</g>
+<g><title>built-in method builtins.exec (258.64 ms, 4.92%)</title><rect class="f" x="218.79" y="220.0" width="61.77" height="18" fill="rgb(241,161,96)"/>
+<text class="lbl" x="221.79" y="233.0">built-..</text>
+</g>
+<g><title>__init__.py:1:&lt;module&gt; (25.59 ms, 0.49%)</title><rect class="f" x="218.91" y="201.0" width="6.11" height="18" fill="rgb(225,175,90)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1333:_find_and_load (4.37 ms, 0.08%)</title><rect class="f" x="218.92" y="182.0" width="1.04" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (14.81 ms, 0.28%)</title><rect class="f" x="219.96" y="182.0" width="3.54" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>built-in method builtins.hasattr (12.07 ms, 0.23%)</title><rect class="f" x="220.29" y="163.0" width="2.88" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_aliases.py:1:&lt;module&gt; (2.95 ms, 0.06%)</title><rect class="f" x="225.15" y="201.0" width="0.70" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>_array_api.py:1:&lt;module&gt; (8.81 ms, 0.17%)</title><rect class="f" x="225.86" y="201.0" width="2.10" height="18" fill="rgb(220,170,105)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1393:_handle_fromlist (8.39 ms, 0.16%)</title><rect class="f" x="225.89" y="182.0" width="2.00" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>built-in method builtins.hasattr (6.82 ms, 0.13%)</title><rect class="f" x="226.07" y="163.0" width="1.63" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_backend.py:1:&lt;module&gt; (6.06 ms, 0.12%)</title><rect class="f" x="228.07" y="201.0" width="1.45" height="18" fill="rgb(228,178,93)"/>
+</g>
+<g><title>_basic.py:1:&lt;module&gt; (22.47 ms, 0.43%)</title><rect class="f" x="229.57" y="201.0" width="5.37" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>_array_api.py:930:decorator (14.94 ms, 0.28%)</title><rect class="f" x="230.13" y="182.0" width="3.57" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (12.63 ms, 0.24%)</title><rect class="f" x="230.31" y="163.0" width="3.02" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (10.72 ms, 0.20%)</title><rect class="f" x="230.31" y="144.0" width="2.56" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (7.55 ms, 0.14%)</title><rect class="f" x="230.31" y="125.0" width="1.80" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_docscrape.py:212:_read_sections (2.74 ms, 0.05%)</title><rect class="f" x="230.33" y="106.0" width="0.65" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>_util.py:1101:decorator (3.23 ms, 0.06%)</title><rect class="f" x="234.10" y="182.0" width="0.77" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (2.81 ms, 0.05%)</title><rect class="f" x="234.10" y="163.0" width="0.67" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_decomp.py:1:&lt;module&gt; (6.19 ms, 0.12%)</title><rect class="f" x="235.17" y="201.0" width="1.48" height="18" fill="rgb(244,164,79)"/>
+</g>
+<g><title>_util.py:1101:decorator (6.03 ms, 0.11%)</title><rect class="f" x="235.19" y="182.0" width="1.44" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (5.21 ms, 0.10%)</title><rect class="f" x="235.19" y="163.0" width="1.25" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (4.40 ms, 0.08%)</title><rect class="f" x="235.19" y="144.0" width="1.05" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (3.05 ms, 0.06%)</title><rect class="f" x="235.20" y="125.0" width="0.73" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_fftlog.py:1:&lt;module&gt; (2.82 ms, 0.05%)</title><rect class="f" x="239.68" y="201.0" width="0.67" height="18" fill="rgb(243,198,78)"/>
+</g>
+<g><title>_helper.py:1:&lt;module&gt; (5.53 ms, 0.11%)</title><rect class="f" x="241.08" y="201.0" width="1.32" height="18" fill="rgb(229,179,94)"/>
+</g>
+<g><title>_array_api.py:930:decorator (2.96 ms, 0.06%)</title><rect class="f" x="241.12" y="182.0" width="0.71" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (2.53 ms, 0.05%)</title><rect class="f" x="241.15" y="163.0" width="0.60" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_matfuncs.py:1:&lt;module&gt; (4.30 ms, 0.08%)</title><rect class="f" x="243.05" y="201.0" width="1.03" height="18" fill="rgb(228,178,93)"/>
+</g>
+<g><title>_util.py:1101:decorator (4.11 ms, 0.08%)</title><rect class="f" x="243.07" y="182.0" width="0.98" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (3.59 ms, 0.07%)</title><rect class="f" x="243.07" y="163.0" width="0.86" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (3.02 ms, 0.06%)</title><rect class="f" x="243.07" y="144.0" width="0.72" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_realtransforms.py:1:&lt;module&gt; (6.03 ms, 0.11%)</title><rect class="f" x="244.77" y="201.0" width="1.44" height="18" fill="rgb(234,184,79)"/>
+</g>
+<g><title>_array_api.py:930:decorator (5.37 ms, 0.10%)</title><rect class="f" x="244.79" y="182.0" width="1.28" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (4.57 ms, 0.09%)</title><rect class="f" x="244.85" y="163.0" width="1.09" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (3.85 ms, 0.07%)</title><rect class="f" x="244.85" y="144.0" width="0.92" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (2.67 ms, 0.05%)</title><rect class="f" x="244.85" y="125.0" width="0.64" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_support_alternative_backends.py:1:&lt;module&gt; (50.75 ms, 0.96%)</title><rect class="f" x="247.40" y="201.0" width="12.12" height="18" fill="rgb(231,181,76)"/>
+</g>
+<g><title>_support_alternative_backends.py:99:wrapper (49.59 ms, 0.94%)</title><rect class="f" x="247.52" y="182.0" width="11.84" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_array_api.py:930:decorator (49.02 ms, 0.93%)</title><rect class="f" x="247.59" y="163.0" width="11.71" height="18" fill="rgb(238,158,93)"/>
+</g>
+<g><title>_array_api.py:799:_make_capabilities_note (2.81 ms, 0.05%)</title><rect class="f" x="247.59" y="144.0" width="0.67" height="18" fill="rgb(236,156,111)"/>
+</g>
+<g><title>_docscrape.py:579:__init__ (39.91 ms, 0.76%)</title><rect class="f" x="248.26" y="144.0" width="9.53" height="18" fill="rgb(242,162,77)"/>
+</g>
+<g><title>_docscrape.py:140:__init__ (32.70 ms, 0.62%)</title><rect class="f" x="248.26" y="125.0" width="7.81" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>_docscrape.py:388:_parse (20.67 ms, 0.39%)</title><rect class="f" x="248.28" y="106.0" width="4.94" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>_docscrape.py:212:_read_sections (5.92 ms, 0.11%)</title><rect class="f" x="248.35" y="87.0" width="1.41" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>_docscrape.py:201:_read_to_next_section (4.25 ms, 0.08%)</title><rect class="f" x="248.51" y="68.0" width="1.02" height="18" fill="rgb(224,174,89)"/>
+</g>
+<g><title>_docscrape.py:168:_is_at_section (2.56 ms, 0.05%)</title><rect class="f" x="248.51" y="49.0" width="0.61" height="18" fill="rgb(239,159,114)"/>
+</g>
+<g><title>_docscrape.py:224:_parse_param_list (6.37 ms, 0.12%)</title><rect class="f" x="249.77" y="87.0" width="1.52" height="18" fill="rgb(234,154,109)"/>
+</g>
+<g><title>_docscrape.py:573:dedent_lines (2.52 ms, 0.05%)</title><rect class="f" x="250.01" y="68.0" width="0.60" height="18" fill="rgb(229,179,114)"/>
+</g>
+<g><title>_docscrape.py:366:_parse_summary (3.99 ms, 0.08%)</title><rect class="f" x="251.70" y="87.0" width="0.95" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>copy.py:110:deepcopy (7.12 ms, 0.14%)</title><rect class="f" x="253.22" y="106.0" width="1.70" height="18" fill="rgb(249,199,94)"/>
+</g>
+<g><title>copy.py:198:_deepcopy_dict (2.72 ms, 0.05%)</title><rect class="f" x="253.42" y="87.0" width="0.65" height="18" fill="rgb(240,160,95)"/>
+</g>
+<g><title>textwrap.py:416:dedent (4.06 ms, 0.08%)</title><rect class="f" x="254.97" y="106.0" width="0.97" height="18" fill="rgb(247,197,92)"/>
+</g>
+<g><title>inspect.py:796:getdoc (6.99 ms, 0.13%)</title><rect class="f" x="256.07" y="125.0" width="1.67" height="18" fill="rgb(222,172,107)"/>
+</g>
+<g><title>inspect.py:818:cleandoc (6.02 ms, 0.11%)</title><rect class="f" x="256.11" y="106.0" width="1.44" height="18" fill="rgb(236,156,91)"/>
+</g>
+<g><title>_docscrape.py:599:__str__ (5.32 ms, 0.10%)</title><rect class="f" x="257.79" y="144.0" width="1.27" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>_docscrape.py:548:__str__ (4.32 ms, 0.08%)</title><rect class="f" x="257.79" y="125.0" width="1.03" height="18" fill="rgb(222,172,87)"/>
+</g>
+<g><title>core.py:1:&lt;module&gt; (5.79 ms, 0.11%)</title><rect class="f" x="261.37" y="201.0" width="1.38" height="18" fill="rgb(248,168,103)"/>
+</g>
+<g><title>core.py:8833:_convert2ma (2.54 ms, 0.05%)</title><rect class="f" x="261.97" y="182.0" width="0.61" height="18" fill="rgb(246,166,101)"/>
+</g>
+<g><title>crackfortran.py:1:&lt;module&gt; (30.04 ms, 0.57%)</title><rect class="f" x="262.75" y="201.0" width="7.17" height="18" fill="rgb(238,158,113)"/>
+</g>
+<g><title>__init__.py:289:compile (29.66 ms, 0.56%)</title><rect class="f" x="262.77" y="182.0" width="7.08" height="18" fill="rgb(220,140,95)"/>
+</g>
+<g><title>__init__.py:332:_compile (29.52 ms, 0.56%)</title><rect class="f" x="262.77" y="163.0" width="7.05" height="18" fill="rgb(248,198,93)"/>
+</g>
+<g><title>_compiler.py:757:compile (27.95 ms, 0.53%)</title><rect class="f" x="262.78" y="144.0" width="6.67" height="18" fill="rgb(232,152,87)"/>
+</g>
+<g><title>_compiler.py:590:_code (12.90 ms, 0.25%)</title><rect class="f" x="262.79" y="125.0" width="3.08" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>_compiler.py:39:_compile (11.73 ms, 0.22%)</title><rect class="f" x="262.79" y="106.0" width="2.80" height="18" fill="rgb(223,173,88)"/>
+</g>
+<g><title>_compiler.py:39:_compile (3.14 ms, 0.06%)</title><rect class="f" x="263.33" y="87.0" width="0.75" height="18" fill="rgb(223,173,88)"/>
+</g>
+<g><title>_parser.py:962:parse (14.48 ms, 0.28%)</title><rect class="f" x="265.88" y="125.0" width="3.46" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>_parser.py:452:_parse_sub (13.99 ms, 0.27%)</title><rect class="f" x="265.91" y="106.0" width="3.34" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>_parser.py:511:_parse (12.83 ms, 0.24%)</title><rect class="f" x="265.96" y="87.0" width="3.06" height="18" fill="rgb(245,195,90)"/>
+</g>
+<g><title>experiments/spectral_feedback.py:1:&lt;module&gt; (2.98 ms, 0.06%)</title><rect class="f" x="270.08" y="201.0" width="0.71" height="18" fill="rgb(219,99,64)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1333:_find_and_load (2.96 ms, 0.06%)</title><rect class="f" x="270.08" y="182.0" width="0.71" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>navier_accel.py:1:&lt;module&gt; (8.11 ms, 0.15%)</title><rect class="f" x="273.29" y="201.0" width="1.94" height="18" fill="rgb(243,193,88)"/>
+</g>
+<g><title>navier_accel.py:57:_build (5.95 ms, 0.11%)</title><rect class="f" x="273.79" y="182.0" width="1.42" height="18" fill="rgb(227,177,112)"/>
+</g>
+<g><title>__init__.py:406:__init__ (4.73 ms, 0.09%)</title><rect class="f" x="273.85" y="163.0" width="1.13" height="18" fill="rgb(235,155,110)"/>
+</g>
+<g><title>__init__.py:443:_load_library (4.71 ms, 0.09%)</title><rect class="f" x="273.85" y="144.0" width="1.12" height="18" fill="rgb(240,160,75)"/>
+</g>
+<g><title>built-in method _ctypes.dlopen (4.70 ms, 0.09%)</title><rect class="f" x="273.85" y="125.0" width="1.12" height="18" fill="rgb(247,197,92)"/>
+</g>
+<g><title>rules.py:1:&lt;module&gt; (4.63 ms, 0.09%)</title><rect class="f" x="275.94" y="201.0" width="1.11" height="18" fill="rgb(244,164,99)"/>
+</g>
+<g><title>version.py:1:&lt;module&gt; (2.78 ms, 0.05%)</title><rect class="f" x="278.65" y="201.0" width="0.66" height="18" fill="rgb(240,160,75)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:810:get_code (118.37 ms, 2.25%)</title><rect class="f" x="280.91" y="239.0" width="28.27" height="18" fill="rgb(227,177,112)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:239:cache_from_source (3.11 ms, 0.06%)</title><rect class="f" x="280.92" y="220.0" width="0.74" height="18" fill="rgb(239,159,94)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:498:_compile_bytecode (33.64 ms, 0.64%)</title><rect class="f" x="282.27" y="220.0" width="8.03" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>built-in method marshal.loads (27.68 ms, 0.53%)</title><rect class="f" x="282.31" y="201.0" width="6.61" height="18" fill="rgb(244,194,89)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:919:get_data (69.27 ms, 1.32%)</title><rect class="f" x="290.71" y="220.0" width="16.54" height="18" fill="rgb(233,153,88)"/>
+</g>
+<g><title>built-in method _io.open_code (32.56 ms, 0.62%)</title><rect class="f" x="290.71" y="201.0" width="7.77" height="18" fill="rgb(230,150,85)"/>
+</g>
+<g><title>method &#x27;__exit__&#x27; of &#x27;_io._IOBase&#x27; objects (2.77 ms, 0.05%)</title><rect class="f" x="298.55" y="201.0" width="0.66" height="18" fill="rgb(221,171,106)"/>
+</g>
+<g><title>method &#x27;read&#x27; of &#x27;_io.BufferedReader&#x27; objects (32.58 ms, 0.62%)</title><rect class="f" x="299.21" y="201.0" width="7.78" height="18" fill="rgb(227,177,112)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:938:path_stats (3.06 ms, 0.06%)</title><rect class="f" x="307.25" y="220.0" width="0.73" height="18" fill="rgb(221,141,96)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:145:_path_stat (2.88 ms, 0.05%)</title><rect class="f" x="307.25" y="201.0" width="0.69" height="18" fill="rgb(229,149,84)"/>
+</g>
+<g><title>built-in method posix.stat (2.83 ms, 0.05%)</title><rect class="f" x="307.25" y="182.0" width="0.68" height="18" fill="rgb(222,172,107)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:448:__enter__ (11.37 ms, 0.22%)</title><rect class="f" x="311.84" y="296.0" width="2.72" height="18" fill="rgb(245,165,80)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:304:acquire (7.76 ms, 0.15%)</title><rect class="f" x="311.84" y="277.0" width="1.85" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:162:__enter__ (3.50 ms, 0.07%)</title><rect class="f" x="311.85" y="258.0" width="0.84" height="18" fill="rgb(248,198,93)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:124:setdefault (2.60 ms, 0.05%)</title><rect class="f" x="311.85" y="239.0" width="0.62" height="18" fill="rgb(222,172,107)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:479:__exit__ (3.03 ms, 0.06%)</title><rect class="f" x="314.56" y="296.0" width="0.72" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>experiments/spectral_feedback.py:42:run (3319.70 ms, 63.12%)</title><rect class="f" x="316.09" y="353.0" width="792.79" height="18" fill="rgb(221,91,66)"/>
+<text class="lbl" x="319.09" y="366.0">experiments/spectral_feedback.py:42:run</text>
+</g>
+<g><title>experiments/spectral_feedback.py:127:rhs (3049.24 ms, 57.98%)</title><rect class="f" x="316.58" y="334.0" width="728.20" height="18" fill="rgb(226,106,71)"/>
+<text class="lbl" x="319.58" y="347.0">experiments/spectral_feedback.py:127:rhs</text>
+</g>
+<g><title>experiments/spectral_feedback.py:28:_rfft2_fast (839.16 ms, 15.96%)</title><rect class="f" x="316.58" y="315.0" width="200.40" height="18" fill="rgb(240,180,60)"/>
+<text class="lbl" x="319.58" y="328.0">experiments/spectral_feedba..</text>
+</g>
+<g><title>_backend.py:19:__ua_function__ (803.73 ms, 15.28%)</title><rect class="f" x="316.58" y="296.0" width="191.94" height="18" fill="rgb(233,153,108)"/>
+<text class="lbl" x="319.58" y="309.0">_backend.py:19:__ua_funct..</text>
+</g>
+<g><title>_basic_backend.py:113:fftn (5.51 ms, 0.10%)</title><rect class="f" x="316.58" y="277.0" width="1.32" height="18" fill="rgb(252,192,72)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (5.49 ms, 0.10%)</title><rect class="f" x="316.58" y="258.0" width="1.31" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:186:c2rn (3.53 ms, 0.07%)</title><rect class="f" x="317.00" y="239.0" width="0.84" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>_basic_backend.py:120:ifftn (8.51 ms, 0.16%)</title><rect class="f" x="317.89" y="277.0" width="2.03" height="18" fill="rgb(254,194,74)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (8.47 ms, 0.16%)</title><rect class="f" x="317.89" y="258.0" width="2.02" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (2.55 ms, 0.05%)</title><rect class="f" x="317.93" y="239.0" width="0.61" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>basic.py:186:c2rn (5.44 ms, 0.10%)</title><rect class="f" x="318.54" y="239.0" width="1.30" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (3.80 ms, 0.07%)</title><rect class="f" x="318.57" y="220.0" width="0.91" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>_basic_backend.py:136:rfftn (15.87 ms, 0.30%)</title><rect class="f" x="319.93" y="277.0" width="3.79" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (15.63 ms, 0.30%)</title><rect class="f" x="319.93" y="258.0" width="3.73" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (4.72 ms, 0.09%)</title><rect class="f" x="320.00" y="239.0" width="1.13" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>basic.py:186:c2rn (10.02 ms, 0.19%)</title><rect class="f" x="321.13" y="239.0" width="2.39" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (6.97 ms, 0.13%)</title><rect class="f" x="321.18" y="220.0" width="1.66" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>_basic_backend.py:142:rfft2 (238.63 ms, 4.54%)</title><rect class="f" x="323.71" y="277.0" width="56.99" height="18" fill="rgb(253,163,78)"/>
+<text class="lbl" x="326.71" y="290.0">_basi..</text>
+</g>
+<g><title>_basic_backend.py:136:rfftn (235.58 ms, 4.48%)</title><rect class="f" x="323.71" y="258.0" width="56.26" height="18" fill="rgb(252,202,62)"/>
+<text class="lbl" x="326.71" y="271.0">_basi..</text>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (232.11 ms, 4.41%)</title><rect class="f" x="323.71" y="239.0" width="55.43" height="18" fill="rgb(224,144,99)"/>
+<text class="lbl" x="326.71" y="252.0">_basi..</text>
+</g>
+<g><title>basic.py:126:c2cn (4.15 ms, 0.08%)</title><rect class="f" x="323.91" y="220.0" width="0.99" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2c (3.69 ms, 0.07%)</title><rect class="f" x="323.91" y="201.0" width="0.88" height="18" fill="rgb(240,190,85)"/>
+</g>
+<g><title>basic.py:157:r2cn (70.16 ms, 1.33%)</title><rect class="f" x="324.90" y="220.0" width="16.76" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (2.75 ms, 0.05%)</title><rect class="f" x="324.96" y="201.0" width="0.66" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (31.01 ms, 0.59%)</title><rect class="f" x="325.66" y="201.0" width="7.41" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>helper.py:114:_asfarray (6.20 ms, 0.12%)</title><rect class="f" x="333.07" y="201.0" width="1.48" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (3.76 ms, 0.07%)</title><rect class="f" x="334.55" y="201.0" width="0.90" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (2.73 ms, 0.05%)</title><rect class="f" x="335.53" y="201.0" width="0.65" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (15.54 ms, 0.30%)</title><rect class="f" x="336.18" y="201.0" width="3.71" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (5.62 ms, 0.11%)</title><rect class="f" x="336.48" y="182.0" width="1.34" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method builtins.isinstance (2.71 ms, 0.05%)</title><rect class="f" x="336.64" y="163.0" width="0.65" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>basic.py:186:c2rn (148.49 ms, 2.82%)</title><rect class="f" x="341.66" y="220.0" width="35.46" height="18" fill="rgb(230,180,75)"/>
+<text class="lbl" x="344.66" y="233.0">ba..</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (2.98 ms, 0.06%)</title><rect class="f" x="341.71" y="201.0" width="0.71" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (103.13 ms, 1.96%)</title><rect class="f" x="342.47" y="201.0" width="24.63" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:114:_asfarray (6.83 ms, 0.13%)</title><rect class="f" x="367.10" y="201.0" width="1.63" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (3.84 ms, 0.07%)</title><rect class="f" x="368.73" y="201.0" width="0.92" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (2.62 ms, 0.05%)</title><rect class="f" x="369.76" y="201.0" width="0.62" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (19.45 ms, 0.37%)</title><rect class="f" x="370.39" y="201.0" width="4.64" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (7.03 ms, 0.13%)</title><rect class="f" x="370.75" y="182.0" width="1.68" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method builtins.isinstance (3.40 ms, 0.06%)</title><rect class="f" x="370.96" y="163.0" width="0.81" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (36.08 ms, 0.69%)</title><rect class="f" x="380.70" y="277.0" width="8.62" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (35.80 ms, 0.68%)</title><rect class="f" x="380.70" y="258.0" width="8.55" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (10.82 ms, 0.21%)</title><rect class="f" x="380.88" y="239.0" width="2.58" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (4.79 ms, 0.09%)</title><rect class="f" x="381.00" y="220.0" width="1.14" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>basic.py:186:c2rn (22.92 ms, 0.44%)</title><rect class="f" x="383.46" y="239.0" width="5.47" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (15.94 ms, 0.30%)</title><rect class="f" x="383.59" y="220.0" width="3.81" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (3.00 ms, 0.06%)</title><rect class="f" x="387.90" y="220.0" width="0.72" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (479.03 ms, 9.11%)</title><rect class="f" x="389.32" y="277.0" width="114.40" height="18" fill="rgb(248,203,83)"/>
+<text class="lbl" x="392.32" y="290.0">_basic_backend..</text>
+</g>
+<g><title>_basic_backend.py:147:irfftn (476.32 ms, 9.06%)</title><rect class="f" x="389.32" y="258.0" width="113.75" height="18" fill="rgb(252,202,62)"/>
+<text class="lbl" x="392.32" y="271.0">_basic_backend..</text>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (472.58 ms, 8.99%)</title><rect class="f" x="389.32" y="239.0" width="112.86" height="18" fill="rgb(224,144,99)"/>
+<text class="lbl" x="392.32" y="252.0">_basic_backen..</text>
+</g>
+<g><title>basic.py:126:c2cn (8.53 ms, 0.16%)</title><rect class="f" x="389.72" y="220.0" width="2.04" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2c (7.52 ms, 0.14%)</title><rect class="f" x="389.72" y="201.0" width="1.80" height="18" fill="rgb(240,190,85)"/>
+</g>
+<g><title>basic.py:157:r2cn (142.85 ms, 2.72%)</title><rect class="f" x="391.76" y="220.0" width="34.11" height="18" fill="rgb(249,169,84)"/>
+<text class="lbl" x="394.76" y="233.0">ba..</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (5.59 ms, 0.11%)</title><rect class="f" x="391.88" y="201.0" width="1.33" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>_type_check_impl.py:265:iscomplexobj (2.51 ms, 0.05%)</title><rect class="f" x="391.97" y="182.0" width="0.60" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (63.12 ms, 1.20%)</title><rect class="f" x="393.30" y="201.0" width="15.07" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>helper.py:114:_asfarray (12.64 ms, 0.24%)</title><rect class="f" x="408.37" y="201.0" width="3.02" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (7.64 ms, 0.15%)</title><rect class="f" x="411.39" y="201.0" width="1.83" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (5.56 ms, 0.11%)</title><rect class="f" x="413.39" y="201.0" width="1.33" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>built-in method builtins.getattr (4.32 ms, 0.08%)</title><rect class="f" x="413.39" y="182.0" width="1.03" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (31.66 ms, 0.60%)</title><rect class="f" x="414.72" y="201.0" width="7.56" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (11.45 ms, 0.22%)</title><rect class="f" x="415.32" y="182.0" width="2.73" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method builtins.isinstance (5.54 ms, 0.11%)</title><rect class="f" x="415.66" y="163.0" width="1.32" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen abc&gt;:117:__instancecheck__ (2.82 ms, 0.05%)</title><rect class="f" x="415.66" y="144.0" width="0.67" height="18" fill="rgb(227,177,92)"/>
+</g>
+<g><title>basic.py:186:c2rn (302.28 ms, 5.75%)</title><rect class="f" x="425.87" y="220.0" width="72.19" height="18" fill="rgb(230,180,75)"/>
+<text class="lbl" x="428.87" y="233.0">basic.p..</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (6.07 ms, 0.12%)</title><rect class="f" x="425.97" y="201.0" width="1.45" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>_type_check_impl.py:265:iscomplexobj (2.73 ms, 0.05%)</title><rect class="f" x="426.08" y="182.0" width="0.65" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (209.90 ms, 3.99%)</title><rect class="f" x="427.52" y="201.0" width="50.13" height="18" fill="rgb(245,210,70)"/>
+<text class="lbl" x="430.52" y="214.0">buil..</text>
+</g>
+<g><title>helper.py:114:_asfarray (13.95 ms, 0.27%)</title><rect class="f" x="477.64" y="201.0" width="3.33" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (7.82 ms, 0.15%)</title><rect class="f" x="480.98" y="201.0" width="1.87" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (5.33 ms, 0.10%)</title><rect class="f" x="483.07" y="201.0" width="1.27" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>built-in method builtins.getattr (4.14 ms, 0.08%)</title><rect class="f" x="483.07" y="182.0" width="0.99" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (39.60 ms, 0.75%)</title><rect class="f" x="484.35" y="201.0" width="9.46" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (14.32 ms, 0.27%)</title><rect class="f" x="485.10" y="182.0" width="3.42" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method builtins.isinstance (6.93 ms, 0.13%)</title><rect class="f" x="485.52" y="163.0" width="1.65" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen abc&gt;:117:__instancecheck__ (3.53 ms, 0.07%)</title><rect class="f" x="485.52" y="144.0" width="0.84" height="18" fill="rgb(227,177,92)"/>
+</g>
+<g><title>built-in method builtins.getattr (3.63 ms, 0.07%)</title><rect class="f" x="503.72" y="277.0" width="0.87" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>built-in method numpy.asarray (3.17 ms, 0.06%)</title><rect class="f" x="508.52" y="296.0" width="0.76" height="18" fill="rgb(226,146,101)"/>
+</g>
+<g><title>experiments/spectral_feedback.py:35:_irfft2_fast (1631.84 ms, 31.03%)</title><rect class="f" x="516.98" y="315.0" width="389.70" height="18" fill="rgb(243,163,58)"/>
+<text class="lbl" x="519.98" y="328.0">experiments/spectral_feedback.py:35:_irfft2_fast</text>
+</g>
+<g><title>_backend.py:19:__ua_function__ (1590.24 ms, 30.24%)</title><rect class="f" x="516.98" y="296.0" width="379.77" height="18" fill="rgb(233,153,108)"/>
+<text class="lbl" x="519.98" y="309.0">_backend.py:19:__ua_function__</text>
+</g>
+<g><title>_basic_backend.py:113:fftn (10.98 ms, 0.21%)</title><rect class="f" x="516.98" y="277.0" width="2.62" height="18" fill="rgb(252,192,72)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (10.94 ms, 0.21%)</title><rect class="f" x="516.98" y="258.0" width="2.61" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (3.30 ms, 0.06%)</title><rect class="f" x="517.03" y="239.0" width="0.79" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>basic.py:186:c2rn (7.01 ms, 0.13%)</title><rect class="f" x="517.82" y="239.0" width="1.67" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (4.89 ms, 0.09%)</title><rect class="f" x="517.85" y="220.0" width="1.17" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>_basic_backend.py:120:ifftn (16.95 ms, 0.32%)</title><rect class="f" x="519.60" y="277.0" width="4.05" height="18" fill="rgb(254,194,74)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (16.88 ms, 0.32%)</title><rect class="f" x="519.60" y="258.0" width="4.03" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (5.10 ms, 0.10%)</title><rect class="f" x="519.68" y="239.0" width="1.22" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>basic.py:186:c2rn (10.82 ms, 0.21%)</title><rect class="f" x="520.90" y="239.0" width="2.58" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (7.52 ms, 0.14%)</title><rect class="f" x="520.96" y="220.0" width="1.80" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>_basic_backend.py:136:rfftn (31.41 ms, 0.60%)</title><rect class="f" x="523.65" y="277.0" width="7.50" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (30.95 ms, 0.59%)</title><rect class="f" x="523.65" y="258.0" width="7.39" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (9.36 ms, 0.18%)</title><rect class="f" x="523.80" y="239.0" width="2.23" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (4.14 ms, 0.08%)</title><rect class="f" x="523.90" y="220.0" width="0.99" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>basic.py:186:c2rn (19.82 ms, 0.38%)</title><rect class="f" x="526.04" y="239.0" width="4.73" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (13.78 ms, 0.26%)</title><rect class="f" x="526.14" y="220.0" width="3.29" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (2.60 ms, 0.05%)</title><rect class="f" x="529.87" y="220.0" width="0.62" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>_basic_backend.py:142:rfft2 (472.11 ms, 8.98%)</title><rect class="f" x="531.15" y="277.0" width="112.74" height="18" fill="rgb(253,163,78)"/>
+<text class="lbl" x="534.15" y="290.0">_basic_backen..</text>
+</g>
+<g><title>_basic_backend.py:136:rfftn (466.08 ms, 8.86%)</title><rect class="f" x="531.15" y="258.0" width="111.30" height="18" fill="rgb(252,202,62)"/>
+<text class="lbl" x="534.15" y="271.0">_basic_backen..</text>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (459.21 ms, 8.73%)</title><rect class="f" x="531.15" y="239.0" width="109.67" height="18" fill="rgb(224,144,99)"/>
+<text class="lbl" x="534.15" y="252.0">_basic_backen..</text>
+</g>
+<g><title>basic.py:126:c2cn (8.29 ms, 0.16%)</title><rect class="f" x="531.54" y="220.0" width="1.98" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2c (7.31 ms, 0.14%)</title><rect class="f" x="531.54" y="201.0" width="1.74" height="18" fill="rgb(240,190,85)"/>
+</g>
+<g><title>basic.py:157:r2cn (138.81 ms, 2.64%)</title><rect class="f" x="533.52" y="220.0" width="33.15" height="18" fill="rgb(249,169,84)"/>
+<text class="lbl" x="536.52" y="233.0">ba..</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (5.43 ms, 0.10%)</title><rect class="f" x="533.63" y="201.0" width="1.30" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (61.34 ms, 1.17%)</title><rect class="f" x="535.02" y="201.0" width="14.65" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>helper.py:114:_asfarray (12.28 ms, 0.23%)</title><rect class="f" x="549.66" y="201.0" width="2.93" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (7.43 ms, 0.14%)</title><rect class="f" x="552.60" y="201.0" width="1.77" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (5.40 ms, 0.10%)</title><rect class="f" x="554.54" y="201.0" width="1.29" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>built-in method builtins.getattr (4.20 ms, 0.08%)</title><rect class="f" x="554.54" y="182.0" width="1.00" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (30.76 ms, 0.58%)</title><rect class="f" x="555.83" y="201.0" width="7.35" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (11.13 ms, 0.21%)</title><rect class="f" x="556.42" y="182.0" width="2.66" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method builtins.isinstance (5.38 ms, 0.10%)</title><rect class="f" x="556.74" y="163.0" width="1.29" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen abc&gt;:117:__instancecheck__ (2.74 ms, 0.05%)</title><rect class="f" x="556.74" y="144.0" width="0.65" height="18" fill="rgb(227,177,92)"/>
+</g>
+<g><title>basic.py:186:c2rn (293.72 ms, 5.58%)</title><rect class="f" x="566.67" y="220.0" width="70.14" height="18" fill="rgb(230,180,75)"/>
+<text class="lbl" x="569.67" y="233.0">basic.p..</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (5.90 ms, 0.11%)</title><rect class="f" x="566.77" y="201.0" width="1.41" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>_type_check_impl.py:265:iscomplexobj (2.65 ms, 0.05%)</title><rect class="f" x="566.87" y="182.0" width="0.63" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (203.97 ms, 3.88%)</title><rect class="f" x="568.27" y="201.0" width="48.71" height="18" fill="rgb(245,210,70)"/>
+<text class="lbl" x="571.27" y="214.0">buil..</text>
+</g>
+<g><title>helper.py:114:_asfarray (13.54 ms, 0.26%)</title><rect class="f" x="616.98" y="201.0" width="3.23" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (7.60 ms, 0.14%)</title><rect class="f" x="620.21" y="201.0" width="1.82" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (5.18 ms, 0.10%)</title><rect class="f" x="622.25" y="201.0" width="1.24" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>built-in method builtins.getattr (4.02 ms, 0.08%)</title><rect class="f" x="622.25" y="182.0" width="0.96" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (38.48 ms, 0.73%)</title><rect class="f" x="623.49" y="201.0" width="9.19" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (13.91 ms, 0.26%)</title><rect class="f" x="624.22" y="182.0" width="3.32" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method builtins.isinstance (6.73 ms, 0.13%)</title><rect class="f" x="624.63" y="163.0" width="1.61" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen abc&gt;:117:__instancecheck__ (3.42 ms, 0.07%)</title><rect class="f" x="624.63" y="144.0" width="0.82" height="18" fill="rgb(227,177,92)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (71.51 ms, 1.36%)</title><rect class="f" x="643.89" y="277.0" width="17.08" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (70.95 ms, 1.35%)</title><rect class="f" x="643.89" y="258.0" width="16.94" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (21.46 ms, 0.41%)</title><rect class="f" x="644.25" y="239.0" width="5.12" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (9.48 ms, 0.18%)</title><rect class="f" x="644.49" y="220.0" width="2.26" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (4.75 ms, 0.09%)</title><rect class="f" x="647.70" y="220.0" width="1.13" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>basic.py:186:c2rn (45.40 ms, 0.86%)</title><rect class="f" x="649.38" y="239.0" width="10.84" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (31.52 ms, 0.60%)</title><rect class="f" x="649.63" y="220.0" width="7.53" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (5.94 ms, 0.11%)</title><rect class="f" x="658.16" y="220.0" width="1.42" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (947.52 ms, 18.02%)</title><rect class="f" x="660.97" y="277.0" width="226.28" height="18" fill="rgb(248,203,83)"/>
+<text class="lbl" x="663.97" y="290.0">_basic_backend.py:153:irfft2</text>
+</g>
+<g><title>_basic_backend.py:147:irfftn (942.17 ms, 17.91%)</title><rect class="f" x="660.97" y="258.0" width="225.00" height="18" fill="rgb(252,202,62)"/>
+<text class="lbl" x="663.97" y="271.0">_basic_backend.py:147:irfftn</text>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (934.77 ms, 17.77%)</title><rect class="f" x="660.97" y="239.0" width="223.23" height="18" fill="rgb(224,144,99)"/>
+<text class="lbl" x="663.97" y="252.0">_basic_backend.py:52:_execute_nD</text>
+</g>
+<g><title>_array_api_override.py:73:array_namespace (3.34 ms, 0.06%)</title><rect class="f" x="660.97" y="220.0" width="0.80" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>basic.py:126:c2cn (16.86 ms, 0.32%)</title><rect class="f" x="661.77" y="220.0" width="4.03" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2c (14.87 ms, 0.28%)</title><rect class="f" x="661.77" y="201.0" width="3.55" height="18" fill="rgb(240,190,85)"/>
+</g>
+<g><title>basic.py:157:r2cn (282.58 ms, 5.37%)</title><rect class="f" x="665.80" y="220.0" width="67.48" height="18" fill="rgb(249,169,84)"/>
+<text class="lbl" x="668.80" y="233.0">basic.p..</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (11.05 ms, 0.21%)</title><rect class="f" x="666.03" y="201.0" width="2.64" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>_type_check_impl.py:265:iscomplexobj (4.97 ms, 0.09%)</title><rect class="f" x="666.22" y="182.0" width="1.19" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (124.86 ms, 2.37%)</title><rect class="f" x="668.84" y="201.0" width="29.82" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>helper.py:114:_asfarray (25.02 ms, 0.48%)</title><rect class="f" x="698.66" y="201.0" width="5.98" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>built-in method numpy.array (3.50 ms, 0.07%)</title><rect class="f" x="698.98" y="182.0" width="0.84" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>method &#x27;newbyteorder&#x27; of &#x27;numpy.dtype&#x27; objects (3.48 ms, 0.07%)</title><rect class="f" x="699.82" y="182.0" width="0.83" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (15.12 ms, 0.29%)</title><rect class="f" x="704.64" y="201.0" width="3.61" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (10.99 ms, 0.21%)</title><rect class="f" x="708.60" y="201.0" width="2.63" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>built-in method builtins.getattr (8.54 ms, 0.16%)</title><rect class="f" x="708.60" y="182.0" width="2.04" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (62.61 ms, 1.19%)</title><rect class="f" x="711.23" y="201.0" width="14.95" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (22.64 ms, 0.43%)</title><rect class="f" x="712.41" y="182.0" width="5.41" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method _operator.index (2.78 ms, 0.05%)</title><rect class="f" x="712.41" y="163.0" width="0.66" height="18" fill="rgb(235,155,110)"/>
+</g>
+<g><title>built-in method builtins.isinstance (10.95 ms, 0.21%)</title><rect class="f" x="713.08" y="163.0" width="2.62" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen abc&gt;:117:__instancecheck__ (5.57 ms, 0.11%)</title><rect class="f" x="713.08" y="144.0" width="1.33" height="18" fill="rgb(227,177,92)"/>
+</g>
+<g><title>built-in method _abc._abc_instancecheck (2.96 ms, 0.06%)</title><rect class="f" x="713.08" y="125.0" width="0.71" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>helper.py:84:&lt;genexpr&gt; (2.93 ms, 0.06%)</title><rect class="f" x="717.82" y="182.0" width="0.70" height="18" fill="rgb(235,155,90)"/>
+</g>
+<g><title>basic.py:186:c2rn (597.89 ms, 11.37%)</title><rect class="f" x="733.28" y="220.0" width="142.78" height="18" fill="rgb(230,180,75)"/>
+<text class="lbl" x="736.28" y="233.0">basic.py:186:c2rn</text>
+</g>
+<g><title>_type_check_impl.py:307:isrealobj (12.01 ms, 0.23%)</title><rect class="f" x="733.48" y="201.0" width="2.87" height="18" fill="rgb(233,183,78)"/>
+</g>
+<g><title>_type_check_impl.py:265:iscomplexobj (5.40 ms, 0.10%)</title><rect class="f" x="733.69" y="182.0" width="1.29" height="18" fill="rgb(226,176,111)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (415.14 ms, 7.89%)</title><rect class="f" x="736.54" y="201.0" width="99.14" height="18" fill="rgb(245,210,70)"/>
+<text class="lbl" x="739.54" y="214.0">built-in me..</text>
+</g>
+<g><title>helper.py:114:_asfarray (27.61 ms, 0.52%)</title><rect class="f" x="835.68" y="201.0" width="6.59" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>built-in method numpy.array (3.87 ms, 0.07%)</title><rect class="f" x="836.04" y="182.0" width="0.92" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>method &#x27;newbyteorder&#x27; of &#x27;numpy.dtype&#x27; objects (3.83 ms, 0.07%)</title><rect class="f" x="836.96" y="182.0" width="0.92" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>helper.py:146:_fix_shape (15.47 ms, 0.29%)</title><rect class="f" x="842.27" y="201.0" width="3.70" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>helper.py:195:_workers (10.54 ms, 0.20%)</title><rect class="f" x="846.42" y="201.0" width="2.52" height="18" fill="rgb(243,163,98)"/>
+</g>
+<g><title>built-in method builtins.getattr (8.19 ms, 0.16%)</title><rect class="f" x="846.42" y="182.0" width="1.96" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (78.33 ms, 1.49%)</title><rect class="f" x="848.94" y="201.0" width="18.70" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>built-in method builtins.len (3.11 ms, 0.06%)</title><rect class="f" x="848.94" y="182.0" width="0.74" height="18" fill="rgb(231,151,106)"/>
+</g>
+<g><title>helper.py:107:&lt;genexpr&gt; (3.12 ms, 0.06%)</title><rect class="f" x="849.68" y="182.0" width="0.74" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>helper.py:22:_iterable_of_int (28.32 ms, 0.54%)</title><rect class="f" x="850.43" y="182.0" width="6.76" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>built-in method _operator.index (3.48 ms, 0.07%)</title><rect class="f" x="850.43" y="163.0" width="0.83" height="18" fill="rgb(235,155,110)"/>
+</g>
+<g><title>built-in method builtins.isinstance (13.70 ms, 0.26%)</title><rect class="f" x="851.26" y="163.0" width="3.27" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen abc&gt;:117:__instancecheck__ (6.97 ms, 0.13%)</title><rect class="f" x="851.26" y="144.0" width="1.67" height="18" fill="rgb(227,177,92)"/>
+</g>
+<g><title>built-in method _abc._abc_instancecheck (3.71 ms, 0.07%)</title><rect class="f" x="851.26" y="125.0" width="0.89" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>helper.py:84:&lt;genexpr&gt; (3.67 ms, 0.07%)</title><rect class="f" x="857.19" y="182.0" width="0.88" height="18" fill="rgb(235,155,90)"/>
+</g>
+<g><title>built-in method builtins.getattr (7.19 ms, 0.14%)</title><rect class="f" x="887.25" y="277.0" width="1.72" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>built-in method numpy.asarray (5.33 ms, 0.10%)</title><rect class="f" x="896.75" y="296.0" width="1.27" height="18" fill="rgb(226,146,101)"/>
+</g>
+<g><title>experiments/spectral_feedback.py:28:_rfft2_fast (5.10 ms, 0.10%)</title><rect class="f" x="1044.77" y="334.0" width="1.22" height="18" fill="rgb(240,180,60)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (4.87 ms, 0.09%)</title><rect class="f" x="1044.77" y="315.0" width="1.16" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (3.01 ms, 0.06%)</title><rect class="f" x="1045.18" y="296.0" width="0.72" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (2.99 ms, 0.06%)</title><rect class="f" x="1045.18" y="277.0" width="0.71" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (2.97 ms, 0.06%)</title><rect class="f" x="1045.18" y="258.0" width="0.71" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>fromnumeric.py:2342:sum (40.53 ms, 0.77%)</title><rect class="f" x="1046.38" y="334.0" width="9.68" height="18" fill="rgb(228,148,103)"/>
+</g>
+<g><title>fromnumeric.py:66:_wrapreduction (28.62 ms, 0.54%)</title><rect class="f" x="1046.83" y="315.0" width="6.84" height="18" fill="rgb(231,181,76)"/>
+</g>
+<g><title>method &#x27;reduce&#x27; of &#x27;numpy.ufunc&#x27; objects (13.46 ms, 0.26%)</title><rect class="f" x="1047.26" y="296.0" width="3.21" height="18" fill="rgb(229,179,114)"/>
+</g>
+<g><title>docs/perf/profile_flame.py:84:_workload_curvature_fft (666.21 ms, 12.67%)</title><rect class="f" x="1108.90" y="372.0" width="159.10" height="18" fill="rgb(242,197,77)"/>
+<text class="lbl" x="1111.90" y="385.0">docs/perf/profile_fl..</text>
+</g>
+<g><title>__init__.py:71:import_module (22.04 ms, 0.42%)</title><rect class="f" x="1108.90" y="353.0" width="5.26" height="18" fill="rgb(229,179,114)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1378:_gcd_import (22.04 ms, 0.42%)</title><rect class="f" x="1108.90" y="334.0" width="5.26" height="18" fill="rgb(246,196,91)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1333:_find_and_load (22.04 ms, 0.42%)</title><rect class="f" x="1108.90" y="315.0" width="5.26" height="18" fill="rgb(221,141,76)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:1263:_find_and_load_unlocked (21.64 ms, 0.41%)</title><rect class="f" x="1108.90" y="296.0" width="5.17" height="18" fill="rgb(237,157,92)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (2.68 ms, 0.05%)</title><rect class="f" x="1109.23" y="277.0" width="0.64" height="18" fill="rgb(245,165,100)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:899:_load_unlocked (17.49 ms, 0.33%)</title><rect class="f" x="1109.87" y="277.0" width="4.18" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:1031:exec_module (2.67 ms, 0.05%)</title><rect class="f" x="1110.46" y="258.0" width="0.64" height="18" fill="rgb(225,145,80)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (2.67 ms, 0.05%)</title><rect class="f" x="1110.46" y="239.0" width="0.64" height="18" fill="rgb(245,165,100)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:741:exec_module (12.34 ms, 0.23%)</title><rect class="f" x="1111.10" y="258.0" width="2.95" height="18" fill="rgb(228,178,93)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap&gt;:541:_call_with_frames_removed (9.59 ms, 0.18%)</title><rect class="f" x="1111.10" y="239.0" width="2.29" height="18" fill="rgb(245,165,100)"/>
+</g>
+<g><title>built-in method _imp.create_dynamic (4.86 ms, 0.09%)</title><rect class="f" x="1111.10" y="220.0" width="1.16" height="18" fill="rgb(243,193,88)"/>
+</g>
+<g><title>built-in method builtins.exec (3.76 ms, 0.07%)</title><rect class="f" x="1112.48" y="220.0" width="0.90" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>&lt;frozen importlib._bootstrap_external&gt;:810:get_code (2.73 ms, 0.05%)</title><rect class="f" x="1113.39" y="239.0" width="0.65" height="18" fill="rgb(227,177,112)"/>
+</g>
+<g><title>experiments/curvature_fft.py:427:curvature (93.13 ms, 1.77%)</title><rect class="f" x="1114.16" y="353.0" width="22.24" height="18" fill="rgb(250,170,65)"/>
+</g>
+<g><title>_linalg.py:2615:norm (3.12 ms, 0.06%)</title><rect class="f" x="1114.16" y="334.0" width="0.74" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>built-in method builtins.max (4.96 ms, 0.09%)</title><rect class="f" x="1114.91" y="334.0" width="1.19" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (11.70 ms, 0.22%)</title><rect class="f" x="1116.16" y="334.0" width="2.79" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (4.97 ms, 0.09%)</title><rect class="f" x="1116.16" y="315.0" width="1.19" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (3.08 ms, 0.06%)</title><rect class="f" x="1116.58" y="296.0" width="0.73" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (3.06 ms, 0.06%)</title><rect class="f" x="1116.58" y="277.0" width="0.73" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (3.03 ms, 0.06%)</title><rect class="f" x="1116.58" y="258.0" width="0.72" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>experiments/curvature_fft.py:162:_qft_axis (6.35 ms, 0.12%)</title><rect class="f" x="1117.35" y="315.0" width="1.52" height="18" fill="rgb(249,184,79)"/>
+</g>
+<g><title>experiments/curvature_fft.py:196:_validated_modes (12.97 ms, 0.25%)</title><rect class="f" x="1118.95" y="334.0" width="3.10" height="18" fill="rgb(253,163,78)"/>
+</g>
+<g><title>experiments/curvature_fft.py:286:_transfer_projection (52.73 ms, 1.00%)</title><rect class="f" x="1122.05" y="334.0" width="12.59" height="18" fill="rgb(251,171,66)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (16.07 ms, 0.31%)</title><rect class="f" x="1122.79" y="315.0" width="3.84" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (6.90 ms, 0.13%)</title><rect class="f" x="1122.79" y="296.0" width="1.65" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (4.27 ms, 0.08%)</title><rect class="f" x="1123.38" y="277.0" width="1.02" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (4.25 ms, 0.08%)</title><rect class="f" x="1123.38" y="258.0" width="1.01" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (4.21 ms, 0.08%)</title><rect class="f" x="1123.38" y="239.0" width="1.01" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:186:c2rn (2.71 ms, 0.05%)</title><rect class="f" x="1123.70" y="220.0" width="0.65" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>experiments/curvature_fft.py:162:_qft_axis (8.66 ms, 0.16%)</title><rect class="f" x="1124.44" y="296.0" width="2.07" height="18" fill="rgb(249,184,79)"/>
+</g>
+<g><title>experiments/curvature_fft.py:218:_momentum (24.02 ms, 0.46%)</title><rect class="f" x="1126.63" y="315.0" width="5.74" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>experiments/curvature_fft.py:42:solver_modes (3.23 ms, 0.06%)</title><rect class="f" x="1136.40" y="353.0" width="0.77" height="18" fill="rgb(250,200,60)"/>
+</g>
+<g><title>experiments/curvature_fft.py:601:controls (295.84 ms, 5.62%)</title><rect class="f" x="1137.17" y="353.0" width="70.65" height="18" fill="rgb(243,183,63)"/>
+<text class="lbl" x="1140.17" y="366.0">experim..</text>
+</g>
+<g><title>experiments/curvature_fft.py:427:curvature (147.36 ms, 2.80%)</title><rect class="f" x="1137.43" y="334.0" width="35.19" height="18" fill="rgb(250,170,65)"/>
+<text class="lbl" x="1140.43" y="347.0">ex..</text>
+</g>
+<g><title>_linalg.py:2615:norm (4.92 ms, 0.09%)</title><rect class="f" x="1137.43" y="315.0" width="1.18" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>built-in method builtins.max (7.82 ms, 0.15%)</title><rect class="f" x="1138.61" y="315.0" width="1.87" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>experiments/curvature_fft.py:461:&lt;genexpr&gt; (2.68 ms, 0.05%)</title><rect class="f" x="1139.23" y="296.0" width="0.64" height="18" fill="rgb(242,192,87)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (18.58 ms, 0.35%)</title><rect class="f" x="1140.58" y="315.0" width="4.44" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (8.00 ms, 0.15%)</title><rect class="f" x="1140.58" y="296.0" width="1.91" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (4.93 ms, 0.09%)</title><rect class="f" x="1141.26" y="277.0" width="1.18" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (4.91 ms, 0.09%)</title><rect class="f" x="1141.26" y="258.0" width="1.17" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (4.87 ms, 0.09%)</title><rect class="f" x="1141.26" y="239.0" width="1.16" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:186:c2rn (3.13 ms, 0.06%)</title><rect class="f" x="1141.63" y="220.0" width="0.75" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>experiments/curvature_fft.py:162:_qft_axis (10.00 ms, 0.19%)</title><rect class="f" x="1142.49" y="296.0" width="2.39" height="18" fill="rgb(249,184,79)"/>
+</g>
+<g><title>experiments/curvature_fft.py:196:_validated_modes (20.57 ms, 0.39%)</title><rect class="f" x="1145.02" y="315.0" width="4.91" height="18" fill="rgb(253,163,78)"/>
+</g>
+<g><title>built-in method numpy.asarray (3.21 ms, 0.06%)</title><rect class="f" x="1145.22" y="296.0" width="0.77" height="18" fill="rgb(226,146,101)"/>
+</g>
+<g><title>method &#x27;get&#x27; of &#x27;dict&#x27; objects (2.61 ms, 0.05%)</title><rect class="f" x="1146.34" y="296.0" width="0.62" height="18" fill="rgb(230,150,85)"/>
+</g>
+<g><title>experiments/curvature_fft.py:286:_transfer_projection (83.43 ms, 1.59%)</title><rect class="f" x="1149.93" y="315.0" width="19.92" height="18" fill="rgb(251,171,66)"/>
+</g>
+<g><title>_linalg.py:2434:lstsq (3.60 ms, 0.07%)</title><rect class="f" x="1149.93" y="296.0" width="0.86" height="18" fill="rgb(245,165,100)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (25.54 ms, 0.49%)</title><rect class="f" x="1151.12" y="296.0" width="6.10" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (11.10 ms, 0.21%)</title><rect class="f" x="1151.12" y="277.0" width="2.65" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:142:rfft2 (3.32 ms, 0.06%)</title><rect class="f" x="1151.19" y="258.0" width="0.79" height="18" fill="rgb(253,163,78)"/>
+</g>
+<g><title>_basic_backend.py:136:rfftn (3.27 ms, 0.06%)</title><rect class="f" x="1151.19" y="239.0" width="0.78" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (3.22 ms, 0.06%)</title><rect class="f" x="1151.19" y="220.0" width="0.77" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (6.76 ms, 0.13%)</title><rect class="f" x="1152.09" y="258.0" width="1.61" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (6.72 ms, 0.13%)</title><rect class="f" x="1152.09" y="239.0" width="1.60" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (6.67 ms, 0.13%)</title><rect class="f" x="1152.09" y="220.0" width="1.59" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:186:c2rn (4.29 ms, 0.08%)</title><rect class="f" x="1152.60" y="201.0" width="1.02" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (3.00 ms, 0.06%)</title><rect class="f" x="1152.61" y="182.0" width="0.72" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>experiments/curvature_fft.py:162:_qft_axis (13.64 ms, 0.26%)</title><rect class="f" x="1153.77" y="277.0" width="3.26" height="18" fill="rgb(249,184,79)"/>
+</g>
+<g><title>experiments/curvature_fft.py:218:_momentum (37.82 ms, 0.72%)</title><rect class="f" x="1157.22" y="296.0" width="9.03" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>numeric.py:1563:cross (2.62 ms, 0.05%)</title><rect class="f" x="1170.79" y="315.0" width="0.62" height="18" fill="rgb(237,157,112)"/>
+</g>
+<g><title>experiments/curvature_fft.py:518:segment_residual (90.91 ms, 1.73%)</title><rect class="f" x="1172.85" y="334.0" width="21.71" height="18" fill="rgb(241,176,71)"/>
+</g>
+<g><title>experiments/curvature_fft.py:427:curvature (88.56 ms, 1.68%)</title><rect class="f" x="1173.16" y="315.0" width="21.15" height="18" fill="rgb(250,170,65)"/>
+</g>
+<g><title>_linalg.py:2615:norm (2.96 ms, 0.06%)</title><rect class="f" x="1173.16" y="296.0" width="0.71" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>built-in method builtins.max (4.72 ms, 0.09%)</title><rect class="f" x="1173.86" y="296.0" width="1.13" height="18" fill="rgb(229,149,104)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (11.10 ms, 0.21%)</title><rect class="f" x="1175.06" y="296.0" width="2.65" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (4.71 ms, 0.09%)</title><rect class="f" x="1175.06" y="277.0" width="1.13" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (2.91 ms, 0.06%)</title><rect class="f" x="1175.46" y="258.0" width="0.69" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (2.89 ms, 0.05%)</title><rect class="f" x="1175.46" y="239.0" width="0.69" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (2.87 ms, 0.05%)</title><rect class="f" x="1175.46" y="220.0" width="0.68" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>experiments/curvature_fft.py:162:_qft_axis (6.03 ms, 0.11%)</title><rect class="f" x="1176.18" y="277.0" width="1.44" height="18" fill="rgb(249,184,79)"/>
+</g>
+<g><title>experiments/curvature_fft.py:196:_validated_modes (12.34 ms, 0.23%)</title><rect class="f" x="1177.71" y="296.0" width="2.95" height="18" fill="rgb(253,163,78)"/>
+</g>
+<g><title>experiments/curvature_fft.py:286:_transfer_projection (50.17 ms, 0.95%)</title><rect class="f" x="1180.66" y="296.0" width="11.98" height="18" fill="rgb(251,171,66)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (15.28 ms, 0.29%)</title><rect class="f" x="1181.36" y="277.0" width="3.65" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (6.56 ms, 0.12%)</title><rect class="f" x="1181.36" y="258.0" width="1.57" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (4.06 ms, 0.08%)</title><rect class="f" x="1181.92" y="239.0" width="0.97" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (4.04 ms, 0.08%)</title><rect class="f" x="1181.92" y="220.0" width="0.96" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (4.01 ms, 0.08%)</title><rect class="f" x="1181.92" y="201.0" width="0.96" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:186:c2rn (2.58 ms, 0.05%)</title><rect class="f" x="1182.22" y="182.0" width="0.61" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>experiments/curvature_fft.py:162:_qft_axis (8.24 ms, 0.16%)</title><rect class="f" x="1182.93" y="258.0" width="1.97" height="18" fill="rgb(249,184,79)"/>
+</g>
+<g><title>experiments/curvature_fft.py:218:_momentum (22.86 ms, 0.43%)</title><rect class="f" x="1185.01" y="277.0" width="5.46" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>experiments/curvature_fft.py:562:convolution (6.68 ms, 0.13%)</title><rect class="f" x="1194.56" y="334.0" width="1.60" height="18" fill="rgb(243,193,88)"/>
+</g>
+<g><title>numeric.py:1563:cross (4.18 ms, 0.08%)</title><rect class="f" x="1194.84" y="315.0" width="1.00" height="18" fill="rgb(237,157,112)"/>
+</g>
+<g><title>numeric.py:1489:moveaxis (2.52 ms, 0.05%)</title><rect class="f" x="1194.93" y="296.0" width="0.60" height="18" fill="rgb(248,168,83)"/>
+</g>
+<g><title>experiments/curvature_fft.py:574:check_momentum (21.77 ms, 0.41%)</title><rect class="f" x="1196.16" y="334.0" width="5.20" height="18" fill="rgb(245,195,55)"/>
+</g>
+<g><title>fromnumeric.py:2474:any (2.80 ms, 0.05%)</title><rect class="f" x="1196.36" y="315.0" width="0.67" height="18" fill="rgb(241,161,96)"/>
+</g>
+<g><title>utils.py:1671:assert_allclose (7.89 ms, 0.15%)</title><rect class="f" x="1197.10" y="315.0" width="1.88" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>utils.py:738:assert_array_compare (7.54 ms, 0.14%)</title><rect class="f" x="1197.11" y="296.0" width="1.80" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>utils.py:1770:compare (3.87 ms, 0.07%)</title><rect class="f" x="1197.20" y="277.0" width="0.92" height="18" fill="rgb(246,166,81)"/>
+</g>
+<g><title>numeric.py:2320:isclose (3.79 ms, 0.07%)</title><rect class="f" x="1197.20" y="258.0" width="0.91" height="18" fill="rgb(243,163,78)"/>
+</g>
+<g><title>numeric.py:1563:cross (4.04 ms, 0.08%)</title><rect class="f" x="1201.42" y="334.0" width="0.96" height="18" fill="rgb(237,157,112)"/>
+</g>
+<g><title>utils.py:1671:assert_allclose (19.81 ms, 0.38%)</title><rect class="f" x="1202.40" y="334.0" width="4.73" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>utils.py:738:assert_array_compare (18.95 ms, 0.36%)</title><rect class="f" x="1202.43" y="315.0" width="4.53" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>utils.py:1770:compare (9.53 ms, 0.18%)</title><rect class="f" x="1202.74" y="296.0" width="2.28" height="18" fill="rgb(246,166,81)"/>
+</g>
+<g><title>numeric.py:2320:isclose (9.30 ms, 0.18%)</title><rect class="f" x="1202.74" y="277.0" width="2.22" height="18" fill="rgb(243,163,78)"/>
+</g>
+<g><title>utils.py:777:func_assert_same_pos (3.81 ms, 0.07%)</title><rect class="f" x="1205.03" y="296.0" width="0.91" height="18" fill="rgb(236,186,81)"/>
+</g>
+<g><title>experiments/curvature_fft.py:859:support_controls (38.42 ms, 0.73%)</title><rect class="f" x="1207.82" y="353.0" width="9.18" height="18" fill="rgb(241,161,56)"/>
+</g>
+<g><title>experiments/curvature_fft.py:427:curvature (15.83 ms, 0.30%)</title><rect class="f" x="1208.51" y="334.0" width="3.78" height="18" fill="rgb(250,170,65)"/>
+</g>
+<g><title>experiments/curvature_fft.py:286:_transfer_projection (9.04 ms, 0.17%)</title><rect class="f" x="1209.85" y="315.0" width="2.16" height="18" fill="rgb(251,171,66)"/>
+</g>
+<g><title>experiments/curvature_fft.py:182:_series (2.67 ms, 0.05%)</title><rect class="f" x="1209.97" y="296.0" width="0.64" height="18" fill="rgb(242,207,67)"/>
+</g>
+<g><title>experiments/curvature_fft.py:218:_momentum (4.22 ms, 0.08%)</title><rect class="f" x="1210.60" y="296.0" width="1.01" height="18" fill="rgb(241,191,86)"/>
+</g>
+<g><title>experiments/curvature_fft.py:574:check_momentum (17.70 ms, 0.34%)</title><rect class="f" x="1212.46" y="334.0" width="4.23" height="18" fill="rgb(245,195,55)"/>
+</g>
+<g><title>utils.py:1671:assert_allclose (6.36 ms, 0.12%)</title><rect class="f" x="1213.22" y="315.0" width="1.52" height="18" fill="rgb(222,142,77)"/>
+</g>
+<g><title>utils.py:738:assert_array_compare (6.08 ms, 0.12%)</title><rect class="f" x="1213.23" y="296.0" width="1.45" height="18" fill="rgb(224,174,109)"/>
+</g>
+<g><title>utils.py:1770:compare (3.15 ms, 0.06%)</title><rect class="f" x="1213.28" y="277.0" width="0.75" height="18" fill="rgb(246,166,81)"/>
+</g>
+<g><title>numeric.py:2320:isclose (3.08 ms, 0.06%)</title><rect class="f" x="1213.28" y="258.0" width="0.73" height="18" fill="rgb(243,163,78)"/>
+</g>
+<g><title>navier_spectral_core.py:827:evolve (210.58 ms, 4.00%)</title><rect class="f" x="1217.61" y="353.0" width="50.29" height="18" fill="rgb(226,146,81)"/>
+<text class="lbl" x="1220.61" y="366.0">navi..</text>
+</g>
+<g><title>navier_spectral_core.py:709:step_ifrk4 (209.99 ms, 3.99%)</title><rect class="f" x="1217.71" y="334.0" width="50.15" height="18" fill="rgb(223,173,108)"/>
+<text class="lbl" x="1220.71" y="347.0">navi..</text>
+</g>
+<g><title>navier_spectral_core.py:777:_step_ifrk4_fast (208.30 ms, 3.96%)</title><rect class="f" x="1217.98" y="315.0" width="49.75" height="18" fill="rgb(230,180,75)"/>
+<text class="lbl" x="1220.98" y="328.0">navi..</text>
+</g>
+<g><title>navier_spectral_core.py:802:stage (199.50 ms, 3.79%)</title><rect class="f" x="1218.46" y="296.0" width="47.64" height="18" fill="rgb(236,156,111)"/>
+<text class="lbl" x="1221.46" y="309.0">navi..</text>
+</g>
+<g><title>navier_spectral_core.py:644:_nl_into (199.30 ms, 3.79%)</title><rect class="f" x="1218.46" y="277.0" width="47.60" height="18" fill="rgb(227,177,112)"/>
+<text class="lbl" x="1221.46" y="290.0">navi..</text>
+</g>
+<g><title>navier_spectral_core.py:562:_bridge_inv (118.11 ms, 2.25%)</title><rect class="f" x="1218.46" y="258.0" width="28.21" height="18" fill="rgb(239,159,94)"/>
+</g>
+<g><title>navier_spectral_core.py:153:inverse (117.90 ms, 2.24%)</title><rect class="f" x="1218.46" y="239.0" width="28.16" height="18" fill="rgb(239,189,84)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (117.12 ms, 2.23%)</title><rect class="f" x="1218.46" y="220.0" width="27.97" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:142:rfft2 (34.88 ms, 0.66%)</title><rect class="f" x="1219.42" y="201.0" width="8.33" height="18" fill="rgb(253,163,78)"/>
+</g>
+<g><title>_basic_backend.py:136:rfftn (34.43 ms, 0.65%)</title><rect class="f" x="1219.42" y="182.0" width="8.22" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (33.92 ms, 0.65%)</title><rect class="f" x="1219.42" y="163.0" width="8.10" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (10.24 ms, 0.19%)</title><rect class="f" x="1219.59" y="144.0" width="2.45" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (4.55 ms, 0.09%)</title><rect class="f" x="1219.70" y="125.0" width="1.09" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>basic.py:186:c2rn (21.73 ms, 0.41%)</title><rect class="f" x="1222.04" y="144.0" width="5.19" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (15.12 ms, 0.29%)</title><rect class="f" x="1222.16" y="125.0" width="3.61" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (2.85 ms, 0.05%)</title><rect class="f" x="1226.24" y="125.0" width="0.68" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (5.23 ms, 0.10%)</title><rect class="f" x="1227.75" y="201.0" width="1.25" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (5.19 ms, 0.10%)</title><rect class="f" x="1227.75" y="182.0" width="1.24" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:186:c2rn (3.34 ms, 0.06%)</title><rect class="f" x="1228.15" y="163.0" width="0.80" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (70.02 ms, 1.33%)</title><rect class="f" x="1229.00" y="201.0" width="16.72" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (69.62 ms, 1.32%)</title><rect class="f" x="1229.00" y="182.0" width="16.63" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (69.07 ms, 1.31%)</title><rect class="f" x="1229.00" y="163.0" width="16.50" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (20.85 ms, 0.40%)</title><rect class="f" x="1229.35" y="144.0" width="4.98" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (9.26 ms, 0.18%)</title><rect class="f" x="1229.58" y="125.0" width="2.21" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (4.64 ms, 0.09%)</title><rect class="f" x="1232.70" y="125.0" width="1.11" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>basic.py:186:c2rn (44.22 ms, 0.84%)</title><rect class="f" x="1234.33" y="144.0" width="10.56" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (30.78 ms, 0.59%)</title><rect class="f" x="1234.57" y="125.0" width="7.35" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (5.80 ms, 0.11%)</title><rect class="f" x="1242.88" y="125.0" width="1.38" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>navier_spectral_core.py:565:_bridge_fwd (52.23 ms, 0.99%)</title><rect class="f" x="1246.66" y="258.0" width="12.47" height="18" fill="rgb(249,169,104)"/>
+</g>
+<g><title>navier_spectral_core.py:147:forward (52.04 ms, 0.99%)</title><rect class="f" x="1246.66" y="239.0" width="12.43" height="18" fill="rgb(226,176,91)"/>
+</g>
+<g><title>_backend.py:19:__ua_function__ (51.29 ms, 0.98%)</title><rect class="f" x="1246.66" y="220.0" width="12.25" height="18" fill="rgb(233,153,108)"/>
+</g>
+<g><title>_basic_backend.py:142:rfft2 (15.35 ms, 0.29%)</title><rect class="f" x="1247.06" y="201.0" width="3.67" height="18" fill="rgb(253,163,78)"/>
+</g>
+<g><title>_basic_backend.py:136:rfftn (15.16 ms, 0.29%)</title><rect class="f" x="1247.06" y="182.0" width="3.62" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (14.93 ms, 0.28%)</title><rect class="f" x="1247.06" y="163.0" width="3.57" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (4.51 ms, 0.09%)</title><rect class="f" x="1247.13" y="144.0" width="1.08" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>basic.py:186:c2rn (9.57 ms, 0.18%)</title><rect class="f" x="1248.21" y="144.0" width="2.28" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (6.66 ms, 0.13%)</title><rect class="f" x="1248.26" y="125.0" width="1.59" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>_basic_backend.py:153:irfft2 (30.81 ms, 0.59%)</title><rect class="f" x="1251.25" y="201.0" width="7.36" height="18" fill="rgb(248,203,83)"/>
+</g>
+<g><title>_basic_backend.py:147:irfftn (30.64 ms, 0.58%)</title><rect class="f" x="1251.25" y="182.0" width="7.32" height="18" fill="rgb(252,202,62)"/>
+</g>
+<g><title>_basic_backend.py:52:_execute_nD (30.40 ms, 0.58%)</title><rect class="f" x="1251.25" y="163.0" width="7.26" height="18" fill="rgb(224,144,99)"/>
+</g>
+<g><title>basic.py:157:r2cn (9.18 ms, 0.17%)</title><rect class="f" x="1251.40" y="144.0" width="2.19" height="18" fill="rgb(249,169,84)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.r2c (4.08 ms, 0.08%)</title><rect class="f" x="1251.50" y="125.0" width="0.97" height="18" fill="rgb(245,180,75)"/>
+</g>
+<g><title>basic.py:186:c2rn (19.47 ms, 0.37%)</title><rect class="f" x="1253.59" y="144.0" width="4.65" height="18" fill="rgb(230,180,75)"/>
+</g>
+<g><title>built-in method scipy.fft._duccfft.pyduccfft.c2r (13.55 ms, 0.26%)</title><rect class="f" x="1253.70" y="125.0" width="3.24" height="18" fill="rgb(245,210,70)"/>
+</g>
+<g><title>helper.py:47:_init_nd_shape_and_axes (2.55 ms, 0.05%)</title><rect class="f" x="1257.35" y="125.0" width="0.61" height="18" fill="rgb(237,187,82)"/>
+</g>
+<g><title>navier_spectral_core.py:568:fft_ptr (6.13 ms, 0.12%)</title><rect class="f" x="1259.14" y="258.0" width="1.46" height="18" fill="rgb(247,212,72)"/>
+</g>
+<g><title>navier_accel.py:147:ptr (4.96 ms, 0.09%)</title><rect class="f" x="1259.14" y="239.0" width="1.18" height="18" fill="rgb(225,145,80)"/>
+</g>
+<g><title>navier_spectral_core.py:584:ptr (2.60 ms, 0.05%)</title><rect class="f" x="1260.60" y="258.0" width="0.62" height="18" fill="rgb(234,154,109)"/>
+</g>
+</svg>

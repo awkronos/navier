@@ -1,0 +1,6 @@
+{"arm":"fmm_tree","work":"2048src->4096tgt order=8 depth=6","min_ms":1237.179,"median_ms":1341.123,"near":49282,"far":8339326}
+{"arm":"fmm_direct","work":"512x512 pair-sum","min_ms":5.336,"median_ms":5.336,"route":"rust_oracle"}
+{"arm":"mesh_forcing","work":"N=32 via_fmm=true","min_ms":25.569,"median_ms":25.851,"route":"rust_fmm"}
+{"arm":"mesh_forcing","work":"N=32 via_fmm=false","min_ms":11.927,"median_ms":12.087,"route":"rust_direct"}
+{"arm":"core_step","work":"N=32","min_ms":13.725,"median_ms":15.122,"route":"rust_f64_rustfft"}
+{"arm":"e8_step","work":"N=32","min_ms":2290.153,"median_ms":2348.853,"route":"e8_ds_kernel","backend":"e8"}

@@ -135,12 +135,153 @@ fn dealias_of(n: u64, fx: f32, fy: f32, fz: f32) -> bool {
   return abs(fx) < cut && abs(fy) < cut && abs(fz) < cut;
 }
 
-// ------------------------------------------------------------ DFT (n=16) --
-// One 1-D DFT line of complex entries start + j*stride, j=0..n-1, via
-// scratch[0..n) (gather) and scratch[n..2n) (transformed), scattered back
-// times `scale` (1.0 forward, 1/n^3 inverse). twid holds forward exp(-i p).
+// ------------------------------------------------------ FFT / DFT line ----
+// One 1-D complex transform along start + j*stride, j=0..n-1.
+// For power-of-two n (e.g. N=8, 16, 32, 64), runs iterative radix-2
+// Cooley-Tukey in Dekker double-single using `scr[0..n)` and the existing
+// `twid[p] = exp(-i 2 pi p / n)` table (O(n log n) with single-pass hi/lo).
+// Non-power-of-two n falls back to the direct O(n^2) DFT via scr[0..2n).
 fn dft_line(buf: inout[f32, m, 1], twid: read[f32, m, 1], scr: inout[f32, m, 1],
             m: u64, n: u64, start: u64, stride: u64, sgn: f32, scaleh: f32, scalel: f32) -> u64 {
+  let tmp = n;
+  let is_pow2 = 1;
+  let bits = 0;
+  while (tmp > 1) {
+    if ((tmp % 2) != 0) {
+      is_pow2 = 0;
+    }
+    tmp = tmp / 2;
+    bits = bits + 1;
+  }
+  if (is_pow2 == 1 && n >= 2) {
+    let gj = 0;
+    while (gj < n) {
+      let x = gj;
+      let rev = 0;
+      let b = 0;
+      while (b < bits) {
+        rev = rev * 2 + (x % 2);
+        x = x / 2;
+        b = b + 1;
+      }
+      let ge = start + gj * stride;
+      store(scr, rev * 4, buf[ge * 4]);
+      store(scr, rev * 4 + 1, buf[ge * 4 + 1]);
+      store(scr, rev * 4 + 2, buf[ge * 4 + 2]);
+      store(scr, rev * 4 + 3, buf[ge * 4 + 3]);
+      gj = gj + 1;
+    }
+    let half = 1;
+    while (half < n) {
+      let step = half * 2;
+      let tw_stride = n / step;
+      let base = 0;
+      while (base < n) {
+        let j = 0;
+        while (j < half) {
+          let i0 = base + j;
+          let i1 = i0 + half;
+          let urh = scr[i0 * 4];
+          let url = scr[i0 * 4 + 1];
+          let uih = scr[i0 * 4 + 2];
+          let uil = scr[i0 * 4 + 3];
+          let vrh = scr[i1 * 4];
+          let vrl = scr[i1 * 4 + 1];
+          let vih = scr[i1 * 4 + 2];
+          let vil = scr[i1 * 4 + 3];
+          let trh = vrh;
+          let trl = vrl;
+          let tih = vih;
+          let til = vil;
+          if (j > 0) {
+            let dp = j * tw_stride;
+            let wre = twid[dp * 4];
+            let wrelo = twid[dp * 4 + 1];
+            let wim = sgn * twid[dp * 4 + 2];
+            let wimlo = sgn * twid[dp * 4 + 3];
+            let p1 = vrh * wre;
+            let e1 = two_prod_e(vrh, wre, p1) + vrh * wrelo + vrl * wre;
+            let p1h = p1 + e1;
+            let p1l = e1 - (p1h - p1);
+            let p2 = vih * wim;
+            let e2 = two_prod_e(vih, wim, p2) + vih * wimlo + vil * wim;
+            let p2h = p2 + e2;
+            let p2l = e2 - (p2h - p2);
+            let sr = p1h - p2h;
+            let er = two_sum_e(p1h, -p2h, sr) + p1l - p2l;
+            trh = sr + er;
+            trl = er - (trh - sr);
+            let p3 = vrh * wim;
+            let e3 = two_prod_e(vrh, wim, p3) + vrh * wimlo + vrl * wim;
+            let p3h = p3 + e3;
+            let p3l = e3 - (p3h - p3);
+            let p4 = vih * wre;
+            let e4 = two_prod_e(vih, wre, p4) + vih * wrelo + vil * wre;
+            let p4h = p4 + e4;
+            let p4l = e4 - (p4h - p4);
+            let si = p3h + p4h;
+            let ei = two_sum_e(p3h, p4h, si) + p3l + p4l;
+            tih = si + ei;
+            til = ei - (tih - si);
+          }
+          let s0r = urh + trh;
+          let e0r = two_sum_e(urh, trh, s0r) + url + trl;
+          let h0r = s0r + e0r;
+          store(scr, i0 * 4, h0r);
+          store(scr, i0 * 4 + 1, e0r - (h0r - s0r));
+          let s0i = uih + tih;
+          let e0i = two_sum_e(uih, tih, s0i) + uil + til;
+          let h0i = s0i + e0i;
+          store(scr, i0 * 4 + 2, h0i);
+          store(scr, i0 * 4 + 3, e0i - (h0i - s0i));
+          let s1r = urh - trh;
+          let e1r = two_sum_e(urh, -trh, s1r) + url - trl;
+          let h1r = s1r + e1r;
+          store(scr, i1 * 4, h1r);
+          store(scr, i1 * 4 + 1, e1r - (h1r - s1r));
+          let s1i = uih - tih;
+          let e1i = two_sum_e(uih, -tih, s1i) + uil - til;
+          let h1i = s1i + e1i;
+          store(scr, i1 * 4 + 2, h1i);
+          store(scr, i1 * 4 + 3, e1i - (h1i - s1i));
+          j = j + 1;
+        }
+        base = base + step;
+      }
+      half = step;
+    }
+    let st = 0;
+    if (scaleh == 1.0 && scalel == 0.0) {
+      while (st < n) {
+        let se = start + st * stride;
+        store(buf, se * 4, scr[st * 4]);
+        store(buf, se * 4 + 1, scr[st * 4 + 1]);
+        store(buf, se * 4 + 2, scr[st * 4 + 2]);
+        store(buf, se * 4 + 3, scr[st * 4 + 3]);
+        st = st + 1;
+      }
+    } else {
+      while (st < n) {
+        let se = start + st * stride;
+        let srh = scr[st * 4];
+        let srl = scr[st * 4 + 1];
+        let pr = srh * scaleh;
+        let er = two_prod_e(srh, scaleh, pr) + srh * scalel + srl * scaleh;
+        let hr = pr + er;
+        store(buf, se * 4, hr);
+        store(buf, se * 4 + 1, er - (hr - pr));
+        let sih = scr[st * 4 + 2];
+        let sil = scr[st * 4 + 3];
+        let pi = sih * scaleh;
+        let ei = two_prod_e(sih, scaleh, pi) + sih * scalel + sil * scaleh;
+        let hi = pi + ei;
+        store(buf, se * 4 + 2, hi);
+        store(buf, se * 4 + 3, ei - (hi - pi));
+        st = st + 1;
+      }
+    }
+    return 0;
+  }
   let gj = 0;
   while (gj < n) {
     let ge = start + gj * stride;

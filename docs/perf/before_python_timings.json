@@ -1,0 +1,98 @@
+{
+  "phase": "before",
+  "bridge_status": {
+    "default_f32_backend": "z8_jit",
+    "default_f64_backend": "c_kernel",
+    "z8_jit_available": true,
+    "z8_jit_reason": "ok",
+    "z8_jit_key": "3e626bb6a8b9ba592b812e07fba658eefbe8ea68ab4509815e0282fbef196d49",
+    "zke8_root": "/Users/schizodactyl/zke8",
+    "e8_source": "/Users/schizodactyl/seats/forge/D55-NAVIER-Z8-CLEANUP/scripts/z8_navier_kernels.e8",
+    "c_kernel_available": true,
+    "c_kernel_reason": "ok",
+    "c_source": "/Users/schizodactyl/seats/forge/D55-NAVIER-Z8-CLEANUP/scripts/navier_kernels.c"
+  },
+  "total_wall_ms": 13505.323,
+  "spectral_feedback": {
+    "n36_ms": 3357.599,
+    "n48_ms": 7153.876,
+    "total_ms": 10511.475,
+    "r36_stdout": "n=36 dt=0.005: gain shells=[1 2 4 5 8]; forced signed modes=24; floor=1.300000\n  off         e0=1.14782403 e3=0.31543997 bound_at_3=0.46667042 max_ratio=0.99620126 trace_gain=0.0000 initial_power_removed=0.00000000\n  threshold   e0=1.14782403 e3=0.02141744 bound_at_3=0.46667042 max_ratio=0.99455082 trace_gain=16.2000 initial_power_removed=0.43575000\n  uniform low e0=1.14782403 e3=0.01019157 bound_at_3=0.46667042 max_ratio=0.99313732 trace_gain=27.6000 initial_power_removed=0.81075000",
+    "r48_stdout": "n=48 dt=0.0025: gain shells=[1 2 4 5 8]; forced signed modes=24; floor=1.300000\n  off         e0=1.14782403 e3=0.31543996 bound_at_3=0.46667042 max_ratio=0.99809752 trace_gain=0.0000 initial_power_removed=0.00000000\n  threshold   e0=1.14782403 e3=0.02141744 bound_at_3=0.46667042 max_ratio=0.99727148 trace_gain=16.2000 initial_power_removed=0.43575000\n  uniform low e0=1.14782403 e3=0.01019157 bound_at_3=0.46667042 max_ratio=0.99656233 trace_gain=27.6000 initial_power_removed=0.81075000"
+  },
+  "curvature_fft": {
+    "controls_ms": 1235.285,
+    "support_controls_ms": 265.732,
+    "solver_modes_ms": 1187.394,
+    "curvature_numpy_n24_ms": 44.251,
+    "curvature_qft_n24_ms": 77.745,
+    "total_ms": 2810.408,
+    "checks": {
+      "np_stretch": 0.014210734056355322,
+      "qft_stretch": 0.014210734056355267,
+      "np_rms": 0.0360176130910316,
+      "qft_rms": 0.03601761309103148,
+      "mom_np_rms": 5.4146546232589e-07,
+      "mom_qft_rms": 5.41465462316075e-07
+    }
+  },
+  "z8_navier_bridge": {
+    "dewitt_z8_40x_ms": 60.882,
+    "dewitt_c_20x_ms": 9.369,
+    "lamb_z8_40x_ms": 12.508,
+    "laplace_z8_20x_ms": 6.496,
+    "heat_trace_z8_200x_ms": 58.884,
+    "total_ms": 148.14,
+    "checks": {
+      "dewitt_z8_max_eff": 0.8151489496231079,
+      "dewitt_c_max_eff": 0.81514890282176,
+      "dewitt_z8_mean_stretch": 0.006855490617454052,
+      "lamb_z8_l2": 445.63507080078125,
+      "laplace_z8_norm": 682.5552978515625,
+      "heat_trace_z8_sum": 39.50208282470703
+    }
+  },
+  "folded_stacks": 18628,
+  "top_10_self": [
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;_pocketfft.py:1144:ifft2;_pocketfft.py:741:_raw_fftnd;_pocketfft.py:219:ifft;_pocketfft.py:58:_raw_fft",
+      "us": 3008756
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective",
+      "us": 1065992
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;_pocketfft.py:1144:ifft2;_pocketfft.py:741:_raw_fftnd;_pocketfft.py:120:fft;_pocketfft.py:58:_raw_fft",
+      "us": 880731
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs",
+      "us": 807621
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;_pocketfft.py:1019:fft2;_pocketfft.py:741:_raw_fftnd;_pocketfft.py:219:ifft;_pocketfft.py:58:_raw_fft",
+      "us": 725903
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;experiments/spectral_feedback.py:38:velocity",
+      "us": 618956
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run",
+      "us": 468161
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;_pocketfft.py:1144:ifft2;_pocketfft.py:741:_raw_fftnd;_pocketfft.py:704:_cook_nd_args",
+      "us": 458433
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;_pocketfft.py:1144:ifft2;_pocketfft.py:741:_raw_fftnd",
+      "us": 373321
+    },
+    {
+      "stack": "docs/perf/profile_flame.py:63:_workload_spectral_feedback;experiments/spectral_feedback.py:21:run;experiments/spectral_feedback.py:63:rhs;experiments/spectral_feedback.py:41:advective;_pocketfft.py:1144:ifft2;_pocketfft.py:741:_raw_fftnd;_pocketfft.py:704:_cook_nd_args;fromnumeric.py:106:take;fromnumeric.py:48:_wrapfunc;fromnumeric.py:38:_wrapit",
+      "us": 233414
+    }
+  ]
+}

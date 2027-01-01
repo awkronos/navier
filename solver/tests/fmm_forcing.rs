@@ -100,3 +100,53 @@ fn fmm_bench_wall_time() {
     // so neither arm is run at 1e5 here. Report the measured ratio at
     // N=2048/4096 above honestly; no 1e5 speed claim is made.
 }
+
+#[test]
+fn fmm_multilevel_exact_partition_and_z_constant_fft_zero_kz() {
+    let (pts, charges) = point_set(512);
+    let self_idx: Vec<i64> = (0..pts.len() as i64).collect();
+    let direct = direct_laplace(&pts, &charges, &pts, Some(&self_idx)).unwrap();
+    for depth in [2usize, 4, 6] {
+        let fmm = laplace_fmm(&pts, &charges, &pts, 32, depth, Some(&self_idx)).unwrap();
+        assert_eq!(
+            fmm.nearfield_pairs + fmm.farfield_pairs,
+            direct.nearfield_pairs,
+            "multilevel pair partition mismatch at depth={depth}"
+        );
+        let max_pot = fmm
+            .potentials
+            .iter()
+            .zip(&direct.potentials)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f64, f64::max);
+        let max_grad = fmm
+            .gradients
+            .iter()
+            .zip(&direct.gradients)
+            .map(|(a, b)| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()))
+            .fold(0.0f64, f64::max);
+        assert!(max_pot <= 1e-7, "depth={depth} max_pot={max_pot:e}");
+        assert!(max_grad <= 1e-8, "depth={depth} max_grad={max_grad:e}");
+    }
+    // Verify z-constant 2D->3D spectral forcing has exact zero k_z != 0 modes and matches 3D DFT.
+    let n = 8usize;
+    let hat = mesh_forcing_spectral(n, &pts, &charges, 24, 4, true).unwrap();
+    let len = n.pow(3);
+    for c in 0..2 {
+        for i in 0..n {
+            for j in 0..n {
+                for k in 1..n {
+                    let v = hat[c * len + (i * n + j) * n + k];
+                    assert_eq!(v.re, 0.0);
+                    assert_eq!(v.im, 0.0);
+                }
+            }
+        }
+    }
+    for q in 0..len {
+        let v = hat[2 * len + q];
+        assert_eq!(v.re, 0.0);
+        assert_eq!(v.im, 0.0);
+    }
+}
+

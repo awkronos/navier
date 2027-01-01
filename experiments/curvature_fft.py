@@ -6,9 +6,37 @@ Run directly for exact-flow controls. See solver_modes for Reality snapshots.
 """
 
 from itertools import product
-from math import pi
+from math import pi, sqrt
+from typing import Any
 
 import numpy as np
+
+try:
+    import scipy.fft as _scipy_fft
+except ImportError:
+    _scipy_fft = None
+
+_INV_SQRT2 = sqrt(0.5)
+_QFT_PLAN_CACHE: dict[tuple[int, int], tuple[np.ndarray, tuple[np.ndarray, ...]]] = {}
+
+
+def _qft_plan(n: int, sign: int) -> tuple[np.ndarray, tuple[np.ndarray, ...]]:
+    key = (n, sign)
+    plan = _QFT_PLAN_CACHE.get(key)
+    if plan is not None:
+        return plan
+    bits = n.bit_length() - 1
+    if n != 1 << bits:
+        raise ValueError("expected a power-of-two QFT register")
+    rev = np.array(
+        [int(format(i, f"0{bits}b")[::-1], 2) for i in range(n)], dtype=np.intp
+    )
+    phases = tuple(
+        np.exp(sign * 1j * np.pi * np.arange(1 << j) / (1 << j)) for j in range(bits)
+    )
+    plan = (rev, phases)
+    _QFT_PLAN_CACHE[key] = plan
+    return plan
 
 
 def solver_modes(half, cutoff, *, tolerance=1e-12):
@@ -21,21 +49,38 @@ def solver_modes(half, cutoff, *, tolerance=1e-12):
     if half.ndim != 4:
         raise ValueError("expected a vector half spectrum")
     n = half.shape[1]
-    if half.shape != (3, n, n, n // 2 + 1) or not 0 <= cutoff < n / 2:
+    nh = n // 2 + 1
+    if half.shape != (3, n, n, nh) or not 0 <= cutoff < n / 2:
         raise ValueError("invalid grid or band")
     if not np.isfinite(half).all() or not np.isfinite(tolerance) or tolerance < 0:
         raise ValueError("invalid coefficients or tolerance")
+    scaled = half / (n**3)
+    signed = (np.arange(n) + n // 2) % n - n // 2
+    in_xy = np.abs(signed) <= cutoff
+    in_k = np.arange(nh) <= cutoff
+    outside_mask = ~(in_xy[:, None, None] & in_xy[None, :, None] & in_k[None, None, :])
+    if outside_mask.any() and float(np.max(np.abs(scaled[:, outside_mask]))) > tolerance:
+        raise ValueError("source outside declared band")
+    idx_xy = np.nonzero(in_xy)[0]
+    a_vals = [int(signed[i]) for i in idx_xy]
+    k_max = int(cutoff) + 1
+    sub = np.ascontiguousarray(
+        scaled[:, idx_xy][:, :, idx_xy, :k_max].transpose(1, 2, 3, 0)
+    )
+    sub_conj = sub.conj()
     modes = {}
-    for i, j, k in product(range(n), range(n), range(n // 2 + 1)):
-        a, b = (i + n // 2) % n - n // 2, (j + n // 2) % n - n // 2
-        v = half[:, i, j, k] / n**3
-        if max(abs(a), abs(b), k) > cutoff:
-            if np.max(abs(v)) > tolerance:
-                raise ValueError("source outside declared band")
-            continue
-        modes[a, b, k] = v
-        if k:
-            modes[-a, -b, -k] = v.conj()
+    for ii, a in enumerate(a_vals):
+        neg_a = -a
+        row = sub[ii]
+        row_c = sub_conj[ii]
+        for jj, b in enumerate(a_vals):
+            neg_b = -b
+            col = row[jj]
+            col_c = row_c[jj]
+            modes[a, b, 0] = col[0]
+            for k in range(1, k_max):
+                modes[a, b, k] = col[k]
+                modes[neg_a, neg_b, -k] = col_c[k]
     return modes
 
 
@@ -118,26 +163,28 @@ def _qft_axis(values, axis, sign):
     """Simulate the normalized radix-2 butterfly of Quantum.QFT.FFT."""
     a = values.swapaxes(0, axis)
     n = len(a)
-    bits = n.bit_length() - 1
-    if n != 1 << bits:
-        raise ValueError("expected a power-of-two QFT register")
+    rev, phases = _qft_plan(n, sign)
     # Bit-reversed input, then relative phase and Hadamard at each stage.
-    rev = [int(format(i, f"0{bits}b")[::-1], 2) for i in range(n)]
     a = np.ascontiguousarray(a[rev], dtype=complex)
-    for j in range(bits):
+    tail_ones = (1,) * (a.ndim - 1)
+    for j, phase in enumerate(phases):
         half = 1 << j
         pair = a.reshape((-1, 2, half) + a.shape[1:])
         even = pair[:, 0].copy()
-        phase = np.exp(sign * 1j * np.pi * np.arange(half) / half)
-        odd = pair[:, 1] * phase.reshape((half,) + (1,) * (a.ndim - 1))
-        pair[:, 0] = (even + odd) / np.sqrt(2)
-        pair[:, 1] = (even - odd) / np.sqrt(2)
+        odd = pair[:, 1] * phase.reshape((half,) + tail_ones)
+        np.add(even, odd, out=pair[:, 0])
+        pair[:, 0] *= _INV_SQRT2
+        np.subtract(even, odd, out=pair[:, 1])
+        pair[:, 1] *= _INV_SQRT2
     return a.swapaxes(0, axis)
 
 
 def _series(values, *, synthesis, simulate_qft):
     """Change between Fourier-series coefficients and spatial samples."""
     if not simulate_qft:
+        if _scipy_fft is not None:
+            fn: Any = _scipy_fft.ifftn if synthesis else _scipy_fft.fftn
+            return np.asarray(fn(values, axes=(0, 1, 2), norm="forward"))
         fft = np.fft.ifftn if synthesis else np.fft.fftn
         return fft(values, axes=(0, 1, 2), norm="forward")
     scale = np.sqrt(np.prod(values.shape[:3]))
@@ -189,24 +236,43 @@ def _momentum(spectrum, out, k, wave, radius, v, nu, tangent):
     shells = np.zeros(3 * (n // 2) ** 2 + 1)
     peak, peak_mode = 0.0, None
     inside = outside = 0.0
+    freq_row = freq[:, None]
+    freq_col = freq[None, :]
+    freq_yz2 = freq_row * freq_row + freq_col * freq_col
     for i, x in enumerate(freq):
-        shell = x * x + freq[:, None] ** 2 + freq[None, :] ** 2
+        x_int = int(x)
+        shell = x_int * x_int + freq_yz2
         # Fourier series synthesis is sqrt(n³) QFT, analysis QFT†/sqrt(n³).
         # Unpack the real Lamb field, without the imaginary dual channel.
-        raw = (spectrum[i] + spectrum[neg[i], neg[:, None], neg].conj()) / 2
-        direction = np.stack(np.broadcast_arrays(x, freq[:, None], freq[None, :]), -1)
-        dot = np.einsum("...i,...i->...", direction, raw)
-        out[i] -= raw - direction * (dot / np.maximum(shell, 1))[..., None]
-        power = np.einsum("...i,...i->...", out[i].conj(), out[i]).real
-        inside += power[occupied[i]].sum()
-        outside += power[~occupied[i]].sum()
+        raw = 0.5 * (spectrum[i] + spectrum[neg[i], neg[:, None], neg].conj())
+        dot = x_int * raw[..., 0] + freq_row * raw[..., 1] + freq_col * raw[..., 2]
+        scaled_dot = dot / np.maximum(shell, 1)
+        slab = out[i]
+        slab[..., 0] -= raw[..., 0] - x_int * scaled_dot
+        slab[..., 1] -= raw[..., 1] - freq_row * scaled_dot
+        slab[..., 2] -= raw[..., 2] - freq_col * scaled_dot
+        sr = slab.real
+        si = slab.imag
+        power = (
+            sr[..., 0] * sr[..., 0]
+            + si[..., 0] * si[..., 0]
+            + sr[..., 1] * sr[..., 1]
+            + si[..., 1] * si[..., 1]
+            + sr[..., 2] * sr[..., 2]
+            + si[..., 2] * si[..., 2]
+        )
+        occ_i = occupied[i]
+        total_p = float(power.sum())
+        in_p = float(power[occ_i].sum())
+        inside += in_p
+        outside += total_p - in_p
         shells += np.bincount(
             shell.ravel(), weights=power.ravel(), minlength=len(shells)
         )
-        j, l = np.unravel_index(power.argmax(), power.shape)
-        if power[j, l] > peak:
-            peak = float(power[j, l])
-            peak_mode = (int(x), int(freq[j]), int(freq[l]))
+        j, m = np.unravel_index(int(power.argmax()), power.shape)
+        if power[j, m] > peak:
+            peak = float(power[j, m])
+            peak_mode = (x_int, int(freq[j]), int(freq[m]))
     return {
         "coefficients": out,
         "rms": float(np.sqrt(inside + outside)),
@@ -242,7 +308,16 @@ def _transfer_projection(
     # yields tau(u) - i tau(Ju) since curl(Ju)=Λu and ΛJu=curl u.
     packed[idx] = u + 1j * w / r
     velocity = _series(packed, synthesis=True, simulate_qft=simulate_qft)
-    lamb = np.cross(velocity, curl_field)
+    lamb = np.empty_like(velocity)
+    lamb[..., 0] = (
+        velocity[..., 1] * curl_field[..., 2] - velocity[..., 2] * curl_field[..., 1]
+    )
+    lamb[..., 1] = (
+        velocity[..., 2] * curl_field[..., 0] - velocity[..., 0] * curl_field[..., 2]
+    )
+    lamb[..., 2] = (
+        velocity[..., 0] * curl_field[..., 1] - velocity[..., 1] * curl_field[..., 0]
+    )
     del velocity
     spectrum = _series(lamb, synthesis=False, simulate_qft=simulate_qft)
     combined = spectrum[idx]
@@ -395,7 +470,18 @@ def curvature(
     scale = max(radius) if band else 1.0
     packed[tuple(k.T)] = omega + 1j * (current / scale)
     field = _series(packed, synthesis=True, simulate_qft=simulate_qft)
-    density = -2 * nu * scale * np.einsum("...i,...i->...", field.real, field.imag)
+    fr = field.real
+    fi = field.imag
+    density = (
+        -2
+        * nu
+        * scale
+        * (
+            fr[..., 0] * fi[..., 0]
+            + fr[..., 1] * fi[..., 1]
+            + fr[..., 2] * fi[..., 2]
+        )
+    )
     coeff = _series(density, synthesis=False, simulate_qft=simulate_qft)
     # Helical projectors on nonzero modes. The zero mode has zero weight.
     unit = omega / np.where(radius > 0, radius, 1)[:, None]

@@ -38,6 +38,17 @@
 //      nt targets x ns sources (the FMM nearfield/oracle kernel; no sqrt or
 //      log needed). Zero-distance pairs contribute 0 (caller excludes
 //      coincidences, as direct_laplace does).
+//   7. ns_dewitt_betchov_reduce (D55-NAVIER-Z8-CLEANUP):
+//      L1-tiled zero-field-write DeWitt/Betchov reduction kernel using a fixed
+//      5*256 f32 scratch tile (5 KB, grid-size independent) with 12-iter
+//      branchless rsqrt Newton on [1e-3, 1e3] + scalar fixup outside.
+//   8. heat_trace_geom_ds (D55-NAVIER-Z8-CLEANUP):
+//      Double-single (hi+lo) geometric heat-trace evaluator sum_{j=1..kmax} r^j
+//      avoiding host-side O(kmax) exp() arrays.
+//   9. torus_heat_kernel_damping (D55-NAVIER-Z8-CLEANUP):
+//      Unified Torus multi-spectral exp(-2t) heat-kernel damping across
+//      uncapped logical modes (e, pi, odd-zeta prime frequencies) with
+//      Kahan energy accounting and [12, 16) Frey slot energy readout.
 //
 // All views are planar SoA f32 arrays of extent n (width 1) for zero-transpose
 // interop with C-contiguous (3, N, N, N) spectral solver buffers.
@@ -510,4 +521,270 @@ fn laplace_direct_gradients(
     i = i + 1;
   }
   return nt;
+}
+
+// ----------------------------------------- L1-tiled DeWitt/Betchov reduce ---
+// Zero grid-sized output buffers: uses fixed scratch tile of 5*256 f32 (5 KB).
+// Tile layout: [0..256)=sf2, [256..512)=tr_s3, [512..768)=omega2,
+// [768..1024)=stretch, [1024..1280)=sf.
+fn ns_dewitt_betchov_reduce(
+  wx: read[f32, n, 1],
+  wy: read[f32, n, 1],
+  wz: read[f32, n, 1],
+  s11: read[f32, n, 1],
+  s22: read[f32, n, 1],
+  s33: read[f32, n, 1],
+  s12: read[f32, n, 1],
+  s13: read[f32, n, 1],
+  s23: read[f32, n, 1],
+  tile: inout[f32, tile_len, 1],
+  summary_out: write[f32, s_len, 1],
+  n: u64,
+  tile_len: u64,
+  s_len: u64,
+  eps_strain: f32,
+  eps_omega2: f32
+) -> u64 {
+  let inv3 = 1.0 / 3.0;
+  let max_eff = 0.0;
+  let max_betchov = 0.0;
+  let max_sf = 0.0;
+  let max_w2 = 0.0;
+  let sum_stretch = 0.0;
+  let sum_tr_s3 = 0.0;
+  let sum_w2 = 0.0;
+  let sum_sf2 = 0.0;
+  let base = 0;
+  while (base < n) {
+    let chunk = n - base;
+    if (chunk > 256) {
+      chunk = 256;
+    }
+    // Phase 1: straight-line deviatoric strain & stretching into L1 tile
+    let k1 = 0;
+    while (k1 < chunk) {
+      let idx = base + k1;
+      let ox = wx[idx];
+      let oy = wy[idx];
+      let oz = wz[idx];
+      let a11 = s11[idx];
+      let a22 = s22[idx];
+      let a33 = s33[idx];
+      let tr3 = (a11 + a22 + a33) * inv3;
+      let d11 = a11 - tr3;
+      let d22 = a22 - tr3;
+      let d33 = a33 - tr3;
+      let d12 = s12[idx];
+      let d13 = s13[idx];
+      let d23 = s23[idx];
+      let omega2 = ox * ox + oy * oy + oz * oz;
+      let sf2 = d11 * d11 + d22 * d22 + d33 * d33
+              + 2.0 * (d12 * d12 + d13 * d13 + d23 * d23);
+      let stretch = d11 * ox * ox + d22 * oy * oy + d33 * oz * oz
+                  + 2.0 * (d12 * ox * oy + d13 * ox * oz + d23 * oy * oz);
+      let det_d = d11 * d22 * d33
+                + 2.0 * d12 * d13 * d23
+                - d11 * d23 * d23
+                - d22 * d13 * d13
+                - d33 * d12 * d12;
+      let tr_s3 = 3.0 * det_d;
+      store(tile, k1, sf2);
+      store(tile, 256 + k1, tr_s3);
+      store(tile, 512 + k1, omega2);
+      store(tile, 768 + k1, stretch);
+      sum_stretch = sum_stretch + stretch;
+      sum_tr_s3 = sum_tr_s3 + tr_s3;
+      sum_w2 = sum_w2 + omega2;
+      sum_sf2 = sum_sf2 + sf2;
+      k1 = k1 + 1;
+    }
+    // Phase 2: 12-iter branchless Newton rsqrt in L1 (converges to f32 on [1e-3, 1e3])
+    let k2 = 0;
+    while (k2 < chunk) {
+      let sm = tile[k2];
+      let hm = 0.5 * sm;
+      let sy = 2.0 / (sm + 1.0);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      sy = sy * (1.5 - hm * sy * sy);
+      store(tile, 1024 + k2, sm * sy);
+      k2 = k2 + 1;
+    }
+    // Phase 2b: scalar fixup outside [1e-3, 1e3]
+    let k2b = 0;
+    while (k2b < chunk) {
+      let smb = tile[k2b];
+      if (smb < 0.001 || smb > 1000.0) {
+        store(tile, 1024 + k2b, f32_sqrt(smb));
+      }
+      k2b = k2b + 1;
+    }
+    // Phase 3: branchless guards + maxima reduction (no field stores)
+    let k3 = 0;
+    while (k3 < chunk) {
+      let sf2 = tile[k3];
+      let tr_s3 = tile[256 + k3];
+      let omega2 = tile[512 + k3];
+      let stretch = tile[768 + k3];
+      let sf = tile[1024 + k3];
+      let gd_sf = sf - eps_strain;
+      let w_sf = 0.5 * (1.0 + (gd_sf - 0.000000000000000000000000000001) / abs(gd_sf - 0.000000000000000000000000000001));
+      let gd_om = omega2 - eps_omega2;
+      let w_om = 0.5 * (1.0 + (gd_om - 0.000000000000000000000000000001) / abs(gd_om - 0.000000000000000000000000000001));
+      let a_stretch = abs(stretch);
+      let denom_e = (omega2 * sf + 0.5 * a_stretch + abs(omega2 * sf - 0.5 * a_stretch)) * 0.5 + 0.000000000000000000000000000001;
+      let eff = (a_stretch / denom_e) * w_sf * w_om;
+      let a_trs3 = abs(tr_s3);
+      let denom_b = (sf2 * sf + 0.5 * a_trs3 + abs(sf2 * sf - 0.5 * a_trs3)) * 0.5 + 0.000000000000000000000000000001;
+      let betchov = (a_trs3 / denom_b) * w_sf;
+      max_eff = (max_eff + eff + abs(eff - max_eff)) * 0.5;
+      max_betchov = (max_betchov + betchov + abs(betchov - max_betchov)) * 0.5;
+      max_sf = (max_sf + sf + abs(sf - max_sf)) * 0.5;
+      max_w2 = (max_w2 + omega2 + abs(omega2 - max_w2)) * 0.5;
+      k3 = k3 + 1;
+    }
+    base = base + chunk;
+  }
+  if (s_len >= 8 && n > 0) {
+    let inv_n = 1.0 / f32(n);
+    store(summary_out, 0, max_eff);
+    store(summary_out, 1, max_betchov);
+    store(summary_out, 2, max_sf);
+    store(summary_out, 3, f32_sqrt(max_w2));
+    store(summary_out, 4, sum_stretch * inv_n);
+    store(summary_out, 5, sum_tr_s3 * inv_n);
+    store(summary_out, 6, 0.5 * sum_w2 * inv_n);
+    store(summary_out, 7, sum_sf2 * inv_n);
+  }
+  return n;
+}
+
+// ----------------------------------------- double-single geometric heat sum --
+// Evaluates sum_{j=1..kmax} r^j using Dekker/Knuth double-single arithmetic
+// (r = r_hi + r_lo) with zero host-side O(kmax) exp() allocation.
+fn heat_trace_geom_ds(
+  r_hi: f32,
+  r_lo: f32,
+  out: write[f32, out_len, 1],
+  kmax: u64,
+  out_len: u64
+) -> u64 {
+  let split = 4097.0;
+  let r_c = split * r_hi;
+  let r_big = r_c - r_hi;
+  let r_ah = r_c - r_big;
+  let r_al = r_hi - r_ah;
+
+  let t_hi = r_hi;
+  let t_lo = r_lo;
+  let s_hi = 0.0;
+  let s_lo = 0.0;
+  let i = 1;
+  while (i <= kmax) {
+    // s += t (Knuth TwoSum on hi + lo)
+    let sh = s_hi + t_hi;
+    let bv = sh - s_hi;
+    let se = (s_hi - (sh - bv)) + (t_hi - bv) + (s_lo + t_lo);
+    s_hi = sh + se;
+    s_lo = se - (s_hi - sh);
+
+    // t *= r (Dekker Veltkamp split TwoProd + cross terms)
+    let tc = split * t_hi;
+    let tbig = tc - t_hi;
+    let tah = tc - tbig;
+    let tal = t_hi - tah;
+    let p = t_hi * r_hi;
+    let pe = ((tah * r_ah - p) + tah * r_al + tal * r_ah) + tal * r_al;
+    let pl = pe + t_hi * r_lo + t_lo * r_hi;
+    let nh = p + pl;
+    t_lo = pl - (nh - p);
+    t_hi = nh;
+
+    i = i + 1;
+  }
+  if (out_len >= 2) {
+    store(out, 0, s_hi);
+    store(out, 1, s_lo);
+  }
+  return kmax;
+}
+
+// ----------------------------------------- Unified Torus heat-kernel damping -
+// Applies exp(-2t * lambda_m) damping to uncapped logical multi-spectral modes
+// (e, pi, odd-zeta prime frequencies) and emits Kahan energy readouts plus
+// Frey duplex slot energy over resident slots [12, 16).
+// summary_out[0..6]:
+//   [0] energy_before, [1] energy_after, [2] dissipated_energy,
+//   [3] weighted_energy_after, [4] max_mode_amp_after, [5] frey_slot_energy.
+fn torus_heat_kernel_damping(
+  amp_re: read[f32, n_modes, 1],
+  amp_im: read[f32, n_modes, 1],
+  decay: read[f32, n_modes, 1],
+  weights: read[f32, n_modes, 1],
+  out_re: write[f32, n_modes, 1],
+  out_im: write[f32, n_modes, 1],
+  summary_out: write[f32, s_len, 1],
+  n_modes: u64,
+  s_len: u64
+) -> u64 {
+  let e_bef = 0.0;
+  let c_bef = 0.0;
+  let e_aft = 0.0;
+  let c_aft = 0.0;
+  let w_aft = 0.0;
+  let cw_aft = 0.0;
+  let max_a2 = 0.0;
+  let frey_e = 0.0;
+  let i = 0;
+  while (i < n_modes) {
+    let re = amp_re[i];
+    let im = amp_im[i];
+    let d = decay[i];
+    let wt = weights[i];
+    let a2_bef = re * re + im * im;
+    let dre = re * d;
+    let dim = im * d;
+    store(out_re, i, dre);
+    store(out_im, i, dim);
+    let a2_aft = dre * dre + dim * dim;
+
+    let y1 = a2_bef - c_bef;
+    let t1 = e_bef + y1;
+    c_bef = (t1 - e_bef) - y1;
+    e_bef = t1;
+
+    let y2 = a2_aft - c_aft;
+    let t2 = e_aft + y2;
+    c_aft = (t2 - e_aft) - y2;
+    e_aft = t2;
+
+    let wy = wt * a2_aft - cw_aft;
+    let wt2 = w_aft + wy;
+    cw_aft = (wt2 - w_aft) - wy;
+    w_aft = wt2;
+
+    max_a2 = (max_a2 + a2_aft + abs(a2_aft - max_a2)) * 0.5;
+    if (i >= 12 && i < 16) {
+      frey_e = frey_e + a2_aft;
+    }
+    i = i + 1;
+  }
+  if (s_len >= 6) {
+    store(summary_out, 0, 0.5 * e_bef);
+    store(summary_out, 1, 0.5 * e_aft);
+    store(summary_out, 2, 0.5 * (e_bef - e_aft));
+    store(summary_out, 3, 0.5 * w_aft);
+    store(summary_out, 4, f32_sqrt(max_a2));
+    store(summary_out, 5, 0.5 * frey_e);
+  }
+  return n_modes;
 }

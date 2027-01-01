@@ -306,3 +306,122 @@ def test_z8_jit_live_execution_when_available():
         got = float(z8.sqrt_fn(x))
         ref = math.sqrt(x)
         assert abs(got - ref) <= max(1e-6, 1e-5 * ref), f"f32_sqrt({x})={got} vs {ref}"
+
+
+def test_solver_e8_spectral_step_lint_clean():
+    zke8_root = Path(os.environ.get("ZKE8_ROOT") or Path.home() / "zke8").expanduser().resolve()
+    lint_script = zke8_root / "scripts" / "e8_lint.py"
+    if not lint_script.is_file():
+        pytest.skip(f"e8_lint.py not found at {lint_script}")
+    e8_src = ROOT / "solver" / "e8" / "spectral_step.e8"
+    assert e8_src.is_file()
+    proc = subprocess.run(
+        [sys.executable, str(lint_script), str(e8_src)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert proc.returncode == 0, f"e8_lint failed:\n{proc.stdout}\n{proc.stderr}"
+    payload = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert payload["verdict"] == "clean"
+    assert payload["clean_claim"] is True
+    assert payload["findings"] == 0
+
+
+def test_dewitt_betchov_reduce_matches_full_fields_non_tile_aligned():
+    status = bridge.bridge_status()
+    if not status["z8_jit_available"]:
+        pytest.skip(f"z8_jit unavailable ({status['z8_jit_reason']})")
+    rng = np.random.default_rng(123)
+    for shape in ((5, 5, 5), (10, 10, 10), (16, 16, 16)):
+        omega = rng.standard_normal((3, *shape)).astype(np.float32)
+        strain = rng.standard_normal((6, *shape)).astype(np.float32)
+        full = bridge.dewitt_betchov_diagnostics(
+            omega, strain, backend="z8_jit", precision="f32", return_fields=True
+        )
+        reduced = bridge.dewitt_betchov_diagnostics(
+            omega, strain, backend="z8_jit", precision="f32", return_fields=False
+        )
+        assert reduced["backend"] == "z8_jit"
+        assert "stretch" not in reduced
+        for key in (
+            "max_stretching_efficiency",
+            "max_betchov_ratio",
+            "max_strain_frob",
+            "mean_stretch",
+            "mean_tr_s3",
+            "betchov_integral_residual",
+        ):
+            assert abs(reduced[key] - full[key]) <= max(1e-5, 1e-5 * abs(full[key])), (
+                f"mismatch on {key} for {shape}: {reduced[key]} vs {full[key]}"
+            )
+
+
+def test_heat_trace_geom_ds_matches_f64_oracle_and_closed_form():
+    status = bridge.bridge_status()
+    if not status["z8_jit_available"]:
+        pytest.skip(f"z8_jit unavailable ({status['z8_jit_reason']})")
+    for a, t, kmax in [(0.05, 0.5, 400), (0.1, 1.0, 400), (0.4, 2.0, 200)]:
+        z8 = bridge.heat_trace_two_sided(a, t, kmax, backend="z8_jit")
+        np_res = bridge.heat_trace_two_sided(a, t, kmax, backend="numpy")
+        # sum_{j>=1} exp(-a*t*j) = exp(-a*t) / (1 - exp(-a*t))
+        exact = math.exp(-a * t) / (-math.expm1(-a * t))
+        assert abs(z8["partial_sum"] - np_res["partial_sum"]) < 1e-11
+        assert z8["encloses_oracle"] is True
+        assert np_res["encloses_oracle"] is True
+        assert z8["lower"] <= exact <= z8["upper"]
+        assert np_res["lower"] <= exact <= np_res["upper"]
+
+
+def test_torus_spectral_heat_step_uncapped_and_frey_barrier():
+    status = bridge.bridge_status()
+    rng = np.random.default_rng(2026)
+    n_modes = 48  # Strictly > 16 resident slots to verify uncapped logical scaling
+    amps = rng.standard_normal(n_modes) + 1j * rng.standard_normal(n_modes)
+    carrier_names = ("e", "pi", "zeta3", "zeta5", "zeta7")
+    eigs = np.array(
+        [
+            bridge.TORUS_CARRIER_CONSTANTS[carrier_names[i % len(carrier_names)]]
+            * (1.0 + 0.1 * i)
+            for i in range(n_modes)
+        ],
+        dtype=np.float64,
+    )
+    dt = 0.25
+
+    ref = bridge.torus_spectral_heat_step(amps, eigs, dt, backend="numpy")
+    assert ref["logical_modes"] == n_modes
+    assert ref["resident_slots"] == 16
+    assert ref["frey_slots"] == (12, 16)
+    assert ref["cbf_safe"] is True
+    assert ref["cbf_barrier_h"] >= 0.0
+    assert ref["envelope_satisfied"] is True
+    assert ref["energy_after"] < ref["energy_before"]
+    assert ref["frey_slot_energy"] >= 0.0
+
+    # Negative dt must be refused explicitly.
+    with pytest.raises(ValueError, match=">= 0"):
+        bridge.torus_spectral_heat_step(amps, eigs, -0.1, backend="numpy")
+
+    if status["z8_jit_available"]:
+        got = bridge.torus_spectral_heat_step(amps, eigs, dt, backend="z8_jit")
+        assert got["backend"] == "z8_jit"
+        assert got["logical_modes"] == n_modes
+        assert got["cbf_safe"] is True
+        assert got["envelope_satisfied"] is True
+        assert float(np.max(np.abs(got["damped"] - ref["damped"]))) < 1e-5
+        assert abs(got["energy_after"] - ref["energy_after"]) < 1e-4
+        assert abs(got["frey_slot_energy"] - ref["frey_slot_energy"]) < 1e-4
+        assert abs(got["cbf_barrier_h"] - ref["cbf_barrier_h"]) < 1e-4
+
+
+def test_curvature_fft_controls_pass():
+    experiments_dir = ROOT / "experiments"
+    if str(experiments_dir) not in sys.path:
+        sys.path.insert(0, str(experiments_dir))
+    import curvature_fft  # noqa: E402
+
+    curvature_fft.controls()
+    curvature_fft.support_controls()
+

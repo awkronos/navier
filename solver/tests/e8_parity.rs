@@ -344,3 +344,38 @@ fn corrupt_library_refusal_is_typed() {
     unsafe { std::env::remove_var("E8_NAVIER_JIT_CACHE") };
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn e8_vs_rust_reference_random_n32_and_workspace_reuse() {
+    // Exercises the power-of-2 radix-2 Cooley-Tukey FFT path at N=32 and
+    // verifies cached E8Workspace reuse across consecutive steps is bit-identical.
+    let _guard = bridge_guard();
+    let n = 32usize;
+    let (viscosity, dt) = (0.1f64, 0.001f64);
+    let field = random_hermitian_field(n, 0x7137449123EF65CD);
+    let projected = reference_project(&field, n);
+    let mut solver = SpectralSolver::new(n, viscosity).expect("solver");
+    solver.set_state_hat(projected.clone()).expect("set_state_hat");
+    solver.step(dt).expect("step");
+    let reference = solver.state_hat().to_vec();
+
+    let mut load = load_bridge();
+    match load.bridge.take() {
+        None => {
+            eprintln!("E8 bridge not admitted: state={}", load.state);
+            assert!(!require_e8(), "E8_REQUIRE=1 but bridge state={}", load.state);
+        }
+        Some(mut bridge) => {
+            let out1 = bridge.try_step(&projected, n, viscosity, dt);
+            assert_eq!(out1.backend, Backend::E8, "bridge fell back: {}", bridge.state_str());
+            let out2 = bridge.try_step(&projected, n, viscosity, dt);
+            assert_eq!(out2.backend, Backend::E8);
+            // Workspace reuse must produce bit-identical state on identical inputs.
+            assert_eq!(out1.state, out2.state, "cached workspace changed repeated step output");
+            let diff = max_abs_diff(&out1.state, &reference);
+            eprintln!("E8 vs SpectralSolver N=32 max abs diff = {diff:.3e}");
+            assert!(diff < 1e-10, "N=32 radix-2 E8 parity failed: {diff:e}");
+        }
+    }
+}
+
