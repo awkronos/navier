@@ -1,7 +1,7 @@
 # Research documentation
 
-**For humans:** explore the [Navier Echo](https://awkronos.com/echoes/navier)
-and the result map below. **For robots:** consume the
+**For the humans:** explore the [Navier Echo](https://awkronos.com/echoes/navier)
+and the result map below. **For the robots:** consume the
 [claim manifest](../formalization.yaml) for the exact declaration, status,
 premises and dated evidence. Use the same mathematical sources for both
 interfaces; numerical experiments and historical plans are separate.

@@ -41,10 +41,11 @@ the repository pins.
 
 ## What we do not claim
 
-**The Clay Millennium problem is `OPEN`.** Unforced three-dimensional
-Navier–Stokes existence and smoothness, alternatives A and B at zero force,
-is neither proved nor claimed here, in the manifest, or on any surface of
-this project. A forced counterexample cannot decide the zero-force arbitrary-data question.
+**Required: global regularity at zero force for arbitrary admissible data.**
+The checked source does not establish `WholeSpaceGlobalRegularity` (A) or
+`PeriodicGlobalRegularity` (B), the Clay Millennium targets. The required
+estimate is horizon-independent critical control for arbitrary data.
+A forced counterexample cannot decide the zero-force arbitrary-data question.
 The manifest records a periodic small-data result on the lattice carrier;
 it does not extend that result to arbitrary data. Comparison before
 the singular time does not assert uniqueness of a weak continuation after
@@ -56,8 +57,19 @@ The manifest's four `OPEN` rows name the boundary exactly:
 | --- | --- | --- |
 | `open_A_whole_space_unforced` | `ProblemStatements.WholeSpaceGlobalRegularity` | direct |
 | `open_B_periodic_unforced` | `ProblemStatements.PeriodicGlobalRegularity` | direct |
-| `open_bkm_vorticity_integral_divergence_residual` | scalar vorticity-rate estimate for the selected profile of the constructed forced field | inside the forced route; everything from this leaf to the crown is proved |
-| `open_mild_assembly_leaves_instantiation` | non-degenerate discharge of the mild-assembly time leaves | live construction target, not an assumption of the crown |
+| `open_bkm_vorticity_integral_divergence_residual` | scalar vorticity-rate estimate for the selected forced profile | conditional divergence route; not an assumption of C or D |
+| `open_mild_assembly_leaves_instantiation` | almost-everywhere-in-time common linked X¹ section | every-time universal box premise refuted; not a PDE counterexample |
+
+The exact counterexample lives in
+[MildTimeLeafX1CascadeFalsification.lean](../Navier/Analysis/MildTimeLeafX1CascadeFalsification.lean).
+`not_mildTimeLeaf_hmX1_everyTime` refutes the universal completed-box assertion
+for each positive radius at `ν=T=1,a=0`; the companion
+`mildTimeLeaf_hmX1Time_obstruction` refutes its section-constructor premise.
+The original landing `ae121ee03c7e0f96a167f055fcea33e26fc6399d` records standard
+axioms only; the source is unchanged at the current main revision. It does
+not construct a nonregular PDE solution. The next construction must lift the
+existing a.e. `X¹` integrability to a common measurable linked section and
+preserve the pointwise `X⁻¹` slot. No new kernel verification is asserted here.
 
 The five `CONDITIONAL_THEOREM` rows keep their hypotheses in their types:
 each proves an implication, with its premise stated in the manifest. The
