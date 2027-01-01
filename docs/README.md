@@ -1,9 +1,10 @@
 # Research documentation
 
-The repository separates current theorem evidence from open research and
-historical development records. Start with the first table when evaluating a
-claim; planning documents and experiments do not override theorem types or
-native compiler receipts.
+**For humans:** explore the [Navier Echo](https://awkronos.com/echoes/navier)
+and the result map below. **For robots:** consume the
+[claim manifest](../formalization.yaml) for the exact declaration, status,
+premises and dated evidence. Use the same mathematical sources for both
+interfaces; numerical experiments and historical plans are separate.
 
 ## Current result and evidence
 

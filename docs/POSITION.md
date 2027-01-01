@@ -1,13 +1,9 @@
 # The Awkronos position on the Navier–Stokes problem
 
-This document is the standing position statement of
-[awkronos/navier](https://github.com/awkronos/navier). It is maintained, not
-published-and-forgotten: every claim here mirrors a row of
-[`formalization.yaml`](../formalization.yaml), the claim manifest, and the
-scope gate recomputes the manifest at each head. When a claim changes, the
-manifest row changes first and this page follows. Dated measurement prose
-does not belong here; dated records live under
-[`history/`](history/).
+The [claim manifest](../formalization.yaml) names this repository's
+proved, conditional and open statements. Evidence rows identify their
+verification dates and source declarations. The [result map](RESULT_MAP.md)
+connects those declarations to the unresolved mathematical questions.
 
 ## What we claim
 
@@ -26,7 +22,7 @@ supplies, for every positive viscosity, admissible periodic forcing that
 excludes every global smooth periodic velocity-pressure pair
 (`crown_D_periodic_forced`).
 
-Two scope facts are part of the theorem types, not prose caveats. "Globally
+The theorem types distinguish the force from the velocity. "Globally
 smooth" applies to the **force**; the constructed velocity is smooth on every
 pre-singular interval and is proved not to admit a global classical
 continuation satisfying the official energy contract. The excluded competitor
@@ -48,8 +44,9 @@ the repository pins.
 **The Clay Millennium problem is `OPEN`.** Unforced three-dimensional
 Navier–Stokes existence and smoothness, alternatives A and B at zero force,
 is neither proved nor claimed here, in the manifest, or on any surface of
-this project. The forced construction does not touch it: a counterexample
-with force says nothing about every datum without force. Comparison before
+this project. A forced counterexample cannot decide the zero-force arbitrary-data question.
+The manifest records a periodic small-data result on the lattice carrier;
+it does not extend that result to arbitrary data. Comparison before
 the singular time does not assert uniqueness of a weak continuation after
 it.
 
@@ -63,8 +60,8 @@ The manifest's four `OPEN` rows name the boundary exactly:
 | `open_mild_assembly_leaves_instantiation` | non-degenerate discharge of the mild-assembly time leaves | live construction target, not an assumption of the crown |
 
 The five `CONDITIONAL_THEOREM` rows keep their hypotheses in their types:
-a conditional theorem is not a theorem until its premise is supplied, and
-the manifest names the premise of each. None of them is an assumption of
+each proves an implication, with its premise stated in the manifest. The
+conclusion becomes unconditional only when its premise is discharged. None of them is an assumption of
 `wholeSpaceBreakdown`.
 
 ## Standing method: barriers
@@ -181,9 +178,9 @@ not part of the formalization and is not in this repository either." Their
 README states that "the patched package was not rebuilt when this repository
 was assembled."
 
-So at their current head, their published formal artifact is the one whose
-final rebuild is outstanding. That is their record to finish, and nothing
-here reaches it in either direction. The symmetry we insist on is this: the
+The 12 December 2026 audit recorded their published artifact with the
+final rebuild outstanding. This is historical source evidence, not a current
+verification of their package. The symmetry we insist on is this: the
 object proved in this repository, `wholeSpaceBreakdown`, was compiler-checked
 at its pinned head with transitive axioms exactly `propext`,
 `Classical.choice`, and `Quot.sound`; an upstream patch, ours or theirs,
@@ -191,7 +188,7 @@ cannot un-check these bytes. Whether the Alpöge–Buckmaster program covers
 the same official surface is now measured, not assumed: the answer is no,
 it is a different construction (see the lineage paragraph below).
 
-### The measured audit of their published package
+### Dated source audit, 12 December 2026
 
 A read-only census over their clone (static text measurements; no compile,
 no kernel receipt) fixes the relationship. These are facts about their
