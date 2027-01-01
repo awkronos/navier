@@ -9,24 +9,25 @@ merged-view row itself is the NEXUS-Z8JOINTS-1212 script's DEFAULT_PATHS leg
 
 Facts gathered read-time, fail-closed: every absent leg is named, no default
 numbers. The cert pipeline's own state comes from ns_cert_backend (canary
-state, kernel sha); the sciplane node-kind state from the served catalogue
-when reachable; never a prose verdict.
+state, kernel sha); the sciplane node-kind state from the served catalogue,
+read over the hookd z8-rpc event (scripts/z8_resolver.py); never a prose verdict.
 """
 from __future__ import annotations
 
 import json
 import os
-import socket
-import subprocess
 import sys
 import time
-import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import z8_resolver  # noqa: E402
 
 HOME = Path.home()
 OUT = Path(os.environ.get("KAGAMI_FLUID_CERT_SIDECAR",
                           "/tmp/kagami-fluid-cert-status.json"))
 SCHEMA = "kagami.fluid-cert-status.v1"
+NODE_KIND = "fluid/ns-certcheck"
 
 
 def _cert_leg() -> dict:
@@ -49,42 +50,22 @@ def _cert_leg() -> dict:
 
 
 def _node_leg() -> dict:
-    ep = Path("/tmp/kagami-sciplane-endpoint.json")
-    if not ep.is_file():
-        return {"node_kind": "fluid/ns-certcheck", "served": "endpoint_absent"}
+    """Node-kind row from the served catalogue, read through scripts/z8_resolver.py."""
     try:
-        base = json.loads(ep.read_text()).get("url", "").rstrip("/")
-        with urllib.request.urlopen(base + "/sci/health", timeout=4) as r:
-            json.loads(r.read())
-        # node_kinds live on the kernels surface; ask for the narrow row
-        req = urllib.request.Request(
-            base + "/rpc",
-            data=json.dumps({"jsonrpc": "2.0", "id": 1,
-                             "method": "sci/kernels",
-                             "params": {"kernel": "fluid/ns-certcheck"}}).encode(),
-            headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=6) as r:
-            body = json.loads(r.read())
-        kinds = (body.get("result") or {}).get("node_kinds", {})
-        row = kinds.get("fluid/ns-certcheck")
-        if row is None:
-            return {"node_kind": "fluid/ns-certcheck",
-                    "served": "not_in_generation",
-                    "generation": (body.get("result") or {}).get("generation")}
-        return {"node_kind": "fluid/ns-certcheck", "served": "live",
-                "available": bool(row.get("available")),
-                "admission_class": row.get("admission_class"),
-                "budgets": row.get("budgets"),
-                "generation": (body.get("result") or {}).get("generation")}
-    except urllib.error.HTTPError as exc:
-        # a 404/501 on the narrow row means this served generation has no
-        # such node kind yet (pre-fold state) — typed, not a probe failure
-        return {"node_kind": "fluid/ns-certcheck",
-                "served": f"http_{exc.code}_in_generation"}
-    except (OSError, ValueError) as exc:
-        return {"node_kind": "fluid/ns-certcheck",
-                "served": f"probe_failed:{type(exc).__name__}"}
+        result = z8_resolver.z8_rpc("sci/kernels", {"kernel": NODE_KIND})
+    except z8_resolver.Z8Error as exc:
+        # typed: the plane gave no catalogue (kind says why); no default row
+        return {"node_kind": NODE_KIND, "served": f"z8_{exc.kind}",
+                "detail": exc.detail[:160]}
+    row = (result.get("node_kinds") or {}).get(NODE_KIND)
+    if row is None:
+        return {"node_kind": NODE_KIND, "served": "not_in_generation",
+                "generation": result.get("generation")}
+    return {"node_kind": NODE_KIND, "served": "live",
+            "available": bool(row.get("available")),
+            "admission_class": row.get("admission_class"),
+            "budgets": row.get("budgets"),
+            "generation": result.get("generation")}
 
 
 def main() -> int:
