@@ -1,4 +1,8 @@
-import Mathlib
+import Mathlib.Analysis.Complex.Exponential
+import Mathlib.Tactic.ByContra
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-! The exact algebraic consumer of the damped-window estimate in
 `Navier.Analysis.PhysicalPeriodicHighEnergyWindow`. A spatially periodic
