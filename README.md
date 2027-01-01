@@ -4,16 +4,18 @@ For every positive viscosity, a smooth force can prevent a global classical
 three-dimensional Navier–Stokes solution. We formalized both forced cases:
 whole space (C) and periodic space (D).
 
-The Clay Millennium problem of unforced three-dimensional existence and
-smoothness, alternatives A and B at zero force, remains `OPEN` for arbitrary
-admissible data. The periodic small-data result and the continuation criteria
-are useful proved steps, not a proof for arbitrary data.
+The Clay Millennium problem asks for unforced (zero-force) global existence
+and smoothness for arbitrary admissible data: `WholeSpaceGlobalRegularity` (A)
+and `PeriodicGlobalRegularity` (B). The checked source does not establish
+these endpoints. The required arbitrary-data, horizon-independent critical
+bound is not established by the periodic small-data result or the
+conditional continuation criteria.
 
-**For humans.** Follow the shrinking flow, the smooth force and the energy
+**For the humans.** Follow the shrinking flow, the smooth force and the energy
 bound in the [interactive Navier Echo](https://awkronos.com/echoes/navier),
 or read the [mathematical result map](docs/RESULT_MAP.md).
 
-**For robots.** Read [formalization.yaml](formalization.yaml) for exact
+**For the robots.** Read [formalization.yaml](formalization.yaml) for exact
 declarations, status, premises, source paths and dated evidence. It lists
 6 `THEOREM`, 4 `OPEN`, 5 `CONDITIONAL_THEOREM`, 15 rows total. The
 [scope test](scripts/test_readme_scope_truth.py) checks that the public
@@ -33,8 +35,8 @@ exactly the two on the forced side.
 
 | Alternative | Question | Lean surface | This repository |
 | --- | --- | --- | --- |
-| A, unforced whole space | Does every admissible datum produce a global smooth bounded-energy solution at zero force? | `ProblemStatements.WholeSpaceGlobalRegularity` | **`OPEN`**. This, with B, is the Clay Millennium problem |
-| B, unforced periodic | Same, on the unit torus with periodic pressure | `ProblemStatements.PeriodicGlobalRegularity` | **`OPEN`**, arbitrary data |
+| A, unforced whole space | Does every admissible datum produce a global smooth bounded-energy solution at zero force? | `ProblemStatements.WholeSpaceGlobalRegularity` | **Required:** arbitrary-data critical control; not established by checked source. |
+| B, unforced periodic | Same, on the unit torus with periodic pressure | `ProblemStatements.PeriodicGlobalRegularity` | **Required:** arbitrary-data, horizon-independent critical bound; small-data lattice case proved. |
 | C, forced whole space | Can admissible data and a smooth rapidly decaying force prevent every global classical solution? | `ProblemStatements.WholeSpaceBreakdown` | **proved**, inhabited by `wholeSpaceBreakdown` |
 | D, forced periodic | Can smooth periodic forcing prevent every global smooth periodic solution? | `ProblemStatements.PeriodicBreakdown` | **proved**, inhabited by `periodicBreakdown` |
 
@@ -50,7 +52,7 @@ selected compact (u, p, f)
   -> no same-force continuation that is smooth before t = 1, continuous through it,
      and finite-energy on every closed pre-singular slab
 
-UNFORCED REGULARITY (OPEN: the Clay Millennium problem, alternatives A and B)
+UNFORCED REGULARITY (Clay Millennium targets A and B)
 every admissible u0, with f = 0
   -> local classical solution                                  [native input required]
   -> continuation controlled by one critical quantity           [native input required]
@@ -104,28 +106,31 @@ enstrophy identities, and local smoothing estimates. It does not carry the
 arbitrary-data, horizon-independent critical bound needed for B. The [result
 map](docs/RESULT_MAP.md) records that boundary.
 
-## What remains open
+## Required estimates and constructions
 
-Four `OPEN` rows are named by the manifest, and the two that concern the Clay
-Millennium problem are the unforced alternatives A and B above:
+- `ProblemStatements.WholeSpaceGlobalRegularity` (A): construct local
+  existence, normalized continuation and arbitrary-large-data critical
+  control in one faithful whole-space consumer.
+- `ProblemStatements.PeriodicGlobalRegularity` (B): supply a
+  horizon-independent critical bound for arbitrary data; the small-data
+  lattice construction does not supply that bound.
+- `open_bkm_vorticity_integral_divergence_residual`: supply the scalar
+  vorticity-rate estimate `VorticityRateBound` for the selected forced
+  profile. The implication from this estimate to the divergence corollary
+  is proved; the estimate itself is not established by that implication.
+- `open_mild_assembly_leaves_instantiation`: construct a common
+  almost-everywhere-in-time linked `X¹` section with pointwise `X⁻¹`
+  compatibility. The universal every-time box leaf is refuted by
+  [the cascade counterexample](Navier/Analysis/MildTimeLeafX1CascadeFalsification.lean),
+  `not_mildTimeLeaf_hmX1_everyTime`, at `ν=T=1` and zero initial datum.
+  Its companion `mildTimeLeaf_hmX1Time_obstruction` refutes the existing
+  section constructor premise. This is a counterexample to the auxiliary
+  completed-box assertion, not to a Navier–Stokes solution or to A/B.
 
-- `open_A_whole_space_unforced`: `ProblemStatements.WholeSpaceGlobalRegularity`
-- `open_B_periodic_unforced`: `ProblemStatements.PeriodicGlobalRegularity`
-- `open_bkm_vorticity_integral_divergence_residual`: a residual inside the
-  forced construction, the scalar vorticity-rate estimate for the selected
-  profile of the constructed forced field; everything from this leaf to the
-  crown is proved
-- `open_mild_assembly_leaves_instantiation`: the non-degenerate discharge of
-  the mild-assembly time leaves; a live construction target, not an
-  assumption of the crown
-
-The two forced-route rows are obligations inside the conditional layer of
-this repository's own program; they neither weaken alternative C nor bear on
-the unforced statement. Five `CONDITIONAL_THEOREM` rows carry explicit
-premises of the same kind: a conditional theorem keeps its assumption in its
-type until the proof of that assumption is supplied, and the manifest names
-the premise. The [open-obligation map](docs/OPEN_FRONTIER_MAP.md) navigates
-each of these to its nearest unresolved input.
+The forced C and D endpoints do not depend on these residual constructions.
+The [claim manifest](formalization.yaml) retains the machine status of each
+row and names the explicit premises of the conditional theorems. The
+[obligation map](docs/OPEN_FRONTIER_MAP.md) gives the precise source inputs.
 
 ## Evidence discipline
 
@@ -161,7 +166,7 @@ theorems.
 | --- | --- | --- |
 | Forced whole-space alternative C, `Navier.Breakdown.ConstructedBreakdown.wholeSpaceBreakdown` | **proved** | `crown_C_whole_space_forced`, status `THEOREM`, transitive axioms `propext`, `Classical.choice`, `Quot.sound` |
 | Forced periodic alternative D, `Navier.Analysis.PeriodicConstructedBreakdown.periodicBreakdown` | **proved** | `crown_D_periodic_forced`, status `THEOREM` |
-| Clay unforced three-dimensional Navier–Stokes Millennium problem: alternatives A (`ProblemStatements.WholeSpaceGlobalRegularity`) and B (`ProblemStatements.PeriodicGlobalRegularity`) at zero force | **`OPEN`**; neither proved nor claimed here | `open_A_whole_space_unforced`, `open_B_periodic_unforced`, status `OPEN` |
+| Clay unforced three-dimensional Navier–Stokes Millennium problem: alternatives A (`ProblemStatements.WholeSpaceGlobalRegularity`) and B (`ProblemStatements.PeriodicGlobalRegularity`) at zero force | **Not established by the checked source**; requires arbitrary-data critical control | `open_A_whole_space_unforced`, `open_B_periodic_unforced`, status `OPEN` |
 
 Manifest counts recomputed from [`formalization.yaml`](formalization.yaml) at
 this head: 6 `THEOREM`, 4 `OPEN`, 5 `CONDITIONAL_THEOREM`, 15 rows total. The
@@ -175,13 +180,13 @@ and the claim-to-declaration mapping by [`scripts/test_readme_scope_truth.py`](s
 which recomputes the counts and fails if this page stops naming forced
 whole-space alternative C (`wholeSpaceBreakdown`) or forced periodic alternative D
 (`periodicBreakdown`), stops
-stating that the Clay unforced Navier–Stokes Millennium problem is `OPEN`, or
+stating that the unforced Clay Millennium endpoints are not established by the checked source, or
 drifts from the manifest. The `OPEN` rows are the two unforced Millennium
 alternatives A and B, the vorticity-rate residual inside the forced
 construction (`open_bkm_vorticity_integral_divergence_residual`), and the
-mild-assembly time-leaf instantiation (`open_mild_assembly_leaves_instantiation`);
-only the first two concern the Clay problem, and the conditional rows are
-obligations inside the forced route, not the unforced statement.
+mild-assembly replacement time section (`open_mild_assembly_leaves_instantiation`).
+The first two are the Clay endpoint targets; the auxiliary rows retain their
+individual mathematical scopes.
 
 ## How to cite
 

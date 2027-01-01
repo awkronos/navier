@@ -18,7 +18,8 @@ drift from the manifest. Concretely:
      declaration `wholeSpaceBreakdown` as the claimed object;
   2. both the opening summary (H1 down to the first `## ` heading) and the
      `## Status summary` section name that object, state that the Clay unforced
-     Navier-Stokes Millennium problem is open, and restate the manifest counts;
+     Navier-Stokes Millennium endpoints are not established by the checked source,
+     and restate the manifest counts;
   3. every `N <STATUS>` and `N rows total` claim anywhere in README.md equals
      the count recomputed from formalization.yaml, in both directions (a status
      the manifest carries must be stated, and a stated status must not be
@@ -67,9 +68,8 @@ DECL_RE = re.compile(r"wholeSpaceBreakdown", re.I)
 D_CLAIM_RE = re.compile(r"forced\s+periodic\s+alternative\s+D\b", re.I)
 D_DECL_RE = re.compile(r"periodicBreakdown", re.I)
 
-# "Clay ... open" inside one sentence-ish window; \bopen\b cannot match OpenAI.
-CLAY_WINDOW = 400
-CLAY_OPEN_RE = re.compile(r"Clay.{0,%d}\bopen\b" % CLAY_WINDOW, re.I | re.S)
+# Exact target evidence language is independent of machine status counts.
+CLAY_TARGET_RE = re.compile(r"(?:checked source does not establish|not established by the checked source)", re.I)
 SOLVED_NEAR_CLAY_RE = re.compile(
     r"(?:Clay|Millennium).{0,120}\b(?:solved|settled|resolved|disproved)\b"
     r"|\b(?:solved|settled|resolved|disproved)\b.{0,120}(?:Clay|Millennium)",
@@ -154,10 +154,10 @@ class ReadmeScopeTruth(unittest.TestCase):
 
     # -- 2. both summaries carry the full scope -----------------------------
 
-    def test_opening_summary_states_claimed_object_clay_open_and_counts(self) -> None:
+    def test_opening_summary_states_claimed_object_clay_targets_and_counts(self) -> None:
         self._assert_summary(self.opening, "opening summary (H1 to first `## `)")
 
-    def test_status_summary_section_states_claimed_object_clay_open_and_counts(self) -> None:
+    def test_status_summary_section_states_claimed_object_clay_targets_and_counts(self) -> None:
         self.assertTrue(
             self.status_summary,
             "README.md needs a `## Status summary` section restating the scope",
@@ -173,10 +173,11 @@ class ReadmeScopeTruth(unittest.TestCase):
         self.assertIn("clay", blob.lower(), f"{label} must mention the Clay problem")
         self.assertIn("millennium", blob.lower(), f"{label} must call it a Millennium problem")
         self.assertIn("unforced", blob.lower(), f"{label} must qualify the Clay problem as unforced")
-        self.assertRegex(
-            blob, CLAY_OPEN_RE,
-            f"{label} must state that the Clay unforced Navier-Stokes problem is open",
-        )
+        self.assertIn("WholeSpaceGlobalRegularity", blob)
+        self.assertIn("PeriodicGlobalRegularity", blob)
+        self.assertRegex(blob, CLAY_TARGET_RE,
+                         f"{label} must state the exact unestablished target, not a vague status")
+        self.assertIn("critical", blob.lower())
         self._assert_counts_present(blob, label)
 
     def _assert_counts_present(self, blob: str, label: str) -> None:
@@ -260,10 +261,24 @@ class ReadmeScopeTruth(unittest.TestCase):
 
     def test_human_and_robot_paths_share_the_same_claim_owner(self) -> None:
         for doc in (self.readme, _read(ROOT / "docs/README.md")):
-            self.assertIn("For humans", doc)
-            self.assertIn("For robots", doc)
+            self.assertIn("For the humans", doc)
+            self.assertIn("For the robots", doc)
             self.assertIn("formalization.yaml", doc)
             self.assertIn("https://awkronos.com/echoes/navier", doc)
+
+    def test_mild_assembly_residual_names_the_refuted_general_box_premise(self) -> None:
+        rows = [row for row in self.rows if row.get("id") == "open_mild_assembly_leaves_instantiation"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["status"], "OPEN")
+        for theorem in ("not_mildTimeLeaf_hmX1_everyTime", "mildTimeLeaf_hmX1Time_obstruction"):
+            self.assertIn(theorem, rows[0]["statement"])
+            self.assertIn(theorem, self.readme)
+            self.assertRegex(
+                _read(ROOT / "Navier/Analysis/MildTimeLeafX1CascadeFalsification.lean"),
+                re.compile(rf"^\s*theorem\s+{theorem}\b", re.M),
+            )
+        self.assertIn("a.e.-time measurable X1 linked section", rows[0]["statement"])
+        self.assertNotIn("not refuted", rows[0]["evidence"])
 
     # -- 5. no Millennium-solved phrasing anywhere --------------------------
 
