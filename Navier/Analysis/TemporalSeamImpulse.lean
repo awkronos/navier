@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.Analysis.Calculus.Deriv.Mul
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+import Mathlib.Tactic.Linarith
 
 /-! # The impulse caused by a temporal trace jump
 

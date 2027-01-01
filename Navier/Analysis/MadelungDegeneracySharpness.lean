@@ -1,3 +1,6 @@
+import Mathlib.Analysis.Complex.OperatorNorm
+import Mathlib.Analysis.InnerProductSpace.Calculus
+import Mathlib.Analysis.SpecialFunctions.Exponential
 import Navier.Analysis.QuantumVortexRegularity
 
 /-!

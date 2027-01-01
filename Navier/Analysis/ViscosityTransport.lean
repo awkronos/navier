@@ -1,3 +1,4 @@
+import Mathlib.Algebra.Order.Field.Pointwise
 import Navier.OfficialProblem
 
 /-!

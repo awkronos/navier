@@ -56,7 +56,7 @@ theorem latticeSpectralTerm_smul_left (c : ℂ) (k : LatticeMode)
     (v w : LatticeMode → ComplexSpace) (ij : LatticeMode × LatticeMode) :
     latticeSpectralTerm k (c • v) w ij = c • latticeSpectralTerm k v w ij := by
   unfold latticeSpectralTerm spectralTransport
-  split_ifs <;> simp [smul_smul]
+  split_ifs <;> simp [inner_smul_right, smul_smul]
 
 /-- Absolute summability justifies addition under the actual transport `tsum`. -/
 theorem latticeSpectralConvolution_add_left (k : LatticeMode)
