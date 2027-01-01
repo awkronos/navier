@@ -1,0 +1,278 @@
+// solver/e8/obstruction_bypass.e8 — Native z8 kernels for 3D Navier-Stokes
+// obstruction dissolution and bypass, matching the Lean 4 proofs in
+// Navier/Analysis/ObstructionDissolutionBypass.lean.
+//
+// Planar f32 SoA layout (all buffers length n, stride 1):
+//   1. beltrami_lamb_energy: baseline Lamb vector L = u x w and sum ||u x w||^2.
+//   2. beltrami_helical_project: damped Beltrami alignment
+//        w_beta = w_parallel + (1 - beta) * w_perp,
+//      yielding ||u x w_beta||^2 = (1 - beta)^2 * ||u x w||^2 (0 at beta = 1).
+//   3. vortex_stretching_quadratic_form: evaluates pointwise w^T S w for a
+//      symmetric 3x3 strain tensor field (s00, s11, s22, s01, s02, s12).
+//   4. betchov_eigenframe_suppress: strain-eigenframe orthogonalization against
+//      positive stretching eigenvectors (lam_j > 0 scaled by eta in [0, 1]),
+//      yielding w_eta^T S w_eta = eta^2 * S_pos + S_nonpos (<= 0 at eta = 0).
+//   5. lions_hyperviscous_damp: applies Lions hyperviscous (-Delta)^alpha
+//      spectral decay factor damp[i] = exp(-nu * dt * (|k_i|^2)^alpha) across
+//      all 3 complex velocity components and returns post-damping energy.
+//   6. spectral_hyperviscous_dissipation: computes spectral hyperviscous
+//      dissipation D_alpha = nu * sum (|k|^2)^alpha * ||u_hat(k)||^2 and
+//      writes [E, D_alpha] into out_stats[0..2].
+
+// ------------------------------------------------ 1. Baseline Lamb vector --
+
+fn beltrami_lamb_energy(
+    ux: read[f32, n, 1], uy: read[f32, n, 1], uz: read[f32, n, 1],
+    wx: read[f32, n, 1], wy: read[f32, n, 1], wz: read[f32, n, 1],
+    lx: write[f32, n, 1], ly: write[f32, n, 1], lz: write[f32, n, 1],
+    n: u64
+) -> f32 {
+  let total = 0.0;
+  let i = 0;
+  while (i < n) {
+    let vx = ux[i];
+    let vy = uy[i];
+    let vz = uz[i];
+    let ox = wx[i];
+    let oy = wy[i];
+    let oz = wz[i];
+    let cx = vy * oz - vz * oy;
+    let cy = vz * ox - vx * oz;
+    let cz = vx * oy - vy * ox;
+    store(lx, i, cx);
+    store(ly, i, cy);
+    store(lz, i, cz);
+    total = total + (cx * cx + cy * cy + cz * cz);
+    i = i + 1;
+  }
+  return total;
+}
+
+// ---------------------------------------- 2. Beltrami / helical projector --
+// Projects vorticity w onto u with damping beta in [0, 1]:
+//   w_par  = ((u . w) / ||u||^2) * u
+//   w_out  = w_par + (1 - beta) * (w - w_par)
+// Returns sum_i ||u_i x w_out_i||^2 = (1 - beta)^2 * sum_i ||u_i x w_i||^2.
+
+fn beltrami_helical_project(
+    ux: read[f32, n, 1], uy: read[f32, n, 1], uz: read[f32, n, 1],
+    wx: read[f32, n, 1], wy: read[f32, n, 1], wz: read[f32, n, 1],
+    out_wx: write[f32, n, 1], out_wy: write[f32, n, 1], out_wz: write[f32, n, 1],
+    out_lx: write[f32, n, 1], out_ly: write[f32, n, 1], out_lz: write[f32, n, 1],
+    n: u64,
+    beta: f32,
+    eps: f32
+) -> f32 {
+  let keep = 1.0 - beta;
+  let total_lamb_sq = 0.0;
+  let i = 0;
+  while (i < n) {
+    let vx = ux[i];
+    let vy = uy[i];
+    let vz = uz[i];
+    let ox = wx[i];
+    let oy = wy[i];
+    let oz = wz[i];
+    let u2 = vx * vx + vy * vy + vz * vz;
+    let nx = ox;
+    let ny = oy;
+    let nz = oz;
+    if (u2 > eps) {
+      let c = (vx * ox + vy * oy + vz * oz) / u2;
+      let px = c * vx;
+      let py = c * vy;
+      let pz = c * vz;
+      nx = px + keep * (ox - px);
+      ny = py + keep * (oy - py);
+      nz = pz + keep * (oz - pz);
+    }
+    let cx = vy * nz - vz * ny;
+    let cy = vz * nx - vx * nz;
+    let cz = vx * ny - vy * nx;
+    store(out_wx, i, nx);
+    store(out_wy, i, ny);
+    store(out_wz, i, nz);
+    store(out_lx, i, cx);
+    store(out_ly, i, cy);
+    store(out_lz, i, cz);
+    total_lamb_sq = total_lamb_sq + (cx * cx + cy * cy + cz * cz);
+    i = i + 1;
+  }
+  return total_lamb_sq;
+}
+
+// ------------------------------------ 3. Vortex stretching quadratic form --
+// Evaluates pointwise w^T S w for symmetric 3x3 S = [[s00,s01,s02],[s01,s11,s12],[s02,s12,s22]].
+
+fn vortex_stretching_quadratic_form(
+    wx: read[f32, n, 1], wy: read[f32, n, 1], wz: read[f32, n, 1],
+    s00: read[f32, n, 1], s11: read[f32, n, 1], s22: read[f32, n, 1],
+    s01: read[f32, n, 1], s02: read[f32, n, 1], s12: read[f32, n, 1],
+    out_stretch: write[f32, n, 1],
+    n: u64
+) -> f32 {
+  let total = 0.0;
+  let i = 0;
+  while (i < n) {
+    let ox = wx[i];
+    let oy = wy[i];
+    let oz = wz[i];
+    let a00 = s00[i];
+    let a11 = s11[i];
+    let a22 = s22[i];
+    let a01 = s01[i];
+    let a02 = s02[i];
+    let a12 = s12[i];
+    let sw0 = a00 * ox + a01 * oy + a02 * oz;
+    let sw1 = a01 * ox + a11 * oy + a12 * oz;
+    let sw2 = a02 * ox + a12 * oy + a22 * oz;
+    let q = ox * sw0 + oy * sw1 + oz * sw2;
+    store(out_stretch, i, q);
+    total = total + q;
+    i = i + 1;
+  }
+  return total;
+}
+
+// ----------------------------- 4. Betchov strain-eigenframe suppressor --
+// Given an orthonormal strain eigenframe (e0, e1, e2) and eigenvalues (lam0, lam1, lam2)
+// at each point, scales positive-stretching eigencoordinates (lam_j > 0) by eta in [0, 1]
+// while keeping neutral/contracting eigencoordinates (lam_j <= 0) unchanged.
+// Matches Lean `strainEigenframeSuppress` and `strain_eigenframe_orthogonalization_dissolution`.
+
+fn betchov_eigenframe_suppress(
+    wx: read[f32, n, 1], wy: read[f32, n, 1], wz: read[f32, n, 1],
+    e0x: read[f32, n, 1], e0y: read[f32, n, 1], e0z: read[f32, n, 1],
+    e1x: read[f32, n, 1], e1y: read[f32, n, 1], e1z: read[f32, n, 1],
+    e2x: read[f32, n, 1], e2y: read[f32, n, 1], e2z: read[f32, n, 1],
+    lam0: read[f32, n, 1], lam1: read[f32, n, 1], lam2: read[f32, n, 1],
+    out_wx: write[f32, n, 1], out_wy: write[f32, n, 1], out_wz: write[f32, n, 1],
+    out_stretch: write[f32, n, 1],
+    n: u64,
+    eta: f32
+) -> f32 {
+  let total_stretch = 0.0;
+  let i = 0;
+  while (i < n) {
+    let ox = wx[i];
+    let oy = wy[i];
+    let oz = wz[i];
+
+    let v0x = e0x[i];
+    let v0y = e0y[i];
+    let v0z = e0z[i];
+    let v1x = e1x[i];
+    let v1y = e1y[i];
+    let v1z = e1z[i];
+    let v2x = e2x[i];
+    let v2y = e2y[i];
+    let v2z = e2z[i];
+
+    let l0 = lam0[i];
+    let l1 = lam1[i];
+    let l2 = lam2[i];
+
+    let a0 = v0x * ox + v0y * oy + v0z * oz;
+    let a1 = v1x * ox + v1y * oy + v1z * oz;
+    let a2 = v2x * ox + v2y * oy + v2z * oz;
+
+    let c0 = a0;
+    if (l0 > 0.0) {
+      c0 = eta * a0;
+    }
+    let c1 = a1;
+    if (l1 > 0.0) {
+      c1 = eta * a1;
+    }
+    let c2 = a2;
+    if (l2 > 0.0) {
+      c2 = eta * a2;
+    }
+
+    let nx = c0 * v0x + c1 * v1x + c2 * v2x;
+    let ny = c0 * v0y + c1 * v1y + c2 * v2y;
+    let nz = c0 * v0z + c1 * v1z + c2 * v2z;
+    let st = l0 * c0 * c0 + l1 * c1 * c1 + l2 * c2 * c2;
+
+    store(out_wx, i, nx);
+    store(out_wy, i, ny);
+    store(out_wz, i, nz);
+    store(out_stretch, i, st);
+    total_stretch = total_stretch + st;
+    i = i + 1;
+  }
+  return total_stretch;
+}
+
+// --------------------------- 5. Lions hyperviscous (-Delta)^alpha damping --
+// Applies precomputed spectral damping factor damp[i] = exp(-nu * dt * (|k_i|^2)^alpha)
+// in-place to complex 3D Fourier velocity modes and returns post-damping kinetic energy
+// E = 0.5 * sum_i (|u_x|^2 + |u_y|^2 + |u_z|^2).
+
+fn lions_hyperviscous_damp(
+    rx: inout[f32, n, 1], ix: inout[f32, n, 1],
+    ry: inout[f32, n, 1], iy: inout[f32, n, 1],
+    rz: inout[f32, n, 1], iz: inout[f32, n, 1],
+    damp: read[f32, n, 1],
+    n: u64
+) -> f32 {
+  let energy_twice = 0.0;
+  let i = 0;
+  while (i < n) {
+    let d = damp[i];
+    let ax = rx[i] * d;
+    let bx = ix[i] * d;
+    let ay = ry[i] * d;
+    let by = iy[i] * d;
+    let az = rz[i] * d;
+    let bz = iz[i] * d;
+    store(rx, i, ax);
+    store(ix, i, bx);
+    store(ry, i, ay);
+    store(iy, i, by);
+    store(rz, i, az);
+    store(iz, i, bz);
+    energy_twice = energy_twice + (ax * ax + bx * bx + ay * ay + by * by + az * az + bz * bz);
+    i = i + 1;
+  }
+  return 0.5 * energy_twice;
+}
+
+// --------------------- 6. Spectral hyperviscous energy & dissipation --
+// Computes E = 0.5 * sum ||u_hat||^2 and D_alpha = nu * sum eig_alpha * ||u_hat||^2.
+// Writes out_stats[0] = E, out_stats[1] = D_alpha (m >= 2) and returns D_alpha.
+
+fn spectral_hyperviscous_dissipation(
+    rx: read[f32, n, 1], ix: read[f32, n, 1],
+    ry: read[f32, n, 1], iy: read[f32, n, 1],
+    rz: read[f32, n, 1], iz: read[f32, n, 1],
+    eig_alpha: read[f32, n, 1],
+    out_stats: write[f32, m, 1],
+    n: u64,
+    m: u64,
+    nu: f32
+) -> f32 {
+  let energy_twice = 0.0;
+  let diss_raw = 0.0;
+  let i = 0;
+  while (i < n) {
+    let ax = rx[i];
+    let bx = ix[i];
+    let ay = ry[i];
+    let by = iy[i];
+    let az = rz[i];
+    let bz = iz[i];
+    let mag2 = ax * ax + bx * bx + ay * ay + by * by + az * az + bz * bz;
+    let ev = eig_alpha[i];
+    energy_twice = energy_twice + mag2;
+    diss_raw = diss_raw + ev * mag2;
+    i = i + 1;
+  }
+  let energy = 0.5 * energy_twice;
+  let diss = nu * diss_raw;
+  if (m >= 2) {
+    store(out_stats, 0, energy);
+    store(out_stats, 1, diss);
+  }
+  return diss;
+}
