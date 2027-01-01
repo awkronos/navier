@@ -2,6 +2,8 @@ import Navier.Analysis.BealeKatoMajda
 import Navier.Analysis.BiotSavartKernel
 import Navier.Analysis.CZNearField
 import Mathlib.Analysis.Calculus.BumpFunction.FiniteDimension
+import Mathlib.Analysis.Calculus.LineDeriv.IntegrationByParts
+import Mathlib.Analysis.Distribution.DerivNotation
 
 /-!
 # Off-origin integration by parts for the Biot--Savart kernel

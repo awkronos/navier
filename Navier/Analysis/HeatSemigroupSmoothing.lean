@@ -1,3 +1,7 @@
+import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
+import Mathlib.Analysis.SpecialFunctions.MulExpNegMulSq
+import Mathlib.MeasureTheory.Integral.Pi
+import Mathlib.MeasureTheory.Order.Group.Lattice
 import Navier.Problem
 
 /-!

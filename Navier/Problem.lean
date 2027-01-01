@@ -1,4 +1,6 @@
-import Mathlib
+import Mathlib.Analysis.Distribution.SchwartzSpace.Basic
+import Mathlib.MeasureTheory.Integral.Bochner.Basic
+import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 
 /-!
 # Formal whole-space Navier--Stokes statement-A surface

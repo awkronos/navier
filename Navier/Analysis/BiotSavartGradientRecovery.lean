@@ -1,3 +1,4 @@
+import Mathlib.Analysis.Calculus.FDeriv.Symmetric
 import Navier.Analysis.BiotSavartVelocityRecovery
 
 /-!
