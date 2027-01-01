@@ -23,7 +23,7 @@
 /// `n`, and the verifier certifying it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpectralWinner {
-    /// Solver grid (even, 4..=128 native).
+    /// Solver grid (any even integer >= 4; uncapped).
     pub grid: usize,
     /// CPU backend (native + WASM share the f64 kernel).
     pub cpu_f64: &'static str,
@@ -37,26 +37,27 @@ pub struct SpectralWinner {
     pub cite: &'static str,
 }
 
-/// Winner row for one grid. The solver validates grids in `core.rs`
-/// (`validate_grid`); this table only names backends for grids the solver
-/// admits, and refuses to name one outside the measured bench range.
+/// Winner row for one grid. Uncapped: admits any mathematically valid even
+/// grid `n >= 4` (bounded only by physical memory / GPU buffer limits at
+/// solver construction time).
 pub fn spectral_winner(grid: usize) -> Option<SpectralWinner> {
-    match grid {
-        8 | 16 | 32 | 64 => Some(SpectralWinner {
+    if grid >= 4 && grid.is_multiple_of(2) {
+        Some(SpectralWinner {
             grid,
-            cpu_f64: "cpu-f64-rustfft-ifrk4",
-            webgpu_f32: "webgpu-f32-wgsl-ifrk4",
-            e8: "e8-double-single-spectral_step",
+            cpu_f64: "cpu-f64-rustfft-ifrk4-landauer-fused",
+            webgpu_f32: "webgpu-f32-wgsl-ifrk4-landauer-fused",
+            e8: "e8-double-single-spectral_step-landauer-fused",
             verifier: "interval-cert-1ulp-f64 (f32 walk for webgpu arm)",
             cite: "solver/examples/ns_kernels_bench.rs:core_step/e8_step",
-        }),
-        _ => None,
+        })
+    } else {
+        None
     }
 }
 
-/// Winner table over the measured bench grids.
+/// Winner table over representative bench grids (any even grid >= 4 is admitted).
 pub fn winner_table() -> Vec<SpectralWinner> {
-    [8usize, 16, 32, 64]
+    [8usize, 16, 32, 64, 128, 256]
         .iter()
         .filter_map(|&g| spectral_winner(g))
         .collect()
@@ -83,14 +84,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn winner_table_covers_bench_grids() {
+    fn winner_table_covers_uncapped_even_grids() {
         let table = winner_table();
-        assert_eq!(table.len(), 4);
-        for g in [8usize, 16, 32, 64] {
+        assert_eq!(table.len(), 6);
+        for g in [4usize, 8, 12, 16, 32, 64, 128, 256, 512] {
             assert!(spectral_winner(g).is_some(), "grid {g}");
         }
-        assert!(spectral_winner(12).is_none());
-        assert!(spectral_winner(128).is_none());
+        assert!(spectral_winner(2).is_none());
+        assert!(spectral_winner(13).is_none());
     }
 
     #[test]

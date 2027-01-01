@@ -1,29 +1,25 @@
 #!/usr/bin/env python3
-"""Z8 JIT + native C + NumPy bridge for Navier-Stokes DeWitt-Betchov,
-Lamb-vector, and Osgood/Leray adaptive blow-up diagnostics.
+"""Z8 JIT + multi-core C/GCD + Apple Metal + CUDA + NumPy bridge for
+Navier-Stokes DeWitt-Betchov, Lamb-vector, Landauer-fused spectral
+Leray-dissipation, unified Torus weld, and Osgood/Leray diagnostics.
 
-Three explicit execution backends (never silently faked; every call reports
+Explicit execution backends (never silently faked; every call reports
 its exact ``backend`` string):
 
   - ``"z8_jit"``:   ``scripts/z8_navier_kernels.e8`` compiled and verified via
                     ``~/zke8/scripts/e8_jit.py`` (or ``$ZKE8_ROOT``) into an
-                    in-process native shared library (f32 IEEE-754).
+                    in-process native shared library (f32 IEEE-754, L1-tiled).
   - ``"c_kernel"``: ``scripts/navier_kernels.c`` compiled once into a content-
                     addressed shared object under ``~/.cache/navier-spectral/``
-                    (f64 and f32 fused pointwise + spectral kernels).
+                    (f64 and f32 fused multi-core GCD kernels).
+  - ``"metal"``:    ``scripts/navier_metal_kernels.metal`` + Objective-C bridge
+                    ``scripts/navier_metal_bridge.m`` on Apple Silicon Metal GPU.
+  - ``"cuda"``:     ``scripts/navier_cuda_kernels.cu`` on NVIDIA CUDA GPUs.
   - ``"numpy"``:    pure vectorized NumPy reference implementation.
 
-Mathematical invariants tracked:
-  - DeWitt traceless-strain vortex-stretching ceiling:
-        |omega^T D omega| / (|omega|^2 |D|_F) <= sqrt(2/3) = 0.81649658...
-  - Betchov cubic invariant (traceless symmetric D = S - (tr(S)/3) I):
-        |tr(D^3)| / |D|_F^3 = 3|det(D)| / |D|_F^3 <= 1/sqrt(6) = 0.40824829...
-    and periodic integral identity:
-        <tr(D^3)> + (3/4) <omega^T D omega> = 0
-  - Osgood / Leray blow-up rate monitor:
-        tracks ||omega(t)||_inf against both BKM (T* - t)^(-1) and
-        CriticalMild (T* - t)^(-1/4) scaling, and derives an adaptive
-        stretching-bounded timestep ``dt_osgood``.
+Zero arbitrary grid, step, resolution, or Torus logical-slot ceilings
+(``TORUS_SLOT_LIMIT = None``); only physical memory/VRAM and mathematical
+soundness guards apply.
 """
 
 from __future__ import annotations
@@ -37,6 +33,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,10 +46,14 @@ DEWITT_CEILING: float = math.sqrt(2.0 / 3.0)
 BETCHOV_CEILING: float = 1.0 / math.sqrt(6.0)
 DEFAULT_EPS_STRAIN: float = 1.0e-6
 DEFAULT_EPS_OMEGA2: float = 1.0e-12
+LANDAUER_J_PER_BIT_300K: float = 1.380649e-23 * 300.0 * math.log(2.0)
 
 _HERE = Path(__file__).resolve().parent
 _E8_SOURCE = _HERE / "z8_navier_kernels.e8"
 _C_SOURCE = _HERE / "navier_kernels.c"
+_METAL_SOURCE = _HERE / "navier_metal_kernels.metal"
+_METAL_BRIDGE_SOURCE = _HERE / "navier_metal_bridge.m"
+_CUDA_SOURCE = _HERE / "navier_cuda_kernels.cu"
 
 
 # ---------------------------------------------------------------------------
@@ -64,8 +65,10 @@ _C_SOURCE = _HERE / "navier_kernels.c"
 class _Z8Handle:
     module: Any
     dewitt_fn: Any
+    dewitt_tiled_fn: Any
     dewitt_summary_fn: Any
     dewitt_reduce_fn: Any
+    spectral_fused_fn: Any
     lamb_fn: Any
     cross_fn: Any
     sqrt_fn: Any
@@ -73,6 +76,7 @@ class _Z8Handle:
     heat_geom_fn: Any
     laplace_fn: Any
     torus_heat_fn: Any
+    torus_weld_fn: Any
     zke8_root: Path
     cache_key: str
 
@@ -129,6 +133,10 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
 
     e8_jit_path = root / "scripts" / "e8_jit.py"
     e8c_path = root / ".lake" / "build" / "bin" / "e8c"
+    if not e8c_path.is_file():
+        local_e8c = Path.home() / ".local" / "bin" / "e8c"
+        if local_e8c.is_file():
+            e8c_path = local_e8c
     if not e8_jit_path.is_file():
         _Z8_STATE["reason"] = f"e8_jit_missing:{e8_jit_path}"
         return None, _Z8_STATE["reason"]
@@ -150,8 +158,10 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
         cache = e8_jit.JitCache(cache_dir)
         mod = cache.load(_E8_SOURCE)
         dewitt_fn = mod.function("ns_dewitt_betchov_diagnostics")
+        dewitt_tiled_fn = mod.function("ns_dewitt_betchov_diagnostics_tiled")
         dewitt_summary_fn = mod.function("ns_dewitt_betchov_summary")
         dewitt_reduce_fn = mod.function("ns_dewitt_betchov_reduce")
+        spectral_fused_fn = mod.function("ns_fused_spectral_leray_dissipate")
         lamb_fn = mod.function("ns_lamb_vector_batch")
         cross_fn = mod.function("ns_rotational_cross_batch")
         sqrt_fn = mod.function("f32_sqrt")
@@ -159,11 +169,14 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
         heat_geom_fn = mod.function("heat_trace_geom_ds")
         laplace_fn = mod.function("laplace_direct_gradients")
         torus_heat_fn = mod.function("torus_heat_kernel_damping")
+        torus_weld_fn = mod.function("torus_fused_multispectral_weld")
         handle = _Z8Handle(
             module=mod,
             dewitt_fn=dewitt_fn,
+            dewitt_tiled_fn=dewitt_tiled_fn,
             dewitt_summary_fn=dewitt_summary_fn,
             dewitt_reduce_fn=dewitt_reduce_fn,
+            spectral_fused_fn=spectral_fused_fn,
             lamb_fn=lamb_fn,
             cross_fn=cross_fn,
             sqrt_fn=sqrt_fn,
@@ -171,6 +184,7 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
             heat_geom_fn=heat_geom_fn,
             laplace_fn=laplace_fn,
             torus_heat_fn=torus_heat_fn,
+            torus_weld_fn=torus_weld_fn,
             zke8_root=root,
             cache_key=str(getattr(mod, "key", "")),
         )
@@ -183,7 +197,7 @@ def _ensure_z8(force_reload: bool = False) -> tuple[_Z8Handle | None, str]:
 
 
 # ---------------------------------------------------------------------------
-# Backend 2: Native C kernels (scripts/navier_kernels.c)
+# Backend 2: Native C kernels (scripts/navier_kernels.c, Apple GCD multi-core)
 # ---------------------------------------------------------------------------
 
 
@@ -220,7 +234,7 @@ def _ensure_c() -> tuple[ctypes.CDLL | None, str]:
 
     cc = os.environ.get("CC") or "cc"
     digest = hashlib.sha256(
-        b"z8-bridge-v2:" + source + cc.encode() + sys.platform.encode()
+        b"z8-bridge-v3-gcd:" + source + cc.encode() + sys.platform.encode()
     ).hexdigest()[:16]
     suffix = ".dylib" if sys.platform == "darwin" else ".so"
     outdir = _c_cache_dir()
@@ -283,6 +297,27 @@ def _ensure_c() -> tuple[ctypes.CDLL | None, str]:
         lib.navier_rotational_cross_f32.argtypes = [fp, fp, fp, fp, fp, fp, fp, fp, fp, sz]
         lib.navier_rotational_cross_f32.restype = None
 
+        lib.navier_fused_spectral_leray_dissipate_f64.argtypes = [
+            dp, dp, dp, dp, dp, dp,
+            dp, dp, dp, dp, dp, dp,
+            dp, dp, dp, dp, dp, dp,
+            dp, sz,
+        ]
+        lib.navier_fused_spectral_leray_dissipate_f64.restype = None
+
+        lib.navier_fused_spectral_leray_dissipate_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, fp,
+            fp, sz,
+        ]
+        lib.navier_fused_spectral_leray_dissipate_f32.restype = None
+
+        lib.navier_torus_fused_multispectral_weld_f64.argtypes = [
+            dp, dp, dp, dp, dp, dp, dp, dp, sz,
+        ]
+        lib.navier_torus_fused_multispectral_weld_f64.restype = None
+
         _C_STATE["lib"] = lib
         _C_STATE["reason"] = "ok"
         return lib, "ok"
@@ -297,6 +332,223 @@ def _dptr(arr: np.ndarray):
 
 def _fptr(arr: np.ndarray):
     return arr.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+
+
+# ---------------------------------------------------------------------------
+# Backend 3: Native Apple Metal GPU (scripts/navier_metal_bridge.m + .metal)
+# ---------------------------------------------------------------------------
+
+
+_METAL_STATE: dict[str, Any] = {
+    "loaded": False,
+    "lib": None,
+    "reason": "uninitialized",
+    "device_info": None,
+}
+
+
+def _ensure_metal() -> tuple[ctypes.CDLL | None, str]:
+    if _METAL_STATE["loaded"]:
+        return _METAL_STATE["lib"], _METAL_STATE["reason"]
+    _METAL_STATE["loaded"] = True
+
+    if os.environ.get("NAVIER_METAL_DISABLE", "0") == "1":
+        _METAL_STATE["reason"] = "disabled_by_env"
+        return None, _METAL_STATE["reason"]
+    if sys.platform != "darwin":
+        _METAL_STATE["reason"] = "not_macos"
+        return None, _METAL_STATE["reason"]
+    if not _METAL_SOURCE.is_file() or not _METAL_BRIDGE_SOURCE.is_file():
+        _METAL_STATE["reason"] = "metal_sources_missing"
+        return None, _METAL_STATE["reason"]
+
+    try:
+        src_bytes = _METAL_BRIDGE_SOURCE.read_bytes() + _METAL_SOURCE.read_bytes()
+    except OSError as exc:
+        _METAL_STATE["reason"] = f"read_error:{exc.__class__.__name__}"
+        return None, _METAL_STATE["reason"]
+
+    digest = hashlib.sha256(b"navier-metal-v1:" + src_bytes).hexdigest()[:16]
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    outdir = base / "navier-metal"
+    target = outdir / f"libnavier_metal-{digest}.dylib"
+
+    if not target.is_file():
+        try:
+            outdir.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=str(outdir), suffix=".dylib")
+            os.close(fd)
+            cmd = [
+                "clang",
+                "-O3",
+                "-shared",
+                "-fPIC",
+                "-fobjc-arc",
+                "-framework",
+                "Metal",
+                "-framework",
+                "Foundation",
+                str(_METAL_BRIDGE_SOURCE),
+                "-o",
+                tmp,
+            ]
+            proc = subprocess.run(cmd, capture_output=True, timeout=120)
+            if proc.returncode != 0:
+                os.unlink(tmp)
+                err = proc.stderr.decode("utf-8", errors="replace").strip()
+                _METAL_STATE["reason"] = f"compile_failed:{err[:200]}"
+                return None, _METAL_STATE["reason"]
+            os.replace(tmp, target)
+        except Exception as exc:  # noqa: BLE001
+            _METAL_STATE["reason"] = f"build_error:{exc.__class__.__name__}:{exc}"
+            return None, _METAL_STATE["reason"]
+
+    try:
+        lib = ctypes.CDLL(str(target))
+        fp = ctypes.POINTER(ctypes.c_float)
+        dp = ctypes.POINTER(ctypes.c_double)
+        sz = ctypes.c_size_t
+        c_f = ctypes.c_float
+        c_i = ctypes.c_int
+
+        lib.navier_metal_init.argtypes = [ctypes.c_char_p]
+        lib.navier_metal_init.restype = c_i
+
+        lib.navier_metal_device_info.argtypes = [ctypes.c_char_p, sz, dp, dp]
+        lib.navier_metal_device_info.restype = c_i
+
+        lib.navier_metal_dewitt_betchov_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, sz, c_f, c_f,
+        ]
+        lib.navier_metal_dewitt_betchov_f32.restype = c_i
+
+        lib.navier_metal_lamb_vector_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, fp, sz,
+        ]
+        lib.navier_metal_lamb_vector_f32.restype = c_i
+
+        lib.navier_metal_rotational_cross_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, fp, sz,
+        ]
+        lib.navier_metal_rotational_cross_f32.restype = c_i
+
+        lib.navier_metal_fused_spectral_leray_dissipate_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, fp,
+            fp, sz,
+        ]
+        lib.navier_metal_fused_spectral_leray_dissipate_f32.restype = c_i
+
+        lib.navier_metal_torus_fused_multispectral_weld_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, sz,
+        ]
+        lib.navier_metal_torus_fused_multispectral_weld_f32.restype = c_i
+
+        rc = int(lib.navier_metal_init(str(_METAL_SOURCE).encode("utf-8")))
+        if rc != 0:
+            _METAL_STATE["reason"] = f"metal_init_failed:{rc}"
+            return None, _METAL_STATE["reason"]
+
+        name_buf = ctypes.create_string_buffer(256)
+        ws_gib = ctypes.c_double(0.0)
+        mb_gib = ctypes.c_double(0.0)
+        if int(lib.navier_metal_device_info(name_buf, sz(256), ctypes.byref(ws_gib), ctypes.byref(mb_gib))) == 0:
+            _METAL_STATE["device_info"] = {
+                "name": name_buf.value.decode("utf-8", errors="replace"),
+                "recommended_max_working_set_gib": float(ws_gib.value),
+                "max_buffer_gib": float(mb_gib.value),
+            }
+
+        _METAL_STATE["lib"] = lib
+        _METAL_STATE["reason"] = "ok"
+        return lib, "ok"
+    except Exception as exc:  # noqa: BLE001
+        _METAL_STATE["reason"] = f"load_failed:{exc.__class__.__name__}:{exc}"
+        return None, _METAL_STATE["reason"]
+
+
+# ---------------------------------------------------------------------------
+# Backend 4: Native NVIDIA CUDA GPU (scripts/navier_cuda_kernels.cu)
+# ---------------------------------------------------------------------------
+
+
+_CUDA_STATE: dict[str, Any] = {
+    "loaded": False,
+    "lib": None,
+    "reason": "uninitialized",
+}
+
+
+def _ensure_cuda() -> tuple[ctypes.CDLL | None, str]:
+    if _CUDA_STATE["loaded"]:
+        return _CUDA_STATE["lib"], _CUDA_STATE["reason"]
+    _CUDA_STATE["loaded"] = True
+
+    if os.environ.get("NAVIER_CUDA_DISABLE", "0") == "1":
+        _CUDA_STATE["reason"] = "disabled_by_env"
+        return None, _CUDA_STATE["reason"]
+    if not _CUDA_SOURCE.is_file():
+        _CUDA_STATE["reason"] = "cuda_source_missing"
+        return None, _CUDA_STATE["reason"]
+
+    nvcc = shutil.which("nvcc")
+    if not nvcc:
+        _CUDA_STATE["reason"] = "nvcc_absent"
+        return None, _CUDA_STATE["reason"]
+
+    digest = hashlib.sha256(b"navier-cuda-v1:" + _CUDA_SOURCE.read_bytes()).hexdigest()[:16]
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    outdir = base / "navier-cuda"
+    suffix = ".dll" if os.name == "nt" else ".so"
+    target = outdir / f"libnavier_cuda-{digest}{suffix}"
+    if not target.is_file():
+        try:
+            outdir.mkdir(parents=True, exist_ok=True)
+            xc = "/MD" if os.name == "nt" else "-fPIC"
+            cmd = [nvcc, "-O3", "--use_fast_math", "-shared", "-Xcompiler", xc, str(_CUDA_SOURCE), "-o", str(target)]
+            proc = subprocess.run(cmd, capture_output=True, timeout=180)
+            if proc.returncode != 0:
+                err = proc.stderr.decode("utf-8", errors="replace").strip()
+                _CUDA_STATE["reason"] = f"nvcc_failed:{err[:200]}"
+                return None, _CUDA_STATE["reason"]
+        except Exception as exc:  # noqa: BLE001
+            _CUDA_STATE["reason"] = f"build_error:{exc.__class__.__name__}:{exc}"
+            return None, _CUDA_STATE["reason"]
+
+    try:
+        lib = ctypes.CDLL(str(target))
+        fp = ctypes.POINTER(ctypes.c_float)
+        sz = ctypes.c_size_t
+        c_f = ctypes.c_float
+        c_i = ctypes.c_int
+
+        lib.navier_cuda_dewitt_betchov_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, sz, c_f, c_f,
+        ]
+        lib.navier_cuda_dewitt_betchov_f32.restype = c_i
+
+        lib.navier_cuda_lamb_vector_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp, fp, fp, fp, sz,
+        ]
+        lib.navier_cuda_lamb_vector_f32.restype = c_i
+
+        lib.navier_cuda_fused_spectral_leray_dissipate_f32.argtypes = [
+            fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, fp,
+            fp, fp, fp, fp, fp, fp,
+            fp, sz,
+        ]
+        lib.navier_cuda_fused_spectral_leray_dissipate_f32.restype = c_i
+
+        _CUDA_STATE["lib"] = lib
+        _CUDA_STATE["reason"] = "ok"
+        return lib, "ok"
+    except Exception as exc:  # noqa: BLE001
+        _CUDA_STATE["reason"] = f"load_failed:{exc.__class__.__name__}:{exc}"
+        return None, _CUDA_STATE["reason"]
 
 
 _DEWITT_TEMPS: list[np.ndarray] = []
@@ -314,9 +566,13 @@ def bridge_status(*, force_reload_z8: bool = False) -> dict[str, Any]:
     """Return explicit availability and provenance of every backend."""
     z8, z8_reason = _ensure_z8(force_reload=force_reload_z8)
     clib, c_reason = _ensure_c()
+    mlib, m_reason = _ensure_metal()
+    culib, cu_reason = _ensure_cuda()
     default_f32 = "z8_jit" if z8 is not None else ("c_kernel" if clib is not None else "numpy")
     default_f64 = "c_kernel" if clib is not None else "numpy"
     return {
+        "torus_protocol": TORUS_PROTOCOL,
+        "torus_slot_limit": TORUS_SLOT_LIMIT,
         "default_f32_backend": default_f32,
         "default_f64_backend": default_f64,
         "z8_jit_available": z8 is not None,
@@ -327,17 +583,49 @@ def bridge_status(*, force_reload_z8: bool = False) -> dict[str, Any]:
         "c_kernel_available": clib is not None,
         "c_kernel_reason": c_reason,
         "c_source": str(_C_SOURCE),
+        "metal_available": mlib is not None,
+        "metal_reason": m_reason,
+        "metal_device": _METAL_STATE["device_info"],
+        "cuda_available": culib is not None,
+        "cuda_reason": cu_reason,
     }
 
 
 def _select_backend(backend: str, precision: str) -> str:
     if precision not in {"f32", "f64"}:
         raise ValueError(f"precision must be 'f32' or 'f64', got {precision!r}")
-    if backend not in {"auto", "z8_jit", "c_kernel", "numpy"}:
+    if backend not in {"auto", "z8_jit", "c_kernel", "metal", "cuda", "gpu", "numpy"}:
         raise ValueError(f"unknown backend {backend!r}")
 
     if backend == "numpy":
         return "numpy"
+
+    if backend == "gpu":
+        if precision != "f32":
+            raise ValueError("gpu backend operates in IEEE-754 f32; pass precision='f32'")
+        culib, _ = _ensure_cuda()
+        if culib is not None:
+            return "cuda"
+        mlib, m_reason = _ensure_metal()
+        if mlib is not None:
+            return "metal"
+        raise RuntimeError(f"gpu backend requested but neither CUDA nor Metal is available ({m_reason})")
+
+    if backend == "metal":
+        if precision != "f32":
+            raise ValueError("metal backend operates in IEEE-754 f32; pass precision='f32'")
+        mlib, reason = _ensure_metal()
+        if mlib is None:
+            raise RuntimeError(f"metal backend requested but unavailable: {reason}")
+        return "metal"
+
+    if backend == "cuda":
+        if precision != "f32":
+            raise ValueError("cuda backend operates in IEEE-754 f32; pass precision='f32'")
+        culib, reason = _ensure_cuda()
+        if culib is None:
+            raise RuntimeError(f"cuda backend requested but unavailable: {reason}")
+        return "cuda"
 
     if backend == "z8_jit":
         if precision != "f32":
@@ -496,12 +784,12 @@ def dewitt_betchov_diagnostics(
         assert z8 is not None
         summary_arr = np.zeros(8, dtype=np.float32)
         if return_fields:
-            _t1, _t2, _t3 = _dewitt_temps(n)
             stretch = np.empty(n, dtype=np.float32)
             eff = np.empty(n, dtype=np.float32)
             betchov = np.empty(n, dtype=np.float32)
             strain_frob = np.empty(n, dtype=np.float32)
-            ret = z8.dewitt_fn(
+            # Landauer L1-tiled kernel uses fixed 5 KB scratch tile instead of 3*n DRAM temps.
+            ret = z8.dewitt_tiled_fn(
                 _fptr(w_flat[0]),
                 _fptr(w_flat[1]),
                 _fptr(w_flat[2]),
@@ -515,17 +803,16 @@ def dewitt_betchov_diagnostics(
                 _fptr(eff),
                 _fptr(betchov),
                 _fptr(strain_frob),
-                _fptr(_t1),
-                _fptr(_t2),
-                _fptr(_t3),
+                _fptr(_DEWITT_REDUCE_TILE),
                 _fptr(summary_arr),
                 ctypes.c_uint64(n),
+                ctypes.c_uint64(1280),
                 ctypes.c_uint64(8),
                 ctypes.c_float(eps_strain),
                 ctypes.c_float(eps_omega2),
             )
             if int(ret) != n:
-                raise RuntimeError(f"z8_jit ns_dewitt_betchov_diagnostics returned {ret}, expected {n}")
+                raise RuntimeError(f"z8_jit ns_dewitt_betchov_diagnostics_tiled returned {ret}, expected {n}")
         else:
             stretch = eff = betchov = strain_frob = None
             ret = z8.dewitt_reduce_fn(
@@ -548,6 +835,48 @@ def dewitt_betchov_diagnostics(
             )
             if int(ret) != n:
                 raise RuntimeError(f"z8_jit ns_dewitt_betchov_reduce returned {ret}, expected {n}")
+        summary = summary_arr
+    elif chosen in ("metal", "cuda"):
+        stretch = np.empty(n, dtype=np.float32) if return_fields else None
+        eff = np.empty(n, dtype=np.float32) if return_fields else None
+        betchov = np.empty(n, dtype=np.float32) if return_fields else None
+        strain_frob = np.empty(n, dtype=np.float32) if return_fields else None
+        summary_arr = np.zeros(8, dtype=np.float32)
+        null_fp = ctypes.POINTER(ctypes.c_float)()
+        if chosen == "metal":
+            mlib, _ = _ensure_metal()
+            assert mlib is not None
+            rc = int(mlib.navier_metal_dewitt_betchov_f32(
+                _fptr(w_flat[0]), _fptr(w_flat[1]), _fptr(w_flat[2]),
+                _fptr(s_flat[0]), _fptr(s_flat[1]), _fptr(s_flat[2]),
+                _fptr(s_flat[3]), _fptr(s_flat[4]), _fptr(s_flat[5]),
+                _fptr(stretch) if stretch is not None else null_fp,
+                _fptr(eff) if eff is not None else null_fp,
+                _fptr(betchov) if betchov is not None else null_fp,
+                _fptr(strain_frob) if strain_frob is not None else null_fp,
+                _fptr(summary_arr),
+                ctypes.c_size_t(n),
+                ctypes.c_float(eps_strain),
+                ctypes.c_float(eps_omega2),
+            ))
+        else:
+            culib, _ = _ensure_cuda()
+            assert culib is not None
+            rc = int(culib.navier_cuda_dewitt_betchov_f32(
+                _fptr(w_flat[0]), _fptr(w_flat[1]), _fptr(w_flat[2]),
+                _fptr(s_flat[0]), _fptr(s_flat[1]), _fptr(s_flat[2]),
+                _fptr(s_flat[3]), _fptr(s_flat[4]), _fptr(s_flat[5]),
+                _fptr(stretch) if stretch is not None else null_fp,
+                _fptr(eff) if eff is not None else null_fp,
+                _fptr(betchov) if betchov is not None else null_fp,
+                _fptr(strain_frob) if strain_frob is not None else null_fp,
+                _fptr(summary_arr),
+                ctypes.c_size_t(n),
+                ctypes.c_float(eps_strain),
+                ctypes.c_float(eps_omega2),
+            ))
+        if rc != 0:
+            raise RuntimeError(f"{chosen} dewitt_betchov_f32 failed with code {rc}")
         summary = summary_arr
     elif chosen == "c_kernel":
         clib, _ = _ensure_c()
@@ -715,6 +1044,28 @@ def lamb_vector_batch(
         )
         if int(ret) != n:
             raise RuntimeError(f"z8_jit ns_lamb_vector_batch returned {ret}, expected {n}")
+    elif chosen in ("metal", "cuda"):
+        out = np.empty((3, n), dtype=np.float32)
+        if chosen == "metal":
+            mlib, _ = _ensure_metal()
+            assert mlib is not None
+            rc = int(mlib.navier_metal_lamb_vector_f32(
+                _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+                _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+                _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+                ctypes.c_size_t(n),
+            ))
+        else:
+            culib, _ = _ensure_cuda()
+            assert culib is not None
+            rc = int(culib.navier_cuda_lamb_vector_f32(
+                _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+                _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+                _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+                ctypes.c_size_t(n),
+            ))
+        if rc != 0:
+            raise RuntimeError(f"{chosen} lamb_vector_f32 failed with code {rc}")
     elif chosen == "c_kernel":
         clib, _ = _ensure_c()
         assert clib is not None
@@ -778,6 +1129,18 @@ def rotational_cross_batch(
         )
         if int(ret) != n:
             raise RuntimeError(f"z8_jit ns_rotational_cross_batch returned {ret}, expected {n}")
+    elif chosen == "metal":
+        mlib, _ = _ensure_metal()
+        assert mlib is not None
+        out = np.empty((3, n), dtype=np.float32)
+        rc = int(mlib.navier_metal_rotational_cross_f32(
+            _fptr(uf[0]), _fptr(uf[1]), _fptr(uf[2]),
+            _fptr(wf[0]), _fptr(wf[1]), _fptr(wf[2]),
+            _fptr(out[0]), _fptr(out[1]), _fptr(out[2]),
+            ctypes.c_size_t(n),
+        ))
+        if rc != 0:
+            raise RuntimeError(f"metal rotational_cross_f32 failed with code {rc}")
     elif chosen == "c_kernel" and precision == "f32":
         clib, _ = _ensure_c()
         assert clib is not None
@@ -998,11 +1361,224 @@ def heat_trace_two_sided(
 
 
 # ---------------------------------------------------------------------------
-# Kernel 5: Unified Torus multi-spectral heat-kernel (exp(-2t)) damping
+# Landauer-optimal bit-erasure accounting & fused spectral Leray-dissipation
 # ---------------------------------------------------------------------------
 
-TORUS_RESIDENT_SLOTS = 16
-TORUS_FREY_SLICE = (12, 16)
+
+def landauer_fusion_metrics(
+    n_cells: int,
+    *,
+    flops_per_cell: float,
+    bytes_unfused_per_cell: float,
+    bytes_fused_per_cell: float,
+    writes_unfused_per_cell: float,
+    writes_fused_per_cell: float,
+    wall_s: float | None = None,
+) -> dict[str, Any]:
+    """Compute Landauer bit-erasure (Delta H_bits) and roofline arithmetic
+    intensity for an unfused multi-pass vs fused single-pass kernel.
+    """
+    n = int(n_cells)
+    bytes_unf = float(n) * float(bytes_unfused_per_cell)
+    bytes_fus = float(n) * float(bytes_fused_per_cell)
+    dh_bits_unf = float(n) * float(writes_unfused_per_cell) * 8.0
+    dh_bits_fus = float(n) * float(writes_fused_per_cell) * 8.0
+    red_pct = 100.0 * (1.0 - dh_bits_fus / dh_bits_unf) if dh_bits_unf > 0.0 else 0.0
+    ai_unf = float(flops_per_cell) / float(bytes_unfused_per_cell) if bytes_unfused_per_cell > 0.0 else 0.0
+    ai_fus = float(flops_per_cell) / float(bytes_fused_per_cell) if bytes_fused_per_cell > 0.0 else 0.0
+    out: dict[str, Any] = {
+        "cells": n,
+        "flops_total": float(n) * float(flops_per_cell),
+        "dram_bytes_unfused": bytes_unf,
+        "dram_bytes_fused": bytes_fus,
+        "dram_reduction_pct": 100.0 * (1.0 - bytes_fus / bytes_unf) if bytes_unf > 0.0 else 0.0,
+        "arithmetic_intensity_unfused_flops_per_byte": ai_unf,
+        "arithmetic_intensity_fused_flops_per_byte": ai_fus,
+        "arithmetic_intensity_gain": ai_fus / ai_unf if ai_unf > 0.0 else 1.0,
+        "dh_bits_unfused": dh_bits_unf,
+        "dh_bits_fused": dh_bits_fus,
+        "landauer_bit_reduction_pct": red_pct,
+        "min_landauer_joules_300k_unfused": dh_bits_unf * LANDAUER_J_PER_BIT_300K,
+        "min_landauer_joules_300k_fused": dh_bits_fus * LANDAUER_J_PER_BIT_300K,
+    }
+    if wall_s is not None and wall_s > 0.0:
+        out["wall_s"] = float(wall_s)
+        out["gflops"] = (float(n) * float(flops_per_cell)) / (wall_s * 1.0e9)
+        out["gb_per_s"] = bytes_fus / (wall_s * 1.0e9)
+        out["cells_per_s"] = float(n) / wall_s
+    return out
+
+
+def fused_spectral_leray_dissipate(
+    vhat: np.ndarray,
+    kx: np.ndarray,
+    ky: np.ndarray,
+    kz: np.ndarray,
+    inv_k2: np.ndarray,
+    decay: np.ndarray,
+    dealias_mask: np.ndarray,
+    *,
+    backend: str = "auto",
+    precision: str = "f64",
+) -> dict[str, Any]:
+    """Single-pass Landauer-fused 2/3 dealias + Leray projection + viscous
+    decay + spectral vorticity curl + inline energy/enstrophy/palinstrophy/
+    divergence reductions.
+
+    Eliminates 4 intermediate full-grid DRAM passes vs the unfused 5-pass
+    sequence (dealias -> Leray -> viscous decay -> curl -> norm reductions).
+    """
+    chosen = _select_backend(backend, precision)
+    dtype = np.float32 if precision == "f32" else np.float64
+    cdtype = np.complex64 if precision == "f32" else np.complex128
+    vh = np.asarray(vhat, dtype=cdtype, order="C")
+    if vh.ndim < 2 or vh.shape[0] != 3:
+        raise ValueError(f"vhat must have shape (3, ...), got {vh.shape}")
+    grid_shape = vh.shape[1:]
+    n = int(math.prod(grid_shape))
+
+    ux_re = np.ascontiguousarray(vh[0].real.reshape(n), dtype=dtype)
+    ux_im = np.ascontiguousarray(vh[0].imag.reshape(n), dtype=dtype)
+    uy_re = np.ascontiguousarray(vh[1].real.reshape(n), dtype=dtype)
+    uy_im = np.ascontiguousarray(vh[1].imag.reshape(n), dtype=dtype)
+    uz_re = np.ascontiguousarray(vh[2].real.reshape(n), dtype=dtype)
+    uz_im = np.ascontiguousarray(vh[2].imag.reshape(n), dtype=dtype)
+    kx_a = np.ascontiguousarray(np.broadcast_to(kx, grid_shape).reshape(n), dtype=dtype)
+    ky_a = np.ascontiguousarray(np.broadcast_to(ky, grid_shape).reshape(n), dtype=dtype)
+    kz_a = np.ascontiguousarray(np.broadcast_to(kz, grid_shape).reshape(n), dtype=dtype)
+    ik2_a = np.ascontiguousarray(np.broadcast_to(inv_k2, grid_shape).reshape(n), dtype=dtype)
+    dec_a = np.ascontiguousarray(np.broadcast_to(decay, grid_shape).reshape(n), dtype=dtype)
+    msk_a = np.ascontiguousarray(np.broadcast_to(dealias_mask, grid_shape).reshape(n), dtype=dtype)
+
+    ox_re = np.empty(n, dtype=dtype)
+    ox_im = np.empty(n, dtype=dtype)
+    oy_re = np.empty(n, dtype=dtype)
+    oy_im = np.empty(n, dtype=dtype)
+    oz_re = np.empty(n, dtype=dtype)
+    oz_im = np.empty(n, dtype=dtype)
+
+    t0 = time.perf_counter()
+    if chosen == "z8_jit":
+        z8, _ = _ensure_z8()
+        assert z8 is not None
+        summary = np.zeros(4, dtype=np.float32)
+        ret = z8.spectral_fused_fn(
+            _fptr(ux_re), _fptr(ux_im), _fptr(uy_re), _fptr(uy_im), _fptr(uz_re), _fptr(uz_im),
+            _fptr(kx_a), _fptr(ky_a), _fptr(kz_a), _fptr(ik2_a), _fptr(dec_a), _fptr(msk_a),
+            _fptr(ox_re), _fptr(ox_im), _fptr(oy_re), _fptr(oy_im), _fptr(oz_re), _fptr(oz_im),
+            _fptr(summary), ctypes.c_uint64(n), ctypes.c_uint64(4),
+        )
+        if int(ret) != n:
+            raise RuntimeError(f"z8_jit ns_fused_spectral_leray_dissipate returned {ret}, expected {n}")
+    elif chosen in ("metal", "cuda"):
+        summary = np.zeros(4, dtype=np.float32)
+        if chosen == "metal":
+            mlib, _ = _ensure_metal()
+            assert mlib is not None
+            rc = int(mlib.navier_metal_fused_spectral_leray_dissipate_f32(
+                _fptr(ux_re), _fptr(ux_im), _fptr(uy_re), _fptr(uy_im), _fptr(uz_re), _fptr(uz_im),
+                _fptr(kx_a), _fptr(ky_a), _fptr(kz_a), _fptr(ik2_a), _fptr(dec_a), _fptr(msk_a),
+                _fptr(ox_re), _fptr(ox_im), _fptr(oy_re), _fptr(oy_im), _fptr(oz_re), _fptr(oz_im),
+                _fptr(summary), ctypes.c_size_t(n),
+            ))
+        else:
+            culib, _ = _ensure_cuda()
+            assert culib is not None
+            rc = int(culib.navier_cuda_fused_spectral_leray_dissipate_f32(
+                _fptr(ux_re), _fptr(ux_im), _fptr(uy_re), _fptr(uy_im), _fptr(uz_re), _fptr(uz_im),
+                _fptr(kx_a), _fptr(ky_a), _fptr(kz_a), _fptr(ik2_a), _fptr(dec_a), _fptr(msk_a),
+                _fptr(ox_re), _fptr(ox_im), _fptr(oy_re), _fptr(oy_im), _fptr(oz_re), _fptr(oz_im),
+                _fptr(summary), ctypes.c_size_t(n),
+            ))
+        if rc != 0:
+            raise RuntimeError(f"{chosen} fused_spectral_leray_dissipate_f32 failed with code {rc}")
+    elif chosen == "c_kernel":
+        clib, _ = _ensure_c()
+        assert clib is not None
+        summary = np.zeros(4, dtype=dtype)
+        if precision == "f64":
+            clib.navier_fused_spectral_leray_dissipate_f64(
+                _dptr(ux_re), _dptr(ux_im), _dptr(uy_re), _dptr(uy_im), _dptr(uz_re), _dptr(uz_im),
+                _dptr(kx_a), _dptr(ky_a), _dptr(kz_a), _dptr(ik2_a), _dptr(dec_a), _dptr(msk_a),
+                _dptr(ox_re), _dptr(ox_im), _dptr(oy_re), _dptr(oy_im), _dptr(oz_re), _dptr(oz_im),
+                _dptr(summary), ctypes.c_size_t(n),
+            )
+        else:
+            clib.navier_fused_spectral_leray_dissipate_f32(
+                _fptr(ux_re), _fptr(ux_im), _fptr(uy_re), _fptr(uy_im), _fptr(uz_re), _fptr(uz_im),
+                _fptr(kx_a), _fptr(ky_a), _fptr(kz_a), _fptr(ik2_a), _fptr(dec_a), _fptr(msk_a),
+                _fptr(ox_re), _fptr(ox_im), _fptr(oy_re), _fptr(oy_im), _fptr(oz_re), _fptr(oz_im),
+                _fptr(summary), ctypes.c_size_t(n),
+            )
+    else:
+        dc = dec_a * msk_a
+        dr = (kx_a * ux_re + ky_a * uy_re + kz_a * uz_re) * ik2_a
+        di = (kx_a * ux_im + ky_a * uy_im + kz_a * uz_im) * ik2_a
+        ox_re = (ux_re - kx_a * dr) * dc
+        ox_im = (ux_im - kx_a * di) * dc
+        oy_re = (uy_re - ky_a * dr) * dc
+        oy_im = (uy_im - ky_a * di) * dc
+        oz_re = (uz_re - kz_a * dr) * dc
+        oz_im = (uz_im - kz_a * di) * dc
+        e_m = ox_re**2 + ox_im**2 + oy_re**2 + oy_im**2 + oz_re**2 + oz_im**2
+        c0r = ky_a * oz_re - kz_a * oy_re
+        c0i = ky_a * oz_im - kz_a * oy_im
+        c1r = kz_a * ox_re - kx_a * oz_re
+        c1i = kz_a * ox_im - kx_a * oz_im
+        c2r = kx_a * oy_re - ky_a * ox_re
+        c2i = kx_a * oy_im - ky_a * ox_im
+        z_m = c0r**2 + c0i**2 + c1r**2 + c1i**2 + c2r**2 + c2i**2
+        k2 = kx_a**2 + ky_a**2 + kz_a**2
+        rr = kx_a * ox_re + ky_a * oy_re + kz_a * oz_re
+        ri = kx_a * ox_im + ky_a * oy_im + kz_a * oz_im
+        div2 = rr**2 + ri**2
+        summary = np.array(
+            [
+                float(np.sum(e_m, dtype=np.float64)),
+                float(np.sum(z_m, dtype=np.float64)),
+                float(np.sum(k2 * z_m, dtype=np.float64)),
+                math.sqrt(float(np.max(div2))) if n > 0 else 0.0,
+            ],
+            dtype=np.float64,
+        )
+    wall_s = time.perf_counter() - t0
+
+    vhat_out = np.empty((3, *grid_shape), dtype=cdtype)
+    vhat_out[0] = (ox_re + 1j * ox_im).reshape(grid_shape)
+    vhat_out[1] = (oy_re + 1j * oy_im).reshape(grid_shape)
+    vhat_out[2] = (oz_re + 1j * oz_im).reshape(grid_shape)
+
+    elem_b = 4.0 if precision == "f32" else 8.0
+    landauer = landauer_fusion_metrics(
+        n,
+        flops_per_cell=84.0,
+        bytes_unfused_per_cell=47.0 * elem_b,
+        bytes_fused_per_cell=18.0 * elem_b,
+        writes_unfused_per_cell=16.0 * elem_b,
+        writes_fused_per_cell=6.0 * elem_b,
+        wall_s=wall_s,
+    )
+    return {
+        "backend": chosen,
+        "precision": precision,
+        "points": n,
+        "vhat": vhat_out,
+        "sum_energy_sq": float(summary[0]),
+        "sum_enstrophy_sq": float(summary[1]),
+        "sum_palinstrophy_sq": float(summary[2]),
+        "max_divergence": float(summary[3]),
+        "landauer": landauer,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Kernel 5: Unified Torus multi-spectral heat-kernel (exp(-2t)) weld
+# ---------------------------------------------------------------------------
+
+TORUS_PROTOCOL: str = "z8.multisensory-hopf-exptime/1"
+TORUS_SLOT_LIMIT: int | None = None
+TORUS_RESIDENT_SLOTS: int = 16
+TORUS_FREY_SLICE: tuple[int, int] = (12, 16)
 TORUS_CARRIER_CONSTANTS: dict[str, float] = {
     "e": math.e,
     "pi": math.pi,
@@ -1012,22 +1588,77 @@ TORUS_CARRIER_CONSTANTS: dict[str, float] = {
 }
 
 
+def _is_prime(n: int) -> bool:
+    if n < 2:
+        return False
+    if n in (2, 3):
+        return True
+    if n % 2 == 0 or n % 3 == 0:
+        return False
+    d = 5
+    while d * d <= n:
+        if n % d == 0 or n % (d + 2) == 0:
+            return False
+        d += 6
+    return True
+
+
+def torus_carrier_frequency(
+    carrier: str,
+    *,
+    order: int = 3,
+    prime: int = 2,
+) -> float:
+    """Uncapped multi-spectral carrier frequency over ``{e, pi, odd_zeta(2k+1), prime_log(p)}``.
+
+    Accepts any odd integer ``order >= 3`` for ``odd_zeta`` and any prime
+    ``prime >= 2`` for ``prime_log`` with no artificial ceiling.
+    """
+    c = carrier.strip().lower().replace("-", "_")
+    if c == "e":
+        return math.e
+    if c == "pi":
+        return math.pi
+    if c in ("odd_zeta", "zeta"):
+        if order < 3 or order % 2 == 0:
+            raise ValueError(f"odd_zeta requires an odd integer order >= 3, got {order}")
+        # Rapidly convergent Dirichlet series (converges to f64 precision in <= 20000 terms for s=3,
+        # and < 64 terms for s >= 9; Euler-Maclaurin tail closes s=3 to 1e-16).
+        n_terms = 4096 if order == 3 else (256 if order == 5 else 64)
+        s = float(order)
+        total = 0.0
+        for k in range(n_terms, 0, -1):
+            total += float(k) ** (-s)
+        # Euler-Maclaurin tail: integral_{n_terms+0.5}^inf x^-s dx = (n_terms+0.5)^(1-s)/(s-1)
+        tail = ((float(n_terms) + 0.5) ** (1.0 - s)) / (s - 1.0)
+        return total + tail
+    if c in ("prime_log", "prime"):
+        if not _is_prime(prime):
+            raise ValueError(f"prime_log requires a prime integer >= 2, got {prime}")
+        return math.log(float(prime))
+    raise ValueError(f"unknown torus carrier {carrier!r}; expected e, pi, odd_zeta, or prime_log")
+
+
 def torus_spectral_heat_step(
     amplitudes: np.ndarray,
     eigenvalues: np.ndarray,
     dt: float,
     *,
     weights: np.ndarray | None = None,
+    ghost_mask: np.ndarray | None = None,
     energy_cap: float | None = None,
     backend: str = "auto",
 ) -> dict[str, Any]:
-    """Apply unified Torus heat-kernel damping ``exp(-2 * dt * lambda_m)``.
+    """Apply unified Torus weld (``z8.multisensory-hopf-exptime/1``) heat-kernel
+    damping ``exp(-2 * dt * lambda_m)`` with optional Hodge Ghost blindspot
+    projection.
 
-    Operates over uncapped logical multi-spectral modes (carrier streams
-    spanning ``e``, ``pi``, and odd-zeta prime frequencies with no modulo-8
-    phase cap or hard slot ceiling), while reporting the baseline 16-slot
-    resident anchor, ``[12, 16)`` Frey duplex torus weld slot energy, and
-    Control Barrier Function ``h = energy_cap - energy_after >= 0``.
+    Operates over uncapped logical multi-spectral modes (``slot_limit=None``;
+    carrier streams spanning ``e``, ``pi``, ``odd_zeta(2k+1)``, and
+    ``prime_log(p)`` with no modulo-8 phase cap or hard slot ceiling), while
+    reporting the baseline 16-slot resident anchor, ``[12, 16)`` Frey duplex
+    torus weld slot energy, Hodge ghost dissipated energy, and Control Barrier
+    Function ``h = energy_cap - energy_after >= 0``.
     """
     if dt < 0.0 or not math.isfinite(dt):
         raise ValueError(f"dt must be finite and >= 0, got {dt}")
@@ -1047,16 +1678,36 @@ def torus_spectral_heat_step(
     )
     if wt.shape != (n_modes,):
         raise ValueError(f"weights must have shape ({n_modes},), got {wt.shape}")
+    gm = (
+        np.zeros(n_modes, dtype=np.float64)
+        if ghost_mask is None
+        else np.asarray(ghost_mask, dtype=np.float64)
+    )
+    if gm.shape != (n_modes,):
+        raise ValueError(f"ghost_mask must have shape ({n_modes},), got {gm.shape}")
 
     decay_f64 = np.exp(-2.0 * dt * lam)
     if backend == "auto":
         z8, _ = _ensure_z8()
-        chosen = "z8_jit" if z8 is not None else "numpy"
-    elif backend in ("z8_jit", "numpy"):
+        if z8 is not None:
+            chosen = "z8_jit"
+        else:
+            clib, _ = _ensure_c()
+            chosen = "c_kernel" if clib is not None else "numpy"
+    elif backend == "gpu":
+        mlib, m_reason = _ensure_metal()
+        if mlib is not None:
+            chosen = "metal"
+        else:
+            raise RuntimeError(f"gpu torus weld unavailable: {m_reason}")
+    elif backend in ("z8_jit", "c_kernel", "metal", "numpy"):
         chosen = backend
     else:
-        raise ValueError(f"torus_spectral_heat_step supports auto/z8_jit/numpy, got {backend!r}")
+        raise ValueError(
+            f"torus_spectral_heat_step supports auto/z8_jit/c_kernel/metal/gpu/numpy, got {backend!r}"
+        )
 
+    ghost_e = 0.0
     if chosen == "z8_jit":
         z8, reason = _ensure_z8()
         if z8 is None:
@@ -1065,42 +1716,88 @@ def torus_spectral_heat_step(
         im_in = np.ascontiguousarray(amps.imag, dtype=np.float32)
         dec_f32 = np.ascontiguousarray(decay_f64, dtype=np.float32)
         wt_f32 = np.ascontiguousarray(wt, dtype=np.float32)
+        gm_f32 = np.ascontiguousarray(gm, dtype=np.float32)
         out_re = np.empty(n_modes, dtype=np.float32)
         out_im = np.empty(n_modes, dtype=np.float32)
-        summary = np.zeros(6, dtype=np.float32)
-        ret = z8.torus_heat_fn(
+        summary = np.zeros(8, dtype=np.float32)
+        ret = z8.torus_weld_fn(
             _fptr(re_in),
             _fptr(im_in),
             _fptr(dec_f32),
             _fptr(wt_f32),
+            _fptr(gm_f32),
             _fptr(out_re),
             _fptr(out_im),
             _fptr(summary),
             ctypes.c_uint64(n_modes),
-            ctypes.c_uint64(6),
+            ctypes.c_uint64(8),
         )
         if int(ret) != n_modes:
             raise RuntimeError(
-                f"z8_jit torus_heat_kernel_damping returned {ret}, expected {n_modes}"
+                f"z8_jit torus_fused_multispectral_weld returned {ret}, expected {n_modes}"
             )
         damped = out_re.astype(np.float64) + 1j * out_im.astype(np.float64)
-        e_bef, e_aft, e_diss, w_aft, max_amp, frey_e = (float(summary[i]) for i in range(6))
+        e_bef, e_aft, e_diss, w_aft, max_amp, frey_e, ghost_e = (float(summary[i]) for i in range(7))
+    elif chosen == "metal":
+        mlib, reason = _ensure_metal()
+        if mlib is None:
+            raise RuntimeError(f"metal backend requested but unavailable: {reason}")
+        re_in = np.ascontiguousarray(amps.real, dtype=np.float32)
+        im_in = np.ascontiguousarray(amps.imag, dtype=np.float32)
+        dec_f32 = np.ascontiguousarray(decay_f64, dtype=np.float32)
+        wt_f32 = np.ascontiguousarray(wt, dtype=np.float32)
+        gm_f32 = np.ascontiguousarray(gm, dtype=np.float32)
+        out_re = np.empty(n_modes, dtype=np.float32)
+        out_im = np.empty(n_modes, dtype=np.float32)
+        summary = np.zeros(8, dtype=np.float32)
+        rc = int(mlib.navier_metal_torus_fused_multispectral_weld_f32(
+            _fptr(re_in), _fptr(im_in), _fptr(dec_f32), _fptr(wt_f32), _fptr(gm_f32),
+            _fptr(out_re), _fptr(out_im), _fptr(summary), ctypes.c_size_t(n_modes),
+        ))
+        if rc != 0:
+            raise RuntimeError(f"metal torus_fused_multispectral_weld_f32 failed with code {rc}")
+        damped = out_re.astype(np.float64) + 1j * out_im.astype(np.float64)
+        e_bef, e_aft, e_diss, w_aft, max_amp, frey_e, ghost_e = (float(summary[i]) for i in range(7))
+    elif chosen == "c_kernel":
+        clib, reason = _ensure_c()
+        if clib is None:
+            raise RuntimeError(f"c_kernel backend requested but unavailable: {reason}")
+        re_in = np.ascontiguousarray(amps.real, dtype=np.float64)
+        im_in = np.ascontiguousarray(amps.imag, dtype=np.float64)
+        dec_a = np.ascontiguousarray(decay_f64, dtype=np.float64)
+        wt_a = np.ascontiguousarray(wt, dtype=np.float64)
+        gm_a = np.ascontiguousarray(gm, dtype=np.float64)
+        out_re = np.empty(n_modes, dtype=np.float64)
+        out_im = np.empty(n_modes, dtype=np.float64)
+        summary = np.zeros(8, dtype=np.float64)
+        clib.navier_torus_fused_multispectral_weld_f64(
+            _dptr(re_in), _dptr(im_in), _dptr(dec_a), _dptr(wt_a), _dptr(gm_a),
+            _dptr(out_re), _dptr(out_im), _dptr(summary), ctypes.c_size_t(n_modes),
+        )
+        damped = out_re + 1j * out_im
+        e_bef, e_aft, e_diss, w_aft, max_amp, frey_e, ghost_e = (float(summary[i]) for i in range(7))
     else:
-        damped = amps * decay_f64
+        keep = 1.0 - gm
+        damped = amps * decay_f64 * keep
+        ghost = amps * decay_f64 * gm
         a2_bef = amps.real * amps.real + amps.imag * amps.imag
         a2_aft = damped.real * damped.real + damped.imag * damped.imag
+        g2 = ghost.real * ghost.real + ghost.imag * ghost.imag
         e_bef = 0.5 * float(a2_bef.sum())
         e_aft = 0.5 * float(a2_aft.sum())
-        e_diss = 0.5 * float((a2_bef - a2_aft).sum())
+        e_diss = e_bef - e_aft
         w_aft = 0.5 * float((wt * a2_aft).sum())
         max_amp = float(math.sqrt(float(a2_aft.max()))) if n_modes > 0 else 0.0
         frey_e = 0.5 * float(a2_aft[12:16].sum()) if n_modes > 12 else 0.0
+        ghost_e = 0.5 * float(g2.sum())
 
     lam_min = float(lam.min()) if n_modes > 0 else 0.0
     envelope_upper = math.exp(-4.0 * dt * lam_min) * e_bef
     cap = e_bef if energy_cap is None else float(energy_cap)
     cbf_h = cap - e_aft
     return {
+        "protocol": TORUS_PROTOCOL,
+        "slot_limit": TORUS_SLOT_LIMIT,
         "backend": chosen,
         "logical_modes": n_modes,
         "resident_slots": TORUS_RESIDENT_SLOTS,
@@ -1112,6 +1809,7 @@ def torus_spectral_heat_step(
         "weighted_energy_after": w_aft,
         "max_mode_amplitude": max_amp,
         "frey_slot_energy": frey_e,
+        "ghost_blindspot_energy": ghost_e,
         "heat_envelope_upper": envelope_upper,
         "envelope_satisfied": e_aft <= envelope_upper + 1e-5 * max(1.0, e_bef),
         "cbf_barrier_h": cbf_h,

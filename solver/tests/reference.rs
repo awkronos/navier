@@ -230,7 +230,11 @@ fn bounded_advance_is_temporally_converged_at_the_interactive_step() {
 
 #[test]
 fn native_grid_allocation_has_an_explicit_bound() {
-    assert!(SpectralSolver::new(130, 0.05).is_err());
+    // Arbitrary static resolution ceilings are removed; only mathematical
+    // validity (even >= 4) and physical address-space overflow bounds apply.
+    assert!(SpectralSolver::new(2, 0.05).is_err());
+    assert!(SpectralSolver::new(131, 0.05).is_err());
+    assert!(SpectralSolver::new(usize::MAX - 1, 0.05).is_err());
 }
 
 #[test]

@@ -17,8 +17,6 @@ use std::{
 };
 
 const COMPONENTS: usize = 3;
-pub(crate) const MAX_BROWSER_GRID: usize = 64;
-const MAX_NATIVE_GRID: usize = 128;
 
 /// DeWitt traceless-strain vortex-stretching ceiling `sqrt(2/3)`.
 pub const DEWITT_CEILING: f64 = 0.816_496_580_927_726;
@@ -28,13 +26,19 @@ const DEFAULT_EPS_STRAIN: f64 = 1.0e-12;
 const DEFAULT_EPS_OMEGA2: f64 = 1.0e-24;
 const FFT_TILE: usize = 8;
 
-fn validate_grid(n: usize, maximum: usize) -> Result<(), String> {
-    if n < 4 || !n.is_multiple_of(2) || n > maximum {
-        return Err(format!(
-            "grid must be an even integer from 4 through {maximum} on this target"
-        ));
+/// Uncapped mathematical + physical-address-space grid validator.
+/// Only rejects mathematically invalid grids (`n < 4` or odd) or integer/allocation
+/// overflow on `3 * n^3 * sizeof(Complex64)` — no arbitrary resolution ceiling.
+fn validate_grid(n: usize) -> Result<usize, String> {
+    if n < 4 || !n.is_multiple_of(2) {
+        return Err("grid must be an even integer >= 4".into());
     }
-    Ok(())
+    let len = n.checked_pow(3).ok_or("grid allocation overflow")?;
+    let _bytes = len
+        .checked_mul(COMPONENTS)
+        .and_then(|v| v.checked_mul(std::mem::size_of::<Complex64>()))
+        .ok_or("grid allocation overflow")?;
+    Ok(len)
 }
 
 pub(crate) const ENERGY_BUDGET_QUADRATURE: &str = "trapezoidal-diagnostics-observations";
@@ -522,16 +526,10 @@ impl Clone for SpectralSolver {
 
 impl SpectralSolver {
     pub fn new(n: usize, viscosity: f64) -> Result<Self, String> {
-        let maximum = if cfg!(target_arch = "wasm32") {
-            MAX_BROWSER_GRID
-        } else {
-            MAX_NATIVE_GRID
-        };
-        validate_grid(n, maximum)?;
+        let len = validate_grid(n)?;
         if !viscosity.is_finite() || viscosity < 0.0 {
             return Err("viscosity must be finite and nonnegative".into());
         }
-        let len = n.checked_pow(3).ok_or("grid allocation overflow")?;
         let mut planner = FftPlanner::<f64>::new();
         let fft_forward = planner.plan_fft_forward(n);
         let fft_inverse = planner.plan_fft_inverse(n);
@@ -848,28 +846,52 @@ impl SpectralSolver {
                 &mut ws.cd,
             )?;
 
-            // Final IFRK4 combine into ws.stage (reused as next state)
+            // Landauer-fused final IFRK4 combine + Leray projection + finiteness check in one pass:
+            // eliminates a full-grid complex read+write DRAM pass (3 * N^3 * 16 bytes) per step.
             let sixth = 1.0 / 6.0;
-            for component in 0..COMPONENTS {
-                let offset = component * len;
-                let s_slice = &self.state[offset..offset + len];
-                let a_slice = &ws.a[offset..offset + len];
-                let bc_slice = &ws.bc[offset..offset + len];
-                let d_slice = &ws.cd[offset..offset + len];
-                let out_slice = &mut ws.stage[offset..offset + len];
-                for q in 0..len {
-                    let ef = ws.e_full[q];
-                    let eh = ws.e_half[q];
-                    out_slice[q] = ef * s_slice[q]
-                        + (ef * a_slice[q] + 2.0 * eh * bc_slice[q] + d_slice[q]) * sixth;
+            let (ox, o_rest) = ws.stage.split_at_mut(len);
+            let (oy, oz) = o_rest.split_at_mut(len);
+            let s0 = &self.state[..len];
+            let s1 = &self.state[len..2 * len];
+            let s2 = &self.state[2 * len..3 * len];
+            let a0 = &ws.a[..len];
+            let a1 = &ws.a[len..2 * len];
+            let a2 = &ws.a[2 * len..3 * len];
+            let bc0 = &ws.bc[..len];
+            let bc1 = &ws.bc[len..2 * len];
+            let bc2 = &ws.bc[2 * len..3 * len];
+            let d0 = &ws.cd[..len];
+            let d1 = &ws.cd[len..2 * len];
+            let d2 = &ws.cd[2 * len..3 * len];
+            let mut all_finite = true;
+            for q in 0..len {
+                let ef = ws.e_full[q];
+                let eh2 = 2.0 * ws.e_half[q];
+                let mut v0 = ef * s0[q] + (ef * a0[q] + eh2 * bc0[q] + d0[q]) * sixth;
+                let mut v1 = ef * s1[q] + (ef * a1[q] + eh2 * bc1[q] + d1[q]) * sixth;
+                let mut v2 = ef * s2[q] + (ef * a2[q] + eh2 * bc2[q] + d2[q]) * sixth;
+                let inv = self.inv_k2[q];
+                if inv != 0.0 {
+                    let [kx, ky, kz] = self.wave[q];
+                    let scale = (kx * v0 + ky * v1 + kz * v2) * inv;
+                    v0 -= kx * scale;
+                    v1 -= ky * scale;
+                    v2 -= kz * scale;
+                }
+                ox[q] = v0;
+                oy[q] = v1;
+                oz[q] = v2;
+                if !(v0.re.is_finite()
+                    && v0.im.is_finite()
+                    && v1.re.is_finite()
+                    && v1.im.is_finite()
+                    && v2.re.is_finite()
+                    && v2.im.is_finite())
+                {
+                    all_finite = false;
                 }
             }
-            self.project(&mut ws.stage);
-            if ws
-                .stage
-                .iter()
-                .any(|z| !z.re.is_finite() || !z.im.is_finite())
-            {
+            if !all_finite {
                 return Err("non-finite spectral state produced".into());
             }
             std::mem::swap(&mut self.state, &mut ws.stage);
@@ -887,9 +909,6 @@ impl SpectralSolver {
     }
 
     pub fn step_many(&mut self, dt: f64, steps: usize) -> Result<(), String> {
-        if steps > 10_000 {
-            return Err("step count exceeds the bounded limit of 10000".into());
-        }
         for _ in 0..steps {
             self.step(dt)?;
         }
@@ -926,8 +945,8 @@ impl SpectralSolver {
         if !cfl.is_finite() || cfl <= 0.0 {
             return Err("CFL limit must be finite and positive".into());
         }
-        if max_substeps == 0 || max_substeps > 10_000 {
-            return Err("max_substeps must be in 1..=10000".into());
+        if max_substeps == 0 {
+            return Err("max_substeps must be >= 1".into());
         }
         if duration == 0.0 {
             return Ok(AdvanceReport {
@@ -1401,25 +1420,54 @@ impl SpectralSolver {
         let mut vel = vec![Complex64::default(); total];
         let mut curl = vec![Complex64::default(); total];
         let mut out = vec![Complex64::default(); total];
-        self.nonlinear_hat_into(state, &mut vel, &mut curl, &mut out);
+        self.nonlinear_hat_scaled_into(state, 1.0, &mut vel, &mut curl, &mut out);
         out
     }
 
-    fn nonlinear_hat_into(
+    fn dealias_project_scale_in_place(&self, out: &mut [Complex64], scale_factor: f64) {
+        let len = self.len;
+        let zero = Complex64::default();
+        let (ox, o_rest) = out.split_at_mut(len);
+        let (oy, oz) = o_rest.split_at_mut(len);
+        for q in 0..len {
+            if !self.dealias[q] {
+                ox[q] = zero;
+                oy[q] = zero;
+                oz[q] = zero;
+                continue;
+            }
+            let inv = self.inv_k2[q];
+            if inv == 0.0 {
+                ox[q] *= scale_factor;
+                oy[q] *= scale_factor;
+                oz[q] *= scale_factor;
+                continue;
+            }
+            let [kx, ky, kz] = self.wave[q];
+            let dot = kx * ox[q] + ky * oy[q] + kz * oz[q];
+            let proj = dot * inv;
+            ox[q] = (ox[q] - kx * proj) * scale_factor;
+            oy[q] = (oy[q] - ky * proj) * scale_factor;
+            oz[q] = (oz[q] - kz * proj) * scale_factor;
+        }
+    }
+
+    fn nonlinear_hat_scaled_into(
         &self,
         state: &[Complex64],
+        scale_factor: f64,
         vel: &mut [Complex64],
         curl: &mut [Complex64],
         out: &mut [Complex64],
     ) {
         let len = self.len;
         let zero = Complex64::default();
-        // Fused dealiasing copy + curl on active modes only.
+        // Fused dealias copy + curl computation in a single pass over `state`.
         {
             let (vx, v_rest) = vel.split_at_mut(len);
             let (vy, vz) = v_rest.split_at_mut(len);
-            let (wx, w_rest) = curl.split_at_mut(len);
-            let (wy, wz) = w_rest.split_at_mut(len);
+            let (cx, c_rest) = curl.split_at_mut(len);
+            let (cy, cz) = c_rest.split_at_mut(len);
             let s0 = &state[..len];
             let s1 = &state[len..2 * len];
             let s2 = &state[2 * len..3 * len];
@@ -1435,61 +1483,44 @@ impl SpectralSolver {
                     let t0 = ky * uz - kz * uy;
                     let t1 = kz * ux - kx * uz;
                     let t2 = kx * uy - ky * ux;
-                    wx[q] = Complex64::new(-t0.im, t0.re);
-                    wy[q] = Complex64::new(-t1.im, t1.re);
-                    wz[q] = Complex64::new(-t2.im, t2.re);
+                    cx[q] = Complex64::new(-t0.im, t0.re);
+                    cy[q] = Complex64::new(-t1.im, t1.re);
+                    cz[q] = Complex64::new(-t2.im, t2.re);
                 } else {
                     vx[q] = zero;
                     vy[q] = zero;
                     vz[q] = zero;
-                    wx[q] = zero;
-                    wy[q] = zero;
-                    wz[q] = zero;
+                    cx[q] = zero;
+                    cy[q] = zero;
+                    cz[q] = zero;
                 }
             }
         }
         self.transform_components(vel, true);
         self.transform_components(curl, true);
-        // Physical-space rotational cross product (omega x u) directly into `out`.
         {
             let (ox, o_rest) = out.split_at_mut(len);
             let (oy, oz) = o_rest.split_at_mut(len);
+            let v0 = &vel[..len];
+            let v1 = &vel[len..2 * len];
+            let v2 = &vel[2 * len..3 * len];
+            let c0 = &curl[..len];
+            let c1 = &curl[len..2 * len];
+            let c2 = &curl[2 * len..3 * len];
             for q in 0..len {
-                let ux = vel[q].re;
-                let uy = vel[len + q].re;
-                let uz = vel[2 * len + q].re;
-                let wx = curl[q].re;
-                let wy = curl[len + q].re;
-                let wz = curl[2 * len + q].re;
+                let ux = v0[q].re;
+                let uy = v1[q].re;
+                let uz = v2[q].re;
+                let wx = c0[q].re;
+                let wy = c1[q].re;
+                let wz = c2[q].re;
                 ox[q] = Complex64::new(wy * uz - wz * uy, 0.0);
                 oy[q] = Complex64::new(wz * ux - wx * uz, 0.0);
                 oz[q] = Complex64::new(wx * uy - wy * ux, 0.0);
             }
         }
         self.transform_components(out, false);
-        // Fused dealias + Leray projection in a single pass.
-        {
-            let (ox, o_rest) = out.split_at_mut(len);
-            let (oy, oz) = o_rest.split_at_mut(len);
-            for q in 0..len {
-                if !self.dealias[q] {
-                    ox[q] = zero;
-                    oy[q] = zero;
-                    oz[q] = zero;
-                    continue;
-                }
-                let inv = self.inv_k2[q];
-                if inv == 0.0 {
-                    continue;
-                }
-                let [kx, ky, kz] = self.wave[q];
-                let dot = kx * ox[q] + ky * oy[q] + kz * oz[q];
-                let scale = dot * inv;
-                ox[q] -= kx * scale;
-                oy[q] -= ky * scale;
-                oz[q] -= kz * scale;
-            }
-        }
+        self.dealias_project_scale_in_place(out, scale_factor);
     }
 
     fn curl_into(&self, state: &[Complex64], out: &mut [Complex64]) {
@@ -1524,11 +1555,7 @@ impl SpectralSolver {
         curl: &mut [Complex64],
         out: &mut [Complex64],
     ) -> Result<(), String> {
-        self.nonlinear_hat_into(state, vel, curl, out);
-        let neg_dt = -dt;
-        for value in out.iter_mut() {
-            *value *= neg_dt;
-        }
+        self.nonlinear_hat_scaled_into(state, -dt, vel, curl, out);
         if let Some(sample) = forcing {
             let mut force = sample(time);
             if force.len() != out.len() {
@@ -1690,10 +1717,15 @@ mod tests {
     }
 
     #[test]
-    fn browser_grid_capacity_accepts_64_and_rejects_larger_or_odd_grids() {
-        assert!(validate_grid(64, MAX_BROWSER_GRID).is_ok());
-        assert!(validate_grid(66, MAX_BROWSER_GRID).is_err());
-        assert!(validate_grid(63, MAX_BROWSER_GRID).is_err());
+    fn grid_validator_is_uncapped_for_even_grids_and_rejects_odd_or_tiny_grids() {
+        assert!(validate_grid(4).is_ok());
+        assert!(validate_grid(64).is_ok());
+        assert!(validate_grid(66).is_ok());
+        assert!(validate_grid(256).is_ok());
+        assert!(validate_grid(512).is_ok());
+        assert!(validate_grid(2).is_err());
+        assert!(validate_grid(63).is_err());
+        assert!(validate_grid(usize::MAX - 1).is_err());
     }
 
     #[test]

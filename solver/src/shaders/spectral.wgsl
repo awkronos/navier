@@ -16,6 +16,9 @@ struct Params {
 @group(0) @binding(1) var<storage, read> source: array<vec2<f32>>;
 @group(0) @binding(2) var<storage, read> auxiliary: array<vec2<f32>>;
 @group(0) @binding(3) var<storage, read_write> destination: array<vec2<f32>>;
+@group(0) @binding(4) var<storage, read> stage_b_buf: array<vec2<f32>>;
+@group(0) @binding(5) var<storage, read> stage_c_buf: array<vec2<f32>>;
+@group(0) @binding(6) var<storage, read> stage_d_buf: array<vec2<f32>>;
 
 fn complex_mul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
     return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
@@ -198,4 +201,47 @@ fn accumulate(@builtin(global_invocation_id) gid: vec3<u32>) {
     let index = gid.x;
     if (index >= total_values()) { return; }
     destination[index] += params.coefficient * source[index];
+}
+
+// Landauer-fused final IFRK4 combination + 2/3 dealias + Leray projection in ONE
+// register-resident pass per wavevector q:
+//   raw = e_full * state + (e_full * a + 2 * e_half * (b + c) + d) / 6
+//   destination = P_L[dealias(raw)]
+// Eliminates 4 full-grid GPU DRAM read+write passes and 1 buffer-to-buffer copy per step.
+@compute @workgroup_size(64)
+fn combine_and_project(@builtin(global_invocation_id) gid: vec3<u32>) {
+    let q = gid.x;
+    if (q >= params.len) { return; }
+    let i0 = q;
+    let i1 = params.len + q;
+    let i2 = 2u * params.len + q;
+    if (!kept(q)) {
+        destination[i0] = vec2<f32>(0.0);
+        destination[i1] = vec2<f32>(0.0);
+        destination[i2] = vec2<f32>(0.0);
+        return;
+    }
+    let k = wave(q);
+    let norm2 = dot(k, k);
+    let e_half = exp(-0.5 * params.viscosity * norm2 * params.dt);
+    let e_full = e_half * e_half;
+    let sixth = 1.0 / 6.0;
+    let two_e_half = 2.0 * e_half;
+
+    var v0 = e_full * source[i0]
+        + (e_full * auxiliary[i0] + two_e_half * (stage_b_buf[i0] + stage_c_buf[i0]) + stage_d_buf[i0]) * sixth;
+    var v1 = e_full * source[i1]
+        + (e_full * auxiliary[i1] + two_e_half * (stage_b_buf[i1] + stage_c_buf[i1]) + stage_d_buf[i1]) * sixth;
+    var v2 = e_full * source[i2]
+        + (e_full * auxiliary[i2] + two_e_half * (stage_b_buf[i2] + stage_c_buf[i2]) + stage_d_buf[i2]) * sixth;
+
+    if (norm2 > 0.0) {
+        let pressure = (k.x * v0 + k.y * v1 + k.z * v2) / norm2;
+        v0 -= k.x * pressure;
+        v1 -= k.y * pressure;
+        v2 -= k.z * pressure;
+    }
+    destination[i0] = v0;
+    destination[i1] = v1;
+    destination[i2] = v2;
 }

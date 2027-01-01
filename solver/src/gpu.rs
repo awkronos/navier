@@ -8,7 +8,7 @@
 
 use crate::{
     convention::SpectralConventionMetadata,
-    core::{ENERGY_BUDGET_QUADRATURE, EnergyBudgetTracker, MAX_BROWSER_GRID},
+    core::{ENERGY_BUDGET_QUADRATURE, EnergyBudgetTracker},
 };
 use bytemuck::{Pod, Zeroable};
 use serde::Serialize;
@@ -28,14 +28,18 @@ const COMPLEX_FLOATS: usize = 2;
 const WORKGROUP_SIZE: u32 = 64;
 const PARAMETER_STRIDE: u64 = 256;
 const PARAMETER_SLOTS: u64 = 64;
-const MAX_INTERACTIVE_GRID: usize = MAX_BROWSER_GRID;
 
+/// Uncapped WebGPU grid validator: rejects only mathematically invalid grids
+/// (`n < 4` or odd) or integer overflow. Physical GPU buffer ceilings are
+/// checked dynamically against `device.limits().max_storage_buffer_binding_size`.
 fn validate_grid(n: usize) -> Result<(), String> {
-    if n < 4 || !n.is_multiple_of(2) || n > MAX_INTERACTIVE_GRID {
-        return Err(format!(
-            "WebGPU grid must be an even integer from 4 through {MAX_INTERACTIVE_GRID}"
-        ));
+    if n < 4 || !n.is_multiple_of(2) {
+        return Err("WebGPU grid must be an even integer >= 4".into());
     }
+    n.checked_pow(3)
+        .and_then(|len| len.checked_mul(COMPONENTS))
+        .and_then(|vals| vals.checked_mul(std::mem::size_of::<[f32; 2]>()))
+        .ok_or_else(|| "WebGPU grid allocation overflow".to_string())?;
     Ok(())
 }
 
@@ -99,8 +103,11 @@ struct Pipelines {
     stage_half: wgpu::ComputePipeline,
     stage_half_increment_outside: wgpu::ComputePipeline,
     stage_full: wgpu::ComputePipeline,
-    combine_initial_a: wgpu::ComputePipeline,
-    accumulate: wgpu::ComputePipeline,
+}
+
+struct CombineProjectPipeline {
+    layout: wgpu::BindGroupLayout,
+    pipeline: wgpu::ComputePipeline,
 }
 
 struct MaxSpeedPipeline {
@@ -126,6 +133,7 @@ pub struct WebGpuSpectralSolver {
     queue: wgpu::Queue,
     layout: wgpu::BindGroupLayout,
     pipelines: Pipelines,
+    combine_project_pipeline: CombineProjectPipeline,
     max_speed_pipeline: MaxSpeedPipeline,
     parameters: wgpu::Buffer,
     max_speed_reduction: wgpu::Buffer,
@@ -176,7 +184,15 @@ impl WebGpuSpectralSolver {
             .await
             .map_err(|error| format!("WebGPU has no high-performance adapter: {error}"))?;
         let info = adapter.get_info();
-        let required_limits = wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits());
+        let adapter_limits = adapter.limits();
+        let required_limits = wgpu::Limits {
+            max_storage_buffers_per_shader_stage: adapter_limits
+                .max_storage_buffers_per_shader_stage
+                .max(6),
+            max_storage_buffer_binding_size: adapter_limits.max_storage_buffer_binding_size,
+            max_buffer_size: adapter_limits.max_buffer_size,
+            ..wgpu::Limits::downlevel_defaults().using_resolution(adapter_limits)
+        };
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("Navier WebGPU spectral solver"),
@@ -241,8 +257,47 @@ impl WebGpuSpectralSolver {
             stage_half: make_pipeline("stage_half"),
             stage_half_increment_outside: make_pipeline("stage_half_increment_outside"),
             stage_full: make_pipeline("stage_full"),
-            combine_initial_a: make_pipeline("combine_initial_a"),
-            accumulate: make_pipeline("accumulate"),
+        };
+        let combine_project_layout =
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("Navier fused combine+project layout"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 0,
+                        visibility: wgpu::ShaderStages::COMPUTE,
+                        ty: wgpu::BindingType::Buffer {
+                            ty: wgpu::BufferBindingType::Uniform,
+                            has_dynamic_offset: true,
+                            min_binding_size: NonZeroU64::new(
+                                std::mem::size_of::<Params>() as u64,
+                            ),
+                        },
+                        count: None,
+                    },
+                    storage_layout_entry(1, true),
+                    storage_layout_entry(2, true),
+                    storage_layout_entry(3, false),
+                    storage_layout_entry(4, true),
+                    storage_layout_entry(5, true),
+                    storage_layout_entry(6, true),
+                ],
+            });
+        let combine_project_pipeline_layout =
+            device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("Navier fused combine+project pipeline layout"),
+                bind_group_layouts: &[Some(&combine_project_layout)],
+                immediate_size: 0,
+            });
+        let combine_project_pipeline = CombineProjectPipeline {
+            layout: combine_project_layout,
+            pipeline: device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("combine_and_project"),
+                layout: Some(&combine_project_pipeline_layout),
+                module: &shader,
+                entry_point: Some("combine_and_project"),
+                compilation_options: Default::default(),
+                cache: None,
+            }),
         };
         let max_speed_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Navier maximum-speed reduction"),
@@ -368,6 +423,7 @@ impl WebGpuSpectralSolver {
             queue,
             layout,
             pipelines,
+            combine_project_pipeline,
             max_speed_pipeline,
             parameters,
             max_speed_reduction,
@@ -509,62 +565,17 @@ impl WebGpuSpectralSolver {
             &mut slot,
         );
         self.encode_rhs(&mut encoder, &self.stage, &self.d, dt, &mut slot);
-        self.encode_dispatch(
-            &mut encoder,
-            &self.pipelines.combine_initial_a,
-            &self.state,
-            &self.a,
-            &self.next,
-            self.params(dt, 0.0, 0, false),
-            &mut slot,
-        );
-        self.encode_dispatch(
-            &mut encoder,
-            &self.pipelines.accumulate,
-            &self.b,
-            &self.dummy,
-            &self.next,
-            self.params(dt, 1.0 / 3.0, 0, false),
-            &mut slot,
-        );
-        self.encode_dispatch(
-            &mut encoder,
-            &self.pipelines.accumulate,
-            &self.c,
-            &self.dummy,
-            &self.next,
-            self.params(dt, 1.0 / 3.0, 0, false),
-            &mut slot,
-        );
-        self.encode_dispatch(
-            &mut encoder,
-            &self.pipelines.accumulate,
-            &self.d,
-            &self.dummy,
-            &self.next,
-            self.params(dt, 1.0 / 6.0, 0, false),
-            &mut slot,
-        );
-        self.encode_dispatch(
-            &mut encoder,
-            &self.pipelines.project_only,
-            &self.next,
-            &self.dummy,
-            &self.work0,
-            self.params(dt, 0.0, 0, false),
-            &mut slot,
-        );
-        encoder.copy_buffer_to_buffer(&self.work0, 0, &self.state, 0, self.buffer_bytes());
+        // Landauer-fused final IFRK4 combine + dealias + Leray projection into `self.next`,
+        // then zero-copy buffer swap with `self.state`. Eliminates 4 GPU compute passes + 1 copy.
+        self.encode_combine_and_project(&mut encoder, dt, &mut slot);
         self.queue.submit(Some(encoder.finish()));
+        std::mem::swap(&mut self.state, &mut self.next);
         self.time += dt as f64;
         self.steps += 1;
         Ok(())
     }
 
     pub fn step_many(&mut self, dt: f64, steps: usize) -> Result<(), String> {
-        if steps > 10_000 {
-            return Err("step count exceeds the bounded limit of 10000".into());
-        }
         for _ in 0..steps {
             self.step(dt)?;
         }
@@ -953,6 +964,69 @@ impl WebGpuSpectralSolver {
         source
     }
 
+    fn encode_combine_and_project(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        dt: f32,
+        slot: &mut u32,
+    ) {
+        assert!(
+            (*slot as u64) < PARAMETER_SLOTS,
+            "parameter slot capacity exceeded"
+        );
+        let params = self.params(dt, 0.0, 0, false);
+        let offset = *slot as u64 * PARAMETER_STRIDE;
+        self.queue
+            .write_buffer(&self.parameters, offset, bytemuck::bytes_of(&params));
+        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Navier fused combine+project dispatch"),
+            layout: &self.combine_project_pipeline.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &self.parameters,
+                        offset: 0,
+                        size: NonZeroU64::new(std::mem::size_of::<Params>() as u64),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: self.state.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: self.a.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: self.next.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: self.b.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: self.c.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: self.d.as_entire_binding(),
+                },
+            ],
+        });
+        let workgroups = (self.len as u32).div_ceil(WORKGROUP_SIZE);
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("Navier fused combine+project pass"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&self.combine_project_pipeline.pipeline);
+        pass.set_bind_group(0, &bind_group, &[offset as u32]);
+        pass.dispatch_workgroups(workgroups, 1, 1);
+        *slot += 1;
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn encode_dispatch(
         &self,
@@ -1173,18 +1247,25 @@ mod tests {
     use crate::SpectralSolver;
 
     #[test]
-    fn interactive_grid_capacity_accepts_64_without_requesting_an_adapter() {
+    fn gpu_grid_validator_is_uncapped_without_requesting_an_adapter() {
+        assert!(validate_grid(4).is_ok());
         assert!(validate_grid(64).is_ok());
-        assert!(validate_grid(66).is_err());
+        assert!(validate_grid(66).is_ok());
+        assert!(validate_grid(128).is_ok());
+        assert!(validate_grid(256).is_ok());
+        assert!(validate_grid(2).is_err());
         assert!(validate_grid(63).is_err());
+        assert!(validate_grid(usize::MAX - 1).is_err());
     }
 
     #[test]
-    fn parseval_normalization_is_finite_at_the_wasm32_grid_ceiling() {
-        let len = MAX_INTERACTIVE_GRID.pow(3);
+    fn parseval_normalization_is_finite_at_large_grid() {
+        let len = 64usize.pow(3);
         let unscaled_constant_mode_sum = (len as f64).powi(2);
         assert_eq!(len, 262_144);
         assert_eq!(parseval_mean(unscaled_constant_mode_sum, len), 1.0);
+        let len256 = 256usize.pow(3);
+        assert_eq!(parseval_mean((len256 as f64).powi(2), len256), 1.0);
     }
 
     const NO_ADAPTER: &str = "WebGPU has no high-performance adapter";
@@ -1233,8 +1314,8 @@ mod tests {
     }
 
     #[test]
-    fn gpu_maximum_grid_initial_diagnostics_are_finite() {
-        let Some(gpu) = gpu_with(MAX_INTERACTIVE_GRID, 0.05) else {
+    fn gpu_reference_64_grid_initial_diagnostics_are_finite() {
+        let Some(gpu) = gpu_with(64, 0.05) else {
             return;
         };
         let diagnostics = pollster::block_on(gpu.diagnostics()).unwrap();

@@ -155,13 +155,19 @@ pub mod bridge {
     }
 
     fn e8c_path() -> std::path::PathBuf {
+        let home = std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default());
         let root = std::env::var("ZKE8_ROOT")
             .map(std::path::PathBuf::from)
-            .unwrap_or_else(|_| {
-                std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                    .join("zke8")
-            });
-        root.join(".lake/build/bin/e8c")
+            .unwrap_or_else(|_| home.join("zke8"));
+        let candidate = root.join(".lake/build/bin/e8c");
+        if candidate.is_file() {
+            return candidate;
+        }
+        let local_bin = home.join(".local/bin/e8c");
+        if local_bin.is_file() {
+            return local_bin;
+        }
+        candidate
     }
 
     fn cache_base() -> std::path::PathBuf {

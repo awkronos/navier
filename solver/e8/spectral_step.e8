@@ -602,8 +602,8 @@ fn rhs_eval(u: inout[f32, m, 1], vel: inout[f32, m, 1], curl: inout[f32, m, 1],
     c = c + 1;
   }
   let d2 = dft3(prod, twid, scr, m, n, 1.0, 1.0, 0.0);
-  // fused dealias + Leray (core.rs nonlinear_hat_into tail): zero aliased
-  // modes, project the rest (zero mode kept: invk2 == 0 skips projection).
+  // Landauer-fused dealias + Leray + (-dt) scaling in ONE register-resident pass
+  // writing straight into `out` (eliminates 4 full-grid DS DRAM passes per IFRK4 step).
   let q2 = 0;
   while (q2 < len) {
     let kk2 = q2 % n;
@@ -618,22 +618,19 @@ fn rhs_eval(u: inout[f32, m, 1], vel: inout[f32, m, 1], curl: inout[f32, m, 1],
     if (dealias_of(n, fx2, fy2, fz2)) {
       let invh = invk2[q2 * 2];
       let invl = invk2[q2 * 2 + 1];
+      let p0rh = prod[y0 * 4];
+      let p0rl = prod[y0 * 4 + 1];
+      let p0ih = prod[y0 * 4 + 2];
+      let p0il = prod[y0 * 4 + 3];
+      let p1rh = prod[y1 * 4];
+      let p1rl = prod[y1 * 4 + 1];
+      let p1ih = prod[y1 * 4 + 2];
+      let p1il = prod[y1 * 4 + 3];
+      let p2rh = prod[y2 * 4];
+      let p2rl = prod[y2 * 4 + 1];
+      let p2ih = prod[y2 * 4 + 2];
+      let p2il = prod[y2 * 4 + 3];
       if (invh != 0.0) {
-        // project this triad in place (same algebra as project());
-        // reads hoisted before any store (store-then-read ulp bug, see
-        // project()): every prod[...] value is loaded into a local first.
-        let p0rh = prod[y0 * 4];
-        let p0rl = prod[y0 * 4 + 1];
-        let p0ih = prod[y0 * 4 + 2];
-        let p0il = prod[y0 * 4 + 3];
-        let p1rh = prod[y1 * 4];
-        let p1rl = prod[y1 * 4 + 1];
-        let p1ih = prod[y1 * 4 + 2];
-        let p1il = prod[y1 * 4 + 3];
-        let p2rh = prod[y2 * 4];
-        let p2rl = prod[y2 * 4 + 1];
-        let p2ih = prod[y2 * 4 + 2];
-        let p2il = prod[y2 * 4 + 3];
         let v0rh = ds_mul_hi(fx2, 0.0, p0rh, p0rl);
         let v0rl = ds_mul_lo(fx2, 0.0, p0rh, p0rl);
         let v1rh = ds_mul_hi(fy2, 0.0, p1rh, p1rl);
@@ -654,43 +651,65 @@ fn rhs_eval(u: inout[f32, m, 1], vel: inout[f32, m, 1], curl: inout[f32, m, 1],
         let srl = ds_mul_lo(drh, drl, invh, invl);
         let sih = ds_mul_hi(dih, dil, invh, invl);
         let sil = ds_mul_lo(dih, dil, invh, invl);
+
         let u0rh = ds_mul_hi(fx2, 0.0, srh, srl);
         let u0rl = ds_mul_lo(fx2, 0.0, srh, srl);
-        store(prod, y0 * 4, ds_add_hi(p0rh, p0rl, -u0rh, -u0rl));
-        store(prod, y0 * 4 + 1, ds_add_lo(p0rh, p0rl, -u0rh, -u0rl));
+        let q0rh = ds_add_hi(p0rh, p0rl, -u0rh, -u0rl);
+        let q0rl = ds_add_lo(p0rh, p0rl, -u0rh, -u0rl);
+        store(out, y0 * 4, ds_mul_hi(q0rh, q0rl, negdth, negdtl));
+        store(out, y0 * 4 + 1, ds_mul_lo(q0rh, q0rl, negdth, negdtl));
         let u0ih = ds_mul_hi(fx2, 0.0, sih, sil);
         let u0il = ds_mul_lo(fx2, 0.0, sih, sil);
-        store(prod, y0 * 4 + 2, ds_add_hi(p0ih, p0il, -u0ih, -u0il));
-        store(prod, y0 * 4 + 3, ds_add_lo(p0ih, p0il, -u0ih, -u0il));
+        let q0ih = ds_add_hi(p0ih, p0il, -u0ih, -u0il);
+        let q0il = ds_add_lo(p0ih, p0il, -u0ih, -u0il);
+        store(out, y0 * 4 + 2, ds_mul_hi(q0ih, q0il, negdth, negdtl));
+        store(out, y0 * 4 + 3, ds_mul_lo(q0ih, q0il, negdth, negdtl));
+
         let u1rh = ds_mul_hi(fy2, 0.0, srh, srl);
         let u1rl = ds_mul_lo(fy2, 0.0, srh, srl);
-        store(prod, y1 * 4, ds_add_hi(p1rh, p1rl, -u1rh, -u1rl));
-        store(prod, y1 * 4 + 1, ds_add_lo(p1rh, p1rl, -u1rh, -u1rl));
+        let q1rh = ds_add_hi(p1rh, p1rl, -u1rh, -u1rl);
+        let q1rl = ds_add_lo(p1rh, p1rl, -u1rh, -u1rl);
+        store(out, y1 * 4, ds_mul_hi(q1rh, q1rl, negdth, negdtl));
+        store(out, y1 * 4 + 1, ds_mul_lo(q1rh, q1rl, negdth, negdtl));
         let u1ih = ds_mul_hi(fy2, 0.0, sih, sil);
         let u1il = ds_mul_lo(fy2, 0.0, sih, sil);
-        store(prod, y1 * 4 + 2, ds_add_hi(p1ih, p1il, -u1ih, -u1il));
-        store(prod, y1 * 4 + 3, ds_add_lo(p1ih, p1il, -u1ih, -u1il));
+        let q1ih = ds_add_hi(p1ih, p1il, -u1ih, -u1il);
+        let q1il = ds_add_lo(p1ih, p1il, -u1ih, -u1il);
+        store(out, y1 * 4 + 2, ds_mul_hi(q1ih, q1il, negdth, negdtl));
+        store(out, y1 * 4 + 3, ds_mul_lo(q1ih, q1il, negdth, negdtl));
+
         let u2rh = ds_mul_hi(fz2, 0.0, srh, srl);
         let u2rl = ds_mul_lo(fz2, 0.0, srh, srl);
-        store(prod, y2 * 4, ds_add_hi(p2rh, p2rl, -u2rh, -u2rl));
-        store(prod, y2 * 4 + 1, ds_add_lo(p2rh, p2rl, -u2rh, -u2rl));
+        let q2rh = ds_add_hi(p2rh, p2rl, -u2rh, -u2rl);
+        let q2rl = ds_add_lo(p2rh, p2rl, -u2rh, -u2rl);
+        store(out, y2 * 4, ds_mul_hi(q2rh, q2rl, negdth, negdtl));
+        store(out, y2 * 4 + 1, ds_mul_lo(q2rh, q2rl, negdth, negdtl));
         let u2ih = ds_mul_hi(fz2, 0.0, sih, sil);
         let u2il = ds_mul_lo(fz2, 0.0, sih, sil);
-        store(prod, y2 * 4 + 2, ds_add_hi(p2ih, p2il, -u2ih, -u2il));
-        store(prod, y2 * 4 + 3, ds_add_lo(p2ih, p2il, -u2ih, -u2il));
+        let q2ih = ds_add_hi(p2ih, p2il, -u2ih, -u2il);
+        let q2il = ds_add_lo(p2ih, p2il, -u2ih, -u2il);
+        store(out, y2 * 4 + 2, ds_mul_hi(q2ih, q2il, negdth, negdtl));
+        store(out, y2 * 4 + 3, ds_mul_lo(q2ih, q2il, negdth, negdtl));
+      } else {
+        store(out, y0 * 4, ds_mul_hi(p0rh, p0rl, negdth, negdtl));
+        store(out, y0 * 4 + 1, ds_mul_lo(p0rh, p0rl, negdth, negdtl));
+        store(out, y0 * 4 + 2, ds_mul_hi(p0ih, p0il, negdth, negdtl));
+        store(out, y0 * 4 + 3, ds_mul_lo(p0ih, p0il, negdth, negdtl));
+        store(out, y1 * 4, ds_mul_hi(p1rh, p1rl, negdth, negdtl));
+        store(out, y1 * 4 + 1, ds_mul_lo(p1rh, p1rl, negdth, negdtl));
+        store(out, y1 * 4 + 2, ds_mul_hi(p1ih, p1il, negdth, negdtl));
+        store(out, y1 * 4 + 3, ds_mul_lo(p1ih, p1il, negdth, negdtl));
+        store(out, y2 * 4, ds_mul_hi(p2rh, p2rl, negdth, negdtl));
+        store(out, y2 * 4 + 1, ds_mul_lo(p2rh, p2rl, negdth, negdtl));
+        store(out, y2 * 4 + 2, ds_mul_hi(p2ih, p2il, negdth, negdtl));
+        store(out, y2 * 4 + 3, ds_mul_lo(p2ih, p2il, negdth, negdtl));
       }
     } else {
-      let zz0 = c_zero(prod, m, y0);
-      let zz1 = c_zero(prod, m, y1);
-      let zz2 = c_zero(prod, m, y2);
+      let zz0 = c_zero(out, m, y0);
+      let zz1 = c_zero(out, m, y1);
+      let zz2 = c_zero(out, m, y2);
     }
     q2 = q2 + 1;
-  }
-  // scaled_rhs: out = -dt * prod  (negdt handed in as a DS pair)
-  let s = 0;
-  while (s < 3 * len) {
-    let r = c_mul_real(out, prod, m, s, s, negdth, negdtl);
-    s = s + 1;
   }
   return d0 + d1 + d2;
 }
@@ -779,44 +798,176 @@ fn stage_c(dst: inout[f32, m, 1], u: inout[f32, m, 1], rcd: inout[f32, m, 1],
   return 0;
 }
 
-// out = E_full*u + (E_full*ra + 2*E_half*rbc + rcd) / 6  (final combine)
-fn final_combine(out: inout[f32, m, 1], u: inout[f32, m, 1], ra: inout[f32, m, 1],
-                 rbc: inout[f32, m, 1], rcd: inout[f32, m, 1], efull: read[f32, m, 1],
-                 ehalf: read[f32, m, 1], m: u64, n: u64, o6h: f32, o6l: f32) -> u64 {
+// Landauer-fused final IFRK4 combine + Leray projection writing straight to `out`
+// (eliminates 2 full-grid DS DRAM passes per step: no intermediate `stage` write/read,
+// no separate `project(stage)`, no trailing copy loop).
+fn final_combine_project_out(out: write[f32, m, 1], u: inout[f32, m, 1], ra: inout[f32, m, 1],
+                             rbc: inout[f32, m, 1], rcd: inout[f32, m, 1], efull: read[f32, m, 1],
+                             ehalf: read[f32, m, 1], invk2: read[f32, m, 1],
+                             m: u64, n: u64, o6h: f32, o6l: f32) -> u64 {
   let len = n * n * n;
-  let s = 0;
-  while (s < 3 * len) {
-    let q = s % len;
+  let q = 0;
+  while (q < len) {
+    let kk = q % n;
+    let jj = (q / n) % n;
+    let ii = q / (n * n);
+    let fx = freq_of(n, ii);
+    let fy = freq_of(n, jj);
+    let fz = freq_of(n, kk);
     let efh = efull[q * 2];
     let efl = efull[q * 2 + 1];
     let eh = ehalf[q * 2];
     let el = ehalf[q * 2 + 1];
-    // re: t1 = ef*ra.re ; t2 = 2*eh*rbc.re ; sum + rcd.re ; * (1/6) ; + ef*u.re
-    let t1rh = ds_mul_hi(efh, efl, ra[s * 4], ra[s * 4 + 1]);
-    let t1rl = ds_mul_lo(efh, efl, ra[s * 4], ra[s * 4 + 1]);
-    let t2rh = ds_mul_hi(2.0 * eh, 2.0 * el, rbc[s * 4], rbc[s * 4 + 1]);
-    let t2rl = ds_mul_lo(2.0 * eh, 2.0 * el, rbc[s * 4], rbc[s * 4 + 1]);
-    let shr = ds_add_hi(ds_add_hi(t1rh, t1rl, t2rh, t2rl), ds_add_lo(t1rh, t1rl, t2rh, t2rl), rcd[s * 4], rcd[s * 4 + 1]);
-    let srl = ds_add_lo(ds_add_hi(t1rh, t1rl, t2rh, t2rl), ds_add_lo(t1rh, t1rl, t2rh, t2rl), rcd[s * 4], rcd[s * 4 + 1]);
-    let wrh = ds_mul_hi(shr, srl, o6h, o6l);
-    let wrl = ds_mul_lo(shr, srl, o6h, o6l);
-    let urh = ds_mul_hi(efh, efl, u[s * 4], u[s * 4 + 1]);
-    let url = ds_mul_lo(efh, efl, u[s * 4], u[s * 4 + 1]);
-    store(out, s * 4, ds_add_hi(urh, url, wrh, wrl));
-    store(out, s * 4 + 1, ds_add_lo(urh, url, wrh, wrl));
-    let t1ih = ds_mul_hi(efh, efl, ra[s * 4 + 2], ra[s * 4 + 3]);
-    let t1il = ds_mul_lo(efh, efl, ra[s * 4 + 2], ra[s * 4 + 3]);
-    let t2ih = ds_mul_hi(2.0 * eh, 2.0 * el, rbc[s * 4 + 2], rbc[s * 4 + 3]);
-    let t2il = ds_mul_lo(2.0 * eh, 2.0 * el, rbc[s * 4 + 2], rbc[s * 4 + 3]);
-    let shi = ds_add_hi(ds_add_hi(t1ih, t1il, t2ih, t2il), ds_add_lo(t1ih, t1il, t2ih, t2il), rcd[s * 4 + 2], rcd[s * 4 + 3]);
-    let sil = ds_add_lo(ds_add_hi(t1ih, t1il, t2ih, t2il), ds_add_lo(t1ih, t1il, t2ih, t2il), rcd[s * 4 + 2], rcd[s * 4 + 3]);
-    let wih = ds_mul_hi(shi, sil, o6h, o6l);
-    let wil = ds_mul_lo(shi, sil, o6h, o6l);
-    let uih = ds_mul_hi(efh, efl, u[s * 4 + 2], u[s * 4 + 3]);
-    let uil = ds_mul_lo(efh, efl, u[s * 4 + 2], u[s * 4 + 3]);
-    store(out, s * 4 + 2, ds_add_hi(uih, uil, wih, wil));
-    store(out, s * 4 + 3, ds_add_lo(uih, uil, wih, wil));
-    s = s + 1;
+    let eh2h = 2.0 * eh;
+    let eh2l = 2.0 * el;
+    let y0 = q;
+    let y1 = len + q;
+    let y2 = 2 * len + q;
+
+    // Component 0 combine in registers
+    let t10rh = ds_mul_hi(efh, efl, ra[y0 * 4], ra[y0 * 4 + 1]);
+    let t10rl = ds_mul_lo(efh, efl, ra[y0 * 4], ra[y0 * 4 + 1]);
+    let t20rh = ds_mul_hi(eh2h, eh2l, rbc[y0 * 4], rbc[y0 * 4 + 1]);
+    let t20rl = ds_mul_lo(eh2h, eh2l, rbc[y0 * 4], rbc[y0 * 4 + 1]);
+    let s0rh = ds_add_hi(ds_add_hi(t10rh, t10rl, t20rh, t20rl), ds_add_lo(t10rh, t10rl, t20rh, t20rl), rcd[y0 * 4], rcd[y0 * 4 + 1]);
+    let s0rl = ds_add_lo(ds_add_hi(t10rh, t10rl, t20rh, t20rl), ds_add_lo(t10rh, t10rl, t20rh, t20rl), rcd[y0 * 4], rcd[y0 * 4 + 1]);
+    let w0rh = ds_mul_hi(s0rh, s0rl, o6h, o6l);
+    let w0rl = ds_mul_lo(s0rh, s0rl, o6h, o6l);
+    let u0rh = ds_mul_hi(efh, efl, u[y0 * 4], u[y0 * 4 + 1]);
+    let u0rl = ds_mul_lo(efh, efl, u[y0 * 4], u[y0 * 4 + 1]);
+    let p0rh = ds_add_hi(u0rh, u0rl, w0rh, w0rl);
+    let p0rl = ds_add_lo(u0rh, u0rl, w0rh, w0rl);
+
+    let t10ih = ds_mul_hi(efh, efl, ra[y0 * 4 + 2], ra[y0 * 4 + 3]);
+    let t10il = ds_mul_lo(efh, efl, ra[y0 * 4 + 2], ra[y0 * 4 + 3]);
+    let t20ih = ds_mul_hi(eh2h, eh2l, rbc[y0 * 4 + 2], rbc[y0 * 4 + 3]);
+    let t20il = ds_mul_lo(eh2h, eh2l, rbc[y0 * 4 + 2], rbc[y0 * 4 + 3]);
+    let s0ih = ds_add_hi(ds_add_hi(t10ih, t10il, t20ih, t20il), ds_add_lo(t10ih, t10il, t20ih, t20il), rcd[y0 * 4 + 2], rcd[y0 * 4 + 3]);
+    let s0il = ds_add_lo(ds_add_hi(t10ih, t10il, t20ih, t20il), ds_add_lo(t10ih, t10il, t20ih, t20il), rcd[y0 * 4 + 2], rcd[y0 * 4 + 3]);
+    let w0ih = ds_mul_hi(s0ih, s0il, o6h, o6l);
+    let w0il = ds_mul_lo(s0ih, s0il, o6h, o6l);
+    let u0ih = ds_mul_hi(efh, efl, u[y0 * 4 + 2], u[y0 * 4 + 3]);
+    let u0il = ds_mul_lo(efh, efl, u[y0 * 4 + 2], u[y0 * 4 + 3]);
+    let p0ih = ds_add_hi(u0ih, u0il, w0ih, w0il);
+    let p0il = ds_add_lo(u0ih, u0il, w0ih, w0il);
+
+    // Component 1 combine in registers
+    let t11rh = ds_mul_hi(efh, efl, ra[y1 * 4], ra[y1 * 4 + 1]);
+    let t11rl = ds_mul_lo(efh, efl, ra[y1 * 4], ra[y1 * 4 + 1]);
+    let t21rh = ds_mul_hi(eh2h, eh2l, rbc[y1 * 4], rbc[y1 * 4 + 1]);
+    let t21rl = ds_mul_lo(eh2h, eh2l, rbc[y1 * 4], rbc[y1 * 4 + 1]);
+    let s1rh = ds_add_hi(ds_add_hi(t11rh, t11rl, t21rh, t21rl), ds_add_lo(t11rh, t11rl, t21rh, t21rl), rcd[y1 * 4], rcd[y1 * 4 + 1]);
+    let s1rl = ds_add_lo(ds_add_hi(t11rh, t11rl, t21rh, t21rl), ds_add_lo(t11rh, t11rl, t21rh, t21rl), rcd[y1 * 4], rcd[y1 * 4 + 1]);
+    let w1rh = ds_mul_hi(s1rh, s1rl, o6h, o6l);
+    let w1rl = ds_mul_lo(s1rh, s1rl, o6h, o6l);
+    let u1rh = ds_mul_hi(efh, efl, u[y1 * 4], u[y1 * 4 + 1]);
+    let u1rl = ds_mul_lo(efh, efl, u[y1 * 4], u[y1 * 4 + 1]);
+    let p1rh = ds_add_hi(u1rh, u1rl, w1rh, w1rl);
+    let p1rl = ds_add_lo(u1rh, u1rl, w1rh, w1rl);
+
+    let t11ih = ds_mul_hi(efh, efl, ra[y1 * 4 + 2], ra[y1 * 4 + 3]);
+    let t11il = ds_mul_lo(efh, efl, ra[y1 * 4 + 2], ra[y1 * 4 + 3]);
+    let t21ih = ds_mul_hi(eh2h, eh2l, rbc[y1 * 4 + 2], rbc[y1 * 4 + 3]);
+    let t21il = ds_mul_lo(eh2h, eh2l, rbc[y1 * 4 + 2], rbc[y1 * 4 + 3]);
+    let s1ih = ds_add_hi(ds_add_hi(t11ih, t11il, t21ih, t21il), ds_add_lo(t11ih, t11il, t21ih, t21il), rcd[y1 * 4 + 2], rcd[y1 * 4 + 3]);
+    let s1il = ds_add_lo(ds_add_hi(t11ih, t11il, t21ih, t21il), ds_add_lo(t11ih, t11il, t21ih, t21il), rcd[y1 * 4 + 2], rcd[y1 * 4 + 3]);
+    let w1ih = ds_mul_hi(s1ih, s1il, o6h, o6l);
+    let w1il = ds_mul_lo(s1ih, s1il, o6h, o6l);
+    let u1ih = ds_mul_hi(efh, efl, u[y1 * 4 + 2], u[y1 * 4 + 3]);
+    let u1il = ds_mul_lo(efh, efl, u[y1 * 4 + 2], u[y1 * 4 + 3]);
+    let p1ih = ds_add_hi(u1ih, u1il, w1ih, w1il);
+    let p1il = ds_add_lo(u1ih, u1il, w1ih, w1il);
+
+    // Component 2 combine in registers
+    let t12rh = ds_mul_hi(efh, efl, ra[y2 * 4], ra[y2 * 4 + 1]);
+    let t12rl = ds_mul_lo(efh, efl, ra[y2 * 4], ra[y2 * 4 + 1]);
+    let t22rh = ds_mul_hi(eh2h, eh2l, rbc[y2 * 4], rbc[y2 * 4 + 1]);
+    let t22rl = ds_mul_lo(eh2h, eh2l, rbc[y2 * 4], rbc[y2 * 4 + 1]);
+    let s2rh = ds_add_hi(ds_add_hi(t12rh, t12rl, t22rh, t22rl), ds_add_lo(t12rh, t12rl, t22rh, t22rl), rcd[y2 * 4], rcd[y2 * 4 + 1]);
+    let s2rl = ds_add_lo(ds_add_hi(t12rh, t12rl, t22rh, t22rl), ds_add_lo(t12rh, t12rl, t22rh, t22rl), rcd[y2 * 4], rcd[y2 * 4 + 1]);
+    let w2rh = ds_mul_hi(s2rh, s2rl, o6h, o6l);
+    let w2rl = ds_mul_lo(s2rh, s2rl, o6h, o6l);
+    let u2rh = ds_mul_hi(efh, efl, u[y2 * 4], u[y2 * 4 + 1]);
+    let u2rl = ds_mul_lo(efh, efl, u[y2 * 4], u[y2 * 4 + 1]);
+    let p2rh = ds_add_hi(u2rh, u2rl, w2rh, w2rl);
+    let p2rl = ds_add_lo(u2rh, u2rl, w2rh, w2rl);
+
+    let t12ih = ds_mul_hi(efh, efl, ra[y2 * 4 + 2], ra[y2 * 4 + 3]);
+    let t12il = ds_mul_lo(efh, efl, ra[y2 * 4 + 2], ra[y2 * 4 + 3]);
+    let t22ih = ds_mul_hi(eh2h, eh2l, rbc[y2 * 4 + 2], rbc[y2 * 4 + 3]);
+    let t22il = ds_mul_lo(eh2h, eh2l, rbc[y2 * 4 + 2], rbc[y2 * 4 + 3]);
+    let s2ih = ds_add_hi(ds_add_hi(t12ih, t12il, t22ih, t22il), ds_add_lo(t12ih, t12il, t22ih, t22il), rcd[y2 * 4 + 2], rcd[y2 * 4 + 3]);
+    let s2il = ds_add_lo(ds_add_hi(t12ih, t12il, t22ih, t22il), ds_add_lo(t12ih, t12il, t22ih, t22il), rcd[y2 * 4 + 2], rcd[y2 * 4 + 3]);
+    let w2ih = ds_mul_hi(s2ih, s2il, o6h, o6l);
+    let w2il = ds_mul_lo(s2ih, s2il, o6h, o6l);
+    let u2ih = ds_mul_hi(efh, efl, u[y2 * 4 + 2], u[y2 * 4 + 3]);
+    let u2il = ds_mul_lo(efh, efl, u[y2 * 4 + 2], u[y2 * 4 + 3]);
+    let p2ih = ds_add_hi(u2ih, u2il, w2ih, w2il);
+    let p2il = ds_add_lo(u2ih, u2il, w2ih, w2il);
+
+    // Fused Leray projection in registers -> direct store into `out`
+    let invh = invk2[q * 2];
+    let invl = invk2[q * 2 + 1];
+    if (invh != 0.0) {
+      let v0rh = ds_mul_hi(fx, 0.0, p0rh, p0rl);
+      let v0rl = ds_mul_lo(fx, 0.0, p0rh, p0rl);
+      let v1rh = ds_mul_hi(fy, 0.0, p1rh, p1rl);
+      let v1rl = ds_mul_lo(fy, 0.0, p1rh, p1rl);
+      let v2rh = ds_mul_hi(fz, 0.0, p2rh, p2rl);
+      let v2rl = ds_mul_lo(fz, 0.0, p2rh, p2rl);
+      let drh = ds_add_hi(ds_add_hi(v0rh, v0rl, v1rh, v1rl), ds_add_lo(v0rh, v0rl, v1rh, v1rl), v2rh, v2rl);
+      let drl = ds_add_lo(ds_add_hi(v0rh, v0rl, v1rh, v1rl), ds_add_lo(v0rh, v0rl, v1rh, v1rl), v2rh, v2rl);
+      let v0ih = ds_mul_hi(fx, 0.0, p0ih, p0il);
+      let v0il = ds_mul_lo(fx, 0.0, p0ih, p0il);
+      let v1ih = ds_mul_hi(fy, 0.0, p1ih, p1il);
+      let v1il = ds_mul_lo(fy, 0.0, p1ih, p1il);
+      let v2ih = ds_mul_hi(fz, 0.0, p2ih, p2il);
+      let v2il = ds_mul_lo(fz, 0.0, p2ih, p2il);
+      let dih = ds_add_hi(ds_add_hi(v0ih, v0il, v1ih, v1il), ds_add_lo(v0ih, v0il, v1ih, v1il), v2ih, v2il);
+      let dil = ds_add_lo(ds_add_hi(v0ih, v0il, v1ih, v1il), ds_add_lo(v0ih, v0il, v1ih, v1il), v2ih, v2il);
+      let srh = ds_mul_hi(drh, drl, invh, invl);
+      let srl = ds_mul_lo(drh, drl, invh, invl);
+      let sih = ds_mul_hi(dih, dil, invh, invl);
+      let sil = ds_mul_lo(dih, dil, invh, invl);
+      let c0rh = ds_mul_hi(fx, 0.0, srh, srl);
+      let c0rl = ds_mul_lo(fx, 0.0, srh, srl);
+      store(out, y0 * 4, ds_add_hi(p0rh, p0rl, -c0rh, -c0rl));
+      store(out, y0 * 4 + 1, ds_add_lo(p0rh, p0rl, -c0rh, -c0rl));
+      let c0ih = ds_mul_hi(fx, 0.0, sih, sil);
+      let c0il = ds_mul_lo(fx, 0.0, sih, sil);
+      store(out, y0 * 4 + 2, ds_add_hi(p0ih, p0il, -c0ih, -c0il));
+      store(out, y0 * 4 + 3, ds_add_lo(p0ih, p0il, -c0ih, -c0il));
+      let c1rh = ds_mul_hi(fy, 0.0, srh, srl);
+      let c1rl = ds_mul_lo(fy, 0.0, srh, srl);
+      store(out, y1 * 4, ds_add_hi(p1rh, p1rl, -c1rh, -c1rl));
+      store(out, y1 * 4 + 1, ds_add_lo(p1rh, p1rl, -c1rh, -c1rl));
+      let c1ih = ds_mul_hi(fy, 0.0, sih, sil);
+      let c1il = ds_mul_lo(fy, 0.0, sih, sil);
+      store(out, y1 * 4 + 2, ds_add_hi(p1ih, p1il, -c1ih, -c1il));
+      store(out, y1 * 4 + 3, ds_add_lo(p1ih, p1il, -c1ih, -c1il));
+      let c2rh = ds_mul_hi(fz, 0.0, srh, srl);
+      let c2rl = ds_mul_lo(fz, 0.0, srh, srl);
+      store(out, y2 * 4, ds_add_hi(p2rh, p2rl, -c2rh, -c2rl));
+      store(out, y2 * 4 + 1, ds_add_lo(p2rh, p2rl, -c2rh, -c2rl));
+      let c2ih = ds_mul_hi(fz, 0.0, sih, sil);
+      let c2il = ds_mul_lo(fz, 0.0, sih, sil);
+      store(out, y2 * 4 + 2, ds_add_hi(p2ih, p2il, -c2ih, -c2il));
+      store(out, y2 * 4 + 3, ds_add_lo(p2ih, p2il, -c2ih, -c2il));
+    } else {
+      store(out, y0 * 4, p0rh);
+      store(out, y0 * 4 + 1, p0rl);
+      store(out, y0 * 4 + 2, p0ih);
+      store(out, y0 * 4 + 3, p0il);
+      store(out, y1 * 4, p1rh);
+      store(out, y1 * 4 + 1, p1rl);
+      store(out, y1 * 4 + 2, p1ih);
+      store(out, y1 * 4 + 3, p1il);
+      store(out, y2 * 4, p2rh);
+      store(out, y2 * 4 + 1, p2rl);
+      store(out, y2 * 4 + 2, p2ih);
+      store(out, y2 * 4 + 3, p2il);
+    }
+    q = q + 1;
   }
   return 0;
 }
@@ -841,16 +992,6 @@ fn spectral_step(u: inout[f32, m, 1], out: write[f32, m, 1],
   let r3 = rhs_eval(stage, vel, curl, prod, rcd, twid, invk2, scr, m, n, negdth, negdtl, invlenh, invlenl);
   let s3 = stage_c(stage, u, rcd, rbc, efull, ehalf, m, n);
   let r4 = rhs_eval(stage, vel, curl, prod, rcd, twid, invk2, scr, m, n, negdth, negdtl, invlenh, invlenl);
-  // Final combine into `stage` (free by now), final Leray projection of the
-  // stepped state (core.rs step_internal tail), then copy onto the `write`
-  // sink `out` (write views are never read in E8).
-  let f = final_combine(stage, u, ra, rbc, rcd, efull, ehalf, m, n, o6h, o6l);
-  let p = project(stage, invk2, m, n);
-  let len = n * n * n;
-  let t = 0;
-  while (t < 12 * len) {
-    store(out, t, stage[t]);
-    t = t + 1;
-  }
-  return r1 + s1 + r2 + s2 + r3 + s3 + r4 + f + p;
+  let fp = final_combine_project_out(out, u, ra, rbc, rcd, efull, ehalf, invk2, m, n, o6h, o6l);
+  return r1 + s1 + r2 + s2 + r3 + s3 + r4 + fp;
 }
