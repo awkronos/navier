@@ -1,4 +1,7 @@
-import Mathlib
+import Mathlib.Analysis.Complex.Trigonometric
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
 import Navier.Hopf.Diagram
 import Navier.Hopf.Aref
 
