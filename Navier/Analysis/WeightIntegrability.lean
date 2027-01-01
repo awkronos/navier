@@ -1,5 +1,6 @@
 import Navier.Analysis.Vorticity
 import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+import Mathlib.MeasureTheory.Integral.Pi
 
 /-!
 # Weight integrability for the Sobolev embedding

@@ -1,6 +1,8 @@
 import Navier.Analysis.BiotSavartIntegrationByParts
 import Navier.Analysis.BiotSavartPuncture
 import Mathlib.Analysis.SpecialFunctions.SmoothTransition
+import Mathlib.MeasureTheory.Constructions.HaarToSphere
+import Mathlib.MeasureTheory.Measure.Lebesgue.VolumeOfBalls
 
 /-!
 # Smooth finite-radius Biot--Savart punctures

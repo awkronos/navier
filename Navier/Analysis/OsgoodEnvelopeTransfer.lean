@@ -1,4 +1,7 @@
-import Mathlib
+import Mathlib.Data.Real.Archimedean
+import Mathlib.Topology.Algebra.Order.Field
+import Mathlib.Topology.Instances.ENNReal.Lemmas
+import Mathlib.Tactic.Linarith
 import Navier.Analysis.HorizonFreeBudgetRestart
 import Navier.Analysis.EnvelopePropagation
 

@@ -1,3 +1,4 @@
+import Mathlib.MeasureTheory.Function.SpecialFunctions.Inner
 import Navier.Analysis.GalerkinLocalizedBessel
 import Navier.Analysis.FourierTransverseProjection
 
