@@ -1,32 +1,28 @@
-# Navier, an Awkronos position: forced whole-space alternative C (`wholeSpaceBreakdown`) is proved
+# Navier: forced whole-space alternative C (`wholeSpaceBreakdown`) and forced periodic alternative D (`periodicBreakdown`) are proved
 
-This page is a position, not a measurement stamp. It states what Awkronos
-claims about the three-dimensional Navier–Stokes problem, what it has
-proved, and what it leaves open. Every claim here rides the machine-readable
-claim manifest, [`formalization.yaml`](formalization.yaml): the manifest lists
-6 `THEOREM`, 4 `OPEN`, 5 `CONDITIONAL_THEOREM`, 15 rows total at the present
-head, and the scope gate
-[`scripts/test_readme_scope_truth.py`](scripts/test_readme_scope_truth.py)
-recomputes those counts from the manifest and fails this page if the headline,
-either summary, or those numbers drift. Claim updates land as manifest rows
-first; the prose follows the manifest, never the other way around.
+For every positive viscosity, a smooth force can prevent a global classical
+three-dimensional Navier–Stokes solution. We formalized both forced cases:
+whole space (C) and periodic space (D).
 
-The claimed proved object is forced whole-space alternative C, inhabited by
-the checked Lean theorem
-`Navier.Breakdown.ConstructedBreakdown.wholeSpaceBreakdown`. Its transitive
-axioms are exactly `propext`, `Classical.choice`, and `Quot.sound`.
+The Clay Millennium problem of unforced three-dimensional existence and
+smoothness, alternatives A and B at zero force, remains `OPEN` for arbitrary
+admissible data. The periodic small-data result and the continuation criteria
+are useful proved steps, not a proof for arbitrary data.
 
-The Clay Millennium problem, unforced three-dimensional Navier–Stokes
-existence and smoothness (alternatives A and B at zero force), is `OPEN`, in
-this repository and in the literature. No theorem, solver result, or picture
-here proves any part of it, and nothing on this page should be read as
-claiming that it does.
+**For humans.** Follow the shrinking flow, the smooth force and the energy
+bound in the [interactive Navier Echo](https://awkronos.com/echoes/navier),
+or read the [mathematical result map](docs/RESULT_MAP.md).
 
-Alongside the proof, the repository is a native Lean reconstruction of
-OpenAI's forced three-dimensional Navier–Stokes breakdown construction, with
-analytical continuation criteria and reproducible spectral fluid solvers. The
-full position statement, including the standing barriers and the falsifiers
-of this position, is [docs/POSITION.md](docs/POSITION.md).
+**For robots.** Read [formalization.yaml](formalization.yaml) for exact
+declarations, status, premises, source paths and dated evidence. It lists
+6 `THEOREM`, 4 `OPEN`, 5 `CONDITIONAL_THEOREM`, 15 rows total. The
+[scope test](scripts/test_readme_scope_truth.py) checks that the public
+summaries match the manifest; it does not run Lean.
+
+The analytical construction is OpenAI's. Awkronos adapts it into its native
+PDE carrier and develops the periodic construction, comparison theorems and
+spectral fluid solvers. See the [position](docs/POSITION.md) and
+[upstream provenance](docs/OPENAI_CONSTRUCTION_PROVENANCE.md).
 
 ## The problem
 
@@ -62,15 +58,11 @@ every admissible u0, with f = 0
   -> global smooth bounded-energy solution
 ```
 
-A forced counterexample does not touch the unforced statements. Comparison
-before the singular time does not assert uniqueness of a weak continuation
-after it. "Globally smooth" in the completed result applies to the **force**.
-The constructed velocity is smooth on every pre-singular interval and is
-proved not to possess a global classical continuation satisfying the official
-energy contract. That distinction is part of the theorem types, not a prose
-caveat. The terminal obstruction is stronger than the global endpoint needs:
-the excluded competitor may choose a different finite energy bound on each
-closed pre-singular slab.
+The forced and unforced statements quantify over different forces. The
+constructed velocity is smooth before its singular time; the force is smooth
+through it. Comparison excludes a classical continuation even when each
+closed pre-singular slab has its own finite energy bound. It does not assert
+uniqueness of a weak continuation after the singular time.
 
 ## What Awkronos proves
 
@@ -152,93 +144,23 @@ that refuted the claim. The text-as-proof barrier binds this page itself:
 every status claim must stay tied to a compiler receipt at a named revision,
 and a source grep or a prose line is never closure evidence.
 
-## Position relative to external formalizations
+## Related mathematical work
 
-An independent Lean formalization of a finite-time blow-up result for the
-Navier–Stokes equations, by L. Alpöge and T. Buckmaster, accompanies their
-paper of 20 November 2026. It is research context for this position; it is
-not part of this repository's claim set, and no statement or declaration name
-from it appears in this repository's manifest. The 2026-12-12 recheck pinned
-their head at `ad53419de079eb8f95f60313473374624a348546` and measured every
-endpoint-reaching declaration there conditional (profile, weak profile, or
-cell-system hypotheses), with no data instantiated, no license in the
-repository, and the certificate behind the paper's hash
-`3f7a335b84b6c7631742cacc5343dfcd11cf72f5221ff79b2b9268790b4b22c5` still
-unreleased; this repository therefore references it by hash and does not
-vendor it (recheck receipt, local report:
-`reports/receipts/2026-12-12-alpoge-buckmaster-recheck/`).
-
-The package's own README and NOTICE state its shape. It is a Lean v4.33.1
-package depending on Mathlib. Its top-level statement files state theorems
-with `sorry` in place of proofs, and `Solution.lean` proves them from the
-`Breakdown/` library; the comparator files permit exactly `propext`,
-`Quot.sound`, and `Classical.choice`. Its breakdown theorems are
-conditional in architecture: they assume a nonzero self-similar solution, or
-a certificate, or cell-system data, and the package records that no
-certificate is given in it, that the certificate whose hash the paper gives
-is not in the repository, and that the interval verification of the
-certificate's conditions is not part of the formalization. Their NOTICE
-repeats, of the cell-system and certificate data: no such data are given in
-this package. Their README states that the patched package was not rebuilt
-when the repository was assembled.
-
-So at their current head the published package is the artifact whose final
-rebuild is outstanding; the paper asserts the proof, and the formal artifact
-awaits the matching compile. That is their record to finish. Nothing in that
-situation reaches this repository's claims: the theorem object here was
-compiler-checked at its pinned head with transitive axioms exactly
-`propext`, `Classical.choice`, and `Quot.sound`, and an upstream patch
-cannot un-check these bytes. The object this repository proves is its own:
-a native reconstruction of OpenAI's forced construction at `8937a8f4`, in
-the whole-space carrier of `Navier/Problem.lean`. The identity question is
-answered on the lineage evidence, measured over their published package: no
-line of their paper or of their 2,271 `.lean` files mentions OpenAI's
-construction. It is a convergent-mechanism program with an independent
-lineage, not a formalization of the construction this repository adapted.
-Their statements are conditional on self-similar-profile, certificate, or
-cell-system data, and no declaration in their package concludes breakdown
-from an empty context; `wholeSpaceBreakdown` here is unconditional at its
-pinned head and remains the only receipted path in this repository for the
-adapted construction. The two programs are neighbors on the same problem
-with different architectures.
-
-The exposure of their 20 November patch to this repository is measured and
-zero. The pre-patch weight form appears nowhere in our sources, and none of
-the patched constructs exists here: our only mode weight,
-`Navier.Analysis.CriticalMildWeightedSpace.latticeModeWeight`, is
-inhomogeneous in a frequency magnitude and is not a function of the
-azimuthal integer the patch touched. On the declaration-name census, our
-breakdown-endpoint files share zero names with their statement files; the
-fifty-four near-miss matches found in the broad adapted-construction tree
-are recorded only to refute any import, and nothing rides our manifest on a
-name. This repository was not aware of the patch when its adaptation
-currency stamp was taken, and the stamp does not claim to cover it; the
-patch bears on identity wording, not on any verdict here. Their own README
-is what marks their artifact as awaiting verification, and our receipted
-bytes are unchanged by that.
-
-Their posture at the published head, measured from their files: 24 `sorry`
-holes in 10 root statement files (14,646 lines); zero holes in the
-601,385-line `Breakdown/` library and its `Solution.lean` (27 theorems);
-`sorryAx`, `admit`, local axioms, `implemented_by`, `macro`, `opaque`,
-`unsafe`, and `partial` appear nowhere. The comparator files that would gate
-the top-level statements are inert data in the published clone: no CI
-invokes them and `PrintAxioms.lean` is not a lakefile target, and 12 of the
-31 root and `Solution` theorems their NOTICE names are gated by nothing,
-including four that NOTICE itself never reconciles. Read with their own
-admission that the patched package was not rebuilt, no machine-checked path
-exists from their head as published. That is a fact about their posture,
-not a verdict on their mathematics, and none of it reaches this
-repository's claims. The full census, the enforcement detail, their
-hygiene defects, and the paper anchors are in
-[docs/POSITION.md](docs/POSITION.md).
+The analytical construction adapted here is credited to OpenAI in the
+[provenance note](docs/OPENAI_CONSTRUCTION_PROVENANCE.md). The independent
+Alpöge–Buckmaster paper of 20 November 2026 follows a different construction.
+The repository's dated 12 December 2026 source audit, including its exact
+revision, conditional statements and outstanding verification, is retained in
+[the position statement](docs/POSITION.md). That historical audit is not a
+current verification of their package or evidence for this repository's
+theorems.
 
 ## Status summary
 
 | Object | Status claimed by this repository | Manifest row and evidence |
 | --- | --- | --- |
-| Forced whole-space alternative C, `Navier.Breakdown.ConstructedBreakdown.wholeSpaceBreakdown` | **proved**; this is the claimed object named in the headline | `crown_C_whole_space_forced`, status `THEOREM`, transitive axioms `propext`, `Classical.choice`, `Quot.sound` |
-| Forced periodic alternative D, `Navier.Analysis.PeriodicConstructedBreakdown.periodicBreakdown` | proved | `crown_D_periodic_forced`, status `THEOREM` |
+| Forced whole-space alternative C, `Navier.Breakdown.ConstructedBreakdown.wholeSpaceBreakdown` | **proved** | `crown_C_whole_space_forced`, status `THEOREM`, transitive axioms `propext`, `Classical.choice`, `Quot.sound` |
+| Forced periodic alternative D, `Navier.Analysis.PeriodicConstructedBreakdown.periodicBreakdown` | **proved** | `crown_D_periodic_forced`, status `THEOREM` |
 | Clay unforced three-dimensional Navier–Stokes Millennium problem: alternatives A (`ProblemStatements.WholeSpaceGlobalRegularity`) and B (`ProblemStatements.PeriodicGlobalRegularity`) at zero force | **`OPEN`**; neither proved nor claimed here | `open_A_whole_space_unforced`, `open_B_periodic_unforced`, status `OPEN` |
 
 Manifest counts recomputed from [`formalization.yaml`](formalization.yaml) at
@@ -251,7 +173,8 @@ python3 scripts/check_formalization.py --check --manifest formalization.yaml --r
 
 and the claim-to-declaration mapping by [`scripts/test_readme_scope_truth.py`](scripts/test_readme_scope_truth.py),
 which recomputes the counts and fails if this page stops naming forced
-whole-space alternative C (`wholeSpaceBreakdown`) as the proved object, stops
+whole-space alternative C (`wholeSpaceBreakdown`) or forced periodic alternative D
+(`periodicBreakdown`), stops
 stating that the Clay unforced Navier–Stokes Millennium problem is `OPEN`, or
 drifts from the manifest. The `OPEN` rows are the two unforced Millennium
 alternatives A and B, the vorticity-rate residual inside the forced

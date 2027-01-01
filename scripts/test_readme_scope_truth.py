@@ -47,6 +47,8 @@ README = ROOT / "README.md"
 MANIFEST = ROOT / "formalization.yaml"
 
 CROWN_C_ROW = "crown_C_whole_space_forced"
+CROWN_D_ROW = "crown_D_periodic_forced"
+OPEN_AB_ROWS = ("open_A_whole_space_unforced", "open_B_periodic_unforced")
 
 # Manifest status vocabulary, longest first so the alternation cannot split
 # CONDITIONAL_THEOREM into THEOREM.
@@ -62,6 +64,8 @@ TOTAL_RE = re.compile(r"(\d+)\s+rows\s+total")
 # en dash) plus the carrier declaration name.
 CLAIM_RE = re.compile(r"forced\s+whole.space\s+alternative\s+C\b", re.I)
 DECL_RE = re.compile(r"wholeSpaceBreakdown", re.I)
+D_CLAIM_RE = re.compile(r"forced\s+periodic\s+alternative\s+D\b", re.I)
+D_DECL_RE = re.compile(r"periodicBreakdown", re.I)
 
 # "Clay ... open" inside one sentence-ish window; \bopen\b cannot match OpenAI.
 CLAY_WINDOW = 400
@@ -143,6 +147,11 @@ class ReadmeScopeTruth(unittest.TestCase):
             "H1 must not read as solving the Clay Millennium problem",
         )
 
+    def test_h1_names_alternative_d_and_periodic_breakdown(self) -> None:
+        blob = _blob(self.h1)
+        self.assertRegex(blob, D_CLAIM_RE)
+        self.assertRegex(blob, D_DECL_RE)
+
     # -- 2. both summaries carry the full scope -----------------------------
 
     def test_opening_summary_states_claimed_object_clay_open_and_counts(self) -> None:
@@ -159,6 +168,8 @@ class ReadmeScopeTruth(unittest.TestCase):
         blob = _blob(region)
         self.assertRegex(blob, CLAIM_RE, f"{label} must name forced whole-space alternative C")
         self.assertRegex(blob, DECL_RE, f"{label} must name wholeSpaceBreakdown")
+        self.assertRegex(blob, D_CLAIM_RE, f"{label} must name forced periodic alternative D")
+        self.assertRegex(blob, D_DECL_RE, f"{label} must name periodicBreakdown")
         self.assertIn("clay", blob.lower(), f"{label} must mention the Clay problem")
         self.assertIn("millennium", blob.lower(), f"{label} must call it a Millennium problem")
         self.assertIn("unforced", blob.lower(), f"{label} must qualify the Clay problem as unforced")
@@ -224,6 +235,35 @@ class ReadmeScopeTruth(unittest.TestCase):
             re.compile(rf"^\s*(?:theorem|lemma)\s+{re.escape(name)}\b", re.M),
             f"{name} is not a theorem/lemma in {row.get('file')}",
         )
+
+    def test_crown_d_row_is_theorem_and_readme_quotes_its_declaration(self) -> None:
+        crown = [row for row in self.rows if row.get("id") == CROWN_D_ROW]
+        self.assertEqual(len(crown), 1)
+        row = crown[0]
+        self.assertEqual(row.get("status"), "THEOREM")
+        self.assertEqual(row.get("declaration"),
+                         "Navier.Analysis.PeriodicConstructedBreakdown.periodicBreakdown")
+        self.assertEqual(set(row.get("axioms", [])), {"propext", "Classical.choice", "Quot.sound"})
+        self.assertIn(row["declaration"], self.readme)
+        source = ROOT / row["file"]
+        self.assertTrue(source.is_file())
+        self.assertRegex(_read(source), re.compile(r"^\s*theorem\s+periodicBreakdown\s*:\s*ProblemStatements\.PeriodicBreakdown\b", re.M))
+
+    def test_unforced_arbitrary_data_rows_remain_open(self) -> None:
+        for row_id in OPEN_AB_ROWS:
+            rows = [row for row in self.rows if row.get("id") == row_id]
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0].get("status"), "OPEN")
+        periodic = next(row for row in self.rows if row.get("id") == OPEN_AB_ROWS[1])
+        self.assertIn("small-data", periodic["statement"])
+        self.assertIn("small-data", self.readme)
+
+    def test_human_and_robot_paths_share_the_same_claim_owner(self) -> None:
+        for doc in (self.readme, _read(ROOT / "docs/README.md")):
+            self.assertIn("For humans", doc)
+            self.assertIn("For robots", doc)
+            self.assertIn("formalization.yaml", doc)
+            self.assertIn("https://awkronos.com/echoes/navier", doc)
 
     # -- 5. no Millennium-solved phrasing anywhere --------------------------
 
