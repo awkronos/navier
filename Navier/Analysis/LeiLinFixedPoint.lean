@@ -1,3 +1,4 @@
+import Mathlib.Topology.MetricSpace.Contracting
 import Navier.Analysis.LeiLinBilinear
 
 /-!
