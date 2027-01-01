@@ -1,4 +1,5 @@
-import Mathlib
+import Mathlib.Analysis.Normed.Group.InfiniteSum
+import Mathlib.Analysis.Normed.Ring.InfiniteSum
 
 /-!
 # The Wiener algebra estimate for the critical space

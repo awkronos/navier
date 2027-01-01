@@ -1,3 +1,4 @@
+import Mathlib.Analysis.Calculus.LineDeriv.Basic
 import Navier.Analysis.EnergyPointwiseBalance
 
 /-!
