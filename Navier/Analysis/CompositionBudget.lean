@@ -34,7 +34,15 @@
   No `sorry`, no `admit`.
 -/
 
-import Mathlib
+import Mathlib.Analysis.Complex.Exponential
+import Mathlib.Analysis.InnerProductSpace.Basic
+import Mathlib.Tactic.Abel
+import Mathlib.Tactic.Cases
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.GCongr
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 set_option autoImplicit false
 

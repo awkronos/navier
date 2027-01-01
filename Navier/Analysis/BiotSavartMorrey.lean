@@ -5,6 +5,8 @@ import Navier.Analysis.BiotSavartKernel
 import Navier.Analysis.BiotSavartNearBounds
 import Navier.Analysis.CZNearField
 import Navier.Analysis.EnergyNormBridge
+import Mathlib.Analysis.Distribution.FourierMultiplier
+import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Analysis.SpecialFunctions.Pow.Integral
 
 /-!
