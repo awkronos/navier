@@ -515,6 +515,20 @@ import Navier.Analysis.NoisySensorEnergy
 import Navier.Analysis.VoronoiVorticityGuard
 import Navier.Analysis.HodgeMadelungPrimeArityBoundary
 import Navier.Analysis.TorusHodgeModularBKM
+import Navier.Analysis.ConfinementTwistedFloorHorizonAllDims
+import Navier.Analysis.ConfinementTwistedFloorHorizonAllDimsConsumer
+import Navier.Analysis.GravitationalCompactionStressEnergy
+import Navier.Analysis.GravitationalCompactionStressEnergyConsumer
+import Navier.Analysis.MajoranaCurrentCoarseWedge
+import Navier.Analysis.MajoranaCurrentCoarseWedgeConsumer
+import Navier.Analysis.ObstructionDissolutionBypass
+import Navier.Analysis.ObstructionDissolutionBypassConsumer
+import Navier.Analysis.PrimalHodgeFreyFoamSharp
+import Navier.Analysis.ShearPinHodgeCompassWedge
+import Navier.Analysis.ShearPinHodgeCompassWedgeConsumer
+import Navier.Analysis.SuperextremalFuzzSharpBounds
+import Navier.Analysis.SuperextremalFuzzSharpBoundsConsumer
+import Navier.TranscendentPrimeMultiplex
 
 /-!
 # Navier
