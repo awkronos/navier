@@ -1,3 +1,6 @@
+import Mathlib.Analysis.Calculus.LineDeriv.IntegrationByParts
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
+import Mathlib.Topology.Algebra.Order.Floor
 import Navier.Analysis.ClassDecomposition
 
 /-!

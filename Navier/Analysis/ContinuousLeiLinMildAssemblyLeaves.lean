@@ -9,6 +9,7 @@ import Navier.Analysis.ContinuousLeiLinActualMixedSource
 import Navier.Analysis.ContinuousLeiLinMildFixedPointD3Right
 import Mathlib.MeasureTheory.Function.SimpleFuncDenseLp
 import Mathlib.MeasureTheory.Integral.Prod
+import Mathlib.MeasureTheory.Order.Group.Lattice
 
 /-!
 # Mild assembly leaves for general (quotient-represented) box elements

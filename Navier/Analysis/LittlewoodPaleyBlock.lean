@@ -4,6 +4,7 @@ import Navier.Analysis.Vorticity
 import Navier.Analysis.WienerPointwiseODE
 import Navier.Analysis.WienerReality
 import Navier.Analysis.FourierL2Agree
+import Mathlib.Analysis.Complex.ExponentialBounds
 import Mathlib.Analysis.Distribution.AEEqOfIntegralContDiff
 import Mathlib.Analysis.Distribution.SchwartzSpace.Fourier
 import Mathlib.Data.Complex.BigOperators

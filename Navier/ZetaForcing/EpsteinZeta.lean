@@ -1,4 +1,16 @@
-import Mathlib
+import Mathlib.Analysis.Normed.Group.InfiniteSum
+import Mathlib.Analysis.PSeries
+import Mathlib.Analysis.SpecialFunctions.Pow.Real
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Int.Interval
+import Mathlib.NumberTheory.ZetaValues
+import Mathlib.Topology.Algebra.InfiniteSum.Order
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Zify
 
 /-!
 # The cubic-lattice Epstein zeta function and zeta forcing on `T³`

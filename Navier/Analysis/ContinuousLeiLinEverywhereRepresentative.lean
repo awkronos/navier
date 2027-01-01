@@ -1,3 +1,4 @@
+import Mathlib.MeasureTheory.Function.LpSeminorm.LpNorm
 import Navier.Analysis.ContinuousLeiLinRepresentativeIntegrability
 
 /-!
