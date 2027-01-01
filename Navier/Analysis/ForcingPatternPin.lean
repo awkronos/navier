@@ -1,4 +1,7 @@
-import Mathlib
+import Mathlib.Analysis.SpecificLimits.Normed
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-! Algebraic pattern tests for periodic Fourier forcing. Integer wavevectors
 specialize these identities. Common factors such as i and 2π are omitted.

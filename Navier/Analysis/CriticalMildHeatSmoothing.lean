@@ -1,3 +1,4 @@
+import Mathlib.Analysis.SpecialFunctions.MulExpNegMulSq
 import Navier.Analysis.CriticalMildGlobalClosure
 
 /-!

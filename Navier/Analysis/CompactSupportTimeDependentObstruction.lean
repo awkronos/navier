@@ -2,7 +2,9 @@ import Navier.Analysis.CompactSupportSteadyObstruction
 import Navier.Analysis.EnergyInstantaneousIntegralBalance
 import Navier.Analysis.EnergyTimeDerivative
 import Navier.Analysis.EnergyViscousDissipation
-import Mathlib
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Push
 
 /-!
 # The time-dependent route for the compact-support helicity carrier

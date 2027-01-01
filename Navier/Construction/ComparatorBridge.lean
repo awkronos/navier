@@ -5,6 +5,8 @@ Upstream source: NavierStokes/ComparatorBridge.lean
 Changes: native module namespace; further compatibility edits are in Git history.
 License: references/licenses/OpenAI-Apache-2.0.txt.
 -/
+import Mathlib.Analysis.Calculus.Deriv.Mul
+import Mathlib.Analysis.Calculus.TangentCone.Prod
 import Navier.Construction.ComparatorDefinitions
 import Navier.Construction.ProblemStatement
 

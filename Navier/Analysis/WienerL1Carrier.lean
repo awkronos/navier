@@ -49,7 +49,7 @@ theorem integral_norm_conv_le (f g : ES → ℂ) (hf : Integrable f) (hg : Integ
   have hnf : Integrable (fun x => ‖f x‖) := hf.norm
   have hng : Integrable (fun x => ‖g x‖) := hg.norm
   calc ∫ x, ‖(f ⋆[ContinuousLinearMap.mul ℂ ℂ, volume] g) x‖
-      ≤ ∫ x, convolution (fun y => ‖f y‖) (fun y => ‖g y‖) x :=
+      ≤ ∫ x, ContinuousLeiLinSpace.convolution (fun y => ‖f y‖) (fun y => ‖g y‖) x :=
         integral_mono_of_nonneg (Eventually.of_forall fun _ => norm_nonneg _)
           (hnf.integrable_convolution _ hng)
           (Eventually.of_forall (norm_complex_convolution_le f g))
